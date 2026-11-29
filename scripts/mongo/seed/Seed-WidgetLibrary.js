@@ -156,7 +156,7 @@ let added = 0, updated = 0;
 
 WIDGETS.forEach(w => {
     const missing = REQUIRED.filter(k => w[k] === undefined || w[k] === null || w[k] === "");
-    if (missing.length) { print(`SKIPPED ${w.WidgetId || "(no WidgetId)"}: missing ${missing.join(", ")}`); return; }
+    if (missing.length) { print(`SKIPPED ${w.WidgetId || "(no   WidgetId)"}: missing ${missing.join(", ")}`); return; }
     if (w.DataSource && !w.DataSource.Collection) { print(`SKIPPED ${w.WidgetId}: DataSource.Collection is required`); return; }
 
     const res = db.WidgetLibrary.updateOne(

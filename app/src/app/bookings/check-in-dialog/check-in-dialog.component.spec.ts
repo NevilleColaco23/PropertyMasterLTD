@@ -1,0 +1,90 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { of, Subject, throwError } from 'rxjs';
+import { CheckInDialogComponent } from './check-in-dialog.component';
+import { BookingEditDTO, BookingsService } from '../services/bookings.service';
+
+function isoDay(offsetFromToday: number): string {
+  const d = new Date();
+  const t = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() + offsetFromToday);
+  return new Date(t).toISOString();
+}
+
+function booking(over: Partial<BookingEditDTO> = {}): BookingEditDTO {
+  return {
+    bookingId: 'HR0Y7W5LSZ', propertyId: 1, roomNumber: '202',
+    checkInDate: isoDay(-1), checkOutDate: isoDay(6),
+    numberOfGuests: 1, totalPrice: 0, paymentStatusId: '50000000000000012', bookingSourceId: '50000000000000002',
+    specialRequests: '', isConfirmed: false, status: 'confirmed',
+    guest: { guestId: 9000016, firstName: 'Emily', lastName: 'Carter', email: '', phoneNumber: '', nationality: '' },
+    ...over
+  } as BookingEditDTO;
+}
+
+describe('CheckInDialogComponent', () => {
+  let fixture: ComponentFixture<CheckInDialogComponent>;
+
+  async function create(getDetails: any) {
+    TestBed.configureTestingModule({
+      imports: [CheckInDialogComponent],
+      providers: [
+        { provide: BookingsService, useValue: { getBookingDetails: () => getDetails, checkIn: () => of({ success: true }) } },
+        { provide: MatDialogRef, useValue: { close: () => {} } },
+        { provide: MAT_DIALOG_DATA, useValue: { bookingId: 'HR0Y7W5LSZ' } }
+      ]
+    });
+    fixture = TestBed.createComponent(CheckInDialogComponent);
+    fixture.detectChanges();   // runs the dev-mode "expression changed" check too
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('shows the form for an overdue unconfirmed booking (no ExpressionChanged error)', async () => {
+    await create(of(booking()));
+    const text = (fixture.nativeElement as HTMLElement).textContent!;
+    expect(text).toContain('Room 202');
+    expect(text).toContain('confirm');       // the unconfirmed notice
+    expect(fixture.nativeElement.querySelector('mat-spinner')).toBeNull();
+  });
+
+  it('shows the early warning for a future arrival', async () => {
+    await create(of(booking({ checkInDate: isoDay(2), checkOutDate: isoDay(4) })));
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Check in early anyway');
+  });
+
+  it('refuses a stay that has ended', async () => {
+    await create(of(booking({ checkInDate: isoDay(-5), checkOutDate: isoDay(-1) })));
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('ended');
+  });
+
+  it('shows an error instead of spinning forever when loading fails', async () => {
+    await create(throwError(() => new Error('boom')));
+    const text = (fixture.nativeElement as HTMLElement).textContent!;
+    expect(text).toContain('Could not load');
+    expect(fixture.nativeElement.querySelector('mat-spinner')).toBeNull();
+  });
+});
+
+describe('CheckInDialogComponent (response arrives after the first render, like real HTTP)', () => {
+  it('renders the form once the booking arrives, without an ExpressionChanged error', async () => {
+    const response = new Subject<BookingEditDTO>();
+    TestBed.configureTestingModule({
+      imports: [CheckInDialogComponent],
+      providers: [
+        { provide: BookingsService, useValue: { getBookingDetails: () => response, checkIn: () => of({ success: true }) } },
+        { provide: MatDialogRef, useValue: { close: () => {} } },
+        { provide: MAT_DIALOG_DATA, useValue: { bookingId: 'HR0Y7W5LSZ' } }
+      ]
+    });
+    const fixture = TestBed.createComponent(CheckInDialogComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('mat-spinner')).not.toBeNull();
+
+    response.next(booking());
+    await fixture.whenStable();
+    fixture.detectChanges();   // dev mode also re-checks for changed expressions
+
+    expect(fixture.nativeElement.querySelector('mat-spinner')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Room 202');
+  });
+});

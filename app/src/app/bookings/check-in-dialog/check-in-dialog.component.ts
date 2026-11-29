@@ -1,4 +1,4 @@
-import { Component, Inject, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, Inject, OnInit, inject } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -175,6 +175,7 @@ export class CheckInDialogComponent implements OnInit {
   error = '';
 
   private fb = inject(FormBuilder);
+  private cdr = inject(ChangeDetectorRef);
 
   /** Staff ticking "check in early anyway" */
   earlyCtrl = this.fb.nonNullable.control(false);
@@ -205,31 +206,12 @@ export class CheckInDialogComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    // The response is applied after the current change-detection pass, never during it: if it arrives while the
+    // dialog is being rendered, changing `booking` mid-pass throws ExpressionChangedAfterItHasBeenChecked and the
+    // dialog stays on its spinner.
     this.bookings.getBookingDetails(this.data.bookingId).subscribe({
-      next: b => {
-        this.booking = b;
-        const knownPayment = this.paymentStatuses.some(p => p.id === b.paymentStatusId);
-        const knownSource = this.bookingSources.some(s => s.id === b.bookingSourceId);
-        this.form.patchValue({
-          firstName: b.guest.firstName,
-          lastName: b.guest.lastName,
-          phoneNumber: b.guest.phoneNumber,
-          email: b.guest.email,
-          nationality: b.guest.nationality,
-          dateOfBirth: b.guest.dateOfBirth ? b.guest.dateOfBirth.slice(0, 10) : '',
-          idType: b.guest.idType || '',
-          idNumber: b.guest.idNumber || '',
-          address: b.guest.address || '',
-          numberOfGuests: b.numberOfGuests,
-          totalPrice: b.totalPrice,
-          // Ids that match no known option stay empty so staff choose
-          paymentStatusId: knownPayment ? b.paymentStatusId : this.paymentStatuses[1].id,   // Pending
-          bookingSourceId: knownSource ? b.bookingSourceId : '',
-          specialRequests: b.specialRequests
-        });
-        this.loading = false;
-      },
-      error: () => { this.loadError = 'Could not load this booking.'; this.loading = false; }
+      next: b => this.afterRender(() => this.onLoaded(b)),
+      error: err => this.afterRender(() => this.onLoadFailed(err))
     });
 
     // Convenience: a payment covering the whole price marks it Paid
@@ -239,6 +221,50 @@ export class CheckInDialogComponent implements OnInit {
         this.form.controls.paymentStatusId.setValue(this.paymentStatuses[0].id);   // Paid
       }
     });
+  }
+
+  private afterRender(apply: () => void): void {
+    Promise.resolve().then(() => {
+      apply();
+      this.cdr.markForCheck();
+    });
+  }
+
+  private onLoadFailed(err: any): void {
+    console.error('Check-in: could not load the booking', err);
+    this.loadError = err?.status === 404 ? 'This booking was not found.' : 'Could not load this booking.';
+    this.loading = false;
+  }
+
+  private onLoaded(b: BookingEditDTO): void {
+        try {
+          const g = b.guest ?? ({} as BookingEditDTO['guest']);
+          const knownPayment = this.paymentStatuses.some(p => p.id === b.paymentStatusId);
+          const knownSource = this.bookingSources.some(s => s.id === b.bookingSourceId);
+          this.form.patchValue({
+            firstName: g.firstName ?? '',
+            lastName: g.lastName ?? '',
+            phoneNumber: g.phoneNumber ?? '',
+            email: g.email ?? '',
+            nationality: g.nationality ?? '',
+            dateOfBirth: g.dateOfBirth ? g.dateOfBirth.slice(0, 10) : '',
+            idType: g.idType || '',
+            idNumber: g.idNumber || '',
+            address: g.address || '',
+            numberOfGuests: b.numberOfGuests,
+            totalPrice: b.totalPrice,
+            // Ids that match no known option stay empty so staff choose
+            paymentStatusId: knownPayment ? b.paymentStatusId : this.paymentStatuses[1].id,   // Pending
+            bookingSourceId: knownSource ? b.bookingSourceId : '',
+            specialRequests: b.specialRequests ?? ''
+          });
+          this.booking = b;
+        } catch (e) {
+          // Never leave the dialog spinning: say what went wrong
+          console.error('Check-in: could not read the booking', e, b);
+          this.loadError = `Could not read this booking (${(e as Error)?.message ?? 'unexpected data'}).`;
+        }
+        this.loading = false;
   }
 
   get nights(): number {
