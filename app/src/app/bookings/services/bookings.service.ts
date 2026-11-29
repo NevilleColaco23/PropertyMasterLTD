@@ -27,6 +27,8 @@ export interface BookingEditDTO {
   bookingSourceId: string;
   specialRequests: string;
   isConfirmed: boolean;
+  /** "confirmed", "checkedin" or "cancelled" */
+  status?: string;
   guest: {
     guestId: number;
     firstName: string;
@@ -34,8 +36,33 @@ export interface BookingEditDTO {
     email: string;
     phoneNumber: string;
     nationality: string;
+    idType?: string;
+    idNumber?: string;
+    dateOfBirth?: string | null;
+    address?: string;
   };
 }
+
+/** What staff fill in to check a guest in (see CheckInBookingRequest on the API). */
+export interface CheckInPayload {
+  userId: number;
+  localDate: string;                 // the hotel's local date, yyyy-MM-dd
+  earlyCheckInConfirmed: boolean;
+  numberOfGuests: number;
+  totalPrice: number;
+  paymentStatusId: string;
+  bookingSourceId: string;
+  specialRequests: string;
+  amountPaid: number | null;         // optional
+  paymentMethod: string | null;      // optional
+  guest: {
+    firstName: string; lastName: string; email: string; phoneNumber: string; nationality: string;
+    idType: string; idNumber: string; dateOfBirth: string | null; address: string;
+  };
+}
+
+export const ID_TYPES = ['Passport', 'National ID', 'Driving licence', 'Voter ID', 'Other'];
+export const PAYMENT_METHODS = ['Cash', 'Card', 'UPI', 'Bank transfer', 'Other'];
 
 export interface UpdateBookingDetailsPayload {
   numberOfGuests: number;
@@ -83,6 +110,11 @@ export class BookingsService {
 
   getBookingDetails(bookingId: string) {
     return this.http.get<BookingEditDTO>(`${this.apiUrl}/${encodeURIComponent(bookingId)}/details`);
+  }
+
+  checkIn(bookingId: string, payload: CheckInPayload) {
+    return this.http.put<{ success: boolean; message: string }>(
+      `${this.apiUrl}/${encodeURIComponent(bookingId)}/checkin`, payload);
   }
 
   updateBookingDetails(bookingId: string, payload: UpdateBookingDetailsPayload) {

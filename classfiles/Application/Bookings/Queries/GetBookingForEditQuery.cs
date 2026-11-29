@@ -12,6 +12,11 @@ namespace MyWarehouse.Application.Bookings.Queries
         public string Email { get; set; } = string.Empty;
         public string PhoneNumber { get; set; } = string.Empty;
         public string Nationality { get; set; } = string.Empty;
+        // Collected at check-in
+        public string IdType { get; set; } = string.Empty;
+        public string IdNumber { get; set; } = string.Empty;
+        public DateTime? DateOfBirth { get; set; }
+        public string Address { get; set; } = string.Empty;
     }
 
     /// <summary>A booking plus its guest, shaped for the Edit &amp; confirm screen.</summary>
@@ -29,6 +34,8 @@ namespace MyWarehouse.Application.Bookings.Queries
         public string BookingSourceId { get; set; } = string.Empty;
         public string SpecialRequests { get; set; } = string.Empty;
         public bool IsConfirmed { get; set; }
+        /// <summary>"confirmed", "checkedin" or "cancelled" (older bookings have none and read as confirmed).</summary>
+        public string Status { get; set; } = "confirmed";
         public BookingEditGuest Guest { get; set; } = new();
     }
 
@@ -68,7 +75,8 @@ namespace MyWarehouse.Application.Bookings.Queries
                     ? string.Join("; ", sr.AsBsonArray.Select(x => x.ToString()))
                     : string.Empty,
                 // Documents without the flag (older data) count as confirmed
-                IsConfirmed = !b.TryGetValue("isConfirmed", out var ic) || !ic.IsBoolean || ic.AsBoolean
+                IsConfirmed = !b.TryGetValue("isConfirmed", out var ic) || !ic.IsBoolean || ic.AsBoolean,
+                Status = b.TryGetValue("status", out var st) && st.IsString && st.AsString.Length > 0 ? st.AsString : "confirmed"
             };
 
             var guestId = Num(b, "guestId");
@@ -82,7 +90,11 @@ namespace MyWarehouse.Application.Bookings.Queries
                 LastName = g == null ? string.Empty : Str(g, "lastName"),
                 Email = g == null ? string.Empty : Str(g, "email"),
                 PhoneNumber = g == null ? string.Empty : Str(g, "phoneNumber"),
-                Nationality = g == null ? string.Empty : Str(g, "nationality")
+                Nationality = g == null ? string.Empty : Str(g, "nationality"),
+                IdType = g == null ? string.Empty : Str(g, "idType"),
+                IdNumber = g == null ? string.Empty : Str(g, "idNumber"),
+                DateOfBirth = g != null && g.TryGetValue("dateOfBirth", out var dob) && dob.IsValidDateTime ? dob.ToUniversalTime() : null,
+                Address = g == null ? string.Empty : Str(g, "address")
             };
 
             return response;

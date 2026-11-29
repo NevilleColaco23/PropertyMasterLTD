@@ -242,6 +242,10 @@ export interface BookingDetailsData {
         <mat-icon>add</mat-icon>
         Create Booking
       </button>
+      <button mat-stroked-button *ngIf="canCheckIn" (click)="checkIn()">
+        <mat-icon>login</mat-icon>
+        Check in
+      </button>
       <button mat-flat-button color="primary" *ngIf="data.booking && data.booking.type !== 'maintenance'" (click)="viewFullBooking()">
         <mat-icon>{{ data.booking.type === 'unconfirmed' ? 'task_alt' : 'edit' }}</mat-icon>
         {{ data.booking.type === 'unconfirmed' ? 'Confirm booking' : 'Edit booking' }}
@@ -451,6 +455,16 @@ export class BookingDetailsDialogComponent {
     @Inject(MAT_DIALOG_DATA) public data: BookingDetailsData,
     private dashboardService: DashboardService
   ) {}
+
+  /** A booking that is not yet checked in (maintenance blocks aren't bookings) */
+  get canCheckIn(): boolean {
+    const t = this.data.booking?.type;
+    return !!this.data.booking && t !== 'maintenance' && t !== 'checkin';
+  }
+
+  checkIn(): void {
+    this.dialogRef.close({ action: 'checkin', bookingId: this.data.booking?.bookingId });
+  }
 
   /** Blocking needs to know the property and the user */
   get canBlock(): boolean {

@@ -16,7 +16,7 @@ export interface BookingContextMenuData {
 }
 
 export interface BookingContextMenuResult {
-  action: 'edit' | 'cancel' | 'upgrade' | 'extend' | 'shorten' | 'move' | 'view-details';
+  action: 'edit' | 'cancel' | 'upgrade' | 'extend' | 'shorten' | 'move' | 'view-details' | 'check-in';
   bookingId: string;
 }
 
@@ -48,6 +48,11 @@ export interface BookingContextMenuResult {
           <mat-icon>visibility</mat-icon>
           <span>View Details</span>
           <span class="shortcut">Enter</span>
+        </button>
+
+        <button class="menu-item" *ngIf="data.status !== 'checkin'" (click)="onAction('check-in')">
+          <mat-icon>login</mat-icon>
+          <span>Check in</span>
         </button>
 
         <button class="menu-item" (click)="onAction('edit')">

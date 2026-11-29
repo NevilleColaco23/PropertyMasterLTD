@@ -164,6 +164,26 @@ namespace MyWarehouse.WebApi.API.V1
         }
 
         /// <summary>
+        /// Check a guest in: saves their details and ID, confirms the booking, records any payment, sets status "checkedin".
+        /// </summary>
+        [HttpPut("{bookingId}/checkin")]
+        [LogUpdate("Bookings", "CheckIn")]
+        public async Task<ActionResult> CheckInBooking(
+            [FromRoute] string bookingId,
+            [FromBody] CheckInBookingRequest request)
+        {
+            try
+            {
+                await _mediator.Send(new CheckInBookingCommand(bookingId, request));
+                return Ok(new { success = true, message = "Guest checked in" });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+        }
+
+        /// <summary>
         /// Cancel a booking
         /// </summary>
         /// <param name="bookingId">The booking ID to cancel</param>

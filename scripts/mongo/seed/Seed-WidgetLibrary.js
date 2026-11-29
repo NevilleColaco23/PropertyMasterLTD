@@ -78,6 +78,62 @@ const WIDGETS = [
         }
     },
 
+    // Guests due to check in: stays that have started (or start today) and not ended, not yet checked in or cancelled.
+    // Anyone who should already have arrived but hasn't shows as overdue. Row click opens the Check in form.
+    {
+        WidgetId: "arrivals-today",
+        WidgetType: "arrivals-today",              // must match a widget component the app knows how to draw
+        Name: "Arrivals Today",
+        Description: "Guests due to check in today (and anyone who should already have arrived). Click one to check them in.",
+        Icon: "login",
+        Category: "Bookings",
+        DefaultSettings: { limit: 8 },
+        DefaultSize: { width: 4, height: 4 },
+        MinSize: { width: 3, height: 3 },
+        MaxSize: { width: 12, height: 8 },
+        RequiredPermissions: [],
+        IsActive: true,
+        DataSource: {
+            Collection: "Bookings",
+            Match: {
+                checkInDate: { $lte: "@today" },
+                checkOutDate: { $gt: "@today" },
+                status: { $nin: [...CANCELLED, "checkedin"] },
+                Status: { $nin: [...CANCELLED, "checkedin"] },
+                propertyId: { $in: "@propertyIds" }
+            },
+            Sort: { checkInDate: 1 },                                   // longest overdue first
+            ItemPipeline: [
+                { $lookup: { from: "Guests", localField: "guestId", foreignField: "guestId", as: "guest" } },
+                {
+                    $project: {
+                        _id: 0,
+                        bookingId: 1,
+                        roomNumber: 1,
+                        propertyId: 1,
+                        checkInDate: 1,
+                        checkOutDate: 1,
+                        isConfirmed: 1,
+                        guestName: {
+                            $trim: {
+                                input: {
+                                    $concat: [
+                                        { $ifNull: [{ $arrayElemAt: ["$guest.firstName", 0] }, ""] },
+                                        " ",
+                                        { $ifNull: [{ $arrayElemAt: ["$guest.lastName", 0] }, ""] }
+                                    ]
+                                }
+                            }
+                        },
+                        nights: { $toInt: { $divide: [{ $subtract: ["$checkOutDate", "$checkInDate"] }, DAY_MS] } },
+                        // 0 = due today, negative = should already have arrived
+                        daysUntilCheckIn: { $toInt: { $divide: [{ $subtract: ["$checkInDate", "@today"] }, DAY_MS] } }
+                    }
+                }
+            ]
+        }
+    },
+
     // ---- TEMPLATE: copy, fill in, add above this comment --------------------------------------------------------
     // {
     //     WidgetId: "my-widget",                 // unique; the app asks the API for GET Dashboard/widgets/my-widget/data

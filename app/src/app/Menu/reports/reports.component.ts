@@ -19,6 +19,9 @@
   import { LoggingService } from '../../core/system/service/logging.service';
   import { LOG_DELETE_BOOKING, LOG_EDIT_GRID, LOG_EDIT_VIEW } from '../../common/Constants/Constants';
   import { PropertySelectionComponent } from '../../property/property-selection/property-selection.component';
+  import { MatDialog } from '@angular/material/dialog';
+  import { CheckInDialogComponent, CheckInDialogData } from '../../bookings/check-in-dialog/check-in-dialog.component';
+  import { NotificationService } from '../../services/notification.service';
 
   export interface Booking {
     _id: string;
@@ -65,6 +68,8 @@
     selectedPropertyIds: number[] = [];
     private appConfig = inject<AppConfig>(APP_CONFIG);
     private destroyRef = inject(DestroyRef);
+    private dialog = inject(MatDialog);
+    private notifications = inject(NotificationService);
 
     // Search text typed by the user. It is sent to the API only after a short pause in typing.
     private readonly searchTerms$ = new Subject<string>();
@@ -297,6 +302,25 @@
 
     viewBooking(booking: Booking): void {
       this.loggingService.logPageNavigation(`viewBooking`, LOG_EDIT_VIEW, `User viewed booking with ID: ${booking.bookingId}`);
+    }
+
+    /** Cancelled and already-checked-in bookings can't be checked in. */
+    canCheckIn(booking: Booking): boolean {
+      return booking.status !== 'cancelled' && booking.status !== 'checkedin';
+    }
+
+    checkInBooking(booking: Booking): void {
+      this.dialog.open(CheckInDialogComponent, {
+        width: '720px',
+        maxWidth: '96vw',
+        data: { bookingId: booking.bookingId } as CheckInDialogData
+      }).afterClosed().subscribe(res => {
+        if (res?.checkedIn) {
+          this.notifications.success('Guest checked in');
+          this.getBookings();
+          this.loadUnconfirmedCount();
+        }
+      });
     }
 
     editBooking(booking: Booking): void {

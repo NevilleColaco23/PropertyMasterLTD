@@ -8,6 +8,7 @@ namespace MyWarehouse.Domain.Bookings
     {
         public const string Confirmed = "confirmed";
         public const string Cancelled = "cancelled";
+        public const string CheckedIn = "checkedin";
     }
 
     public class Bookings : IEntity<long>
@@ -73,6 +74,25 @@ namespace MyWarehouse.Domain.Bookings
         // staff have completed/confirmed the booking. Cancelled bookings stay in the collection for history.
         [BsonElement("status")]
         public string Status { get; set; } = BookingStatuses.Confirmed;
+
+        // Set when the guest checks in (status becomes "checkedin")
+        [BsonElement("checkedInAt")]
+        [BsonDateTimeOptions(Kind = DateTimeKind.Utc)]
+        [BsonIgnoreIfNull]
+        public DateTime? CheckedInAt { get; set; }
+
+        [BsonElement("checkedInBy")]
+        [BsonIgnoreIfNull]
+        public int? CheckedInBy { get; set; }
+
+        // Optional payment taken at check-in
+        [BsonElement("amountPaid")]
+        [BsonIgnoreIfNull]
+        public double? AmountPaid { get; set; }
+
+        [BsonElement("paymentMethod")]
+        [BsonIgnoreIfNull]
+        public string? PaymentMethod { get; set; }
 
         // Set when the booking is cancelled
         [BsonElement("cancelledAt")]

@@ -63,6 +63,11 @@ namespace MyWarehouse.Application.Bookings.Commands
                     throw new InvalidOperationException($"Booking '{request.BookingId}' is already cancelled");
                 }
 
+                if (string.Equals(booking.Status, BookingStatuses.CheckedIn, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException($"Booking '{request.BookingId}' is already checked in and can't be cancelled");
+                }
+
                 // 3. Mark the booking cancelled. IsConfirmed is left as it was; the lifecycle lives in Status.
                 var cancelledAt = DateTime.UtcNow;
                 var reason = string.IsNullOrWhiteSpace(request.CancellationReason) ? null : request.CancellationReason.Trim();

@@ -28,11 +28,13 @@ import { ChartWidgetComponent, ChartWidgetData } from '../../widgets/chart-widge
 import { CalendarWidgetComponent, CalendarWidgetData, CalendarEvent } from '../../widgets/calendar-widget/calendar-widget.component';
 import { ActivityStreamWidgetComponent } from '../../widgets/activity-stream-widget/activity-stream-widget.component';
 import { NeedsConfirmationWidgetComponent } from '../../widgets/needs-confirmation-widget/needs-confirmation-widget.component';
+import { ArrivalsTodayWidgetComponent } from '../../widgets/arrivals-today-widget/arrivals-today-widget.component';
 import { TeamFeedWidgetComponent } from '../../widgets/team-feed-widget/team-feed-widget.component';
 import { WidgetPickerDialogComponent } from '../../widgets/widget-picker-dialog/widget-picker-dialog.component';
 import { SaveDashboardDialogComponent, SaveDashboardDialogData } from '../../dialogs/save-dashboard-dialog/save-dashboard-dialog.component';
 import { BookingDetailsDialogComponent, BookingDetailsData } from '../booking-details-dialog/booking-details-dialog.component';
 import { BookingContextMenuComponent, BookingContextMenuData, BookingContextMenuResult } from './booking-context-menu/booking-context-menu.component';
+import { CheckInDialogComponent, CheckInDialogData } from '../../bookings/check-in-dialog/check-in-dialog.component';
 import { CancelBookingDialogComponent, CancelBookingDialogData } from '../cancel-booking-dialog/cancel-booking-dialog.component';
 import { QuickBookingDialogComponent, QuickBookingData } from '../quick-booking-dialog/quick-booking-dialog.component';
 import { GridsterConfigService } from '../../services/gridster-config.service';
@@ -113,6 +115,7 @@ export interface BookingBar {
     CalendarWidgetComponent,
     ActivityStreamWidgetComponent,
     NeedsConfirmationWidgetComponent,
+    ArrivalsTodayWidgetComponent,
     TeamFeedWidgetComponent
   ],
   templateUrl: './dashboard1.component.html',
@@ -489,7 +492,8 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         item.data = true; // Mark as loaded so it doesn't show loading spinner
         break;
       case 'needs-confirmation':
-        // Loads its own data from the Dashboard API
+      case 'arrivals-today':
+        // Load their own data from the Dashboard API
         item.data = true;
         break;
       default:
@@ -2082,11 +2086,27 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       this.openQuickBooking(result.room, result.date as Date);
     } else if (result.action === 'view' && result.bookingId) {
       this.router.navigate(['/propertyLanding/bookingsReport/edit', result.bookingId]);
+    } else if (result.action === 'checkin' && result.bookingId) {
+      this.openCheckIn(result.bookingId);
     } else if (result.action === 'blockChanged') {
       // A maintenance block was added or removed in the dialog
       if (result.message) this.notificationService.success(result.message);
       this.loadRoomPlannerData();
     }
+  }
+
+  /** Check a guest in (collects ID and details); the planner reloads so the bar turns blue. */
+  private openCheckIn(bookingId: string): void {
+    this.dialog.open(CheckInDialogComponent, {
+      width: '720px',
+      maxWidth: '96vw',
+      data: { bookingId } as CheckInDialogData
+    }).afterClosed().subscribe(res => {
+      if (res?.checkedIn) {
+        this.notificationService.success('Guest checked in');
+        this.loadRoomPlannerData();
+      }
+    });
   }
 
   /**
@@ -2916,6 +2936,10 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     console.log('⚡ Context menu action:', result.action, 'for booking:', result.bookingId);
 
     switch (result.action) {
+      case 'check-in':
+        this.openCheckIn(result.bookingId);
+        break;
+
       case 'view-details':
         // Open booking details dialog
         this.openBookingDetailsDialog(bar, roomId);

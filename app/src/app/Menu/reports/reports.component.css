@@ -278,6 +278,11 @@ tr.mat-mdc-row:hover {
   color: #067647;
 }
 
+.status--checkedin {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
 .status--cancelled {
   background: #fef3f2;
   color: #b42318;
@@ -309,7 +314,8 @@ tr.mat-mdc-row:hover {
 }
 
 .row-actions .action-view:hover,
-.row-actions .action-edit:hover {
+.row-actions .action-edit:hover,
+.row-actions .action-checkin:hover {
   background: #eff4ff;
   color: #1d4ed8;
 }
