@@ -19,6 +19,15 @@ import {
   BookingWithGuestData
 } from '../models/dashboard.models';
 
+export interface RoomBlock {
+  blockId: string;
+  propertyId: number;
+  roomNumber: string;
+  startDate: string;
+  endDate: string;
+  reason: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -382,6 +391,34 @@ export class DashboardService {
         throw error;
       })
     );
+  }
+
+  /** Active maintenance blocks overlapping the date range (dates are sent as yyyy-MM-dd). */
+  getRoomBlocks(startDate: Date, endDate: Date, propertyIds: number[]): Observable<RoomBlock[]> {
+    let params = new HttpParams()
+      .set('startDate', this.toDateOnly(startDate))
+      .set('endDate', this.toDateOnly(endDate));
+    propertyIds.forEach(id => { params = params.append('propertyIds', id.toString()); });
+    return this.http.get<RoomBlock[]>(`${environment.apiUrl}/RoomBlocks/GetRoomBlocks`, { params });
+  }
+
+  /** Block a room for maintenance. `endDate` is the day the room is back in service. */
+  createRoomBlock(block: {
+    propertyId: number; roomNumber: string; startDate: Date; endDate: Date; reason?: string; userId: number;
+  }): Observable<any> {
+    return this.http.post(`${environment.apiUrl}/RoomBlocks/CreateRoomBlock`, {
+      ...block,
+      startDate: this.toDateOnly(block.startDate),
+      endDate: this.toDateOnly(block.endDate)
+    });
+  }
+
+  removeRoomBlock(blockId: string, userId: number): Observable<any> {
+    return this.http.put(`${environment.apiUrl}/RoomBlocks/${blockId}/remove`, { userId });
+  }
+
+  private toDateOnly(d: Date): string {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
   /**

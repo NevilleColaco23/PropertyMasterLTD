@@ -16,7 +16,7 @@ import { Router } from '@angular/router';
 import { Gridster, GridsterItem, GridsterConfig } from 'angular-gridster2';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { DashboardService } from '../../services/dashboard.service';
+import { DashboardService, RoomBlock } from '../../services/dashboard.service';
 import { 
   DashboardConfiguration, 
   WidgetLibraryItem, 
@@ -76,6 +76,7 @@ export interface BookingBar {
   propertyName?: string;
   checkInDate?: Date;
   checkOutDate?: Date;
+  reason?: string; // maintenance blocks only: why the room is blocked
   guestDetails?: {
     guestId: string;
     firstName: string;
@@ -1575,11 +1576,59 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         })
       ).subscribe(bookings => {
         console.log(`✅ Bookings with guests loaded: ${bookings.length} bookings`);
-        this.processBookingsForPlanner(bookings);
-        this.calculateOccupancyStats();
-        this.loadingRoomPlanner = false;
-        this.roomPlannerDataLoaded = true; // Mark as loaded
-        this.cdr.detectChanges();
+
+        // Maintenance blocks are stored separately from bookings; draw them on the same grid
+        this.dashboardService.getRoomBlocks(startDate, endDate, propertyIds).pipe(
+          catchError(error => {
+            console.error('❌ Error loading room blocks:', error);
+            return of([] as RoomBlock[]);
+          })
+        ).subscribe(blocks => {
+          this.processBookingsForPlanner(bookings);
+          this.processBlocksForPlanner(blocks);
+          this.calculateOccupancyStats();
+          this.loadingRoomPlanner = false;
+          this.roomPlannerDataLoaded = true; // Mark as loaded
+          this.cdr.detectChanges();
+        });
+      });
+    });
+  }
+
+  /**
+   * Draw maintenance blocks as grey bars (and mark their days) next to the bookings.
+   * Must run after processBookingsForPlanner, which clears the bars.
+   */
+  private processBlocksForPlanner(blocks: RoomBlock[]): void {
+    blocks.forEach(block => {
+      const room = this.rooms.find(r => r.roomNumber === block.roomNumber && (!r.propertyId || r.propertyId === block.propertyId));
+      if (!room) return;
+
+      const startDate = new Date(block.startDate);
+      const endDate = new Date(block.endDate);
+      const label = block.reason ? `Maintenance · ${block.reason}` : 'Maintenance';
+
+      // Day cells: block days only (the end day is when the room is back in service), never over a booking
+      const day = new Date(startDate);
+      while (day < endDate) {
+        const key = `${room.id}-${day.toISOString().split('T')[0]}`;
+        if (!this.roomBookings.has(key)) {
+          this.roomBookings.set(key, { type: 'maintenance', guestName: label, bookingId: block.blockId, color: '#64748b' });
+        }
+        day.setDate(day.getDate() + 1);
+      }
+
+      this.addBookingBar(room.id, {
+        bookingId: block.blockId,
+        guestName: label,
+        type: 'maintenance',
+        color: '#64748b',
+        startDate,
+        endDate,
+        propertyName: room.propertyName,
+        checkInDate: startDate,
+        checkOutDate: endDate,
+        reason: block.reason
       });
     });
   }
@@ -1746,6 +1795,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     propertyName?: string;
     checkInDate?: Date;
     checkOutDate?: Date;
+    reason?: string;
     guestDetails?: {
       guestId: string;
       firstName: string;
@@ -1853,6 +1903,8 @@ export class Dashboard1Component implements OnInit, OnDestroy {
 
     // Open dialog with comprehensive booking and guest details
     const dialogData: BookingDetailsData = {
+      propertyId: room.propertyId ?? Number(this.selectedPlannerPropertyId ?? this.getSelectedPropertyIds()[0]),
+      userId: this.getCurrentUserId(),
       room: {
         roomNumber: room.roomNumber,
         roomName: room.roomName,
@@ -1870,7 +1922,8 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         color: bar.color,
         checkInDate: bar.checkInDate,
         checkOutDate: bar.checkOutDate,
-        guestDetails: bar.guestDetails
+        guestDetails: bar.guestDetails,
+        reason: bar.reason
       }
     };
 
@@ -1993,6 +2046,8 @@ export class Dashboard1Component implements OnInit, OnDestroy {
 
     // Prepare dialog data
     const dialogData: BookingDetailsData = {
+      propertyId: room.propertyId ?? Number(this.selectedPlannerPropertyId ?? this.getSelectedPropertyIds()[0]),
+      userId: this.getCurrentUserId(),
       room: {
         roomNumber: room.roomNumber,
         roomName: room.roomName,
@@ -2022,11 +2077,15 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     });
   }
 
-  private handleBookingDialogResult(result: { action: string; room?: any; date?: Date; bookingId?: string }): void {
+  private handleBookingDialogResult(result: { action: string; room?: any; date?: Date; bookingId?: string; message?: string }): void {
     if (result.action === 'create') {
       this.openQuickBooking(result.room, result.date as Date);
     } else if (result.action === 'view' && result.bookingId) {
       this.router.navigate(['/propertyLanding/bookingsReport/edit', result.bookingId]);
+    } else if (result.action === 'blockChanged') {
+      // A maintenance block was added or removed in the dialog
+      if (result.message) this.notificationService.success(result.message);
+      this.loadRoomPlannerData();
     }
   }
 
@@ -2247,6 +2306,11 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Handle booking drag start
    */
   onBookingDragStart(bar: BookingBar, roomId: number, event: DragEvent): void {
+    // Maintenance blocks are not bookings: they can't be moved by dragging
+    if (bar.type === 'maintenance') {
+      event.preventDefault();
+      return;
+    }
     console.log('🎯 Drag started:', bar.guestName, 'from room', roomId);
 
     this.draggedBooking = bar;
@@ -2801,6 +2865,12 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     const room = this.rooms.find(r => r.id === roomId);
     if (!room) return;
 
+    // A maintenance block has no booking actions (cancel, upgrade, ...): open its details, where it can be removed
+    if (bar.type === 'maintenance') {
+      this.onBookingBarClick(room, bar, event);
+      return;
+    }
+
     const data: BookingContextMenuData = {
       bookingId: bar.bookingId,
       guestName: bar.guestName,
@@ -2890,6 +2960,8 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     if (!room) return;
 
     const dialogData: BookingDetailsData = {
+      propertyId: room.propertyId ?? Number(this.selectedPlannerPropertyId ?? this.getSelectedPropertyIds()[0]),
+      userId: this.getCurrentUserId(),
       room: {
         roomNumber: room.roomNumber,
         roomName: room.roomName,
@@ -2907,7 +2979,8 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         color: bar.color,
         checkInDate: bar.checkInDate,
         checkOutDate: bar.checkOutDate,
-        guestDetails: bar.guestDetails
+        guestDetails: bar.guestDetails,
+        reason: bar.reason
       }
     };
 

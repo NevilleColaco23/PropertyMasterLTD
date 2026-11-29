@@ -16,6 +16,7 @@ public static class MongoCollections
     public const string AuditLogsCollection = "AuditLogs";
     public const string PropertyAuditCollection = "PropertyAudit";
     public const string RoomAuditCollection = "RoomAudit";
+    public const string RoomBlocksCollection = "RoomBlocks";
 
     // Dashboard collections
     public const string DashboardConfigurationsCollection = "DashboardConfigurations";

@@ -401,7 +401,7 @@
                            [class.continues-from-previous-month]="bar.continuesFromPreviousMonth"
                            [class.continues-next-month]="bar.continuesNextMonth"
                            [class.selected]="draggedBooking?.bookingId === bar.bookingId"
-                           [attr.draggable]="true"
+                           [attr.draggable]="bar.type !== 'maintenance'"
                            (dragstart)="onBookingDragStart(bar, room.id, $event)"
                            (dragend)="onBookingDragEnd($event)"
                            (contextmenu)="onBookingRightClick(bar, room.id, $event)"
@@ -417,18 +417,18 @@
                         <!-- Resize Handle - Left (Start Date) -->
                         <div class="resize-handle resize-handle-left"
                              (mousedown)="onResizeStart(bar, room.id, 'left', $event)"
-                             *ngIf="!bar.continuesFromPreviousMonth"></div>
+                             *ngIf="!bar.continuesFromPreviousMonth && bar.type !== 'maintenance'"></div>
 
                         <!-- Booking Label -->
                         <span class="bar-label">{{ bar.guestName }}</span>
 
                         <!-- Action Hint (shows on hover) -->
-                        <span class="action-hint">Drag to move • Right-click for options</span>
+                        <span class="action-hint">{{ bar.type === 'maintenance' ? 'Click for details' : 'Drag to move • Right-click for options' }}</span>
 
                         <!-- Resize Handle - Right (End Date) -->
                         <div class="resize-handle resize-handle-right"
                              (mousedown)="onResizeStart(bar, room.id, 'right', $event)"
-                             *ngIf="!bar.continuesNextMonth"></div>
+                             *ngIf="!bar.continuesNextMonth && bar.type !== 'maintenance'"></div>
 
                         <div class="bar-marker start"></div>
                         <div class="bar-marker end"></div>

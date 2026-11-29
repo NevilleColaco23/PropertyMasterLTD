@@ -1,5 +1,6 @@
 using MediatR;
 using MongoDB.Driver;
+using MyWarehouse.Application.RoomBlocks;
 using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
 using MyWarehouse.Application.Bookings.Services;
 using BookingEntity = MyWarehouse.Domain.Bookings.Bookings;
@@ -82,6 +83,13 @@ namespace MyWarehouse.Application.Bookings.Commands
                     Console.WriteLine($"❌ Date conflict detected with booking: {conflictingBooking.BookingId}");
                     Console.WriteLine($"❌ Conflicting dates: {conflictingBooking.CheckInDate:yyyy-MM-dd} to {conflictingBooking.CheckOutDate:yyyy-MM-dd}");
                     throw new InvalidOperationException($"The new dates conflict with another booking (ID: {conflictingBooking.BookingId})");
+                }
+
+                var block = await RoomBlockAvailability.FindOverlappingBlockAsync(
+                    _database, booking.PropertyId, booking.RoomNumber, request.NewCheckInDate, request.NewCheckOutDate, cancellationToken);
+                if (block != null)
+                {
+                    throw new InvalidOperationException($"Room '{booking.RoomNumber}' is {RoomBlockAvailability.Describe(block)} for the new dates");
                 }
 
                 Console.WriteLine($"✅ No conflicts found - Dates are available");
