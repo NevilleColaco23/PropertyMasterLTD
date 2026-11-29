@@ -79,6 +79,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                 var who = await BookingLog.UserLabelAsync(_database, request.UserId, cancellationToken);
                 var update = Builders<BookingEntity>.Update
                     .Set(b => b.Status, BookingStatuses.Cancelled)
+                    .Set(b => b.StatusId, BookingStatuses.CancelledId)
                     .Set(b => b.CancelledAt, cancelledAt)
                     .Set(b => b.CancelledBy, request.UserId)
                     .Set(b => b.CancellationReason, reason)
@@ -97,6 +98,7 @@ namespace MyWarehouse.Application.Bookings.Commands
 
                 // Update local object
                 booking.Status = BookingStatuses.Cancelled;
+                booking.StatusId = BookingStatuses.CancelledId;
                 booking.CancelledAt = cancelledAt;
                 booking.CancelledBy = request.UserId;
                 booking.CancellationReason = reason;

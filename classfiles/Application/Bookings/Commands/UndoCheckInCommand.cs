@@ -45,6 +45,7 @@ namespace MyWarehouse.Application.Bookings.Commands
             var who = await BookingLog.UserLabelAsync(_database, request.UserId, cancellationToken);
             var update = Builders<BsonDocument>.Update
                 .Set("status", BookingStatuses.Confirmed)
+                .Set("statusId", BookingStatuses.ConfirmedId)
                 .Unset("checkedInAt")
                 .Unset("checkedInBy")
                 .Unset(PreCheckInSnapshot.Field);

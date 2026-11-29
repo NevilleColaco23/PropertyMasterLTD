@@ -125,6 +125,17 @@ namespace APIUnitProject.Tests.ApplicationTests
                 BookingChanges.GuestChanged(before, after));
         }
 
+        // The case from real use: the last name was edited from O'Connor to Sam O'Connor
+        [Fact]
+        public void GuestChanged_LastNameEdited_ShowsBothNames_ApostropheAndAll()
+        {
+            var before = new BsonDocument { { "firstName", "Lucas" }, { "lastName", "O'Connor" } };
+            var after = new Dictionary<string, string?> { ["firstName"] = "Lucas", ["lastName"] = "Sam O'Connor" };
+
+            Assert.Equal("Guest last name: O'Connor → Sam O'Connor", BookingChanges.GuestChanged(before, after));
+        }
+
+
         [Fact]
         public void GuestChanged_NothingChanged_IsEmpty()
         {

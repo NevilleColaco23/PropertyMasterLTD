@@ -69,6 +69,7 @@ namespace MyWarehouse.Application.Bookings.Commands
             var after = new Dictionary<string, object?> { ["status"] = BookingStatuses.CheckedIn };   // for the log
             var update = Builders<BsonDocument>.Update
                 .Set("status", BookingStatuses.CheckedIn)
+                .Set("statusId", BookingStatuses.CheckedInId)
                 .Unset("checkedOutAt")
                 .Unset("checkedOutBy")
                 .Unset("checkOutNotes")

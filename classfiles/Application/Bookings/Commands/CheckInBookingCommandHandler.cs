@@ -96,6 +96,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                 .Set("specialRequests", new BsonArray(requests))
                 .Set("isConfirmed", true)
                 .Set("status", BookingStatuses.CheckedIn)
+                .Set("statusId", BookingStatuses.CheckedInId)
                 .Set("checkedInAt", now)
                 .Set("checkedInBy", r.UserId)
                 .Set(PreCheckInSnapshot.Field, PreCheckInSnapshot.Capture(booking))   // so an undo can put things back

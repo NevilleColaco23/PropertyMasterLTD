@@ -41,6 +41,7 @@ namespace MyWarehouse.Application.Bookings.Commands
             var now = DateTime.UtcNow;
             var update = Builders<BsonDocument>.Update
                 .Set("status", BookingStatuses.CheckedOut)
+                .Set("statusId", BookingStatuses.CheckedOutId)
                 .Set("checkedOutAt", now)
                 .Set("checkedOutBy", r.UserId)
                 .Set("lastModified", now);

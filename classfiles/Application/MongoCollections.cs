@@ -11,6 +11,7 @@ public static class MongoCollections
     public const string MenuCollection = "Menus";
     public const string MenuPermissionsCollection = "MenuPermissions";
     public const string BookingsCollection = "Bookings";
+    public const string BookingStatusesCollection = "BookingStatuses";   // master data: one row per booking status
     public const string SystemMessagesCollection = "systemMessages";
     public const string EmailOutboxCollection = "EmailOutbox";
     public const string AuditLogsCollection = "AuditLogs";

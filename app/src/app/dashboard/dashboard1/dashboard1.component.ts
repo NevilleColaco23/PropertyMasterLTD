@@ -264,6 +264,9 @@ export class Dashboard1Component implements OnInit, OnDestroy {
           });
           this.loadDefaultWidgets();
           this.refreshAllWidgetData();
+          // loadDashboard() clears the spinner on the path above; this path never goes through it, so the
+          // page stayed on "Loading dashboard..." for anyone with no saved dashboard
+          this.loading = false;
         }
 
         this.isLoadingDashboards = false;
@@ -273,6 +276,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         this.notificationService.error('Failed to load dashboards', 'Close', 3000);
         this.loadDefaultWidgets();
         this.refreshAllWidgetData();
+        this.loading = false;
         this.isLoadingDashboards = false;
       }
     });

@@ -18,6 +18,27 @@ namespace MyWarehouse.Domain.Bookings
 
         /// <summary>Master-data id of the "Paid" payment status.</summary>
         public const long PaidPaymentStatusId = 50000000000000013;
+
+        // Ids of the rows in the BookingStatuses master collection (same id style as payment status and booking source).
+        // The booking stores both the name (status) and this id (statusId).
+        public const long ConfirmedId = 50000000000000021;
+        public const long CheckedInId = 50000000000000022;
+        public const long CheckedOutId = 50000000000000023;
+        public const long CancelledId = 50000000000000024;
+
+        /// <summary>
+        /// The master id for a status name. A booking with no status reads as confirmed, and the old seeded names
+        /// ("checkin", "checkout") map to checked in / checked out. An unknown name throws, so a typo can't
+        /// quietly write the wrong id.
+        /// </summary>
+        public static long IdOf(string? status) => status?.Trim().ToLowerInvariant() switch
+        {
+            null or "" or "confirmed" => ConfirmedId,
+            "checkedin" or "checkin" => CheckedInId,
+            "checkedout" or "checkout" => CheckedOutId,
+            "cancelled" or "canceled" => CancelledId,
+            _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Unknown booking status")
+        };
     }
 
     public class Bookings : IEntity<long>
@@ -83,6 +104,10 @@ namespace MyWarehouse.Domain.Bookings
         // staff have completed/confirmed the booking. Cancelled bookings stay in the collection for history.
         [BsonElement("status")]
         public string Status { get; set; } = BookingStatuses.Confirmed;
+
+        // The same status as an id into the BookingStatuses master collection (kept in step with Status)
+        [BsonElement("statusId")]
+        public long StatusId { get; set; } = BookingStatuses.ConfirmedId;
 
         // Set when the guest checks in (status becomes "checkedin")
         [BsonElement("checkedInAt")]
