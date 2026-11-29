@@ -1630,7 +1630,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         console.log(`   - Guest: ${booking.guestFirstName} ${booking.guestLastName}`);
 
         // Determine booking type/status
-        const bookingType = booking.status || 'confirmed';
+        const bookingType = this.normalizeBookingType(booking.status);
         const color = this.getBookingColor(bookingType);
 
         // Construct guest name
@@ -1693,6 +1693,29 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       const room = this.rooms.find(r => r.id === roomId);
       console.log(`   Room ${room?.roomNumber}: ${bars.length} booking bar(s)`);
     });
+  }
+
+  /**
+   * Map whatever status the data holds ("Confirmed", "checked-in", "Booked", ...) to one of the planner's
+   * bar styles. Unrecognised values render as "occupied" instead of an uncoloured (white) bar.
+   */
+  private normalizeBookingType(status: string | null | undefined): string {
+    const s = (status || '').toLowerCase().replace(/[\s_-]/g, '');
+    switch (s) {
+      case 'checkin':
+      case 'checkedin':
+        return 'checkin';
+      case 'checkout':
+      case 'checkedout':
+        return 'checkout';
+      case 'unconfirmed':
+      case 'pending':
+        return 'unconfirmed';
+      case 'maintenance':
+        return 'maintenance';
+      default:
+        return 'occupied';
+    }
   }
 
   /**
