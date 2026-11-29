@@ -783,7 +783,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     const addedWidgetIds = this.dashboardItems.map(item => item.widgetId);
 
     const dialogRef = this.dialog.open(WidgetPickerDialogComponent, {
-      width: '700px',
+      width: '700px', maxWidth: '96vw',
       data: {
         availableWidgets: this.widgetLibrary,
         addedWidgetIds: addedWidgetIds
@@ -884,7 +884,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     };
 
     const dialogRef = this.dialog.open(SaveDashboardDialogComponent, {
-      width: '500px',
+      width: '500px', maxWidth: '96vw',
       data: dialogData,
       disableClose: false
     });
@@ -1951,7 +1951,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     };
 
     const dialogRef = this.dialog.open(BookingDetailsDialogComponent, {
-      width: '600px',
+      width: '600px', maxWidth: '96vw',
       data: dialogData,
       panelClass: 'booking-details-dialog'
     });
@@ -2085,7 +2085,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
 
     // Open dialog
     const dialogRef = this.dialog.open(BookingDetailsDialogComponent, {
-      width: '600px',
+      width: '600px', maxWidth: '96vw',
       data: dialogData,
       panelClass: 'booking-details-dialog'
     });
@@ -2193,7 +2193,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     }
 
     this.dialog.open(QuickBookingDialogComponent, {
-      width: '520px',
+      width: '520px', maxWidth: '96vw',
       data: { propertyId, room, date } as QuickBookingData
     }).afterClosed().subscribe(res => {
       if (res?.created) {
@@ -3094,7 +3094,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     };
 
     this.dialog.open(BookingDetailsDialogComponent, {
-      width: '600px',
+      width: '600px', maxWidth: '96vw',
       data: dialogData,
       panelClass: 'booking-details-dialog'
     });
@@ -3108,7 +3108,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     if (!room) return;
 
     this.dialog.open<CancelBookingDialogComponent, CancelBookingDialogData, string>(CancelBookingDialogComponent, {
-      width: '440px',
+      width: '440px', maxWidth: '96vw',
       data: { guestName: bar.guestName, roomNumber: room.roomNumber }
     }).afterClosed().subscribe(reason => {
       if (reason) {

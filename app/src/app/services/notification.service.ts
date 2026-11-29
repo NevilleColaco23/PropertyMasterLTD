@@ -125,7 +125,7 @@ export class NotificationService {
     confirmColor: 'primary' | 'accent' | 'warn' = 'warn'
   ): Observable<boolean> {
     const dialogConfig: MatDialogConfig<ConfirmDialogData> = {
-      width: '420px',
+      width: '420px', maxWidth: '96vw',
       position: {
         bottom: '20px',
         right: '20px'
