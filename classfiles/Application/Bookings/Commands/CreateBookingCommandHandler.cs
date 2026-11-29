@@ -71,6 +71,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                     throw new InvalidOperationException($"Room '{request.RoomNumber}' is {RoomBlockAvailability.Describe(block)} for the selected dates");
                 }
 
+                var who = await BookingLog.UserLabelAsync(_database, request.UserId, cancellationToken);
                 var nextId = await _counterService.GetNextSequenceValue(nameof(BookingEntity));
 
                 var booking = new BookingEntity
@@ -94,7 +95,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                     IsConfirmed = request.IsConfirmed,
                     Log = new List<string>
                     {
-                        BookingLog.Entry(request.IsConfirmed ? "Booking created" : "Booking created (unconfirmed)", request.UserId,
+                        BookingLog.Entry(request.IsConfirmed ? "Booking created" : "Booking created (unconfirmed)", who,
                             $"room {request.RoomNumber}, {request.CheckInDate:d MMM yyyy} to {request.CheckOutDate:d MMM yyyy}")
                     },
                     LastModified = DateTime.UtcNow

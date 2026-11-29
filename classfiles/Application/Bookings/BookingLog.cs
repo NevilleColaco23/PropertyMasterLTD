@@ -1,23 +1,51 @@
+using MongoDB.Bson;
+using MongoDB.Driver;
+
 namespace MyWarehouse.Application.Bookings
 {
     /// <summary>
     /// The booking's "log" column: a plain array of readable lines, one per action on the booking, oldest first.
-    /// e.g. "2026-11-29 22:19:33 UTC | Check-in | by user 19 | early, payment 3000".
+    /// e.g. "2026-11-29 22:19:33 UTC | Check-in | by nevilleco@example.com (user 1) | early, payment 3000".
     /// </summary>
     public static class BookingLog
     {
         /// <summary>Name of the field on the booking document.</summary>
         public const string Field = "log";
 
-        public static string Entry(string action, int userId, string? detail = null, DateTime? at = null)
-            => Entry(action, userId.ToString(), detail, at);
-
-        public static string Entry(string action, string? user, string? detail = null, DateTime? at = null)
+        /// <summary>
+        /// userLabel is who did it, already formatted (see UserLabelAsync); null leaves the "by ..." part out.
+        /// </summary>
+        public static string Entry(string action, string? userLabel, string? detail = null, DateTime? at = null)
         {
             var line = $"{(at ?? DateTime.UtcNow):yyyy-MM-dd HH:mm:ss} UTC | {action}";
-            if (!string.IsNullOrWhiteSpace(user)) line += $" | by user {user.Trim()}";
+            if (!string.IsNullOrWhiteSpace(userLabel)) line += $" | by {userLabel.Trim()}";
             if (!string.IsNullOrWhiteSpace(detail)) line += $" | {detail.Trim()}";
             return line;
+        }
+
+        /// <summary>"Name (user 1)", or just "user 1" when the name isn't known.</summary>
+        public static string UserLabel(int userId, string? userName)
+            => string.IsNullOrWhiteSpace(userName) ? $"user {userId}" : $"{userName.Trim()} (user {userId})";
+
+        public static async Task<string> UserLabelAsync(IMongoDatabase database, string? userId, CancellationToken cancellationToken)
+            => int.TryParse(userId, out var id) ? await UserLabelAsync(database, id, cancellationToken) : (userId ?? "unknown user");
+
+        /// <summary>Looks the user's name up in the Users collection; never fails the action it is logging.</summary>
+        public static async Task<string> UserLabelAsync(IMongoDatabase database, int userId, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var user = await database.GetCollection<BsonDocument>(MongoCollections.UsersCollection)
+                    .Find(Builders<BsonDocument>.Filter.Eq("_id", userId))
+                    .Project(Builders<BsonDocument>.Projection.Include("UserName"))
+                    .FirstOrDefaultAsync(cancellationToken);
+                var name = user != null && user.TryGetValue("UserName", out var n) && n.IsString ? n.AsString : null;
+                return UserLabel(userId, name);
+            }
+            catch (Exception)
+            {
+                return UserLabel(userId, null);
+            }
         }
     }
 }

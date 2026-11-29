@@ -4,8 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatExpansionModule } from '@angular/material/expansion';
-import { BookingsService } from '../../bookings/services/bookings.service';
+import { BookingHistoryComponent } from '../../bookings/booking-history/booking-history.component';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { FormsModule } from '@angular/forms';
@@ -45,34 +44,10 @@ export interface BookingDetailsData {
   };
 }
 
-/** One line of the booking's log, split into parts for display. */
-export interface HistoryEntry {
-  time: Date | null;
-  action: string;
-  user: string;
-  detail: string;
-  raw: string;
-}
-
-/**
- * Splits a log line such as "2026-11-29 22:19:33 UTC | Check-in undone | by user 19 | details kept".
- * Lines that don't look like that are shown as they are.
- */
-export function parseLogLine(raw: string): HistoryEntry {
-  const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) UTC \| (.*)$/.exec(raw);
-  if (!m) return { time: null, action: raw, user: '', detail: '', raw };
-
-  const parts = m[3].split(' | ');
-  const userIdx = parts.findIndex((p, i) => i > 0 && p.startsWith('by user '));
-  const user = userIdx > 0 ? parts[userIdx].replace('by user ', 'User ') : '';
-  const detail = parts.filter((_, i) => i > 0 && i !== userIdx).join(' · ');
-  return { time: new Date(`${m[1]}T${m[2]}Z`), action: parts[0], user, detail, raw };
-}
-
 @Component({
   selector: 'app-booking-details-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatDialogModule, MatButtonModule, MatIconModule, MatMenuModule, MatExpansionModule, MatFormFieldModule, MatInputModule],
+  imports: [CommonModule, FormsModule, MatDialogModule, MatButtonModule, MatIconModule, MatMenuModule, BookingHistoryComponent, MatFormFieldModule, MatInputModule],
   template: `
     <!-- Header: what room/date this is + status at a glance -->
     <header class="dlg-header">
@@ -235,41 +210,8 @@ export function parseLogLine(raw: string): HistoryEntry {
           </div>
         </div>
       </section>
-      <!-- Booking history (the booking's log). Collapsed on open; loaded the first time it is opened. -->
-      <mat-expansion-panel class="history" *ngIf="canShowHistory" [expanded]="false" (opened)="loadHistory()">
-        <mat-expansion-panel-header>
-          <mat-panel-title><mat-icon>history</mat-icon> History</mat-panel-title>
-          <mat-panel-description *ngIf="historyState === 'loaded'">
-            {{ history.length }} {{ history.length === 1 ? 'entry' : 'entries' }}
-          </mat-panel-description>
-        </mat-expansion-panel-header>
-
-        <p class="history-note" *ngIf="historyState === 'loading'">Loading history...</p>
-        <p class="history-note error" *ngIf="historyState === 'error'">
-          Couldn't load the history.
-          <button mat-button type="button" (click)="loadHistory()">Try again</button>
-        </p>
-        <p class="history-note" *ngIf="historyState === 'loaded' && !history.length">
-          No history recorded for this booking yet. Actions from now on will appear here.
-        </p>
-
-        <ol class="timeline" *ngIf="history.length">
-          <li *ngFor="let e of history">
-            <span class="dot"></span>
-            <div class="entry">
-              <div class="entry-head">
-                <span class="entry-action">{{ e.action }}</span>
-                <span class="entry-time" *ngIf="e.time">{{ e.time | date:'d MMM y, HH:mm' }}</span>
-              </div>
-              <div class="entry-meta" *ngIf="e.user || e.detail">
-                <span *ngIf="e.user">{{ e.user }}</span>
-                <span *ngIf="e.user && e.detail"> · </span>
-                <span *ngIf="e.detail">{{ e.detail }}</span>
-              </div>
-            </div>
-          </li>
-        </ol>
-      </mat-expansion-panel>
+      <!-- Booking history: collapsed on open, loaded the first time it is opened -->
+      <app-booking-history *ngIf="canShowHistory" [bookingId]="data.booking!.bookingId"></app-booking-history>
     </mat-dialog-content>
 
     <mat-dialog-actions align="end">
@@ -484,29 +426,6 @@ export function parseLogLine(raw: string): HistoryEntry {
     .empty-state mat-icon { font-size: 36px; width: 36px; height: 36px; color: #16a34a; }
     .empty-state strong { font-size: 15px; color: #166534; }
 
-    /* ---- History (collapsible) ---- */
-    mat-expansion-panel.history {
-      box-shadow: none;
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      flex-shrink: 0;
-    }
-    mat-expansion-panel.history mat-panel-title { gap: 6px; font-size: 13px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: #475569; }
-    mat-expansion-panel.history mat-panel-title mat-icon { font-size: 18px; width: 18px; height: 18px; color: #64748b; }
-    .history-note { margin: 0; font-size: 13px; color: #64748b; }
-    .history-note.error { color: #b42318; }
-    .timeline { list-style: none; margin: 0; padding: 0 0 0 4px; }
-    .timeline li { position: relative; display: flex; gap: 12px; padding: 0 0 14px 0; }
-    .timeline li:last-child { padding-bottom: 0; }
-    .timeline li::before { content: ''; position: absolute; left: 4px; top: 12px; bottom: -2px; width: 2px; background: #e2e8f0; }
-    .timeline li:last-child::before { display: none; }
-    .timeline .dot { position: relative; z-index: 1; flex: 0 0 10px; width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: #3b82f6; }
-    .entry { min-width: 0; }
-    .entry-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-    .entry-action { font-size: 14px; font-weight: 600; color: #0f172a; }
-    .entry-time { font-size: 12px; color: #94a3b8; }
-    .entry-meta { font-size: 12.5px; color: #64748b; overflow-wrap: anywhere; }
-
     .wide { grid-column: 1 / -1; }
     .block-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; }
     .block-form mat-form-field.wide { grid-column: 1 / -1; }
@@ -549,29 +468,12 @@ export class BookingDetailsDialogComponent {
   constructor(
     public dialogRef: MatDialogRef<BookingDetailsDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public data: BookingDetailsData,
-    private dashboardService: DashboardService,
-    private bookingsService: BookingsService
+    private dashboardService: DashboardService
   ) {}
-
-  // ---- History: the booking's log, loaded the first time the panel is opened ----
-  history: HistoryEntry[] = [];
-  historyState: 'idle' | 'loading' | 'loaded' | 'error' = 'idle';
 
   /** Maintenance blocks aren't bookings and have no history */
   get canShowHistory(): boolean {
     return !!this.data.booking && this.data.booking.type !== 'maintenance';
-  }
-
-  loadHistory(): void {
-    if (!this.data.booking || this.historyState === 'loading' || this.historyState === 'loaded') return;
-    this.historyState = 'loading';
-    this.bookingsService.getBookingDetails(this.data.booking.bookingId).subscribe({
-      next: b => {
-        this.history = (b.log ?? []).map(parseLogLine);   // stored oldest first, shown oldest first
-        this.historyState = 'loaded';
-      },
-      error: () => { this.historyState = 'error'; }
-    });
   }
 
   /** A booking that is not yet checked in (maintenance blocks aren't bookings) */

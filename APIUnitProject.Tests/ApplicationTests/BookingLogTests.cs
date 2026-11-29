@@ -11,31 +11,46 @@ namespace APIUnitProject.Tests.ApplicationTests
 
         [Fact]
         public void Entry_HasTimeActionUserAndDetail()
-            => Assert.Equal("2026-11-29 22:19:33 UTC | Check-in undone | by user 19 | details kept",
-                BookingLog.Entry("Check-in undone", 19, "details kept", At));
+            => Assert.Equal("2026-11-29 22:19:33 UTC | Check-in undone | by neville@example.com (user 19) | details kept",
+                BookingLog.Entry("Check-in undone", "neville@example.com (user 19)", "details kept", At));
 
         [Fact]
         public void Entry_WithoutDetail_EndsAfterTheUser()
-            => Assert.Equal("2026-11-29 22:19:33 UTC | Checked in | by user 7", BookingLog.Entry("Checked in", 7, null, At));
+            => Assert.Equal("2026-11-29 22:19:33 UTC | Checked in | by user 7", BookingLog.Entry("Checked in", "user 7", null, At));
 
         [Fact]
         public void Entry_WithoutUser_OmitsIt()
-            => Assert.Equal("2026-11-29 22:19:33 UTC | Booking created", BookingLog.Entry("Booking created", (string?)null, null, At));
+            => Assert.Equal("2026-11-29 22:19:33 UTC | Booking created", BookingLog.Entry("Booking created", null, null, At));
 
         [Theory]
         [InlineData("")]
         [InlineData("  ")]
         public void Entry_IgnoresBlankDetail(string detail)
-            => Assert.Equal("2026-11-29 22:19:33 UTC | Cancelled | by user 7", BookingLog.Entry("Cancelled", 7, detail, At));
+            => Assert.Equal("2026-11-29 22:19:33 UTC | Cancelled | by user 7", BookingLog.Entry("Cancelled", "user 7", detail, At));
 
         [Fact]
         public void Entry_UsesTheCurrentTimeByDefault()
         {
             var before = DateTime.UtcNow.AddSeconds(-2);
-            var line = BookingLog.Entry("X", 1);
+            var line = BookingLog.Entry("X", "user 1");
             var stamp = DateTime.Parse(line[..19]);
             Assert.InRange(stamp, before, DateTime.UtcNow.AddSeconds(2));
         }
+
+        [Theory]
+        [InlineData(1, "neville@example.com", "neville@example.com (user 1)")]
+        [InlineData(1, "  neville@example.com ", "neville@example.com (user 1)")]
+        [InlineData(19, null, "user 19")]
+        [InlineData(19, "", "user 19")]
+        [InlineData(19, "   ", "user 19")]
+        public void UserLabel_IsNameAndId_OrJustTheIdWhenNoName(int id, string? name, string expected)
+            => Assert.Equal(expected, BookingLog.UserLabel(id, name));
+
+        [Fact]
+        public void EntryWithAUserLabel_ReadsLikeTheExample()
+            => Assert.Equal("2026-11-29 21:35:45 UTC | Checked in | by neville@example.com (user 1)",
+                BookingLog.Entry("Checked in", BookingLog.UserLabel(1, "neville@example.com"), null,
+                    new DateTime(2026, 11, 29, 21, 35, 45, DateTimeKind.Utc)));
     }
 
     public class PreCheckInSnapshotTests

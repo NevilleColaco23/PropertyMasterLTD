@@ -104,9 +104,10 @@ namespace MyWarehouse.Application.Bookings.Commands
                 booking.RoomNumber = request.NewRoomNumber;
                 booking.LastModified = DateTime.UtcNow;
 
+                var who = await BookingLog.UserLabelAsync(_database, request.UserId, cancellationToken);
                 var update = Builders<BookingEntity>.Update
                     .Set(b => b.RoomNumber, request.NewRoomNumber)
-                    .Push(b => b.Log, BookingLog.Entry("Moved to another room", request.UserId,
+                    .Push(b => b.Log, BookingLog.Entry("Moved to another room", who,
                         $"room {oldRoomNumber} to room {request.NewRoomNumber}"))
                     .Set(b => b.LastModified, DateTime.UtcNow);
 

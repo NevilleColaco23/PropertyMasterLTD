@@ -37,6 +37,7 @@ namespace MyWarehouse.Application.Bookings.Commands
 
             CheckOutRules.Validate(status, checkOut, today, totalPrice, paidBefore, paymentStatusId, r);
 
+            var who = await BookingLog.UserLabelAsync(_database, r.UserId, cancellationToken);
             var now = DateTime.UtcNow;
             var update = Builders<BsonDocument>.Update
                 .Set("status", BookingStatuses.CheckedOut)
@@ -76,7 +77,7 @@ namespace MyWarehouse.Application.Bookings.Commands
             }
             if (r.AmountReceived is > 0)
                 logDetail.Add($"payment {r.AmountReceived:0.##}" + (string.IsNullOrWhiteSpace(r.PaymentMethod) ? "" : $" by {r.PaymentMethod.Trim()}"));
-            update = update.Push(BookingLog.Field, BookingLog.Entry("Checked out", r.UserId, string.Join(", ", logDetail)));
+            update = update.Push(BookingLog.Field, BookingLog.Entry("Checked out", who, string.Join(", ", logDetail)));
 
             // Only if nobody checked out or cancelled it since we read it
             var result = await bookings.UpdateOneAsync(

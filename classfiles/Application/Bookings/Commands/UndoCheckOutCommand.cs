@@ -117,7 +117,8 @@ namespace MyWarehouse.Application.Bookings.Commands
                 }
             }
 
-            update = update.Push(BookingLog.Field, BookingLog.Entry("Check-out undone", request.UserId,
+            var who = await BookingLog.UserLabelAsync(_database, request.UserId, cancellationToken);
+            update = update.Push(BookingLog.Field, BookingLog.Entry("Check-out undone", who,
                 result.StayRestored ? "original stay restored" : result.Warning != null ? "stay left shortened, room taken" : null));
 
             var updated = await bookings.UpdateOneAsync(

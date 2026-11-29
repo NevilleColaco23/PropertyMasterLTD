@@ -174,3 +174,30 @@ describe('CheckOutDialogComponent', () => {
     expect(fixture.nativeElement.querySelector('mat-spinner')).toBeNull();
   });
 });
+
+describe('CheckOutDialogComponent history', () => {
+  it('shows the booking history from the log it already has, without another request', async () => {
+    let calls = 0;
+    TestBed.configureTestingModule({
+      imports: [CheckOutDialogComponent],
+      providers: [
+        { provide: BookingsService, useValue: { getBookingDetails: () => { calls++; return of(booking({ log: ['2026-11-29 21:10:00 UTC | Checked in | by user 1'] } as any)); } } },
+        { provide: MatDialogRef, useValue: { close: () => {} } },
+        { provide: MAT_DIALOG_DATA, useValue: { bookingId: 'DUMMY-0023' } }
+      ]
+    });
+    const f = TestBed.createComponent(CheckOutDialogComponent);
+    f.detectChanges();
+    await f.whenStable();
+    f.detectChanges();
+
+    (f.nativeElement.querySelector('mat-expansion-panel-header') as HTMLElement).click();
+    f.detectChanges();
+    await f.whenStable();
+    f.detectChanges();
+
+    expect(calls).toBe(1);
+    expect(f.nativeElement.querySelector('app-booking-history')).not.toBeNull();
+    expect(f.nativeElement.textContent).toContain('Checked in');
+  });
+});

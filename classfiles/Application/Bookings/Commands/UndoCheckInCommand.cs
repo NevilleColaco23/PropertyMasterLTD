@@ -42,6 +42,7 @@ namespace MyWarehouse.Application.Bookings.Commands
             var status = booking.TryGetValue("status", out var s) && s.IsString ? s.AsString : null;
             UndoRules.ValidateUndoCheckIn(status);
 
+            var who = await BookingLog.UserLabelAsync(_database, request.UserId, cancellationToken);
             var update = Builders<BsonDocument>.Update
                 .Set("status", BookingStatuses.Confirmed)
                 .Unset("checkedInAt")
@@ -59,7 +60,7 @@ namespace MyWarehouse.Application.Bookings.Commands
             }
 
             update = update
-                .Push(BookingLog.Field, BookingLog.Entry("Check-in undone", request.UserId,
+                .Push(BookingLog.Field, BookingLog.Entry("Check-in undone", who,
                     restored ? "booking details restored to before check-in" : "guest and payment details kept"))
                 .Set("lastModified", DateTime.UtcNow);
 

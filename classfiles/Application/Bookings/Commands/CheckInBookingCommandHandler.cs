@@ -36,6 +36,7 @@ namespace MyWarehouse.Application.Bookings.Commands
 
             CheckInRules.Validate(status, checkIn, checkOut, today, r);
 
+            var who = await BookingLog.UserLabelAsync(_database, r.UserId, cancellationToken);
             var now = DateTime.UtcNow;
             var update = Builders<BsonDocument>.Update
                 .Set("numberOfGuests", r.NumberOfGuests)
@@ -50,7 +51,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                 .Set("checkedInAt", now)
                 .Set("checkedInBy", r.UserId)
                 .Set(PreCheckInSnapshot.Field, PreCheckInSnapshot.Capture(booking))   // so an undo can put things back
-                .Push(BookingLog.Field, BookingLog.Entry("Checked in", r.UserId, CheckInDetail(r, checkIn, today)))
+                .Push(BookingLog.Field, BookingLog.Entry("Checked in", who, CheckInDetail(r, checkIn, today)))
                 .Set("lastModified", now);
 
             if (r.AmountPaid is > 0)

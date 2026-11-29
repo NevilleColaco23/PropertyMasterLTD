@@ -88,3 +88,30 @@ describe('CheckInDialogComponent (response arrives after the first render, like 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Room 202');
   });
 });
+
+describe('CheckInDialogComponent history', () => {
+  it('shows the booking history from the log it already has, without another request', async () => {
+    let calls = 0;
+    TestBed.configureTestingModule({
+      imports: [CheckInDialogComponent],
+      providers: [
+        { provide: BookingsService, useValue: { getBookingDetails: () => { calls++; return of(booking({ log: ['2026-11-29 16:45:28 UTC | Booking created | by user 1'] } as any)); } } },
+        { provide: MatDialogRef, useValue: { close: () => {} } },
+        { provide: MAT_DIALOG_DATA, useValue: { bookingId: 'HR0Y7W5LSZ' } }
+      ]
+    });
+    const f = TestBed.createComponent(CheckInDialogComponent);
+    f.detectChanges();
+    await f.whenStable();
+    f.detectChanges();
+
+    (f.nativeElement.querySelector('mat-expansion-panel-header') as HTMLElement).click();
+    f.detectChanges();
+    await f.whenStable();
+    f.detectChanges();
+
+    expect(calls).toBe(1);   // the dialog's own load only
+    expect(f.nativeElement.querySelector('app-booking-history')).not.toBeNull();
+    expect(f.nativeElement.textContent).toContain('Booking created');
+  });
+});

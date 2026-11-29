@@ -13,6 +13,7 @@ import {
   BookingsService, BookingEditDTO, CheckInPayload,
   PAYMENT_STATUSES, BOOKING_SOURCES, ID_TYPES, PAYMENT_METHODS
 } from '../services/bookings.service';
+import { BookingHistoryComponent } from '../booking-history/booking-history.component';
 
 export interface CheckInDialogData {
   bookingId: string;
@@ -23,7 +24,7 @@ export interface CheckInDialogData {
   selector: 'app-check-in-dialog',
   standalone: true,
   imports: [CommonModule, DatePipe, ReactiveFormsModule, MatDialogModule, MatButtonModule, MatIconModule,
-    MatFormFieldModule, MatInputModule, MatSelectModule, MatCheckboxModule, MatProgressSpinnerModule],
+    MatFormFieldModule, MatInputModule, MatSelectModule, MatCheckboxModule, MatProgressSpinnerModule, BookingHistoryComponent],
   template: `
     <h2 mat-dialog-title>
       Check in
@@ -117,6 +118,8 @@ export interface CheckInDialogData {
 
           @if (error) { <p class="notice error"><mat-icon>error_outline</mat-icon> {{ error }}</p> }
         }
+
+        <app-booking-history class="history" [log]="booking.log ?? []"></app-booking-history>
       }
     </mat-dialog-content>
 
@@ -155,6 +158,7 @@ export interface CheckInDialogData {
     .notice.warn { background: #fffaeb; color: #93370d; }
     .notice.error { background: #fef3f2; color: #b42318; }
     .early { margin-left: auto; }
+    .history { margin-top: 16px; }
 
     @media (max-width: 560px) {
       .stay { grid-template-columns: repeat(2, minmax(0, 1fr)); }

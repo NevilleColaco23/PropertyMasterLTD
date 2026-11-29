@@ -51,6 +51,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                     throw new InvalidOperationException("Select a booking source to confirm the booking");
             }
 
+            var who = await BookingLog.UserLabelAsync(_database, _currentUser.UserId, cancellationToken);
             var now = DateTime.UtcNow;
 
             var bookingUpdate = Builders<BsonDocument>.Update
@@ -63,7 +64,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                     : new BsonArray { d.SpecialRequests.Trim() })
                 .Set("isConfirmed", d.IsConfirmed)
                 .Push(BookingLog.Field, BookingLog.Entry(
-                    d.IsConfirmed ? "Booking confirmed" : "Details saved", _currentUser.UserId))
+                    d.IsConfirmed ? "Booking confirmed" : "Details saved", who))
                 .Set("lastModified", now);
             await bookings.UpdateOneAsync(bookingFilter, bookingUpdate, cancellationToken: cancellationToken);
 
