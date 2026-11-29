@@ -30,6 +30,8 @@ export interface BookingEditDTO {
   isConfirmed: boolean;
   /** "confirmed", "checkedin", "checkedout" or "cancelled" */
   status?: string;
+  /** The booking's history, one line per action, oldest first */
+  log?: string[];
   /** Money received so far (at check-in or check-out) */
   amountPaid?: number;
   paymentMethod?: string;

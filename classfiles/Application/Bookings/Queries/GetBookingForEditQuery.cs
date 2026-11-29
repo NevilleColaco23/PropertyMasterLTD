@@ -1,6 +1,7 @@
 using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using MyWarehouse.Application.Bookings;
 
 namespace MyWarehouse.Application.Bookings.Queries
 {
@@ -39,6 +40,8 @@ namespace MyWarehouse.Application.Bookings.Queries
         /// <summary>Money received so far (taken at check-in or check-out).</summary>
         public double AmountPaid { get; set; }
         public string PaymentMethod { get; set; } = string.Empty;
+        /// <summary>The booking's history, one readable line per action, oldest first (see BookingLog).</summary>
+        public List<string> Log { get; set; } = new();
         public BookingEditGuest Guest { get; set; } = new();
     }
 
@@ -81,7 +84,10 @@ namespace MyWarehouse.Application.Bookings.Queries
                 IsConfirmed = !b.TryGetValue("isConfirmed", out var ic) || !ic.IsBoolean || ic.AsBoolean,
                 Status = b.TryGetValue("status", out var st) && st.IsString && st.AsString.Length > 0 ? st.AsString : "confirmed",
                 AmountPaid = b.TryGetValue("amountPaid", out var paid) && paid.IsNumeric ? paid.ToDouble() : 0,
-                PaymentMethod = b.TryGetValue("paymentMethod", out var pm) && pm.IsString ? pm.AsString : string.Empty
+                PaymentMethod = b.TryGetValue("paymentMethod", out var pm) && pm.IsString ? pm.AsString : string.Empty,
+                Log = b.TryGetValue(BookingLog.Field, out var lg) && lg.IsBsonArray
+                    ? lg.AsBsonArray.Where(x => x.IsString).Select(x => x.AsString).ToList()
+                    : new List<string>()
             };
 
             var guestId = Num(b, "guestId");
