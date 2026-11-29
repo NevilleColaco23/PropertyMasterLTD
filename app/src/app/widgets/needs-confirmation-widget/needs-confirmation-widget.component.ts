@@ -52,7 +52,7 @@ import { UnconfirmedBookingItem } from '../../models/dashboard.models';
             @for (b of items; track b.bookingId) {
               <li class="nc-row" (click)="open(b)" (keydown.enter)="open(b)" tabindex="0" role="button">
                 <div class="nc-main">
-                  <span class="nc-guest">{{ b.guestName }}</span>
+                  <span class="nc-guest">{{ b.guestName || 'Guest' }}</span>
                   <span class="nc-meta">
                     Room {{ b.roomNumber }} · {{ b.checkInDate | date:'d MMM':'UTC' }} – {{ b.checkOutDate | date:'d MMM':'UTC' }}
                     ({{ b.nights }} {{ b.nights === 1 ? 'night' : 'nights' }})
@@ -154,7 +154,7 @@ export class NeedsConfirmationWidgetComponent implements OnInit {
     this.error = false;
     const limit = Number(this.settings?.limit) || 8;
 
-    this.dashboardService.getUnconfirmedBookings(limit, this.selectedPropertyIds()).subscribe({
+    this.dashboardService.getWidgetData<UnconfirmedBookingItem>('needs-confirmation', limit, this.selectedPropertyIds()).subscribe({
       next: res => {
         this.items = res?.items ?? [];
         this.total = res?.total ?? 0;

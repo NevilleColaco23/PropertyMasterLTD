@@ -278,7 +278,7 @@
     private loadUnconfirmedCount(): void {
       let params = new HttpParams().set('limit', '1');
       this.selectedPropertyIds.forEach(id => { params = params.append('propertyIds', id.toString()); });
-      this.http.get<{ total: number }>(this.pathAPI + '/Dashboard/bookings/unconfirmed', { params })
+      this.http.get<{ total: number }>(this.pathAPI + '/Dashboard/widgets/needs-confirmation/data', { params })
         .pipe(catchError(() => of({ total: 0 })))
         .subscribe(res => { this.unconfirmedCount = res?.total ?? 0; });
     }

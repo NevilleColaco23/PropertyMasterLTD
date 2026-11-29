@@ -7,7 +7,7 @@ import { silentLoadingContext } from '../core/interceptors/loading.interceptor';
 import {
   DashboardConfiguration,
   WidgetLibraryItem,
-  UnconfirmedBookingsResponse,
+  WidgetDataResponse,
   DashboardTemplate,
   SaveDashboardRequest,
   GetWidgetLibraryParams,
@@ -157,12 +157,13 @@ export class DashboardService {
   }
 
   /**
-   * Get bookings that still need confirming (saved unconfirmed), soonest check-in first
+   * Universal widget data: the API runs the DataSource stored on the widget's library document.
+   * Each widget declares its own check in its seed script, so there is no per-widget endpoint.
    */
-  getUnconfirmedBookings(limit: number = 10, propertyIds?: number[]): Observable<UnconfirmedBookingsResponse> {
+  getWidgetData<T>(widgetId: string, limit: number = 10, propertyIds?: number[]): Observable<WidgetDataResponse<T>> {
     let params = new HttpParams().set('limit', limit.toString());
     (propertyIds || []).forEach(id => { params = params.append('propertyIds', id.toString()); });
-    return this.http.get<UnconfirmedBookingsResponse>(`${this.apiUrl}/bookings/unconfirmed`, { params });
+    return this.http.get<WidgetDataResponse<T>>(`${this.apiUrl}/widgets/${encodeURIComponent(widgetId)}/data`, { params });
   }
 
   /**

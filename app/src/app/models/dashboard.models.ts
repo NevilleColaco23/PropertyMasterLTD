@@ -186,8 +186,8 @@ export interface UnconfirmedBookingItem {
   daysUntilCheckIn: number;
 }
 
-export interface UnconfirmedBookingsResponse {
-  /** All unconfirmed bookings, not just the ones in `items` (the list is capped). */
+/** Rows returned by the universal widget-data endpoint. `total` counts every match, `items` is capped. */
+export interface WidgetDataResponse<T> {
   total: number;
-  items: UnconfirmedBookingItem[];
+  items: T[];
 }
