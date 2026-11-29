@@ -8,9 +8,10 @@
 //   navigation and responsive layout.
 //
 // WHAT IT DOES
-//   1. Deletes dummy data from a previous run (only rows tagged with CONFIG.tag).
+//   1. Deletes dummy data from a previous run (is the only rows tagged with CONFIG.tag).
 //   2. Finds the active rooms of the chosen propert(ies) in the `Room` collection.
-//   3. Inserts dummy guests into `Guests`.
+//   3. Inserts dummy guests into `Guests` - randomly generated each run (name, email, phone,
+//      nationality, date of birth, passport), with region-consistent names and phone formats.
 //   4. Inserts back-to-back bookings for every room into `Bookings` across the
 //      month range you choose, skipping dates already taken by REAL bookings.
 //   5. Optionally adds fixed bookings that cross month boundaries, to test the
@@ -66,7 +67,7 @@ const DEFAULTS = {
     // Relative likelihood of each status. Planner colours: confirmed/occupied = red, checkin = blue, checkout = orange.
     statusWeights: { confirmed: 3, checkin: 1, checkout: 1 },
 
-    guestCount: 15,           // dummy guests to create (bookings pick from these)
+    guestCount: 30,           // dummy guests to create (bookings pick from these) - more guests = more variety on the planner
     guestIdBase: 9000000,     // dummy guest IDs start at base+1 (high range so they never clash with real IDs)
 
     pricePerNightMin: 3000,   // totalAmount = nights x random price in this range
@@ -74,7 +75,7 @@ const DEFAULTS = {
 
     skipRealBookings: true,   // don't create dummy stays that overlap existing real bookings of the same room
     boundaryCases: true,      // add fixed bookings crossing month edges on the first room (needs monthsBefore>=1 and monthsAfter>=1)
-    randomSeed: 42            // same number = same data every run; null = different data each run
+    randomSeed: null          // null = different people/bookings every run; a number (e.g. 42) = identical data every run
 };
 const CONFIG = Object.assign({}, DEFAULTS, (typeof globalThis.PLANNER_CONFIG !== "undefined") ? globalThis.PLANNER_CONFIG : {});
 print("Config: " + JSON.stringify(CONFIG));
@@ -139,25 +140,90 @@ propertyKeys.forEach(pid => print(`Property ${pid}: ${roomsByProperty[pid].lengt
 
 // ---- Step 3: dummy guests ----------------------------------------------------
 // The planner shows guest names via a join Bookings.guestId -> Guests.guestId.
-const firstNames = ["Aarav", "Priya", "Rohan", "Emily", "Liam", "Sofia", "Hiroshi", "Fatima", "Lucas", "Ananya", "Noah", "Chloe", "Mohammed", "Isabella", "Daniel", "Meera", "Oliver", "Zara"];
-const lastNames = [["Sharma", "India"], ["Nair", "India"], ["Mehta", "India"], ["Carter", "United Kingdom"], ["O'Connor", "Ireland"], ["Rossi", "Italy"], ["Tanaka", "Japan"], ["Al-Mansoori", "UAE"], ["Martin", "France"], ["Iyer", "India"], ["Williams", "United States"], ["Dubois", "France"], ["Khan", "India"], ["Garcia", "Spain"], ["Fernandes", "India"]];
-const guests = [];
-for (let i = 0; i < CONFIG.guestCount; i++) {
-    const fn = firstNames[i % firstNames.length];
-    const [ln, nat] = lastNames[(i * 7 + Math.floor(i / firstNames.length)) % lastNames.length];
-    guests.push({
+// Each region has its own first names, last names, phone format and email style, so a guest
+// looks coherent (e.g. Japanese name + +81 phone) and every run produces different people.
+const REGIONS = [
+    { country: "India", cc: "+91", phone: () => pick(["98", "97", "99", "88", "70"]) + digits(8),
+      first: ["Aarav", "Priya", "Rohan", "Ananya", "Vikram", "Meera", "Arjun", "Kavya", "Siddharth", "Isha", "Karan", "Neha", "Rahul", "Divya", "Aditya", "Pooja", "Nikhil", "Sneha"],
+      last: ["Sharma", "Nair", "Mehta", "Iyer", "Khan", "Fernandes", "Patel", "Reddy", "Gupta", "Menon", "Kapoor", "Desai", "Joshi", "D'Souza", "Banerjee", "Rao"] },
+    { country: "United Kingdom", cc: "+44", phone: () => "7" + digits(9),
+      first: ["Emily", "Oliver", "Harry", "Amelia", "George", "Poppy", "Jack", "Charlotte", "Thomas", "Grace"],
+      last: ["Carter", "Smith", "Taylor", "Brown", "Wilson", "Evans", "Thomas", "Roberts", "Walker", "Hughes"] },
+    { country: "United States", cc: "+1", phone: () => digits(3) + digits(7),
+      first: ["Noah", "Olivia", "Liam", "Ava", "Ethan", "Mia", "Mason", "Harper", "Logan", "Ella"],
+      last: ["Williams", "Johnson", "Miller", "Davis", "Anderson", "Clark", "Lewis", "Young", "Hall", "Allen"] },
+    { country: "Ireland", cc: "+353", phone: () => "8" + digits(8),
+      first: ["Liam", "Aoife", "Cian", "Niamh", "Conor", "Saoirse"],
+      last: ["O'Connor", "Murphy", "Kelly", "Byrne", "Ryan", "Walsh"] },
+    { country: "France", cc: "+33", phone: () => pick(["6", "7"]) + digits(8),
+      first: ["Lucas", "Chloe", "Hugo", "Camille", "Louis", "Lea", "Jules", "Manon"],
+      last: ["Martin", "Dubois", "Bernard", "Moreau", "Laurent", "Simon", "Michel", "Lefevre"] },
+    { country: "Germany", cc: "+49", phone: () => "15" + digits(9),
+      first: ["Lukas", "Hannah", "Felix", "Lena", "Jonas", "Marie", "Leon", "Sophie"],
+      last: ["Muller", "Schmidt", "Schneider", "Fischer", "Weber", "Meyer", "Wagner", "Becker"] },
+    { country: "Italy", cc: "+39", phone: () => "3" + digits(9),
+      first: ["Sofia", "Marco", "Giulia", "Alessandro", "Chiara", "Matteo"],
+      last: ["Rossi", "Russo", "Ferrari", "Esposito", "Bianchi", "Romano"] },
+    { country: "Spain", cc: "+34", phone: () => pick(["6", "7"]) + digits(8),
+      first: ["Isabella", "Pablo", "Lucia", "Diego", "Carmen", "Javier"],
+      last: ["Garcia", "Martinez", "Lopez", "Sanchez", "Perez", "Gomez"] },
+    { country: "Japan", cc: "+81", phone: () => pick(["90", "80", "70"]) + digits(8),
+      first: ["Hiroshi", "Yuki", "Haruto", "Sakura", "Kenji", "Aiko"],
+      last: ["Tanaka", "Suzuki", "Sato", "Watanabe", "Ito", "Yamamoto"] },
+    { country: "UAE", cc: "+971", phone: () => "5" + pick(["0", "5", "4"]) + digits(7),
+      first: ["Fatima", "Omar", "Layla", "Khalid", "Mariam", "Yusuf"],
+      last: ["Al-Mansoori", "Al-Hashimi", "Al-Suwaidi", "Al-Nuaimi", "Al-Falasi"] },
+    { country: "Australia", cc: "+61", phone: () => "4" + digits(8),
+      first: ["Jack", "Matilda", "Lachlan", "Isla", "Mason", "Zara"],
+      last: ["Thompson", "Campbell", "Stewart", "Mitchell", "Murray", "Kelly"] }
+];
+const EMAIL_DOMAINS = ["gmail.com", "outlook.com", "yahoo.com", "hotmail.com", "icloud.com", "proton.me", "example.com"];
+
+function digits(n) { let out = ""; for (let i = 0; i < n; i++) out += randInt(0, 9); return out; }
+const slug = t => t.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
+
+// Builds one believable guest. Email style, domain and number vary per guest.
+const usedNames = new Set(), usedEmails = new Set();
+function makeGuest(i) {
+    const region = pick(REGIONS);
+    let fn, ln, key, tries = 0;
+    do {                                                   // avoid duplicate full names while the pools allow it
+        fn = pick(region.first); ln = pick(region.last); key = fn + " " + ln;
+    } while (usedNames.has(key) && ++tries < 25);
+    usedNames.add(key);
+
+    const style = randInt(0, 4);
+    let local = [
+        slug(fn) + "." + slug(ln),
+        slug(fn) + slug(ln) + randInt(1, 99),
+        slug(fn)[0] + slug(ln) + randInt(1, 999),
+        slug(ln) + "." + slug(fn) + randInt(70, 99),
+        slug(fn) + "_" + slug(ln)
+    ][style];
+    let email = local + "@" + pick(EMAIL_DOMAINS);
+    while (usedEmails.has(email)) email = local + randInt(100, 9999) + "@" + pick(EMAIL_DOMAINS);   // keep emails unique
+    usedEmails.add(email);
+
+    const age = randInt(19, 72);
+    const dob = new Date(Date.UTC(Y - age, randInt(0, 11), randInt(1, 28)));
+    return {
         guestId: NumberLong(CONFIG.guestIdBase + i + 1),
         firstName: fn,
         lastName: ln,
-        email: `${fn.toLowerCase()}.${ln.toLowerCase().replace(/[^a-z]/g, "")}${i + 1}@example.com`,
-        phoneNumber: `+91-98${String(10000000 + i * 137).slice(0, 8)}`,
-        nationality: nat,
+        email: email,
+        phoneNumber: `${region.cc}-${region.phone()}`,
+        nationality: region.country,
+        dateOfBirth: dob,
+        passportNumber: pick("ABCDEFGHJKLMNPRSTUVWXYZ".split("")) + digits(7),
         createdDate: new Date(),
         lastModified: new Date(),
         isActive: true,
         seedTag: TAG
-    });
+    };
 }
+const guests = [];
+for (let i = 0; i < CONFIG.guestCount; i++) guests.push(makeGuest(i));
+print(`Sample guest: ${guests[0].firstName} ${guests[0].lastName} | ${guests[0].email} | ${guests[0].phoneNumber} | ${guests[0].nationality}`);
 
 // ---- Step 4: generate bookings ------------------------------------------------
 const rangeStart = day(-CONFIG.monthsBefore, 1).getTime();
