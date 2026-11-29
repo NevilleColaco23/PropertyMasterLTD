@@ -1,8 +1,7 @@
-import { Component, OnInit, ViewChild, AfterViewInit } from '@angular/core';
+import { Component, OnInit, ViewChild, AfterViewInit, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
@@ -21,7 +20,6 @@ import { Group } from '../../../../profile/post.model';
     CommonModule,
     FormsModule,
     MatButtonModule,
-    MatCardModule,
     MatFormFieldModule,
     MatInputModule,
     MatIconModule,
@@ -37,6 +35,11 @@ import { Group } from '../../../../profile/post.model';
 export class GroupMasterComponent implements OnInit, AfterViewInit {
   @ViewChild(MatPaginator) paginator!: MatPaginator;
   @ViewChild(MatSort) sort!: MatSort;
+
+  /** Puts the cursor in the name field as soon as the New Group panel opens. */
+  @ViewChild('newGroupNameInput') set newGroupNameInput(ref: ElementRef<HTMLInputElement> | undefined) {
+    ref?.nativeElement.focus();
+  }
 
   displayedColumns: string[] = ['id', 'name', 'description', 'actions'];
   dataSource = new MatTableDataSource<Group>([]);
@@ -68,6 +71,26 @@ export class GroupMasterComponent implements OnInit, AfterViewInit {
   applyFilter(event: Event): void {
     const value = (event.target as HTMLInputElement).value;
     this.dataSource.filter = value.trim().toLowerCase();
+  }
+
+  toggleNewGroupForm(): void {
+    if (this.showNewGroupForm) {
+      this.closeNewGroupForm();
+    } else {
+      this.showNewGroupForm = true;
+    }
+  }
+
+  closeNewGroupForm(): void {
+    this.showNewGroupForm = false;
+    this.newGroupName = '';
+    this.newGroupDescription = '';
+  }
+
+  /** True when the typed name matches an existing group (a hint only; it does not block saving). */
+  get isDuplicateNewGroupName(): boolean {
+    const name = this.newGroupName.trim().toLowerCase();
+    return !!name && this.dataSource.data.some(g => g.name.trim().toLowerCase() === name);
   }
 
   createGroup(): void {

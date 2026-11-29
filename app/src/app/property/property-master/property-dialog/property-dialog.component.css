@@ -1,111 +1,169 @@
-.dialog-container {
-  min-width: 600px;
-  max-width: 700px;
-  display: flex;
-  flex-direction: column;
-  max-height: 95vh;
+:host {
+  display: block;
+  text-align: left;
 }
 
-h2[mat-dialog-title] {
+/* ---------- Header ---------- */
+.dialog-header {
   display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px 20px 12px 24px;
+}
+
+.header-badge {
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  margin: 0;
-  padding: 20px 24px;
-  background: linear-gradient(135deg, #1976d2 0%, #1565c0 100%);
-  color: white;
-  position: relative;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #eff4ff;
+  color: #1d4ed8;
   flex-shrink: 0;
 }
 
-h2[mat-dialog-title] mat-icon:first-child {
-  font-size: 28px;
-  width: 28px;
-  height: 28px;
+.header-text {
+  flex: 1;
+  min-width: 0;
+}
+
+h2[mat-dialog-title] {
+  margin: 0;
+  padding: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.1px;
+  color: #101828;
+}
+
+/* Remove the baseline spacer Material adds before the title */
+h2[mat-dialog-title]::before {
+  display: none;
+}
+
+.header-sub {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: #667085;
 }
 
 .close-button {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: white;
+  flex-shrink: 0;
+  color: #667085;
 }
 
-/* Override mat-dialog-content */
+.close-button:hover {
+  background: #f2f4f7;
+  color: #101828;
+}
+
+/* ---------- Body ---------- */
 .dialog-content-scrollable {
-  padding: 24px !important;
+  padding: 8px 24px 16px !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
   max-height: 65vh !important;
 }
 
-mat-dialog-content {
-  padding: 24px !important;
-  overflow-y: auto !important;
-  flex: 1 1 auto;
-  max-height: calc(95vh - 180px);
-}
-
 .property-form {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  min-height: fit-content;
+  gap: 16px;
+  padding-top: 6px;
 }
 
 .full-width {
   width: 100%;
 }
 
-/* Logo Section */
-.logo-section {
+mat-error {
+  font-size: 12px;
+}
+
+/* Section cards (logo, rooms) */
+.section {
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 16px;
-  background: #f5f5f5;
-  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #eaecf0;
+  border-radius: 12px;
 }
 
-.section-label {
+.section-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 500;
-  font-size: 14px;
-  color: #424242;
   margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #101828;
 }
 
-.logo-upload-area {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.section-title mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: #667085;
+}
+
+.count-badge {
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #eff4ff;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ---------- Logo ---------- */
+.logo-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 
 .logo-preview {
   position: relative;
-  width: 200px;
-  height: 120px;
+  flex-shrink: 0;
+  width: 128px;
+  height: 80px;
 }
 
 .logo-preview img {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  border: 2px solid #e0e0e0;
-  border-radius: 8px;
-  background: white;
+  border: 1px solid #eaecf0;
+  border-radius: 10px;
+  background: #ffffff;
+  padding: 4px;
+  box-sizing: border-box;
 }
 
 .remove-logo-btn {
   position: absolute;
   top: -10px;
   right: -10px;
-  background: white;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  width: 28px;
+  height: 28px;
+  padding: 2px;
+  background: #ffffff;
+  color: #667085;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.2);
+}
+
+.remove-logo-btn mat-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
 }
 
 .logo-placeholder {
@@ -113,301 +171,341 @@ mat-dialog-content {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 40px;
-  border: 2px dashed #bdbdbd;
-  border-radius: 8px;
+  gap: 2px;
+  flex-shrink: 0;
+  width: 128px;
+  height: 80px;
+  border: 1.5px dashed #d0d5dd;
+  border-radius: 10px;
+  color: #98a2b3;
+  font-size: 12px;
   cursor: pointer;
-  transition: all 0.3s;
-  background: white;
+  background: #f9fafb;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .logo-placeholder:hover {
-  border-color: #1976d2;
-  background: #f0f7ff;
+  border-color: #1d4ed8;
+  background: #eff4ff;
+  color: #1d4ed8;
 }
 
 .logo-placeholder mat-icon {
-  font-size: 48px;
-  width: 48px;
-  height: 48px;
-  color: #9e9e9e;
+  font-size: 28px;
+  width: 28px;
+  height: 28px;
 }
 
-.logo-placeholder p {
-  margin: 0;
-  font-weight: 500;
-  color: #616161;
-}
-
-.hint-text {
-  font-size: 12px;
-  color: #9e9e9e;
-}
-
-.upload-btn {
+.logo-info {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 8px;
 }
 
-.logo-uploading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 40px;
-  background: white;
-  border-radius: 8px;
-  border: 2px solid #1976d2;
+.upload-btn {
+  height: 36px;
+  border-radius: 10px;
+  font-size: 14px;
 }
 
-.logo-uploading p {
+.hint-text {
   margin: 0;
-  color: #1976d2;
-  font-weight: 500;
+  font-size: 12px;
+  color: #667085;
 }
 
 .upload-error {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px;
-  background: #ffebee;
-  border: 1px solid #ef5350;
-  border-radius: 4px;
-  color: #c62828;
-  font-size: 14px;
-  width: 100%;
+  padding: 10px 12px;
+  background: #fef3f2;
+  border: 1px solid #fecdca;
+  border-radius: 8px;
+  color: #b42318;
+  font-size: 13px;
 }
 
 .upload-error mat-icon {
-  color: #ef5350;
-  font-size: 20px;
-  width: 20px;
-  height: 20px;
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
 }
 
 .upload-progress {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: 100%;
-  padding: 12px;
-  background: white;
-  border-radius: 4px;
-  border: 1px solid #1976d2;
+  padding: 10px 12px;
+  background: #eff4ff;
+  border: 1px solid #d1e0ff;
+  border-radius: 8px;
 }
 
 .upload-progress mat-progress-bar {
-  height: 8px;
-  border-radius: 4px;
+  height: 6px;
+  border-radius: 3px;
 }
 
 .progress-text {
   font-size: 13px;
-  color: #1976d2;
   font-weight: 500;
+  color: #1d4ed8;
   text-align: center;
 }
 
-
-/* Rooms Section */
-.rooms-section {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  background: #f5f5f5;
-  border-radius: 8px;
-}
-
+/* ---------- Rooms ---------- */
 .add-room-form {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   align-items: flex-start;
-  padding: 16px;
-  background: white;
-  border-radius: 8px;
-  border: 1px solid #e0e0e0;
 }
 
 .room-field {
   flex: 1;
+  min-width: 0;
+}
+
+.add-room-btn {
+  height: 56px; /* matches the outlined field height */
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: #1d4ed8;
 }
 
 .rooms-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 250px;
+  max-height: 240px;
   overflow-y: auto;
-  padding: 4px;
+  padding: 2px;
 }
 
 .room-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 16px;
-  background: white;
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
-  transition: all 0.2s;
+  padding: 10px 12px;
+  background: #ffffff;
+  border: 1px solid #eaecf0;
+  border-radius: 10px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .room-item:hover {
-  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-  border-color: #1976d2;
+  border-color: #c7d7fe;
+  background: #fafcff;
 }
 
 .room-inactive {
-  opacity: 0.6;
-  background: #fafafa;
+  opacity: 0.65;
+  background: #f9fafb;
 }
 
 .room-info {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
 }
 
 .room-icon {
-  color: #1976d2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #f2f4f7;
+  color: #475467;
+  flex-shrink: 0;
+}
+
+.room-icon mat-icon {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
 }
 
 .room-details {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+  min-width: 0;
 }
 
 .room-name {
   font-weight: 500;
-  color: #212121;
   font-size: 14px;
+  color: #101828;
 }
 
 .room-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
-  color: #757575;
+  color: #667085;
 }
 
 .room-actions {
   display: flex;
-  gap: 4px;
+  gap: 2px;
+}
+
+.room-actions button {
+  width: 36px;
+  height: 36px;
+  padding: 6px;
+  color: #98a2b3;
+}
+
+.room-actions button mat-icon {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+}
+
+.room-actions .room-toggle.is-active {
+  color: #12b76a;
+}
+
+.room-actions .room-toggle:hover {
+  background: #f2f4f7;
+}
+
+.room-actions .room-delete:hover {
+  background: #fef3f2;
+  color: #b42318;
 }
 
 .no-rooms {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 24px;
-  color: #9e9e9e;
+  gap: 4px;
+  padding: 20px;
+  color: #98a2b3;
   text-align: center;
-  background: white;
-  border-radius: 8px;
+  background: #f9fafb;
+  border: 1px dashed #d0d5dd;
+  border-radius: 10px;
 }
 
 .no-rooms mat-icon {
-  font-size: 48px;
-  width: 48px;
-  height: 48px;
-  margin-bottom: 8px;
+  font-size: 32px;
+  width: 32px;
+  height: 32px;
 }
 
 .no-rooms p {
   margin: 0;
+  font-size: 13px;
 }
 
-/* Toggle Field */
-.toggle-field {
-  padding: 16px;
-  background: #f5f5f5;
-  border-radius: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.toggle-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 500;
-}
-
-.toggle-hint {
-  font-size: 12px;
-  color: #757575;
-  margin-left: 40px;
-}
-
-mat-dialog-actions {
-  padding: 16px 24px;
-  border-top: 1px solid #e0e0e0;
-  display: flex;
-  gap: 12px;
-  flex-shrink: 0;
-}
-
-mat-dialog-actions button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* Error styling */
-mat-error {
-  font-size: 12px;
-}
-
-/* Scrollbar styling for rooms list */
 .rooms-list::-webkit-scrollbar {
   width: 8px;
 }
 
-.rooms-list::-webkit-scrollbar-track {
-  background: #f1f1f1;
-  border-radius: 4px;
-}
-
 .rooms-list::-webkit-scrollbar-thumb {
-  background: #888;
+  background: #d0d5dd;
   border-radius: 4px;
 }
 
-.rooms-list::-webkit-scrollbar-thumb:hover {
-  background: #555;
+/* ---------- Active toggle ---------- */
+.toggle-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  background: #f9fafb;
+  border: 1px solid #eaecf0;
+  border-radius: 10px;
 }
 
-/* Responsive */
-@media (max-width: 768px) {
-  .dialog-container {
-    min-width: unset;
-    width: 100%;
+.toggle-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #101828;
+}
+
+.toggle-hint {
+  margin-top: 2px;
+  font-size: 13px;
+  color: #667085;
+}
+
+/* ---------- Footer ---------- */
+mat-dialog-actions {
+  margin: 0;
+  padding: 14px 24px 18px;
+  gap: 8px;
+  border-top: 1px solid #eaecf0;
+}
+
+.cancel-btn {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: #475467;
+}
+
+button.submit-btn:not(:disabled) {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  background-color: #1d4ed8;
+  color: #ffffff;
+}
+
+button.submit-btn:not(:disabled):hover {
+  background-color: #1e40af;
+  box-shadow: 0 2px 6px rgba(29, 78, 216, 0.3);
+}
+
+button.submit-btn mat-icon {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+}
+
+/* The icon sits inside the label here (it follows an @if), so line it up with the text. */
+::ng-deep button.submit-btn .mdc-button__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 600px) {
+  .dialog-header {
+    padding: 16px 12px 8px 16px;
   }
 
-  h2[mat-dialog-title] {
-    font-size: 18px;
-    padding: 16px;
+  .dialog-content-scrollable {
+    padding: 8px 16px 12px !important;
   }
 
-  mat-dialog-content {
-    padding: 16px !important;
+  .logo-row {
+    flex-direction: column;
+    align-items: flex-start;
   }
 
   .add-room-form {
     flex-direction: column;
+    align-items: stretch;
+  }
+
+  .add-room-btn {
+    height: 40px;
   }
 
   mat-dialog-actions {
-    padding: 12px 16px;
-    flex-direction: column-reverse;
-  }
-
-  mat-dialog-actions button {
-    width: 100%;
+    padding: 12px 16px 16px;
   }
 }

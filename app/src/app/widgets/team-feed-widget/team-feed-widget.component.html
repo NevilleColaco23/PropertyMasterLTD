@@ -39,6 +39,7 @@
       <div class="composer-pill">
         <textarea
           class="composer-input"
+          aria-label="Share an update with the team"
           rows="1"
           placeholder="Share an update with the team..."
           [(ngModel)]="composerText"
@@ -94,7 +95,7 @@
               <div class="feed-post-stats">
                 @if (post.acknowledgements.length) {
                   <span class="feed-stat-likes">
-                    <mat-icon>task_alt</mat-icon>
+                    <span class="feed-stat-icon"><mat-icon>thumb_up</mat-icon></span>
                     {{ post.acknowledgements.length }}
                   </span>
                 }
@@ -114,7 +115,7 @@
                 [class.active]="hasAcknowledged(post.acknowledgements)"
                 (click)="acknowledgePost(post.id)"
               >
-                <mat-icon>task_alt</mat-icon>
+                <mat-icon>thumb_up</mat-icon>
                 <span>Acknowledge</span>
               </button>
               <button

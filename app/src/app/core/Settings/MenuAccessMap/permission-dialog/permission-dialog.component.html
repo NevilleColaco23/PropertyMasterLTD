@@ -1,19 +1,24 @@
 <div class="dialog-container">
-  <h2 mat-dialog-title>
-    <mat-icon>{{ data.mode === 'add' ? 'add_circle' : 'edit' }}</mat-icon>
-    {{ dialogTitle }}
-    <button mat-icon-button class="close-button" (click)="onCancel()" matTooltip="Close">
+  <div class="dialog-header">
+    <span class="header-badge"><mat-icon>{{ data.mode === 'add' ? 'lock_open' : 'edit' }}</mat-icon></span>
+    <div class="header-text">
+      <h2 mat-dialog-title>{{ dialogTitle }}</h2>
+      <p class="header-sub">
+        {{ data.mode === 'add' ? 'Grant this user access to a menu item.' : 'Update the access level, status and validity.' }}
+      </p>
+    </div>
+    <button mat-icon-button class="close-button" (click)="onCancel()" aria-label="Close">
       <mat-icon>close</mat-icon>
     </button>
-  </h2>
+  </div>
 
   <mat-dialog-content>
     <form [formGroup]="permissionForm" class="permission-form">
-      
+
       <!-- Menu Selection -->
-      <mat-form-field class="full-width">
+      <mat-form-field class="full-width" appearance="outline" subscriptSizing="dynamic">
         <mat-label>Menu</mat-label>
-        <mat-select formControlName="menuId">
+        <mat-select formControlName="menuId" cdkFocusInitial>
           <mat-select-trigger>
             {{ getSelectedMenuLabel() }}
           </mat-select-trigger>
@@ -30,20 +35,20 @@
       </mat-form-field>
 
       <!-- Access Level -->
-      <mat-form-field class="full-width">
-        <mat-label>Access Level</mat-label>
+      <mat-form-field class="full-width" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Access level</mat-label>
         <mat-select formControlName="accessLevel">
           <mat-select-trigger>
             <div class="selected-access">
               <mat-icon>{{ permissionForm.get('accessLevel')?.value === 'write' ? 'edit' : 'visibility' }}</mat-icon>
-              <span>{{ permissionForm.get('accessLevel')?.value === 'write' ? 'Read & Write' : 'Read Only' }}</span>
+              <span>{{ permissionForm.get('accessLevel')?.value === 'write' ? 'Read & write' : 'Read only' }}</span>
             </div>
           </mat-select-trigger>
           <mat-option value="read">
             <div class="access-option">
               <mat-icon>visibility</mat-icon>
               <div>
-                <div class="option-title">Read Only</div>
+                <div class="option-title">Read only</div>
                 <div class="option-desc">Can view menu items</div>
               </div>
             </div>
@@ -52,7 +57,7 @@
             <div class="access-option">
               <mat-icon>edit</mat-icon>
               <div>
-                <div class="option-title">Read & Write</div>
+                <div class="option-title">Read & write</div>
                 <div class="option-desc">Can view and modify items</div>
               </div>
             </div>
@@ -63,65 +68,51 @@
 
       <!-- Active Status -->
       <div class="toggle-field">
-        <mat-slide-toggle formControlName="isActive" color="primary">
-          <span class="toggle-label">
-            <mat-icon>{{ permissionForm.get('isActive')?.value ? 'check_circle' : 'cancel' }}</mat-icon>
-            {{ permissionForm.get('isActive')?.value ? 'Active' : 'Inactive' }}
-          </span>
-        </mat-slide-toggle>
-        <div class="toggle-hint">Enable or disable this permission</div>
+        <div class="toggle-text">
+          <div class="toggle-title">{{ permissionForm.get('isActive')?.value ? 'Active' : 'Inactive' }}</div>
+          <div class="toggle-hint">Enable or disable this permission</div>
+        </div>
+        <mat-slide-toggle formControlName="isActive" color="primary" hideIcon aria-label="Permission active"></mat-slide-toggle>
       </div>
 
       <!-- Date Range -->
-      <div class="date-range-container">
-        <h3 class="section-title">Validity Period</h3>
+      <div class="validity">
+        <h3 class="section-title"><mat-icon>event</mat-icon> Validity period</h3>
 
-        <div class="date-fields">
-          <div class="datetime-field">
-            <mat-form-field class="date-field">
-              <mat-label>Start Date</mat-label>
-              <input matInput [matDatepicker]="pickerFrom" formControlName="from" (click)="pickerFrom.open()">
-              <mat-datepicker-toggle matSuffix [for]="pickerFrom"></mat-datepicker-toggle>
-              <mat-datepicker #pickerFrom></mat-datepicker>
-              <mat-hint>Date when access begins</mat-hint>
-            </mat-form-field>
+        <div class="date-grid">
+          <mat-form-field class="date-field" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Start date</mat-label>
+            <input matInput [matDatepicker]="pickerFrom" formControlName="from" (click)="pickerFrom.open()">
+            <mat-datepicker-toggle matSuffix [for]="pickerFrom"></mat-datepicker-toggle>
+            <mat-datepicker #pickerFrom></mat-datepicker>
+          </mat-form-field>
 
-            <mat-form-field class="time-field">
-              <mat-label>Start Time</mat-label>
-              <input matInput type="time" formControlName="fromTime">
-              <mat-icon matSuffix>schedule</mat-icon>
-              <mat-hint>Time (24-hour)</mat-hint>
-            </mat-form-field>
-          </div>
+          <mat-form-field class="time-field" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Start time</mat-label>
+            <input matInput type="time" formControlName="fromTime">
+          </mat-form-field>
 
-          <div class="datetime-field">
-            <mat-form-field class="date-field">
-              <mat-label>End Date</mat-label>
-              <input matInput [matDatepicker]="pickerTo" formControlName="to" (click)="pickerTo.open()">
-              <mat-datepicker-toggle matSuffix [for]="pickerTo"></mat-datepicker-toggle>
-              <mat-datepicker #pickerTo></mat-datepicker>
-              <mat-hint>Date when access expires</mat-hint>
-            </mat-form-field>
+          <mat-form-field class="date-field" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>End date</mat-label>
+            <input matInput [matDatepicker]="pickerTo" formControlName="to" (click)="pickerTo.open()">
+            <mat-datepicker-toggle matSuffix [for]="pickerTo"></mat-datepicker-toggle>
+            <mat-datepicker #pickerTo></mat-datepicker>
+          </mat-form-field>
 
-            <mat-form-field class="time-field">
-              <mat-label>End Time</mat-label>
-              <input matInput type="time" formControlName="toTime">
-              <mat-icon matSuffix>schedule</mat-icon>
-              <mat-hint>Time (24-hour)</mat-hint>
-            </mat-form-field>
-          </div>
+          <mat-form-field class="time-field" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>End time</mat-label>
+            <input matInput type="time" formControlName="toTime">
+          </mat-form-field>
         </div>
+        <p class="validity-hint">Access starts and ends on these dates (24-hour time).</p>
       </div>
 
     </form>
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">
-    <button mat-button (click)="onCancel()">
-      <mat-icon>close</mat-icon>
-      Cancel
-    </button>
-    <button mat-raised-button color="primary" (click)="onSubmit()" [disabled]="!permissionForm.valid">
+    <button mat-button class="cancel-btn" (click)="onCancel()">Cancel</button>
+    <button mat-flat-button class="submit-btn" (click)="onSubmit()" [disabled]="!permissionForm.valid">
       <mat-icon>{{ data.mode === 'add' ? 'add' : 'save' }}</mat-icon>
       {{ submitButtonText }}
     </button>

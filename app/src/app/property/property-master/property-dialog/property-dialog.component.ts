@@ -7,8 +7,6 @@ import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatListModule } from '@angular/material/list';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -45,8 +43,6 @@ export interface RoomData {
     MatButtonModule,
     MatIconModule,
     MatSlideToggleModule,
-    MatListModule,
-    MatChipsModule,
     MatTooltipModule,
     MatProgressSpinnerModule,
     MatProgressBarModule
