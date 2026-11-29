@@ -1,3 +1,4 @@
+using System.Globalization;
 using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
@@ -8,12 +9,19 @@ namespace MyWarehouse.Application.Bookings.Commands
 {
     /// <summary>
     /// Checks a guest in: saves the guest's details and ID, confirms the booking, records any payment taken,
-    /// and sets status "checkedin" with who and when.
+    /// and sets status "checkedin" with who and when. The booking's log gets one line with what changed (old → new).
     /// Works on BsonDocument so it also handles bookings whose _id is not a long (e.g. seeded data).
     /// </summary>
     public class CheckInBookingCommandHandler : IRequestHandler<CheckInBookingCommand, bool>
     {
         private const string GuestsCollection = "Guests";
+
+        /// <summary>The booking fields a check-in can change, described in the log.</summary>
+        private static readonly string[] LoggedFields =
+        {
+            "status", "isConfirmed", "numberOfGuests", "totalPrice", "paymentStatusId",
+            "bookingSourceId", "specialRequests", "amountPaid", "paymentMethod"
+        };
 
         private readonly IMongoDatabase _database;
 
@@ -22,6 +30,7 @@ namespace MyWarehouse.Application.Bookings.Commands
         public async Task<bool> Handle(CheckInBookingCommand request, CancellationToken cancellationToken)
         {
             var r = request.Request;
+            var g = r.Guest;
             var f = Builders<BsonDocument>.Filter;
 
             var bookings = _database.GetCollection<BsonDocument>(MongoCollections.BookingsCollection);
@@ -36,6 +45,47 @@ namespace MyWarehouse.Application.Bookings.Commands
 
             CheckInRules.Validate(status, checkIn, checkOut, today, r);
 
+            // The guest as it is now, so the log can say which of their details this check-in changed
+            var guestsCollection = _database.GetCollection<BsonDocument>(GuestsCollection);
+            long? guestId = booking.TryGetValue("guestId", out var guestIdValue) && guestIdValue.IsNumeric ? guestIdValue.ToInt64() : null;
+            var guestBefore = guestId == null
+                ? null
+                : await guestsCollection.Find(f.Eq("guestId", BsonValue.Create(guestId.Value))).FirstOrDefaultAsync(cancellationToken);
+
+            // What the log will say: the booking fields that change (old -> new) and which guest details changed
+            var requests = string.IsNullOrWhiteSpace(r.SpecialRequests) ? Array.Empty<string>() : new[] { r.SpecialRequests.Trim() };
+            var after = new Dictionary<string, object?>
+            {
+                ["status"] = BookingStatuses.CheckedIn,
+                ["isConfirmed"] = true,
+                ["numberOfGuests"] = r.NumberOfGuests,
+                ["totalPrice"] = r.TotalPrice,
+                ["paymentStatusId"] = r.PaymentStatusId,
+                ["bookingSourceId"] = r.BookingSourceId,
+                ["specialRequests"] = requests
+            };
+            if (r.AmountPaid is > 0)
+            {
+                after["amountPaid"] = r.AmountPaid.Value;
+                if (!string.IsNullOrWhiteSpace(r.PaymentMethod)) after["paymentMethod"] = r.PaymentMethod.Trim();
+            }
+
+            var guestAfter = new Dictionary<string, string?>
+            {
+                ["firstName"] = g.FirstName.Trim(), ["lastName"] = (g.LastName ?? string.Empty).Trim(),
+                ["email"] = (g.Email ?? string.Empty).Trim(), ["phoneNumber"] = (g.PhoneNumber ?? string.Empty).Trim(),
+                ["nationality"] = (g.Nationality ?? string.Empty).Trim(), ["idType"] = g.IdType.Trim(),
+                ["idNumber"] = g.IdNumber.Trim(), ["address"] = (g.Address ?? string.Empty).Trim()
+            };
+            if (g.DateOfBirth.HasValue) guestAfter["dateOfBirth"] = g.DateOfBirth.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+            var detail = new List<string>();
+            if (today.Date < checkIn.Date) detail.Add($"early arrival (booked {checkIn:d MMM yyyy})");
+            var changes = BookingChanges.Describe(BookingChanges.Values(booking, LoggedFields), after);
+            if (changes.Length > 0) detail.Add(changes);
+            var guestChanges = BookingChanges.GuestChanged(guestBefore, guestAfter);
+            if (guestChanges.Length > 0) detail.Add(guestChanges);
+
             var who = await BookingLog.UserLabelAsync(_database, r.UserId, cancellationToken);
             var now = DateTime.UtcNow;
             var update = Builders<BsonDocument>.Update
@@ -43,15 +93,13 @@ namespace MyWarehouse.Application.Bookings.Commands
                 .Set("totalPrice", r.TotalPrice)
                 .Set("paymentStatusId", r.PaymentStatusId)
                 .Set("bookingSourceId", r.BookingSourceId)
-                .Set("specialRequests", string.IsNullOrWhiteSpace(r.SpecialRequests)
-                    ? new BsonArray()
-                    : new BsonArray { r.SpecialRequests.Trim() })
+                .Set("specialRequests", new BsonArray(requests))
                 .Set("isConfirmed", true)
                 .Set("status", BookingStatuses.CheckedIn)
                 .Set("checkedInAt", now)
                 .Set("checkedInBy", r.UserId)
                 .Set(PreCheckInSnapshot.Field, PreCheckInSnapshot.Capture(booking))   // so an undo can put things back
-                .Push(BookingLog.Field, BookingLog.Entry("Checked in", who, CheckInDetail(r, checkIn, today)))
+                .Push(BookingLog.Field, BookingLog.Entry("Checked in", who, string.Join("; ", detail)))
                 .Set("lastModified", now);
 
             if (r.AmountPaid is > 0)
@@ -69,39 +117,28 @@ namespace MyWarehouse.Application.Bookings.Commands
             if (result.MatchedCount == 0)
                 throw new InvalidOperationException("The booking was just changed (checked in or cancelled). Refresh and try again");
 
-            if (booking.TryGetValue("guestId", out var guestIdValue) && guestIdValue.IsNumeric)
+            if (guestId != null)
             {
-                var g = r.Guest;
-                var guests = _database.GetCollection<BsonDocument>(GuestsCollection);
                 var guestUpdate = Builders<BsonDocument>.Update
-                    .Set("firstName", g.FirstName.Trim())
-                    .Set("lastName", (g.LastName ?? string.Empty).Trim())
-                    .Set("email", (g.Email ?? string.Empty).Trim())
-                    .Set("phoneNumber", (g.PhoneNumber ?? string.Empty).Trim())
-                    .Set("nationality", (g.Nationality ?? string.Empty).Trim())
-                    .Set("idType", g.IdType.Trim())
-                    .Set("idNumber", g.IdNumber.Trim())
-                    .Set("address", (g.Address ?? string.Empty).Trim())
+                    .Set("firstName", guestAfter["firstName"])
+                    .Set("lastName", guestAfter["lastName"])
+                    .Set("email", guestAfter["email"])
+                    .Set("phoneNumber", guestAfter["phoneNumber"])
+                    .Set("nationality", guestAfter["nationality"])
+                    .Set("idType", guestAfter["idType"])
+                    .Set("idNumber", guestAfter["idNumber"])
+                    .Set("address", guestAfter["address"])
                     .Set("needsDetails", false)
                     .Set("lastModified", now);
                 if (g.DateOfBirth.HasValue)
                     guestUpdate = guestUpdate.Set("dateOfBirth", DateTime.SpecifyKind(g.DateOfBirth.Value.Date, DateTimeKind.Utc));
 
-                await guests.UpdateOneAsync(
-                    f.Eq("guestId", BsonValue.Create(guestIdValue.ToInt64())), guestUpdate,
+                await guestsCollection.UpdateOneAsync(
+                    f.Eq("guestId", BsonValue.Create(guestId.Value)), guestUpdate,
                     cancellationToken: cancellationToken);
             }
 
             return true;
-        }
-
-        private static string CheckInDetail(CheckInBookingRequest r, DateTime arrival, DateTime today)
-        {
-            var parts = new List<string>();
-            if (today.Date < arrival.Date) parts.Add($"early, booked arrival {arrival:d MMM yyyy}");
-            if (r.AmountPaid is > 0)
-                parts.Add($"payment {r.AmountPaid:0.##}" + (string.IsNullOrWhiteSpace(r.PaymentMethod) ? "" : $" by {r.PaymentMethod.Trim()}"));
-            return string.Join(", ", parts);
         }
     }
 }

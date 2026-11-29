@@ -17,6 +17,7 @@ import { Gridster, GridsterItem, GridsterConfig } from 'angular-gridster2';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { BookingsService } from '../../bookings/services/bookings.service';
+import { getCurrentUserId } from '../../core/auth/current-user';
 import { DashboardService, RoomBlock } from '../../services/dashboard.service';
 import { 
   DashboardConfiguration, 
@@ -1272,18 +1273,12 @@ export class Dashboard1Component implements OnInit, OnDestroy {
   /**
    * Get current user ID
    */
+  /**
+   * The signed-in user's id. This used to read a localStorage key the login never writes and fall back to a
+   * hard-coded test user 1, so dashboards were loaded and saved under user 1 for everybody.
+   */
   private getCurrentUserId(): number {
-    // TODO: Get from AuthService or JWT token
-    const token = localStorage.getItem('token');
-    if (token) {
-      try {
-        const payload = JSON.parse(atob(token.split('.')[1]));
-        return parseInt(payload.UserId || payload.sub || '1');
-      } catch (e) {
-        console.error('Error parsing token:', e);
-      }
-    }
-    return 1; // Default test user
+    return getCurrentUserId();
   }
 
   /**

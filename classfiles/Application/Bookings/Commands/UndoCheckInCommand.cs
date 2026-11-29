@@ -52,16 +52,22 @@ namespace MyWarehouse.Application.Bookings.Commands
             // Put back what the check-in overwrote (or remove the field when it wasn't there before).
             // Check-ins made before this was recorded have no snapshot, so their details are left as they are.
             var restored = false;
+            var after = new Dictionary<string, object?> { ["status"] = BookingStatuses.Confirmed };   // for the log
             if (booking.TryGetValue(PreCheckInSnapshot.Field, out var snap) && snap.IsBsonDocument)
             {
                 foreach (var (field, value) in PreCheckInSnapshot.Restore(snap.AsBsonDocument))
+                {
                     update = value == null ? update.Unset(field) : update.Set(field, value);
+                    after[field] = value == null ? null : BsonTypeMapper.MapToDotNetValue(value);
+                }
                 restored = true;
             }
 
+            var changes = BookingChanges.Describe(BookingChanges.Values(booking, after.Keys), after);
+            var detail = restored ? changes : $"{changes}; guest and payment details kept";
+
             update = update
-                .Push(BookingLog.Field, BookingLog.Entry("Check-in undone", who,
-                    restored ? "booking details restored to before check-in" : "guest and payment details kept"))
+                .Push(BookingLog.Field, BookingLog.Entry("Check-in undone", who, detail))
                 .Set("lastModified", DateTime.UtcNow);
 
             var result = await bookings.UpdateOneAsync(

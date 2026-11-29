@@ -45,6 +45,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                 .Set("checkedOutBy", r.UserId)
                 .Set("lastModified", now);
             var logDetail = new List<string>();
+            var after = new Dictionary<string, object?> { ["status"] = BookingStatuses.CheckedOut };   // for the log
 
             if (!string.IsNullOrWhiteSpace(r.Notes))
                 update = update.Set("checkOutNotes", r.Notes.Trim());
@@ -56,7 +57,12 @@ namespace MyWarehouse.Application.Bookings.Commands
                 if (!string.IsNullOrWhiteSpace(r.PaymentMethod))
                     update = update.Set("paymentMethod", r.PaymentMethod.Trim());
                 if (CheckOutRules.BalanceDue(totalPrice, paidBefore, r.AmountReceived, paymentStatusId) == 0)
+                {
                     update = update.Set("paymentStatusId", BookingStatuses.PaidPaymentStatusId);
+                    after["paymentStatusId"] = BookingStatuses.PaidPaymentStatusId;
+                }
+                after["amountPaid"] = Math.Round(paidBefore + r.AmountReceived.Value, 2);
+                if (!string.IsNullOrWhiteSpace(r.PaymentMethod)) after["paymentMethod"] = r.PaymentMethod.Trim();
 
                 // Remember what this changed so an undo can reverse exactly it
                 update = update
@@ -73,11 +79,13 @@ namespace MyWarehouse.Application.Bookings.Commands
                 update = update
                     .Set("scheduledCheckOutDate", checkOut)
                     .Set("checkOutDate", newCheckOut);
-                logDetail.Add($"early, stay shortened from {checkOut:d MMM yyyy} to {newCheckOut:d MMM yyyy}");
+                after["checkOutDate"] = newCheckOut;
+                logDetail.Add("early check-out, stay shortened");
             }
-            if (r.AmountReceived is > 0)
-                logDetail.Add($"payment {r.AmountReceived:0.##}" + (string.IsNullOrWhiteSpace(r.PaymentMethod) ? "" : $" by {r.PaymentMethod.Trim()}"));
-            update = update.Push(BookingLog.Field, BookingLog.Entry("Checked out", who, string.Join(", ", logDetail)));
+            var changes = BookingChanges.Describe(BookingChanges.Values(booking, after.Keys), after);
+            if (changes.Length > 0) logDetail.Add(changes);
+            if (!string.IsNullOrWhiteSpace(r.Notes)) logDetail.Add($"Notes: {r.Notes.Trim()}");
+            update = update.Push(BookingLog.Field, BookingLog.Entry("Checked out", who, string.Join("; ", logDetail)));
 
             // Only if nobody checked out or cancelled it since we read it
             var result = await bookings.UpdateOneAsync(

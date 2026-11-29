@@ -1,0 +1,156 @@
+using MongoDB.Bson;
+using MyWarehouse.Application.Bookings;
+using Xunit;
+
+namespace APIUnitProject.Tests.ApplicationTests
+{
+    /// <summary>The "old → new" text that goes into the booking's log.</summary>
+    public class BookingChangesTests
+    {
+        private static Dictionary<string, object?> D(params (string key, object? value)[] pairs)
+            => pairs.ToDictionary(p => p.key, p => p.value);
+
+        private const long Paid = 50000000000000013;
+        private const long Pending = 50000000000000012;
+
+        [Fact]
+        public void ListsOnlyTheFieldsThatChanged()
+        {
+            var text = BookingChanges.Describe(
+                D(("numberOfGuests", 1), ("totalPrice", 500.0)),
+                D(("numberOfGuests", 1), ("totalPrice", 750.0)));
+
+            Assert.Equal("Price: 500 → 750", text);
+        }
+
+        [Fact]
+        public void NothingChanged_IsEmpty()
+            => Assert.Equal("", BookingChanges.Describe(D(("totalPrice", 500.0)), D(("totalPrice", 500.0))));
+
+        [Fact]
+        public void AFieldThatWasNotThereBefore_ReadsAsNone()
+            => Assert.Equal("Price: (none) → 10", BookingChanges.Describe(D(), D(("totalPrice", 10.0))));
+
+        [Fact]
+        public void ARemovedField_ReadsAsNone()
+            => Assert.Equal("Amount paid: 500 → (none)", BookingChanges.Describe(D(("amountPaid", 500.0)), D(("amountPaid", null))));
+
+        [Fact]
+        public void AWholeNumberAndTheSameNumberAsADouble_AreNotAChange()
+            => Assert.Equal("", BookingChanges.Describe(D(("totalPrice", 10)), D(("totalPrice", 10.0))));
+
+        [Fact]
+        public void SeveralChanges_AreJoinedWithSemicolons()
+            => Assert.Equal("Guests: 1 → 2; Price: (none) → 3000",
+                BookingChanges.Describe(D(("numberOfGuests", 1)), D(("numberOfGuests", 2), ("totalPrice", 3000.0))));
+
+        [Fact]
+        public void PaymentStatusAndSource_ShowTheirNamesNotIds()
+        {
+            var text = BookingChanges.Describe(
+                D(("paymentStatusId", Pending), ("bookingSourceId", 50000000000000002L)),
+                D(("paymentStatusId", Paid), ("bookingSourceId", 50000000000000004L)));
+
+            Assert.Equal("Payment status: Pending → Paid; Booking source: Walk-in → OTA", text);
+        }
+
+        [Fact]
+        public void AnUnknownId_ShowsTheNumber()
+            => Assert.Equal("Payment status: (none) → 42", BookingChanges.Describe(D(), D(("paymentStatusId", 42L))));
+
+        [Fact]
+        public void DatesShowAsDayMonthYear()
+            => Assert.Equal("Check-in date: 27 Nov 2026 → 28 Nov 2026",
+                BookingChanges.Describe(
+                    D(("checkInDate", new DateTime(2026, 11, 27, 0, 0, 0, DateTimeKind.Utc))),
+                    D(("checkInDate", new DateTime(2026, 11, 28, 0, 0, 0, DateTimeKind.Utc)))));
+
+        [Fact]
+        public void BooleansShowAsYesNo()
+            => Assert.Equal("Confirmed: No → Yes", BookingChanges.Describe(D(("isConfirmed", false)), D(("isConfirmed", true))));
+
+        [Fact]
+        public void ARoomChange_ReadsNaturally()
+            => Assert.Equal("Room: 101 → 202", BookingChanges.Describe(D(("roomNumber", "101")), D(("roomNumber", "202"))));
+
+        [Fact]
+        public void ListsShowTheirItems_AndAnEmptyListIsNone()
+        {
+            Assert.Equal("Requests: (none) → Late arrival", BookingChanges.Describe(D(("specialRequests", new List<object>())), D(("specialRequests", new[] { "Late arrival" }))));
+            Assert.Equal("Requests: Late arrival → (none)", BookingChanges.Describe(D(("specialRequests", new List<object> { "Late arrival" })), D(("specialRequests", Array.Empty<string>()))));
+        }
+
+        [Fact]
+        public void ABookingWithNoStatus_ReadsAsConfirmed()
+            => Assert.Equal("Status: confirmed → checkedin", BookingChanges.Describe(D(), D(("status", "checkedin"))));
+
+        [Fact]
+        public void Values_ReadsTheFieldsThatExist_AndSkipsMissingAndNull()
+        {
+            var doc = new BsonDocument { { "totalPrice", 12.5 }, { "numberOfGuests", 2 }, { "amountPaid", BsonNull.Value }, { "other", "x" } };
+
+            var values = BookingChanges.Values(doc, new[] { "totalPrice", "numberOfGuests", "amountPaid", "paymentMethod" });
+
+            Assert.Equal(2, values.Count);
+            Assert.Equal(12.5, values["totalPrice"]);
+            Assert.Equal(2, values["numberOfGuests"]);
+        }
+
+        [Fact]
+        public void Values_FromABooking_FeedDescribeEndToEnd()
+        {
+            var booking = new BsonDocument
+            {
+                { "totalPrice", 14088.0 }, { "paymentStatusId", Pending },
+                { "specialRequests", new BsonArray { "Late arrival" } }
+            };
+            var after = D(("totalPrice", 14088.0), ("paymentStatusId", Paid), ("specialRequests", new[] { "Late arrival" }));
+
+            Assert.Equal("Payment status: Pending → Paid",
+                BookingChanges.Describe(BookingChanges.Values(booking, after.Keys), after));
+        }
+
+        // ---- guest details: names only, never the values ----
+
+        [Fact]
+        public void GuestChanged_NamesTheChangedDetails_ButNotTheirValues()
+        {
+            var before = new BsonDocument { { "firstName", "Lucas" }, { "phoneNumber", "+91-111" }, { "idNumber", "A1234567" } };
+            var after = new Dictionary<string, string?> { ["firstName"] = "Lucas", ["phoneNumber"] = "+91-222", ["idNumber"] = "B7654321" };
+
+            var text = BookingChanges.GuestChanged(before, after);
+
+            Assert.Equal("Guest details changed: phone, ID number", text);
+            Assert.DoesNotContain("A1234567", text);
+            Assert.DoesNotContain("B7654321", text);
+            Assert.DoesNotContain("+91", text);
+        }
+
+        [Fact]
+        public void GuestChanged_NothingChanged_IsEmpty()
+        {
+            var before = new BsonDocument { { "firstName", "Lucas" }, { "email", "l@x.com" } };
+            Assert.Equal("", BookingChanges.GuestChanged(before, new Dictionary<string, string?> { ["firstName"] = " Lucas ", ["email"] = "l@x.com" }));
+        }
+
+        [Fact]
+        public void GuestChanged_ADetailThatWasEmptyAndIsNowFilled_Counts()
+        {
+            var before = new BsonDocument { { "firstName", "Lucas" } };
+            Assert.Equal("Guest details changed: nationality",
+                BookingChanges.GuestChanged(before, new Dictionary<string, string?> { ["firstName"] = "Lucas", ["nationality"] = "France" }));
+        }
+
+        [Fact]
+        public void GuestChanged_DateOfBirthIsComparedAsADay()
+        {
+            var before = new BsonDocument { { "dateOfBirth", new DateTime(1988, 4, 12, 0, 0, 0, DateTimeKind.Utc) } };
+            Assert.Equal("", BookingChanges.GuestChanged(before, new Dictionary<string, string?> { ["dateOfBirth"] = "1988-04-12" }));
+            Assert.Equal("Guest details changed: date of birth", BookingChanges.GuestChanged(before, new Dictionary<string, string?> { ["dateOfBirth"] = "1990-01-01" }));
+        }
+
+        [Fact]
+        public void GuestChanged_WithNoGuestOnRecord_SaysNothing()
+            => Assert.Equal("", BookingChanges.GuestChanged(null, new Dictionary<string, string?> { ["firstName"] = "Lucas" }));
+    }
+}

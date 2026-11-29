@@ -165,6 +165,20 @@ describe('parseLogLine', () => {
     expect(e.detail).toBe('early · payment 100');
   });
 
+  it('splits the detail into one item per change, so each can be shown on its own line', () => {
+    const e = parseLogLine('2026-11-29 21:35:45 UTC | Checked in | by neville@example.com (user 19) | Price: (none) → 10; Payment status: Pending → Paid; Guest details changed: phone');
+    expect(e.items).toEqual(['Price: (none) → 10', 'Payment status: Pending → Paid', 'Guest details changed: phone']);
+  });
+
+  it('has no items when there is no detail', () => {
+    expect(parseLogLine('2026-11-29 16:45:28 UTC | Booking created | by user 1').items).toEqual([]);
+  });
+
+  it('shows NA when the user could not be worked out', () => {
+    expect(parseLogLine('2026-11-29 16:45:28 UTC | Checked in | by NA | Price: (none) → 10').user).toBe('NA');
+    expect(parseLogLine('2026-11-29 16:45:28 UTC | Checked in | by NA (user 19)').user).toBe('NA (user 19)');
+  });
+
   it('shows a line it cannot parse as it is', () => {
     const e = parseLogLine('something written by hand');
     expect(e.time).toBeNull();

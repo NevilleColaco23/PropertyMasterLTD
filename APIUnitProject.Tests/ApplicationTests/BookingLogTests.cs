@@ -40,11 +40,28 @@ namespace APIUnitProject.Tests.ApplicationTests
         [Theory]
         [InlineData(1, "neville@example.com", "neville@example.com (user 1)")]
         [InlineData(1, "  neville@example.com ", "neville@example.com (user 1)")]
-        [InlineData(19, null, "user 19")]
-        [InlineData(19, "", "user 19")]
-        [InlineData(19, "   ", "user 19")]
-        public void UserLabel_IsNameAndId_OrJustTheIdWhenNoName(int id, string? name, string expected)
+        [InlineData(19, null, "NA (user 19)")]       // the id is known but not the name
+        [InlineData(19, "", "NA (user 19)")]
+        [InlineData(19, "   ", "NA (user 19)")]
+        [InlineData(0, "neville@example.com", "NA")]   // no usable user at all
+        [InlineData(-5, "neville@example.com", "NA")]
+        [InlineData(0, null, "NA")]
+        public void UserLabel_IsNameAndId_AndNAWhenTheyCantBeWorkedOut(int id, string? name, string expected)
             => Assert.Equal(expected, BookingLog.UserLabel(id, name));
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("Anonymous")]
+        [InlineData("System")]
+        [InlineData("0")]
+        [InlineData("-3")]
+        public async Task UserLabelAsync_IsNA_WhenTheUserCantBeWorkedOut_WithoutTouchingTheDatabase(string? userId)
+            => Assert.Equal("NA", await BookingLog.UserLabelAsync(null!, userId, default));
+
+        [Fact]
+        public async Task UserLabelAsync_ForAnIntegerIdOfZero_IsNA_WithoutTouchingTheDatabase()
+            => Assert.Equal("NA", await BookingLog.UserLabelAsync(null!, 0, default));
 
         [Fact]
         public void EntryWithAUserLabel_ReadsLikeTheExample()

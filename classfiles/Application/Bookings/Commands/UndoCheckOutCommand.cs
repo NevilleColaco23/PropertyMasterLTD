@@ -66,6 +66,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                 throw new InvalidOperationException(
                     $"Room '{roomNumber}' now has booking {inHouse.GetValue("bookingId", "").AsString} checked in, so this check-out can't be undone");
 
+            var after = new Dictionary<string, object?> { ["status"] = BookingStatuses.CheckedIn };   // for the log
             var update = Builders<BsonDocument>.Update
                 .Set("status", BookingStatuses.CheckedIn)
                 .Unset("checkedOutAt")
@@ -83,8 +84,13 @@ namespace MyWarehouse.Application.Bookings.Commands
                 update = paidAfter > 0
                     ? update.Set("amountPaid", paidAfter)
                     : update.Unset("amountPaid").Unset("paymentMethod");   // nothing was paid before this check-out
+                after["amountPaid"] = paidAfter > 0 ? paidAfter : null;
+                if (paidAfter <= 0) after["paymentMethod"] = null;
                 if (booking.TryGetValue("paymentStatusBeforeCheckOut", out var before) && before.IsNumeric)
+                {
                     update = update.Set("paymentStatusId", before.ToInt64());
+                    after["paymentStatusId"] = before.ToInt64();
+                }
             }
 
             // An early check-out shortened the stay: put the booked dates back if the room is still free for them
@@ -108,6 +114,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                 if (clash == null && block == null)
                 {
                     update = update.Set("checkOutDate", scheduled).Unset("scheduledCheckOutDate");
+                    after["checkOutDate"] = scheduled;
                     result.StayRestored = true;
                 }
                 else
@@ -118,8 +125,9 @@ namespace MyWarehouse.Application.Bookings.Commands
             }
 
             var who = await BookingLog.UserLabelAsync(_database, request.UserId, cancellationToken);
-            update = update.Push(BookingLog.Field, BookingLog.Entry("Check-out undone", who,
-                result.StayRestored ? "original stay restored" : result.Warning != null ? "stay left shortened, room taken" : null));
+            var detail = BookingChanges.Describe(BookingChanges.Values(booking, after.Keys), after);
+            if (result.Warning != null) detail += "; stay left shortened, room taken";
+            update = update.Push(BookingLog.Field, BookingLog.Entry("Check-out undone", who, detail));
 
             var updated = await bookings.UpdateOneAsync(
                 f.And(f.Eq("bookingId", request.BookingId), f.Eq("status", BookingStatuses.CheckedOut)),

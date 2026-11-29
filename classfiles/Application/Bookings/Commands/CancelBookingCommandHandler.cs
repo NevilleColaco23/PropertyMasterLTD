@@ -82,7 +82,9 @@ namespace MyWarehouse.Application.Bookings.Commands
                     .Set(b => b.CancelledAt, cancelledAt)
                     .Set(b => b.CancelledBy, request.UserId)
                     .Set(b => b.CancellationReason, reason)
-                    .Push(b => b.Log, BookingLog.Entry("Booking cancelled", who, reason))
+                    .Push(b => b.Log, BookingLog.Entry("Booking cancelled", who, BookingChanges.Describe(
+                        new Dictionary<string, object?> { ["status"] = booking.Status, ["cancellationReason"] = booking.CancellationReason },
+                        new Dictionary<string, object?> { ["status"] = BookingStatuses.Cancelled, ["cancellationReason"] = reason })))
                     .Set(b => b.LastModified, cancelledAt);
 
                 var updateResult = await bookingsCollection.UpdateOneAsync(filter, update, cancellationToken: cancellationToken);

@@ -108,7 +108,9 @@ namespace MyWarehouse.Application.Bookings.Commands
                 var update = Builders<BookingEntity>.Update
                     .Set(b => b.RoomNumber, request.NewRoomNumber)
                     .Push(b => b.Log, BookingLog.Entry("Moved to another room", who,
-                        $"room {oldRoomNumber} to room {request.NewRoomNumber}"))
+                        BookingChanges.Describe(
+                            new Dictionary<string, object?> { ["roomNumber"] = oldRoomNumber },
+                            new Dictionary<string, object?> { ["roomNumber"] = request.NewRoomNumber })))
                     .Set(b => b.LastModified, DateTime.UtcNow);
 
                 var updateResult = await bookingsCollection.UpdateOneAsync(filter, update, cancellationToken: cancellationToken);

@@ -12,6 +12,8 @@ export interface HistoryEntry {
   /** Who did it, as written in the log (e.g. "neville@example.com (user 1)"), or empty */
   user: string;
   detail: string;
+  /** The detail split into its parts, e.g. one "Price: 500 → 750" per item, to show one per line */
+  items: string[];
   raw: string;
 }
 
@@ -22,13 +24,15 @@ export interface HistoryEntry {
  */
 export function parseLogLine(raw: string): HistoryEntry {
   const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) UTC \| (.*)$/.exec(raw);
-  if (!m) return { time: null, action: raw, user: '', detail: '', raw };
+  if (!m) return { time: null, action: raw, user: '', detail: '', items: [], raw };
 
   const parts = m[3].split(' | ');
   const userIdx = parts.findIndex((p, i) => i > 0 && p.startsWith('by '));
   const user = userIdx > 0 ? parts[userIdx].slice(3) : '';
-  const detail = parts.filter((_, i) => i > 0 && i !== userIdx).join(' · ');
-  return { time: new Date(`${m[1]}T${m[2]}Z`), action: parts[0], user, detail, raw };
+  const detailParts = parts.filter((_, i) => i > 0 && i !== userIdx);
+  const detail = detailParts.join(' · ');
+  const items = detailParts.flatMap(p => p.split('; ')).map(i => i.trim()).filter(i => i.length > 0);
+  return { time: new Date(`${m[1]}T${m[2]}Z`), action: parts[0], user, detail, items, raw };
 }
 
 /**
@@ -71,12 +75,9 @@ export function parseLogLine(raw: string): HistoryEntry {
                   <span class="entry-action">{{ e.action }}</span>
                   @if (e.time) { <span class="entry-time">{{ e.time | date:'d MMM y, HH:mm' }}</span> }
                 </div>
-                @if (e.user || e.detail) {
-                  <div class="entry-meta">
-                    @if (e.user) { <span>{{ e.user }}</span> }
-                    @if (e.user && e.detail) { <span> · </span> }
-                    @if (e.detail) { <span>{{ e.detail }}</span> }
-                  </div>
+                @if (e.user) { <div class="entry-meta">by {{ e.user }}</div> }
+                @for (item of e.items; track $index) {
+                  <div class="entry-item">{{ item }}</div>
                 }
               </div>
             </li>
@@ -108,6 +109,7 @@ export function parseLogLine(raw: string): HistoryEntry {
     .entry-action { font-size: 14px; font-weight: 600; color: #0f172a; }
     .entry-time { font-size: 12px; color: #94a3b8; }
     .entry-meta { font-size: 12.5px; color: #64748b; overflow-wrap: anywhere; }
+    .entry-item { font-size: 13px; color: #334155; overflow-wrap: anywhere; }
   `]
 })
 export class BookingHistoryComponent implements OnChanges {

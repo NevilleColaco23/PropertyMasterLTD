@@ -7,15 +7,21 @@ using MyWarehouse.Application.Dependencies.Services;
 namespace MyWarehouse.Application.Bookings.Commands
 {
     /// <summary>
-    /// Saves the details staff add to a quick booking and (optionally) confirms it.
+    /// Saves the details staff add to a quick booking and (optionally) confirms it. The booking's log gets one line
+    /// with every field that changed (old → new).
     /// Works on BsonDocument so it also handles bookings whose _id is not a long (e.g. seeded data).
     /// </summary>
     public class UpdateBookingDetailsCommandHandler : IRequestHandler<UpdateBookingDetailsCommand, bool>
     {
         private const string GuestsCollection = "Guests";
 
-        private readonly IMongoDatabase _database;
+        /// <summary>The booking fields this screen can change, described in the log.</summary>
+        private static readonly string[] LoggedFields =
+        {
+            "numberOfGuests", "totalPrice", "paymentStatusId", "bookingSourceId", "specialRequests", "isConfirmed"
+        };
 
+        private readonly IMongoDatabase _database;
         private readonly ICurrentUserService _currentUser;
 
         public UpdateBookingDetailsCommandHandler(IMongoDatabase database, ICurrentUserService currentUser)
@@ -51,6 +57,39 @@ namespace MyWarehouse.Application.Bookings.Commands
                     throw new InvalidOperationException("Select a booking source to confirm the booking");
             }
 
+            // The guest as it is now, so the log can say which of their details changed
+            var guestsCollection = _database.GetCollection<BsonDocument>(GuestsCollection);
+            BsonDocument? guestBefore = null;
+            long? guestId = booking.TryGetValue("guestId", out var guestIdValue) && guestIdValue.IsNumeric ? guestIdValue.ToInt64() : null;
+            if (guestId != null)
+                guestBefore = await guestsCollection.Find(Builders<BsonDocument>.Filter.Eq("guestId", BsonValue.Create(guestId.Value)))
+                    .FirstOrDefaultAsync(cancellationToken);
+
+            // What the log will say: the booking fields that change (old -> new) and which guest details changed
+            var requests = string.IsNullOrWhiteSpace(d.SpecialRequests) ? Array.Empty<string>() : new[] { d.SpecialRequests.Trim() };
+            var after = new Dictionary<string, object?>
+            {
+                ["numberOfGuests"] = d.NumberOfGuests,
+                ["totalPrice"] = d.TotalPrice,
+                ["paymentStatusId"] = d.PaymentStatusId,
+                ["bookingSourceId"] = d.BookingSourceId,
+                ["specialRequests"] = requests,
+                ["isConfirmed"] = d.IsConfirmed
+            };
+            var guestAfter = new Dictionary<string, string?>
+            {
+                ["firstName"] = guest.FirstName.Trim(), ["lastName"] = (guest.LastName ?? string.Empty).Trim(),
+                ["email"] = (guest.Email ?? string.Empty).Trim(), ["phoneNumber"] = (guest.PhoneNumber ?? string.Empty).Trim(),
+                ["nationality"] = (guest.Nationality ?? string.Empty).Trim()
+            };
+
+            var detail = new List<string>();
+            var changes = BookingChanges.Describe(BookingChanges.Values(booking, LoggedFields), after);
+            if (changes.Length > 0) detail.Add(changes);
+            var guestChanges = BookingChanges.GuestChanged(guestBefore, guestAfter);
+            if (guestChanges.Length > 0) detail.Add(guestChanges);
+            if (detail.Count == 0) detail.Add("no changes");
+
             var who = await BookingLog.UserLabelAsync(_database, _currentUser.UserId, cancellationToken);
             var now = DateTime.UtcNow;
 
@@ -59,28 +98,25 @@ namespace MyWarehouse.Application.Bookings.Commands
                 .Set("totalPrice", d.TotalPrice)
                 .Set("paymentStatusId", d.PaymentStatusId)
                 .Set("bookingSourceId", d.BookingSourceId)
-                .Set("specialRequests", string.IsNullOrWhiteSpace(d.SpecialRequests)
-                    ? new BsonArray()
-                    : new BsonArray { d.SpecialRequests.Trim() })
+                .Set("specialRequests", new BsonArray(requests))
                 .Set("isConfirmed", d.IsConfirmed)
                 .Push(BookingLog.Field, BookingLog.Entry(
-                    d.IsConfirmed ? "Booking confirmed" : "Details saved", who))
+                    d.IsConfirmed ? "Booking confirmed" : "Details saved", who, string.Join("; ", detail)))
                 .Set("lastModified", now);
             await bookings.UpdateOneAsync(bookingFilter, bookingUpdate, cancellationToken: cancellationToken);
 
-            if (booking.TryGetValue("guestId", out var guestIdValue) && guestIdValue.IsNumeric)
+            if (guestId != null)
             {
-                var guests = _database.GetCollection<BsonDocument>(GuestsCollection);
-                var guestFilter = Builders<BsonDocument>.Filter.Eq("guestId", BsonValue.Create(guestIdValue.ToInt64()));
+                var guestFilter = Builders<BsonDocument>.Filter.Eq("guestId", BsonValue.Create(guestId.Value));
                 var guestUpdate = Builders<BsonDocument>.Update
-                    .Set("firstName", guest.FirstName.Trim())
-                    .Set("lastName", (guest.LastName ?? string.Empty).Trim())
-                    .Set("email", (guest.Email ?? string.Empty).Trim())
-                    .Set("phoneNumber", (guest.PhoneNumber ?? string.Empty).Trim())
-                    .Set("nationality", (guest.Nationality ?? string.Empty).Trim())
+                    .Set("firstName", guestAfter["firstName"])
+                    .Set("lastName", guestAfter["lastName"])
+                    .Set("email", guestAfter["email"])
+                    .Set("phoneNumber", guestAfter["phoneNumber"])
+                    .Set("nationality", guestAfter["nationality"])
                     .Set("needsDetails", !d.IsConfirmed)
                     .Set("lastModified", now);
-                await guests.UpdateOneAsync(guestFilter, guestUpdate, cancellationToken: cancellationToken);
+                await guestsCollection.UpdateOneAsync(guestFilter, guestUpdate, cancellationToken: cancellationToken);
             }
 
             return true;
