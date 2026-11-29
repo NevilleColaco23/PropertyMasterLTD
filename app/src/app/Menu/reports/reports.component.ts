@@ -3,17 +3,12 @@
   import { MatTableDataSource } from '@angular/material/table';
   import { MatPaginator, PageEvent } from '@angular/material/paginator';
   import { MatSort, Sort, MatSortModule } from '@angular/material/sort';
-  import { MatInputModule } from '@angular/material/input';
   import {catchError, map,of } from 'rxjs';
   import { MatProgressBarModule } from '@angular/material/progress-bar'; // For loading indicator
-  import { MatFormFieldModule } from '@angular/material/form-field'; // For search input
   import { MatTableModule } from '@angular/material/table';
-  import { MatCheckboxModule } from '@angular/material/checkbox';
   import { MatIconModule } from '@angular/material/icon'; // For search icon
   import { MatPaginatorModule } from '@angular/material/paginator';
   import { MatButtonModule } from '@angular/material/button';
-  import { MatCardModule } from '@angular/material/card';
-  import { MatChipsModule } from '@angular/material/chips';
   import { MatTooltipModule } from '@angular/material/tooltip';
   import { DatePipe, CurrencyPipe, CommonModule } from '@angular/common';
   import { Router, ActivatedRoute, RouterModule } from '@angular/router';
@@ -37,8 +32,8 @@
   @Component({
     selector: 'app-reports',
     standalone: true,
-    imports: [MatProgressBarModule, MatFormFieldModule, MatTableModule, MatCheckboxModule, MatIconModule
-      , MatPaginatorModule, MatButtonModule, MatCardModule, MatChipsModule, MatTooltipModule, DatePipe, CurrencyPipe, CommonModule, MatInputModule, MatSortModule, RouterModule],
+    imports: [MatProgressBarModule, MatTableModule, MatIconModule, MatPaginatorModule, MatButtonModule,
+      MatTooltipModule, DatePipe, CurrencyPipe, CommonModule, MatSortModule, RouterModule],
     templateUrl: './reports.component.html',
     styleUrl: './reports.component.css'
   })
