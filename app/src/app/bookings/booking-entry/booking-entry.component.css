@@ -225,3 +225,21 @@ mat-form-field mat-icon[matPrefix] {
 mat-form-field.missing { --mdc-outlined-text-field-outline-color: #f79009; --mdc-outlined-text-field-hover-outline-color: #dc6803; }
 mat-form-field.missing .mat-mdc-form-field-subscript-wrapper .mat-mdc-form-field-hint { color: #b54708; }
 .summary-card dl.amounts { margin-top: 10px; }
+
+/* Saved confirmation */
+.saved-card {
+  max-width: 720px; margin: 0 auto; padding: 24px;
+  background: #fff; border: 1px solid #e4e7ec; border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+.saved-head { display: flex; gap: 14px; align-items: flex-start; }
+.saved-head h2 { margin: 0 0 4px; font-size: 18px; color: #101828; }
+.saved-head p { margin: 2px 0; font-size: 14px; color: #667085; }
+.saved-icon { color: #12b76a; font-size: 36px; width: 36px; height: 36px; }
+.saved-actions { margin: 20px 0 8px; }
+.saved-actions button mat-spinner, .email-row button mat-spinner { display: inline-block; margin-right: 8px; }
+.email-row { display: flex; gap: 12px; align-items: flex-start; margin-top: 8px; }
+.email-row mat-form-field { flex: 1; min-width: 0; }
+.email-row button { height: 56px; }
+.saved-footer { display: flex; justify-content: space-between; margin-top: 16px; padding-top: 12px; border-top: 1px solid #eaecf0; }
+@media (max-width: 600px) { .email-row { flex-direction: column; } .email-row button { height: 44px; } }

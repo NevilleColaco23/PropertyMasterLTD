@@ -22,6 +22,7 @@ import { RoomsService, RoomSummary } from '../../services/rooms.service';
 import { NotificationService } from '../../services/notification.service';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatTabsModule } from '@angular/material/tabs';
+import { BookingReceipt, downloadBookingPdf } from './booking-pdf';
 
 export interface BookingDocument {
   file: File;
@@ -331,6 +332,76 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
     return days > 0 ? days : 0;
   }
 
+  // ---- After saving: download / email the booking ----
+  /** Set once the booking is saved; the page then shows the confirmation instead of the form. */
+  saved: BookingReceipt | null = null;
+  emailTo = new FormControl('', [Validators.required, Validators.email]);
+  emailSending = false;
+  emailSentTo: string | null = null;
+  pdfBusy = false;
+
+  private showSaved(bookingId: string, raw: any): void {
+    const g = raw.guest;
+    this.saved = {
+      bookingId,
+      guestName: this.guestSearch.value || '',
+      email: g.email, phone: g.phoneNumber, nationality: g.nationality,
+      dateOfBirth: g.dateOfBirth, placeOfBirth: g.placeOfBirth, address: g.address,
+      room: raw.roomNumber,
+      checkIn: new Date(raw.checkInDate), checkOut: new Date(raw.checkOutDate),
+      nights: this.nights,
+      adults: Number(raw.adults) || 0, children: Number(raw.children) || 0,
+      currency: raw.currency,
+      price: Number(raw.totalPrice) || 0, tax: Number(raw.taxAmount) || 0,
+      paymentStatus: this.paymentStatuses.find(p => String(p.id) === String(raw.paymentStatusId))?.label ?? '',
+      source: this.bookingSources.find(s => String(s.id) === String(raw.bookingSourceId))?.label ?? '',
+      confirmed: !!raw.isConfirmed,
+      specialRequests: raw.specialRequests || '',
+      roomPreferences: raw.roomPreferences || '',
+      remarks: raw.remarks || ''
+    };
+    this.emailTo.setValue(g.email || '');
+  }
+
+  async downloadPdf(): Promise<void> {
+    if (!this.saved || this.pdfBusy) return;
+    this.pdfBusy = true;
+    try {
+      await downloadBookingPdf(this.saved);
+    } catch (err) {
+      console.error('PDF generation failed', err);
+      this.notifications.error('Could not create the PDF. Please try again.');
+    } finally {
+      this.pdfBusy = false;
+    }
+  }
+
+  sendEmail(): void {
+    if (!this.saved || this.emailSending) return;
+    if (this.emailTo.invalid) { this.emailTo.markAsTouched(); return; }
+    this.emailSending = true;
+    const to = (this.emailTo.value || '').trim();
+    this.bookingsService.emailBooking(this.saved.bookingId, to).subscribe({
+      next: () => {
+        this.emailSending = false;
+        this.emailSentTo = to;
+        this.notifications.success(`Booking details emailed to ${to}`);
+      },
+      error: (err: any) => {
+        console.error('Failed to email booking', err);
+        this.emailSending = false;
+        this.notifications.error('Could not send the email. Please try again.');
+      }
+    });
+  }
+
+  newBooking(): void {
+    // Re-enter the route so the component (and its form) starts fresh
+    const url = this.router.url;
+    this.router.navigateByUrl('/propertySelector', { skipLocationChange: true })
+      .then(() => this.router.navigateByUrl(url));
+  }
+
   /** yyyy-MM-dd in local time, so a picked date is not shifted by the timezone. */
   private toDateOnly(d: Date | null): string | null {
     if (!d) return null;
@@ -358,9 +429,10 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
       guest: { ...raw.guest, dateOfBirth: this.toDateOnly(raw.guest.dateOfBirth) }
     };
     this.bookingsService.createBooking(payload).subscribe({
-      next: () => {
+      next: (res: any) => {
+        this.saving = false;
         this.notifications.success('Booking created');
-        this.router.navigate(['/propertyLanding/bookingsReport']);
+        this.showSaved(res?.data?.bookingId ?? res?.data?.BookingId ?? '', raw);
       },
       error: (err: any) => {
         console.error('Failed to create booking', err);

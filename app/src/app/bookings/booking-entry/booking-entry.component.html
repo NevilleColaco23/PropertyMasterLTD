@@ -10,7 +10,49 @@
     </div>
   </div>
 
-  <form [formGroup]="bookingForm" (ngSubmit)="submit()" class="booking-form">
+  <!-- After saving: confirmation with download / email -->
+  <section class="saved-card" *ngIf="saved">
+    <div class="saved-head">
+      <mat-icon class="saved-icon">check_circle</mat-icon>
+      <div>
+        <h2>Booking saved</h2>
+        <p>Booking ID <strong>{{ saved.bookingId }}</strong> · {{ saved.guestName }} · Room {{ saved.room }}</p>
+        <p>{{ saved.checkIn | date:'EEE, d MMM y' }} → {{ saved.checkOut | date:'EEE, d MMM y' }}
+          ({{ saved.nights }} {{ saved.nights === 1 ? 'night' : 'nights' }})</p>
+      </div>
+    </div>
+
+    <div class="saved-actions">
+      <button mat-flat-button color="primary" type="button" (click)="downloadPdf()" [disabled]="pdfBusy">
+        <mat-spinner *ngIf="pdfBusy" diameter="18"></mat-spinner>
+        <mat-icon *ngIf="!pdfBusy">picture_as_pdf</mat-icon>
+        Download PDF
+      </button>
+    </div>
+
+    <div class="email-row">
+      <mat-form-field appearance="outline">
+        <mat-label>Email booking to</mat-label>
+        <mat-icon matPrefix>mail</mat-icon>
+        <input matInput type="email" [formControl]="emailTo" (input)="emailSentTo = null" />
+        <mat-hint *ngIf="emailSentTo">Sent to {{ emailSentTo }}</mat-hint>
+        <mat-error *ngIf="emailTo.hasError('required')">Enter an email address</mat-error>
+        <mat-error *ngIf="emailTo.hasError('email')">Enter a valid email address</mat-error>
+      </mat-form-field>
+      <button mat-stroked-button type="button" (click)="sendEmail()" [disabled]="emailSending">
+        <mat-spinner *ngIf="emailSending" diameter="18"></mat-spinner>
+        <mat-icon *ngIf="!emailSending">send</mat-icon>
+        {{ emailSentTo ? 'Send again' : 'Send email' }}
+      </button>
+    </div>
+
+    <div class="saved-footer">
+      <button mat-button type="button" (click)="newBooking()">New booking</button>
+      <button mat-button color="primary" type="button" (click)="cancel()">Back to bookings</button>
+    </div>
+  </section>
+
+  <form *ngIf="!saved" [formGroup]="bookingForm" (ngSubmit)="submit()" class="booking-form">
     <div class="layout">
       <div class="main-col">
        <mat-tab-group animationDuration="0ms" class="entry-tabs">

@@ -121,6 +121,12 @@ export class BookingsService {
 
   constructor(private http: HttpClient) { }
 
+  /** Emails the booking details to the guest (or to `to` when given). */
+  emailBooking(bookingId: string, to?: string) {
+    return this.http.post<{ success: boolean; message: string }>(
+      `${this.apiUrl}/${encodeURIComponent(bookingId)}/email`, { to: to || null });
+  }
+
   createBooking(payload: any) {
     return this.http.post<any>(`${this.apiUrl}/CreateBooking`, payload);
   }
