@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Property Master: a property/hotel management system (bookings, rooms, guests, dashboards, social feed). The backend is .NET (Clean Architecture + CQRS via MediatR) on MongoDB, and the frontend is an Angular 21 standalone-component SPA (SSR files are scaffolded but not enabled; see Frontend architecture). Async work goes through Azure Service Bus to Azure Functions and a worker.
+Property Master: a property/hotel management system (bookings, rooms, guests, dashboards, social feed). The backend is .NET (Clean Architecture + CQRS via MediatR) on MongoDB, and the frontend is an Angular 21 standalone-component SPA (SSR files are scaffolded but not enabled; see Frontend architecture). Activity logging goes through Azure Service Bus to Azure Functions (or straight to MongoDB without Service Bus), and email is sent from inside the API.
 
 ## Commands
 
@@ -20,7 +20,7 @@ dotnet test APIUnitProject.Tests
 dotnet test APIUnitProject.Tests --filter "FullyQualifiedName~BookingsControllerTests"
 dotnet test APIUnitProject.Tests --filter "FullyQualifiedName~BookingsControllerTests.GetBookings_ReturnsOkWithMediatorResult"
 
-# Background services (net8.0)
+# Background services (net8.0). EmailWorker is the older email worker, superseded by the in-API outbox processor.
 dotnet run --project EmailWorker
 # AccessLogFunction / ActivityLogFunction are Azure Functions; run them with `func start` from their folder
 # (first copy local.settings.example.json to local.settings.json there; see each folder's README)
@@ -50,7 +50,7 @@ Project dependency chain (everything is in `classfiles/` except `WebApi/`, `Mess
 - **Application** is organised by feature folder (`Bookings/Commands`, `Property`, `Partners`, `Posts`, `Groups`, `Dashboard`, `UserActivity`, …). Each command has a `XCommand` + `XCommandHandler` (+ `XRequest` DTO) next to it. Shared pieces (pipeline behaviors, mapping, repository interfaces under `Common/Dependencies/DataAccess`) live in `Application/Common`. Mongo collection names are constants in `Application/MongoCollections.cs`.
 - **Infrastructure** registers everything via the `AddMy*` / `UseMy*` extension methods called from `WebApi/Startup.cs` (auth, Swagger, versioning, CORS, error handling, persistence, application dependencies). Configuration flows through the static `Config` wrapper (`Config.Init(configuration)`) plus `AddMyInfrastructureConfiguration` (Azure Key Vault, user secrets). MongoDB uses `IgnoreExtraElementsConvention` globally, and the database name comes from `AppSettings:MongoDbDatabaseName` (default `ListingDB`).
 - **Activity logging**: controller actions carry attributes such as `[LogList("Bookings")]` / `[LogCreate(...)]` / `[ActivityLog(...)]` (`Application/UserActivity/Attributes`). `Infrastructure/Filters/ActivityLoggingActionFilter.cs` turns them into `UserActivityEvent`s. These go to Azure Service Bus (consumed by `ActivityLogFunction` / `AccessLogFunction`), or are written straight to MongoDB when Service Bus isn't configured (local dev). Human-readable messages are built by `ActivityDisplayMessageBuilder` / `ActivityMessageTemplates`.
-- **Email**: `EmailQueueService` publishes `EmailQueuedEvent` to the `email-queue` Service Bus queue. `EmailWorker` consumes it and sends via Resend or SMTP.
+- **Email**: `EmailQueueService` inserts a row into the MongoDB `EmailOutbox` collection and signals `WebApi/Email/EmailOutboxProcessor`, a background service in the API that sends through the Resend REST API with retries. There is no Service Bus step. `EmailWorker/` is the older separate worker for the same outbox and is not part of the deployed flow.
 - The SignalR hub is at `/chatHub` and the health check at `/health`.
 - **Tests** in `APIUnitProject.Tests` construct controllers or handlers directly with a mocked `IMediator`/repositories (`ControllersTest/`, `ApplicationTests/`, `DomainTests/`).
 
