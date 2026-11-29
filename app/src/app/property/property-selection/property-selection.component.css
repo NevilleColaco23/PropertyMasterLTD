@@ -1,0 +1,89 @@
+.property-selection-container {
+  width: 100%;
+}
+
+.header-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.sign-out-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sign-out-btn mat-icon {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+}
+
+.property-selection {
+  display: flex;
+  align-items: center;      /* vertical centering */
+  gap: 1rem;
+  width: 100%;
+}
+
+.property-field {
+  flex: 1;                  /* field grows to fill space */
+  min-width: 280px;
+}
+
+.actions {
+  margin-left: auto;        /* pushes buttons to far right */
+  display: flex;
+  gap: 0.75rem;
+}
+
+/* Optional: stack on small screens */
+@media (max-width: 600px) {
+  .property-selection {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .actions {
+    margin-left: 0;
+    justify-content: flex-end;
+  }
+
+   .property-field.narrow {
+  width: clamp(220px, 30vw, 360px);
+}
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4rem 2rem;
+  text-align: center;
+  gap: 1rem;
+  color: #666;
+}
+
+.empty-icon {
+  font-size: 64px;
+  width: 64px;
+  height: 64px;
+  color: #bbb;
+}
+
+.empty-state h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 500;
+  color: #444;
+}
+
+.empty-state p {
+  margin: 0;
+  max-width: 380px;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+

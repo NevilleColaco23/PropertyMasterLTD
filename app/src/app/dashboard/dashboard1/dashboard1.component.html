@@ -1,0 +1,465 @@
+<div class="dashboard-container">
+  <!-- Tab Navigation -->
+  <mat-tab-group class="dashboard-tabs" [(selectedIndex)]="selectedTabIndex" (selectedTabChange)="onTabChange($event)">
+
+    <!-- Tab 1: Dashboard -->
+    <mat-tab label="Dashboard">
+      <ng-template mat-tab-label>
+        <mat-icon class="tab-icon">dashboard</mat-icon>
+        Dashboard
+      </ng-template>
+
+      <div class="tab-content">
+        <!-- Dashboard Header -->
+        <div class="dashboard-header">
+          <div class="header-left">
+            <h1>
+              <mat-icon>dashboard</mat-icon>
+              Dashboard
+            </h1>
+          </div>
+
+          <div class="header-right">
+            <!-- Edit Mode Buttons -->
+            @if (editMode) {
+              <button mat-raised-button 
+                      color="primary"
+                      (click)="saveDashboard()"
+                      [disabled]="!hasUnsavedChanges || loading"
+                      matTooltip="Save Dashboard">
+                <mat-icon>save</mat-icon>
+                Save
+                @if (hasUnsavedChanges) {
+                  <mat-icon class="unsaved-badge">fiber_manual_record</mat-icon>
+                }
+              </button>
+
+              <button mat-raised-button 
+                      (click)="saveDashboardAs()"
+                      [disabled]="loading"
+                      matTooltip="Save As New Dashboard">
+                <mat-icon>save_as</mat-icon>
+                Save As
+              </button>
+
+              <button mat-raised-button 
+                      (click)="cancelEdit()"
+                      [disabled]="loading"
+                      matTooltip="Cancel Changes">
+                <mat-icon>cancel</mat-icon>
+                Cancel
+              </button>
+
+              <button mat-raised-button 
+                      color="warn"
+                      (click)="revertToLastSaved()"
+                      [disabled]="!hasUnsavedChanges || loading"
+                      matTooltip="Revert to Last Saved State">
+                <mat-icon>restore</mat-icon>
+                Revert
+              </button>
+
+              <button mat-raised-button 
+                      color="accent"
+                      (click)="openWidgetPicker()"
+                      matTooltip="Add Widget">
+                <mat-icon>add</mat-icon>
+                Add Widget
+              </button>
+            }
+
+            <!-- Dashboard Selector -->
+            <mat-form-field appearance="outline" class="dashboard-selector">
+              <mat-label>Dashboard</mat-label>
+              <mat-select 
+                [(value)]="selectedDashboard" 
+                (selectionChange)="onDashboardChange($event)"
+                [disabled]="loading || isLoadingDashboards">
+                <mat-option [value]="null">
+                  <mat-icon>add_circle</mat-icon>
+                  Create New Dashboard
+                </mat-option>
+                <mat-divider></mat-divider>
+                @for (dashboard of userDashboards; track dashboard.id) {
+                  <mat-option [value]="dashboard.id">
+                    <mat-icon>{{ dashboard.isDefault ? 'star' : 'dashboard' }}</mat-icon>
+                    {{ dashboard.dashboardName }}
+                    @if (dashboard.isDefault) {
+                      <span class="default-badge">Default</span>
+                    }
+                  </mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+
+            <!-- Set as Default Button -->
+            @if (selectedDashboard && !isCurrentDashboardDefault() && !editMode) {
+              <button mat-icon-button 
+                      (click)="setAsDefaultDashboard()"
+                      [disabled]="loading"
+                      matTooltip="Set as Default Dashboard"
+                      color="accent">
+                <mat-icon>star_border</mat-icon>
+              </button>
+            }
+
+            <!-- Save As Button (non-edit mode) -->
+            @if (!editMode && selectedDashboard) {
+              <button mat-raised-button 
+                      (click)="saveDashboardAs()"
+                      [disabled]="loading"
+                      matTooltip="Save As New Dashboard">
+                <mat-icon>save_as</mat-icon>
+                Save As
+              </button>
+            }
+
+            <!-- Delete Dashboard Button -->
+            @if (selectedDashboard && !editMode && userDashboards.length > 1) {
+              <button mat-icon-button 
+                      (click)="deleteDashboard()"
+                      [disabled]="loading"
+                      matTooltip="Delete Dashboard"
+                      color="warn">
+                <mat-icon>delete</mat-icon>
+              </button>
+            }
+
+            <!-- Edit Mode Toggle -->
+            <button mat-raised-button 
+                    [color]="editMode ? 'warn' : 'primary'"
+                    (click)="toggleEditMode()"
+                    matTooltip="{{ editMode ? 'Exit Edit Mode' : 'Customize Dashboard' }}">
+              <mat-icon>{{ editMode ? 'close' : 'edit' }}</mat-icon>
+              {{ editMode ? 'Exit Edit' : 'Customize' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Dashboard Content Wrapper -->
+        <div class="dashboard-content-wrapper">
+          <!-- Loading Spinner -->
+          @if (loading) {
+            <div class="loading-container">
+              <mat-spinner></mat-spinner>
+              <p>Loading dashboard...</p>
+            </div>
+          }
+
+          <!-- Gridster Dashboard -->
+          @if (!loading) {
+            <gridster [options]="options">
+      @for (item of dashboardItems; track item.widgetId) {
+        <gridster-item [item]="item" (itemChange)="itemChange($event, item)">
+          <mat-card class="widget-card">
+            <!-- Edit Mode Controls (only shown when editing) -->
+            @if (editMode) {
+              <mat-card-header class="widget-edit-header">
+                <button mat-icon-button 
+                        class="widget-remove-btn"
+                        (click)="removeWidget(item)"
+                        matTooltip="Remove Widget">
+                  <mat-icon>close</mat-icon>
+                </button>
+                <mat-icon class="widget-drag-handle" gridsterItemDrag>drag_indicator</mat-icon>
+              </mat-card-header>
+            }
+
+            <mat-card-content [class.no-header]="!editMode">
+              <!-- KPI Card Widget -->
+              @if (item.widgetType === 'kpi-card' && item.data) {
+                <app-kpi-card-widget 
+                  [data]="item.data" 
+                  (refresh)="refreshWidget(item)"
+                  (moreDetails)="onWidgetMoreDetails(item)"
+                  style="display: block; height: 100%; width: 100%;"></app-kpi-card-widget>
+              }
+
+              <!-- List Widget -->
+              @if (item.widgetType === 'list' && item.data) {
+                <app-list-widget 
+                  [data]="item.data" 
+                  (viewChange)="onListViewChange($event, item)"
+                  (refresh)="refreshWidget(item)"
+                  (moreDetails)="onWidgetMoreDetails(item)"
+                  style="display: block; height: 100%; width: 100%;"></app-list-widget>
+              }
+
+              <!-- Chart Widget -->
+              @if (item.widgetType === 'chart' && item.data) {
+                <app-chart-widget 
+                  [data]="item.data" 
+                  [settings]="item.settings"
+                  (filterChange)="onChartFilterChange($event, item)"
+                  (refresh)="refreshWidget(item)"
+                  (moreDetails)="onWidgetMoreDetails(item)"
+                  style="display: block; height: 100%; width: 100%;"></app-chart-widget>
+              }
+
+              <!-- Calendar Widget -->
+              @if (item.widgetType === 'calendar' && item.data) {
+                <app-calendar-widget 
+                  [data]="item.data" 
+                  (refresh)="refreshWidget(item)"
+                  (moreDetails)="onWidgetMoreDetails(item)"
+                  (dayClick)="onCalendarDayClick($event)"
+                  style="display: block; height: 100%; width: 100%;"></app-calendar-widget>
+              }
+
+              <!-- Activity Stream Widget -->
+              @if (item.widgetType === 'activity-stream') {
+                <app-activity-stream-widget [settings]="item.settings" style="display: block; height: 100%; width: 100%;"></app-activity-stream-widget>
+              }
+
+              <!-- Loading State -->
+              @if (!item.data) {
+                <div class="widget-loading">
+                  <mat-spinner diameter="40"></mat-spinner>
+                  <p>Loading data...</p>
+                </div>
+              }
+            </mat-card-content>
+          </mat-card>
+        </gridster-item>
+      }
+    </gridster>
+
+            <!-- Empty State -->
+            @if (dashboardItems.length === 0) {
+              <div class="empty-dashboard">
+                <mat-icon class="empty-icon">widgets</mat-icon>
+                <h2>No Widgets Added</h2>
+                <p>Click "Customize" and then "Add Widget" to start building your dashboard.</p>
+                <button mat-raised-button color="primary" (click)="toggleEditMode()">
+                  <mat-icon>edit</mat-icon>
+                  Customize Dashboard
+                </button>
+              </div>
+            }
+          }
+        </div><!-- Close dashboard-content-wrapper -->
+      </div>
+    </mat-tab>
+
+    <!-- Tab 2: Room Planner -->
+    <mat-tab label="Room Planner">
+      <ng-template mat-tab-label>
+        <mat-icon class="tab-icon">calendar_month</mat-icon>
+        Room Planner
+      </ng-template>
+
+      <div class="tab-content">
+        <div class="room-planner-container">
+          <div class="planner-header">
+            <div class="planner-title-section">
+              <h2>
+                <mat-icon>hotel</mat-icon>
+                Room Occupancy Calendar
+              </h2>
+              <!-- Property Selector Dropdown -->
+              <mat-form-field appearance="outline" class="property-selector" *ngIf="availablePlannerProperties.length > 0">
+                <mat-label>Property</mat-label>
+                <mat-select [(value)]="selectedPlannerPropertyId" 
+                            (selectionChange)="onPlannerPropertyChange($event.value)">
+                  <mat-option *ngFor="let property of availablePlannerProperties" [value]="property.id">
+                    {{ property.name }}
+                  </mat-option>
+                </mat-select>
+              </mat-form-field>
+            </div>
+            <div class="planner-controls">
+              <button mat-icon-button (click)="navigateMonth(-1)" matTooltip="Previous Month">
+                <mat-icon>chevron_left</mat-icon>
+              </button>
+              <span class="current-month">{{ currentPlannerMonth | date:'MMMM yyyy' }}</span>
+              <button mat-icon-button (click)="navigateMonth(1)" matTooltip="Next Month">
+                <mat-icon>chevron_right</mat-icon>
+              </button>
+              <button mat-icon-button (click)="goToToday()" matTooltip="Today">
+                <mat-icon>today</mat-icon>
+              </button>
+              <button mat-raised-button color="primary" (click)="refreshRoomPlanner()" matTooltip="Refresh Data">
+                <mat-icon>refresh</mat-icon>
+                Refresh
+              </button>
+            </div>
+          </div>
+
+          <!-- Room Planner Calendar Grid -->
+          <div class="room-planner-gantt" *ngIf="!loadingRoomPlanner">
+            <!-- Legend -->
+            <div class="planner-legend">
+              <div class="legend-item">
+                <div class="legend-color occupied"></div>
+                <span>Occupied</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-color checkin"></div>
+                <span>Check-in</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-color checkout"></div>
+                <span>Check-out</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-color maintenance"></div>
+                <span>Maintenance</span>
+              </div>
+            </div>
+
+            <!-- Gantt Grid Container -->
+            <div class="gantt-container">
+              <!-- Room Rows with Booking Bars -->
+              <div class="gantt-body">
+                <!-- Date Header Row (Sticky within scroll) -->
+                <div class="gantt-row gantt-header-row">
+                  <!-- Room Sidebar Header -->
+                  <div class="room-sidebar room-sidebar-header">
+                    <div class="room-col">Room</div>
+                    <div class="type-col">Type</div>
+                  </div>
+
+                  <!-- Timeline Date Headers -->
+                  <div class="gantt-timeline gantt-timeline-header">
+                    <div class="day-header" *ngFor="let day of plannerDays" [class.today]="isToday(day.date)">
+                      <div class="day-number">{{ day.date | date:'d' }}</div>
+                      <div class="day-name">{{ day.date | date:'EEE' }}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Data Rows -->
+                <div class="gantt-row" *ngFor="let room of rooms; let i = index" [class.even]="i % 2 === 0">
+                  <!-- Room Sidebar -->
+                  <div class="room-sidebar">
+                    <div class="room-col">
+                      <span class="room-number">{{ room.roomNumber }}</span>
+                    </div>
+                    <div class="type-col">
+                      <span class="room-type">{{ room.roomType }}</span>
+                    </div>
+                  </div>
+
+                  <!-- Timeline Grid (Days) -->
+                  <div class="gantt-timeline"
+                       [class.drop-target]="dropTargetRoomId === room.id"
+                       (dragover)="onRoomDragOver(room.id, $event)"
+                       (dragleave)="onRoomDragLeave(room.id, $event)"
+                       (drop)="onRoomDrop(room.id, $event)">
+                    <div class="day-column" 
+                         *ngFor="let day of plannerDays" 
+                         [class.today]="isToday(day.date)"
+                         [class.weekend]="isWeekend(day.date)"
+                         (click)="onRoomDayClick(room, day.date)">
+                    </div>
+
+                    <!-- Booking Bars Overlay -->
+                    <div class="booking-bars-layer" [style.grid-template-columns]="'repeat(' + plannerDays.length + ', 51px)'">
+                      <div class="booking-bar draggable resizable"
+                           *ngFor="let bar of getBookingBars(room.id)"
+                           [style.grid-column]="bar.startCol + ' / span ' + bar.span"
+                           [class.occupied]="bar.type === 'occupied' || bar.type === 'confirmed'"
+                           [class.checkin]="bar.type === 'checkin'"
+                           [class.checkout]="bar.type === 'checkout'"
+                           [class.maintenance]="bar.type === 'maintenance'"
+                           [class.continues-from-previous-month]="bar.continuesFromPreviousMonth"
+                           [class.continues-next-month]="bar.continuesNextMonth"
+                           [class.selected]="draggedBooking?.bookingId === bar.bookingId"
+                           [attr.draggable]="true"
+                           (dragstart)="onBookingDragStart(bar, room.id, $event)"
+                           (dragend)="onBookingDragEnd($event)"
+                           (contextmenu)="onBookingRightClick(bar, room.id, $event)"
+                           [matTooltip]="(bar.continuesFromPreviousMonth && bar.continuesNextMonth) ? 
+                                         bar.guestName + ' (Started ' + (bar.startDate | date:'MMM d, y') + ', Continues to ' + (bar.endDate | date:'MMM d, y') + ')' :
+                                         bar.continuesFromPreviousMonth ? 
+                                         bar.guestName + ' (Started ' + (bar.startDate | date:'MMM d, y') + ')' :
+                                         bar.continuesNextMonth ? 
+                                         bar.guestName + ' (Continues to ' + (bar.endDate | date:'MMM d, y') + ')' : 
+                                         bar.guestName + ' (' + (bar.startDate | date:'MMM d') + ' - ' + (bar.endDate | date:'MMM d') + ')'"
+                           (click)="onBookingBarClick(room, bar, $event)">
+
+                        <!-- Resize Handle - Left (Start Date) -->
+                        <div class="resize-handle resize-handle-left"
+                             (mousedown)="onResizeStart(bar, room.id, 'left', $event)"
+                             *ngIf="!bar.continuesFromPreviousMonth"></div>
+
+                        <!-- Booking Label -->
+                        <span class="bar-label">{{ bar.guestName }}</span>
+
+                        <!-- Action Hint (shows on hover) -->
+                        <span class="action-hint">Drag to move • Right-click for options</span>
+
+                        <!-- Resize Handle - Right (End Date) -->
+                        <div class="resize-handle resize-handle-right"
+                             (mousedown)="onResizeStart(bar, room.id, 'right', $event)"
+                             *ngIf="!bar.continuesNextMonth"></div>
+
+                        <div class="bar-marker start"></div>
+                        <div class="bar-marker end"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Empty State -->
+            <div class="empty-planner" *ngIf="rooms.length === 0">
+              <mat-icon>hotel_class</mat-icon>
+              <p>No rooms available. Please add properties and rooms first.</p>
+            </div>
+          </div>
+
+          <!-- Loading State -->
+          <div class="planner-loading" *ngIf="loadingRoomPlanner">
+            <mat-spinner diameter="60"></mat-spinner>
+            <p>Loading room availability...</p>
+          </div>
+
+          <!-- Summary Stats -->
+          <div class="planner-stats" *ngIf="!loadingRoomPlanner && rooms.length > 0">
+            <mat-card class="stat-card">
+              <mat-card-content>
+                <div class="stat-value">{{ totalRooms }}</div>
+                <div class="stat-label">Total Rooms</div>
+              </mat-card-content>
+            </mat-card>
+            <mat-card class="stat-card">
+              <mat-card-content>
+                <div class="stat-value">{{ occupiedRoomsToday }}</div>
+                <div class="stat-label">Occupied Today</div>
+              </mat-card-content>
+            </mat-card>
+            <mat-card class="stat-card">
+              <mat-card-content>
+                <div class="stat-value">{{ availableRoomsToday }}</div>
+                <div class="stat-label">Available Today</div>
+              </mat-card-content>
+            </mat-card>
+            <mat-card class="stat-card">
+              <mat-card-content>
+                <div class="stat-value">{{ occupancyRateToday }}%</div>
+                <div class="stat-label">Occupancy Rate</div>
+              </mat-card-content>
+            </mat-card>
+          </div>
+        </div>
+      </div>
+    </mat-tab>
+
+    <!-- Tab 3: Team Feed -->
+    <mat-tab label="Team Feed">
+      <ng-template mat-tab-label>
+        <mat-icon class="tab-icon" [matBadge]="unseenFeedCount > 0 ? (unseenFeedCount > 9 ? '9+' : unseenFeedCount) : null" matBadgeColor="warn" matBadgeSize="small">forum</mat-icon>
+        Team Feed
+      </ng-template>
+
+      <div class="tab-content">
+        @if (selectedTabIndex === 2) {
+          <app-team-feed-widget></app-team-feed-widget>
+        }
+      </div>
+    </mat-tab>
+
+  </mat-tab-group>
+</div>

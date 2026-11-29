@@ -1,33 +1,44 @@
-using testAngularAPI.Server.Mongo;
+using MyWarehouse.Infrastructure;
+using MyWarehouse.Infrastructure.Logging;
+using System.Reflection;
+using testAngularAPI.Server.Logging;
 
-var builder = WebApplication.CreateBuilder(args);
+namespace MyWarehouse.Infrastructure;
 
-// Add services to the container.
-
-builder.Services.AddControllers();
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
-builder.Services.AddSingleton<MongoDbContext>();
-
-var app = builder.Build();
-
-app.UseDefaultFiles();
-app.UseStaticFiles();
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+[ExcludeFromCodeCoverage]
+public static class Program
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    public static void Main(string[] args)
+    {
+        Console.WriteLine("Starting application...");
+        var builder = WebApplication.CreateBuilder(args);
+
+        builder.Host
+            .AddMySerilogLogging() // Notice: Logging overrides.
+            .ConfigureAppConfiguration((context, config) =>
+            {
+                // ConfigureWebHostDefaults only adds secrets if environment is Develop.
+                // This ensures they're always added, for local testing of Production setting.
+                config.AddUserSecrets(Assembly.GetEntryAssembly(), optional: true);
+
+                // Notice: Infrastructure hook.
+                config.AddMyInfrastructureConfiguration(context);
+            });
+
+        var startup = new Startup(builder.Configuration, builder.Environment);
+
+        startup.ConfigureServices(builder.Services);
+
+        var app = builder.Build();
+
+        startup.Configure(app);
+
+        app.Lifetime.ApplicationStarted.Register(() =>
+        {
+            Console.WriteLine("Application started.");
+        });
+
+        Console.WriteLine("App built, now running...");
+        app.Run();
+    }
 }
-
-//app.UseHttpsRedirection();
-
-app.UseAuthorization();
-
-app.MapControllers();
-
-app.MapFallbackToFile("/index.html");
-
-app.Run();

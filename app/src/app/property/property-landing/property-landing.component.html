@@ -1,0 +1,154 @@
+<header class="site-header">
+  @if (isGuest) {
+    <div class="guest-banner">
+      <mat-icon>visibility</mat-icon>
+      <span>You are browsing in <strong>Guest Demo Mode</strong> — data is for demonstration only. Some features are disabled.</span>
+      <a routerLink="/">Sign in for full access</a>
+    </div>
+  }
+
+  <!-- Top blue bar: LOGO + search + profile/signout + email/cta -->
+  <div class="topbar">
+    <div class="topbar-inner">
+      <!-- Hamburger toggle - only visible on mobile -->
+      <button
+        class="mobile-nav-toggle"
+        type="button"
+        [class.is-active]="isMobileMenuOpen"
+        (click)="toggleMobileNav()"
+        [attr.aria-expanded]="isMobileMenuOpen"
+        aria-label="Toggle navigation menu"
+      >
+        <span class="mobile-nav-toggle-bar"></span>
+        <span class="mobile-nav-toggle-bar"></span>
+        <span class="mobile-nav-toggle-bar"></span>
+      </button>
+
+      <div class="topbar-logo">
+        @if (logoPath) {
+          <img [src]="logoPath" alt="Company Logo" class="topbar-logo-img">
+        } @else {
+          <span class="topbar-logo-text">{{ brandName }}</span>
+        }
+      </div>
+
+      <div class="topbar-right">
+        <div class="topbar-search">
+          <app-search-box-autocomplete (searchSelected)="onSearchSelected($event)">
+          </app-search-box-autocomplete>
+        </div>
+
+        <div class="topbar-user">
+          <button mat-icon-button class="topbar-icon-btn topbar-icon-btn--primary" type="button" (click)="changeProperties()" matTooltip="Change Properties">
+            <mat-icon>business</mat-icon>
+          </button>
+
+          <button mat-icon-button class="topbar-icon-btn" type="button" (click)="goToProfile()" matTooltip="My Profile">
+            <mat-icon>account_circle</mat-icon>
+          </button>
+
+          <button mat-icon-button class="topbar-icon-btn topbar-icon-btn--danger" type="button" (click)="signOut()" matTooltip="Sign Out">
+            <mat-icon>logout</mat-icon>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Backdrop shown behind the mobile nav panel while it's open -->
+  @if (isMobileMenuOpen) {
+    <div class="mobile-nav-backdrop" (click)="closeMobileNav()"></div>
+  }
+
+  <!-- White bar: NAV only -->
+  <div class="mainbar">
+    <div class="mainbar-inner">
+      <nav class="nav" aria-label="Primary navigation" [class.mobile-nav-open]="isMobileMenuOpen">
+        <!-- Debug message when no menu items -->
+        @if (navItems.length === 0) {
+          <div class="nav-empty-message">
+            <span style="color: #ff9800; font-weight: 500;">⚠️ No menu items loaded</span>
+          </div>
+        }
+
+        @for (item of navItems; track item.label) {
+          <div class="nav-item-wrapper" [class.menu-open]="item.isOpen">
+            @if (item.hasDropdown && item.subItems?.length) {
+              <!-- Menu items with dropdowns - no routerLink, just click handler (accordion on mobile / dropdown on desktop) -->
+              <a
+                class="nav-link"
+                (click)="toggleMobileMenu($event, item)"
+                [class.nav-link--active]="isMenuActive(item)"
+                role="button"
+                tabindex="0"
+                [attr.aria-expanded]="item.isOpen"
+              >
+                {{ item.label }}
+                <span class="arrow-down" [class.arrow-up]="item.isOpen" aria-hidden="true"></span>
+              </a>
+            } @else {
+              <!-- Regular menu items without dropdowns - use routerLink -->
+              <a
+                [routerLink]="item.path"
+                routerLinkActive="nav-link--active"
+                [routerLinkActiveOptions]="{ exact: true }"
+                class="nav-link"
+                (click)="onPlainNavLinkClick()"
+              >
+                {{ item.label }}
+              </a>
+            }
+
+            @if (item.hasDropdown && item.subItems?.length) {
+              <div class="mega-menu-panel" [class.mobile-open]="item.isOpen">
+                <div class="mega-menu-content">
+                  <div class="mega-menu-column">
+                    <ul>
+                      @for (sub of item.subItems; track sub.subLabel) {
+                        <li>
+                          <a [routerLink]="sub.subPath" (click)="closeMobileMenu(item)">{{ sub.subLabel }}</a>
+                        </li>
+                      }
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Account actions - only rendered/visible inside the mobile slide-in panel -->
+        <div class="mobile-nav-account-actions">
+          <button mat-button class="topbar-btn topbar-btn--primary" type="button" (click)="changeProperties(); closeMobileNav()">
+            <mat-icon>business</mat-icon>
+            Change Properties
+          </button>
+
+          <button mat-button class="topbar-btn" type="button" (click)="goToProfile(); closeMobileNav()">
+            <mat-icon>account_circle</mat-icon>
+            My Profile
+          </button>
+
+          <button mat-button class="topbar-btn topbar-btn--danger" type="button" (click)="signOut()">
+            <mat-icon>logout</mat-icon>
+            Sign Out
+          </button>
+        </div>
+      </nav>
+
+      @if (currentPropertyName) {
+        <div class="current-property-badge">
+          <mat-icon>apartment</mat-icon>
+          <span>{{ currentPropertyName }}</span>
+        </div>
+      }
+    </div>
+  </div>
+</header>
+
+<app-system-messages-snackbar></app-system-messages-snackbar>
+
+<main class="app-main">
+  <router-outlet></router-outlet>
+</main>

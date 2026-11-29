@@ -7,8 +7,31 @@ const apiVersion = 'v1';
 
 export const environment = {
   production: false,
-  baseHost: `https://${new URL(window.location.origin).hostname}:${apiPort}/${apiVersion}`,
-  apiHost: `https://${new URL(window.location.origin).hostname}:${apiPort}/${apiVersion}`,
+  apiUrl: `https://localhost:${apiPort}/api/${apiVersion}`,
+
+  // Cloudinary Configuration
+  // TODO: Replace these with your actual Cloudinary credentials
+  cloudinary: {
+    cloudName: 'dsgimrtxr',
+    uploadPreset: 'propertymaster',  //Settings > Upload > Upload presets (unsigned)
+    apiKey: '',  // Optional: Only needed for authenticated requests
+  },
+
+  // Development test data - DO NOT use in production
+  testData: {
+    signup: {
+      username: 'nevillecolaco',
+      email: 'nevillecolaco@gmail.com',
+      password: '12345678',
+      confirmPassword: '12345678',
+      phone: '+1 (555) 123-4567',
+      propertyCode: '123AAAA'
+    },
+    login: {
+      email: 'nevillecolaco@gmail.com',
+      password: '12345678'
+    }
+  }
 };
 
 /*

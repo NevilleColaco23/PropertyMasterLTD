@@ -1,9 +1,0 @@
-<!-- Bootstrap Dropdown implementation -->
-<div class="form-group">
-  <select id="dropdown" class="form-control" (change)="onSelect($event)">
-    <option value="" disabled selected>------Select------</option>
-    @for (option of dropdownOptions; track option) {
-      <option [value]="option.id">{{ option.name }}</option>
-    }
-  </select>
-</div>

@@ -1,41 +1,50 @@
-# --- Stage 1: Build Angular App ---
-FROM node:18 AS angular-builder
-
-WORKDIR /app
-
-# Copy Angular project files
-COPY app/package*.json ./
-RUN npm install --legacy-peer-deps
-
-COPY app/ ./
-RUN npm run build -- --configuration production
-
-
-# --- Stage 2: Build .NET API ---
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS dotnet-builder
-
+# BUILD STAGE
+FROM mcr.microsoft.com/dotnet/sdk:6.0 AS build
 WORKDIR /src
 
-# Copy API source and solution file
-COPY testAngularAPI.Server/ ./testAngularAPI.Server/
-COPY testAngularAPI.sln ./
+# Copy solution and project files for restore
+COPY *.sln .
+COPY testAngularAPI.Server/*.csproj testAngularAPI.Server/
+COPY Messaging.Shared/*.csproj Messaging.Shared/
+COPY classfiles/Application/*.csproj classfiles/Application/
+COPY classfiles/Infrastructure/*.csproj classfiles/Infrastructure/
+COPY classfiles/Domain/*.csproj classfiles/Domain/
+COPY classfiles/MongoDBBackend/*.csproj classfiles/MongoDBBackend/
+COPY classfiles/SampleData/*.csproj classfiles/SampleData/
 
+# Restore dependencies
 RUN dotnet restore testAngularAPI.Server/testAngularAPI.Server.csproj
-RUN dotnet publish testAngularAPI.Server/testAngularAPI.Server.csproj -c Release -o /app/publish
 
-# --- Stage 3: Final image to run app ---
-FROM mcr.microsoft.com/dotnet/aspnet:8.0
+# Copy everything else and build
+COPY . .
 
+# Publish the testAngularAPI.Server project to the /app/publish directory
+WORKDIR /src/testAngularAPI.Server
+ARG CACHEBUST=1
+RUN dotnet publish -c Release -o /app/publish --no-restore
+RUN echo '=== FILE LISTING OF /app/publish BELOW ===' && ls -la /app/publish && echo '=== END OF FILE LISTING ==='
+
+# RUNTIME STAGE
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
 WORKDIR /app
 
-# Copy .NET publish output
-COPY --from=dotnet-builder /app/publish .
+# Copy published output from build stage
+COPY --from=build /app/publish .
 
-# Copy Angular build output into wwwroot of .NET app
-COPY --from=angular-builder /app/dist/testangularapi.client/browser/ /app/wwwroot
+# Copy entrypoint script
+COPY testAngularAPI.Server/entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
 
-ENV ASPNETCORE_URLS=http://+:${PORT:-80}
+# The hosting platform provides the PORT environment variable - we use it at runtime.
+# History: this image was built for Railway, which is no longer used (the API now runs on Azure App Service).
+ENV ASPNETCORE_ENVIRONMENT=Production
+ENV Logging__Console__FormatterName=Simple
+ENV Logging__LogLevel__Default=Information
+ENV Logging__LogLevel__Microsoft=Information
+ENV Logging__LogLevel__Microsoft.Hosting.Lifetime=Information
 
-EXPOSE 80
+# Expose the port the platform routes to (the platform sets $PORT dynamically)
+EXPOSE 8080
 
-ENTRYPOINT ["dotnet", "testAngularAPI.Server.dll"]
+# Start the API using entrypoint script
+ENTRYPOINT ["/app/entrypoint.sh"]
