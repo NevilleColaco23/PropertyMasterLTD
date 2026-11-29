@@ -10,8 +10,10 @@
 // WHAT IT DOES
 //   1. Deletes dummy data from a previous run pleas(is the only rows tagged with CONFIG.tag).
 //   2. Finds the active rooms of the chosen propert(ies) in the `Room` collection.S
-//   3. Inserts dummy guests into `Guests` - randomly generated each run (name, email, phone,
-//      nationality, date of birth, passport), with region-consistent names and ALsophone formaton s.
+//   3. For each booking, either reuses a guest already in `Guests` (chance =
+//      existingGuestChance) or creates a new random guest (name, email, phone, nationality,
+//      date of birth, passport; region-consistent). New guests are inserted into `Guests`
+//      BEFORE the bookings, so every booking.guestId resolves.
 //   4. Inserts back-to-back bookings for every room into `Bookings` across the
 //      month range you choose, skipping dates already taken by REAL bookings.
 //   5. Optionally adds fixed bookings that cross month boundaries, to test the
@@ -67,7 +69,7 @@ const DEFAULTS = {
     // Relative likelihood of each status. Planner colours: confirmed/occupied = red, checkin = blue, checkout = orange.
     statusWeights: { confirmed: 3, checkin: 1, checkout: 1 },
 
-    guestCount: 30,           // dummy guests to create (bookings pick from these) - more guests = more variety on the planner
+    existingGuestChance: 0.3, // 0..1 - chance a booking uses a guest already in the Guests collection (0 = always create a new guest)
     guestIdBase: 9000000,     // dummy guest IDs start at base+1 (high range so they never clash with real IDs)
 
     pricePerNightMin: 3000,   // totalAmount = nights x random price in this range
@@ -221,9 +223,26 @@ function makeGuest(i) {
         seedTag: TAG
     };
 }
-const guests = [];
-for (let i = 0; i < CONFIG.guestCount; i++) guests.push(makeGuest(i));
-print(`Sample guest: ${guests[0].firstName} ${guests[0].lastName} | ${guests[0].email} | ${guests[0].phoneNumber} | ${guests[0].nationality}`);
+// Guests already in the collection (real or from other seeds) - bookings sometimes reuse these.
+const existingGuests = db.Guests.find({ seedTag: { $ne: TAG }, guestId: { $exists: true } }, { guestId: 1 }).toArray();
+print(`Existing guests available for reuse: ${existingGuests.length}`);
+
+// New guests are created on demand, one per booking that doesn't reuse an existing guest.
+// They are all inserted into Guests BEFORE the bookings (see Step 5), so every booking.guestId resolves.
+const guests = [];                      // new guests only
+let reusedCount = 0;
+function newGuest() {
+    const g = makeGuest(guests.length);
+    guests.push(g);
+    return g;
+}
+function guestForBooking() {
+    if (existingGuests.length > 0 && rnd() < CONFIG.existingGuestChance) {
+        reusedCount++;
+        return pick(existingGuests);    // only guestId is needed by the booking
+    }
+    return newGuest();
+}
 
 // ---- Step 4: generate bookings ------------------------------------------------
 const rangeStart = day(-CONFIG.monthsBefore, 1).getTime();
@@ -277,10 +296,11 @@ propertyKeys.forEach(pid => {
         //   MID:       fully inside this month             -> normal bar
         //   SPAN-NEXT: starts this month, ends next month  -> bar "continues into next month"
         if (roomNumber === boundaryRoom) {
+            const spanGuest = guestForBooking();   // same guest on both spanning stays
             docs.push(
-                makeBooking(pid, roomNumber, guests[0], day(-1, 27), day(0, 3), "confirmed", `DUMMY-P${pid}-SPAN-PREV`),
-                makeBooking(pid, roomNumber, guests[1 % guests.length], day(0, 10), day(0, 14), "checkin", `DUMMY-P${pid}-MID`),
-                makeBooking(pid, roomNumber, guests[0], day(0, 27), day(1, 4), "confirmed", `DUMMY-P${pid}-SPAN-NEXT`)
+                makeBooking(pid, roomNumber, spanGuest, day(-1, 27), day(0, 3), "confirmed", `DUMMY-P${pid}-SPAN-PREV`),
+                makeBooking(pid, roomNumber, guestForBooking(), day(0, 10), day(0, 14), "checkin", `DUMMY-P${pid}-MID`),
+                makeBooking(pid, roomNumber, spanGuest, day(0, 27), day(1, 4), "confirmed", `DUMMY-P${pid}-SPAN-NEXT`)
             );
             return;
         }
@@ -291,7 +311,7 @@ propertyKeys.forEach(pid => {
             const nights = randInt(CONFIG.minNights, CONFIG.maxNights);
             const from = cursor, to = cursor + nights * DAY_MS;
             if (!overlapsReal(`${pid}|${roomNumber}`, from, to)) {
-                docs.push(makeBooking(pid, roomNumber, pick(guests), new Date(from), new Date(to), pickWeighted(CONFIG.statusWeights)));
+                docs.push(makeBooking(pid, roomNumber, guestForBooking(), new Date(from), new Date(to), pickWeighted(CONFIG.statusWeights)));
             }
             cursor = to + randInt(CONFIG.minGapDays, CONFIG.maxGapDays) * DAY_MS;
         }
@@ -300,7 +320,8 @@ propertyKeys.forEach(pid => {
 
 // ---- Step 5: write (or just report) -------------------------------------------
 const byStatus = docs.reduce((acc, d) => (acc[d.status] = (acc[d.status] || 0) + 1, acc), {});
-print(`Prepared ${guests.length} guests and ${docs.length} bookings. By status: ${JSON.stringify(byStatus)}`);
+print(`Prepared ${guests.length} new guests (${reusedCount} bookings reuse existing guests) and ${docs.length} bookings. By status: ${JSON.stringify(byStatus)}`);
+if (guests.length > 0) print(`Sample new guest: ${guests[0].firstName} ${guests[0].lastName} | ${guests[0].email} | ${guests[0].phoneNumber} | ${guests[0].nationality}`);
 
 if (CONFIG.mode === "dryRun") {
     print("Dry run: nothing was written. Sample booking:");
@@ -308,7 +329,8 @@ if (CONFIG.mode === "dryRun") {
     quit(0);
 }
 
-db.Guests.insertMany(guests);
+// Guests first, so every booking's guestId already exists in the Guests collection.
+if (guests.length > 0) db.Guests.insertMany(guests);
 db.Bookings.insertMany(docs);
 print(`Inserted ${guests.length} guests and ${docs.length} bookings.`);
 print("Done. Refresh the Room Planner (Refresh button; < > arrows for other months).");
