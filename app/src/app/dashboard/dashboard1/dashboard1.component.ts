@@ -37,6 +37,7 @@ import { WidgetPickerDialogComponent } from '../../widgets/widget-picker-dialog/
 import { SaveDashboardDialogComponent, SaveDashboardDialogData } from '../../dialogs/save-dashboard-dialog/save-dashboard-dialog.component';
 import { BookingDetailsDialogComponent, BookingDetailsData } from '../booking-details-dialog/booking-details-dialog.component';
 import { BookingContextMenuComponent, BookingContextMenuData, BookingContextMenuResult } from './booking-context-menu/booking-context-menu.component';
+import { DashboardHelpDialogComponent, DashboardHelpData } from '../dashboard-help/dashboard-help-dialog.component';
 import { CheckOutDialogComponent, CheckOutDialogData } from '../../bookings/check-out-dialog/check-out-dialog.component';
 import { CheckInDialogComponent, CheckInDialogData } from '../../bookings/check-in-dialog/check-in-dialog.component';
 import { CancelBookingDialogComponent, CancelBookingDialogData } from '../cancel-booking-dialog/cancel-booking-dialog.component';
@@ -782,7 +783,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     const addedWidgetIds = this.dashboardItems.map(item => item.widgetId);
 
     const dialogRef = this.dialog.open(WidgetPickerDialogComponent, {
-      width: '700px',
+      width: '700px', maxWidth: '96vw',
       data: {
         availableWidgets: this.widgetLibrary,
         addedWidgetIds: addedWidgetIds
@@ -793,6 +794,19 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       if (selectedWidget) {
         this.addWidget(selectedWidget);
       }
+    });
+  }
+
+  /** Opens the Dashboard help: how to customize, add dashboards and widgets, and what each widget is for. */
+  openHelp(): void {
+    this.dialog.open(DashboardHelpDialogComponent, {
+      width: '1040px',
+      maxWidth: '96vw',
+      height: '85vh',
+      data: {
+        widgetLibrary: this.widgetLibrary,
+        addedWidgetIds: this.dashboardItems.map(item => item.widgetId)
+      } as DashboardHelpData
     });
   }
 
@@ -870,7 +884,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     };
 
     const dialogRef = this.dialog.open(SaveDashboardDialogComponent, {
-      width: '500px',
+      width: '500px', maxWidth: '96vw',
       data: dialogData,
       disableClose: false
     });
@@ -1937,7 +1951,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     };
 
     const dialogRef = this.dialog.open(BookingDetailsDialogComponent, {
-      width: '600px',
+      width: '600px', maxWidth: '96vw',
       data: dialogData,
       panelClass: 'booking-details-dialog'
     });
@@ -2071,7 +2085,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
 
     // Open dialog
     const dialogRef = this.dialog.open(BookingDetailsDialogComponent, {
-      width: '600px',
+      width: '600px', maxWidth: '96vw',
       data: dialogData,
       panelClass: 'booking-details-dialog'
     });
@@ -2179,7 +2193,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     }
 
     this.dialog.open(QuickBookingDialogComponent, {
-      width: '520px',
+      width: '520px', maxWidth: '96vw',
       data: { propertyId, room, date } as QuickBookingData
     }).afterClosed().subscribe(res => {
       if (res?.created) {
@@ -3080,7 +3094,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     };
 
     this.dialog.open(BookingDetailsDialogComponent, {
-      width: '600px',
+      width: '600px', maxWidth: '96vw',
       data: dialogData,
       panelClass: 'booking-details-dialog'
     });
@@ -3094,7 +3108,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     if (!room) return;
 
     this.dialog.open<CancelBookingDialogComponent, CancelBookingDialogData, string>(CancelBookingDialogComponent, {
-      width: '440px',
+      width: '440px', maxWidth: '96vw',
       data: { guestName: bar.guestName, roomNumber: room.roomNumber }
     }).afterClosed().subscribe(reason => {
       if (reason) {

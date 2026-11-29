@@ -131,6 +131,15 @@
               <mat-icon>{{ editMode ? 'close' : 'edit' }}</mat-icon>
               {{ editMode ? 'Exit Edit' : 'Customize' }}
             </button>
+
+            <!-- Help: how to use the dashboard and what each widget is for -->
+            <button mat-stroked-button type="button" class="help-action secondary-action"
+                    (click)="openHelp()"
+                    matTooltip="How to use the dashboard and what each widget is for"
+                    aria-label="Dashboard help">
+              <mat-icon>help_outline</mat-icon>
+              Help
+            </button>
           </div>
         </div>
 

@@ -6,6 +6,8 @@ import { DashboardService } from '../../services/dashboard.service';
 import { BookingsService } from '../../bookings/services/bookings.service';
 import { PostsService } from '../../profile/posts.service';
 import { FeedSettingsService } from '../../profile/feed-settings.service';
+import { MatDialog } from '@angular/material/dialog';
+import { DashboardHelpDialogComponent } from '../dashboard-help/dashboard-help-dialog.component';
 
 /** A JWT with the given payload (the signature part is not checked). */
 function jwt(payload: object): string {
@@ -78,5 +80,23 @@ describe('Dashboard1Component: leaving the "Loading dashboard..." state', () => 
     c.loadUserDashboards();
 
     expect(getUserDashboards).toHaveBeenCalledWith(19);
+  });
+
+  describe('the Help button', () => {
+    it('opens the dashboard help with the widget library and the widgets on this dashboard', () => {
+      const c = create(of([]));
+      const dialog = (c as any).dialog as MatDialog;   // the component's own instance (its imports provide one)
+      const open = spyOn(dialog, 'open').and.returnValue({} as any);
+      (c as any).widgetLibrary = [{ widgetId: 'bookings-today' }, { widgetId: 'total-rooms' }];
+      c.dashboardItems = [{ widgetId: 'total-rooms' } as any];
+
+      c.openHelp();
+
+      expect(open).toHaveBeenCalledTimes(1);
+      const [component, config] = open.calls.mostRecent().args as [any, any];
+      expect(component).toBe(DashboardHelpDialogComponent);
+      expect(config.data.widgetLibrary.map((w: any) => w.widgetId)).toEqual(['bookings-today', 'total-rooms']);
+      expect(config.data.addedWidgetIds).toEqual(['total-rooms']);
+    });
   });
 });

@@ -226,7 +226,7 @@ export class ProfileComponent implements OnInit {
 
   openSettings(user: AuthenticationSuccessData): void {
     const dialogRef = this.dialog.open(ProfileSettingsDialogComponent, {
-      width: '420px',
+      width: '420px', maxWidth: '96vw',
       data: {
         username: this.displayUsername ?? user.username,
         email: this.displayEmail ?? user.email

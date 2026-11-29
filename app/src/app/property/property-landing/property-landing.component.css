@@ -476,7 +476,7 @@
   z-index: 990; /* below .site-header (1000), above page content */
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   .app-main {
     padding-top: 108px;
   }
@@ -678,7 +678,7 @@
   }
 }
 
-@media (min-width: 769px) {
+@media (min-width: 1025px) {
   .mobile-nav-backdrop {
     display: none;
   }

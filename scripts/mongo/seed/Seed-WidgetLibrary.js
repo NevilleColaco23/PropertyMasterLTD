@@ -188,6 +188,8 @@ const WIDGETS = [
     },
 
     // ---- TEMPLATE: copy, fill in, add above this comment --------------------------------------------------------
+    // After adding a widget here, ALSO describe it in the Dashboard Help: add an entry to WIDGET_GUIDE in
+    // app/src/app/dashboard/dashboard-help/dashboard-help.content.ts (a backend test fails until you do).
     // {
     //     WidgetId: "my-widget",                 // unique; the app asks the API for GET Dashboard/widgets/my-widget/data
     //     WidgetType: "my-widget",               // must match a widget component in the app

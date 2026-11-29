@@ -6,7 +6,7 @@ export class GridsterConfigService {
    */
   static getDefaultConfig(editMode: boolean = false): GridsterConfig {
     return {
-      gridType: 'fixed',  // Use 'fixed' to respect fixedRowHeight
+      gridType: 'verticalFixed',  // columns fit the container width (no sideways scroll on tablets); rows keep fixedRowHeight
       compactType: 'compactUp',  // Automatically move widgets up to fill empty spaces
       margin: 8,  // Reduced to 8px for tighter spacing
       outerMargin: false,  // Remove outer margins for cleaner look
@@ -15,7 +15,7 @@ export class GridsterConfigService {
       outerMarginBottom: 0,
       outerMarginLeft: 0,
       useTransformPositioning: true,
-      mobileBreakpoint: 640,
+      mobileBreakpoint: 600,
       minCols: 12,
       maxCols: 12,
       minRows: 1,
