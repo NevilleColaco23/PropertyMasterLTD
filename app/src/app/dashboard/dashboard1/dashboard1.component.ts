@@ -37,6 +37,7 @@ import { WidgetPickerDialogComponent } from '../../widgets/widget-picker-dialog/
 import { SaveDashboardDialogComponent, SaveDashboardDialogData } from '../../dialogs/save-dashboard-dialog/save-dashboard-dialog.component';
 import { BookingDetailsDialogComponent, BookingDetailsData } from '../booking-details-dialog/booking-details-dialog.component';
 import { BookingContextMenuComponent, BookingContextMenuData, BookingContextMenuResult } from './booking-context-menu/booking-context-menu.component';
+import { DashboardHelpDialogComponent, DashboardHelpData } from '../dashboard-help/dashboard-help-dialog.component';
 import { CheckOutDialogComponent, CheckOutDialogData } from '../../bookings/check-out-dialog/check-out-dialog.component';
 import { CheckInDialogComponent, CheckInDialogData } from '../../bookings/check-in-dialog/check-in-dialog.component';
 import { CancelBookingDialogComponent, CancelBookingDialogData } from '../cancel-booking-dialog/cancel-booking-dialog.component';
@@ -793,6 +794,19 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       if (selectedWidget) {
         this.addWidget(selectedWidget);
       }
+    });
+  }
+
+  /** Opens the Dashboard help: how to customize, add dashboards and widgets, and what each widget is for. */
+  openHelp(): void {
+    this.dialog.open(DashboardHelpDialogComponent, {
+      width: '1040px',
+      maxWidth: '96vw',
+      height: '85vh',
+      data: {
+        widgetLibrary: this.widgetLibrary,
+        addedWidgetIds: this.dashboardItems.map(item => item.widgetId)
+      } as DashboardHelpData
     });
   }
 
