@@ -16,12 +16,11 @@ internal static class CorsStartup
             Console.WriteLine("⚠️ WARNING: CorsSettings is NULL or empty - Using fallback CORS configuration!");
             Console.WriteLine("Check that appsettings.json has a 'CorsSettings' section or environment variables are set");
 
-            // FALLBACK: Allow Vercel and localhost
+            // FALLBACK: localhost only
             var fallbackOrigins = new[]
             {
                 "http://localhost:4200",
-                "https://localhost:4200",
-                "https://property-master-silk.vercel.app"
+                "https://localhost:4200"
             };
 
             Console.WriteLine("Using fallback origins:");

@@ -41,8 +41,8 @@ resource "azurerm_linux_web_app" "api" {
     "GuestSettings__Password"                     = var.guest_password
     "Email__From"                                 = var.email_from
     "FrontendSettings__BaseUrl"                   = "https://${azurerm_static_web_app.web.default_host_name}"
-    # The new Static Web App hostname is not in appsettings.json's CORS list. Index 20 appends to it
-    # without overwriting the existing entries (localhost, vercel, ...).
+    # The Static Web App hostname is not in appsettings.json's CORS list (localhost only). Index 20 appends
+    # to it without overwriting the existing entries.
     "CorsSettings__AllowedOrigins__20" = "https://${azurerm_static_web_app.web.default_host_name}"
     "ASPNETCORE_ENVIRONMENT"           = "Production"
   }

@@ -361,10 +361,29 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
-# Prevent committing development secrets (optional)
-**/appsettings.Development.json
+# ------------------------------------------------------------------------------
+# appsettings policy
+#  - appsettings.json is tracked and holds non-secret defaults only.
+#  - Environment overrides (appsettings.<Environment>.json) are ignored by default,
+#    so a new local file (for example EmailWorker/appsettings.Production.json) is
+#    never committed by accident.
+#  - These three are tracked ON PURPOSE and must contain PLACEHOLDERS ONLY (no real
+#    connection strings, passwords, keys or tokens):
+#        WebApi/appsettings.Development.json
+#        WebApi/appsettings.Production.json
+#        EmailWorker/appsettings.Development.json
+#    Ignore rules do not apply to files that are already tracked, so edits to them
+#    still show in "git status". Check "git diff" before committing them.
+#  - Real values come from user secrets (dotnet user-secrets), environment variables
+#    and Azure App Settings (set by terraform/), or Key Vault.
+#  - To track another environment file: "git add -f <file>" and keep it placeholder-only.
+# ------------------------------------------------------------------------------
 **/appsettings.*.json
 !**/appsettings.json
+
+# Azure Functions local settings. Copy local.settings.example.json to local.settings.json
+# (see the README in each function folder). The real file holds connection strings.
+**/local.settings.json
 
 # Terraform
 terraform/.terraform/

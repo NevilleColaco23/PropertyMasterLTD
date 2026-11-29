@@ -23,6 +23,7 @@ dotnet test APIUnitProject.Tests --filter "FullyQualifiedName~BookingsController
 # Background services (net8.0)
 dotnet run --project EmailWorker
 # AccessLogFunction / ActivityLogFunction are Azure Functions; run them with `func start` from their folder
+# (first copy local.settings.example.json to local.settings.json there; see each folder's README)
 
 # Frontend (run from app/)
 npm install
@@ -64,8 +65,7 @@ Project dependency chain (everything is in `classfiles/` except `WebApi/`, `Mess
 
 ## Deployment
 
-All GitHub Actions workflows (`.github/workflows/`) trigger on pushes to **`master`** (production) and can also be run manually from the Actions tab. They used to trigger on a separate `Azure_web_App_Deployment` branch, which is retired. They deploy the API to Azure App Service (`dotnet publish WebApi -f net6.0`) and the Angular app to Azure Static Web Apps. The Azure infrastructure is defined in `terraform/` (see its README). Railway was used for hosting earlier and is no longer used; its config and guides were removed. There are also Vercel configs (`vercel.json`).
-
+All GitHub Actions workflows (`.github/workflows/`) trigger on pushes to **`master`** (production) and can also be run manually from the Actions tab. They used to trigger on a separate `Azure_web_App_Deployment` branch, which is retired. They deploy the API to Azure App Service (`dotnet publish WebApi -f net6.0`) and the Angular app to Azure Static Web Apps. The Azure infrastructure is defined in `terraform/` (see its README). Railway was used for hosting earlier and is no longer used; its config and guides were removed.
 
 ## Working rules
 
