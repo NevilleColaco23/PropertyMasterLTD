@@ -30,30 +30,40 @@
   gap: 8px;
   font-size: 13px;
   font-weight: 500;
-  color: #4a5568;
+  color: #475569;
+  padding: 2px 4px;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+  transform: none;
+}
+
+.planner-legend .legend-item:hover {
+  transform: none;
+  box-shadow: none;
 }
 
 .planner-legend .legend-color {
-  width: 32px;
-  height: 18px;
+  width: 28px;
+  height: 16px;
   border-radius: 4px;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  box-shadow: none;
 }
 
-.planner-legend .legend-color.occupied {
-  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-}
+/* Flat status colours - shared by legend swatches and booking bars.
+   --bar-bg: soft fill, --bar-edge: border + left accent, --bar-text: label colour */
+.occupied    { --bar-bg: #fee2e2; --bar-edge: #ef4444; --bar-text: #991b1b; }
+.checkin     { --bar-bg: #dbeafe; --bar-edge: #3b82f6; --bar-text: #1e40af; }
+.checkout    { --bar-bg: #fef3c7; --bar-edge: #f59e0b; --bar-text: #92400e; }
+.maintenance { --bar-bg: #e2e8f0; --bar-edge: #64748b; --bar-text: #334155; }
 
-.planner-legend .legend-color.checkin {
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-}
-
-.planner-legend .legend-color.checkout {
-  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-}
-
+.planner-legend .legend-color.occupied,
+.planner-legend .legend-color.checkin,
+.planner-legend .legend-color.checkout,
 .planner-legend .legend-color.maintenance {
-  background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);
+  background: var(--bar-bg);
+  border: 1px solid var(--bar-edge);
+  border-left-width: 4px;
 }
 
 /* Gantt Container */
@@ -286,7 +296,7 @@
 /* Booking Bar */
 .booking-bar {
   position: relative;
-  height: 40px;
+  height: 36px;
   border-radius: 6px;
   margin: 0; /* Remove horizontal margins for perfect alignment */
   display: flex;
@@ -294,27 +304,17 @@
   padding: 0 6px; /* Reduce padding since we removed margin */
   cursor: pointer;
   pointer-events: all;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: none;
+  transition: box-shadow 0.15s ease, filter 0.15s ease;
   overflow: hidden;
   z-index: 10;
   grid-row: 1; /* CRITICAL: Force all bars to stay in first row of grid */
 }
 
-.booking-bar::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(to bottom, rgba(255,255,255,0.25) 0%, rgba(255,255,255,0) 50%);
-  pointer-events: none;
-}
-
+/* Hover: just a soft shadow - no lift/scale, so bars never shift off their dates */
 .booking-bar:hover {
-  transform: translateY(-3px) scale(1.02);
-  box-shadow: 0 6px 16px rgba(0,0,0,0.25);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+  filter: brightness(0.97);
   z-index: 20;
 }
 
@@ -397,7 +397,7 @@
 }
 
 .booking-bar:hover .resize-handle {
-  background: rgba(255, 255, 255, 0.25);
+  background: rgba(15, 23, 42, 0.06);
 }
 
 .booking-bar .resize-handle::before {
@@ -407,9 +407,15 @@
   left: 50%;
   transform: translate(-50%, -50%);
   width: 3px;
-  height: 20px;
-  background: rgba(255, 255, 255, 0.5);
+  height: 16px;
+  background: var(--bar-edge);
+  opacity: 0;
+  transition: opacity 0.15s ease;
   border-radius: 2px;
+}
+
+.booking-bar:hover .resize-handle::before {
+  opacity: 0.7;
 }
 
 .booking-bar.resizing {
@@ -516,11 +522,10 @@ body.resizing * {
   right: 6px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 20px;
-  font-weight: bold;
-  color: rgba(255, 255, 255, 0.95);
-  text-shadow: 0 1px 3px rgba(0,0,0,0.3);
-  animation: pulse-arrow-right 2s ease-in-out infinite;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--bar-text);
+  opacity: 0.8;
   z-index: 3;
 }
 
@@ -537,11 +542,10 @@ body.resizing * {
   left: 6px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 20px;
-  font-weight: bold;
-  color: rgba(255, 255, 255, 0.95);
-  text-shadow: 0 1px 3px rgba(0,0,0,0.3);
-  animation: pulse-arrow-left 2s ease-in-out infinite;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--bar-text);
+  opacity: 0.8;
   z-index: 3;
 }
 
@@ -567,46 +571,43 @@ body.resizing * {
   }
 }
 
-/* Booking Bar Colors */
-.booking-bar.occupied {
-  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-  border: 2px solid #b91c1c;
-  color: white;
-}
-
-.booking-bar.checkin {
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-  border: 2px solid #1d4ed8;
-  color: white;
-}
-
-.booking-bar.checkout {
-  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-  border: 2px solid #b45309;
-  color: white;
-}
-
+/* Booking Bar Colors (flat: soft fill, thin border, accent on the left) */
+.booking-bar.occupied,
+.booking-bar.checkin,
+.booking-bar.checkout,
 .booking-bar.maintenance {
-  background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);
-  border: 2px solid #374151;
-  color: white;
+  background: var(--bar-bg);
+  border: 1px solid var(--bar-edge);
+  box-shadow: inset 4px 0 0 var(--bar-edge);
+  color: var(--bar-text);
 }
+
+.booking-bar.occupied:hover,
+.booking-bar.checkin:hover,
+.booking-bar.checkout:hover,
+.booking-bar.maintenance:hover {
+  box-shadow: inset 4px 0 0 var(--bar-edge), 0 2px 8px rgba(15, 23, 42, 0.18);
+}
+
+/* Bar continues into/from another month: drop the accent on that side */
+.booking-bar.continues-from-previous-month { box-shadow: none; }
+.booking-bar.continues-next-month { border-right-style: dashed; }
 
 /* Bar Label */
 .booking-bar .bar-label {
   position: relative;
   z-index: 2;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  text-shadow: 0 1px 2px rgba(0,0,0,0.2);
-  letter-spacing: 0.3px;
+  padding-left: 6px;
 }
 
 /* Bar Markers (start/end indicators) */
 .booking-bar .bar-marker {
+  display: none;
   position: absolute;
   top: 0;
   bottom: 0;
@@ -628,6 +629,23 @@ body.resizing * {
 /* Responsive Adjustments */
 @media (max-width: 1400px) {
   .room-planner-gantt { --day-w: 40px; }
+}
+
+@media (max-width: 1200px) {
+  .room-sidebar-header,
+  .room-sidebar {
+    width: 180px;
+  }
+  
+  .room-sidebar-header .room-col,
+  .room-sidebar .room-col {
+    flex: 0 0 90px;
+  }
+  
+  .room-sidebar-header .type-col,
+  .room-sidebar .type-col {
+    flex: 0 0 90px;
+  }
 }
 
 @media (max-width: 600px) {
@@ -659,23 +677,6 @@ body.resizing * {
   .room-sidebar .room-number { font-size: 15px; }
   .room-sidebar .room-type { font-size: 8px; max-width: 36px; }
   .gantt-container { min-height: 360px; max-height: 70vh; }
-}
-
-@media (max-width: 1200px) {
-  .room-sidebar-header,
-  .room-sidebar {
-    width: 180px;
-  }
-  
-  .room-sidebar-header .room-col,
-  .room-sidebar .room-col {
-    flex: 0 0 90px;
-  }
-  
-  .room-sidebar-header .type-col,
-  .room-sidebar .type-col {
-    flex: 0 0 90px;
-  }
 }
 
 /* Scrollbar Styling */
