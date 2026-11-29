@@ -19,6 +19,16 @@ on:
   push:
     branches:
       - master
+    # Only redeploy the API when something it is built from changes.
+    paths:
+      - 'WebApi/**'
+      - 'classfiles/**'
+      - 'Messaging.Shared/**'
+      - 'APIUnitProject.Tests/**'
+      - 'testAngularAPI.sln'
+      - 'scripts/stamp-version.mjs'
+      - '.github/workflows/deploy-API.yml'
+      - '.github/workflows/ci.yml'
   workflow_dispatch:
 
 jobs:
