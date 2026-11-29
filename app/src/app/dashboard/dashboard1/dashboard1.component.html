@@ -334,7 +334,12 @@
             </div>
 
             <!-- Gantt Grid Container -->
-            <div class="gantt-container">
+            <!-- Horizontal scrollbar mirrored above the chart so staff needn't scroll down to reach it -->
+            <div class="gantt-scroll-top" #plannerTopScroll aria-hidden="true">
+              <div class="gantt-scroll-top-inner"></div>
+            </div>
+
+            <div class="gantt-container" #ganttContainer>
               <!-- Room Rows with Booking Bars -->
               <div class="gantt-body">
                 <!-- Date Header Row (Sticky within scroll) -->

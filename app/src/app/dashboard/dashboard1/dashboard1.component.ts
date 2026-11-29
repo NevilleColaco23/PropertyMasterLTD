@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewEncapsulation, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewEncapsulation, ChangeDetectorRef, ElementRef, ViewChild } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -117,7 +117,7 @@ export interface BookingBar {
   styleUrls: ['./dashboard1.component.css', './room-planner-gantt.css'],
   encapsulation: ViewEncapsulation.None
 })
-export class Dashboard1Component implements OnInit {
+export class Dashboard1Component implements OnInit, OnDestroy {
 
   // ===== Dashboard Selection =====
   selectedDashboard: string | null = null;
@@ -1399,6 +1399,110 @@ export class Dashboard1Component implements OnInit {
 
     // Load rooms and bookings
     this.loadRoomsForPlanner(propertyIds, userId);
+  }
+
+  // ===== Planner horizontal scroll: top scrollbar + start at today =====
+  private ganttEl: HTMLElement | null = null;
+  private topScrollEl: HTMLElement | null = null;
+  private ganttObserver?: ResizeObserver;
+  private ganttScrollHandler?: () => void;
+  private topScrollHandler?: () => void;
+  private plannerScrollKey = '';      // which property + month the saved scroll position belongs to
+  private plannerScrollLeft = 0;      // last horizontal position, kept across reloads (drag, refresh, ...)
+  private plannerScrollPlaced = false;
+
+  // The gantt only exists once data has loaded (and is re-created on every reload), so the elements arrive through setters.
+  @ViewChild('ganttContainer') set ganttContainerRef(ref: ElementRef<HTMLElement> | undefined) {
+    this.ganttEl = ref?.nativeElement ?? null;
+    this.setupPlannerScroll();
+  }
+
+  @ViewChild('plannerTopScroll') set plannerTopScrollRef(ref: ElementRef<HTMLElement> | undefined) {
+    this.topScrollEl = ref?.nativeElement ?? null;
+    this.setupPlannerScroll();
+  }
+
+  private setupPlannerScroll(): void {
+    this.teardownPlannerScroll();
+    const gantt = this.ganttEl;
+    const top = this.topScrollEl;
+    if (!gantt || !top) return;
+
+    // New property or month starts at "today" again; a reload of the same view keeps where the user was
+    const key = `${this.selectedPlannerPropertyId}|${this.currentPlannerMonth.getFullYear()}-${this.currentPlannerMonth.getMonth()}`;
+    if (key !== this.plannerScrollKey) {
+      this.plannerScrollKey = key;
+      this.plannerScrollLeft = 0;
+    }
+    this.plannerScrollPlaced = false;   // the elements are new: place the scroll again (saved position, or today)
+
+    // Keep the two scrollbars in step (assigning the same value fires no event, so there is no feedback loop)
+    this.ganttScrollHandler = () => {
+      this.plannerScrollLeft = gantt.scrollLeft;
+      if (top.scrollLeft !== gantt.scrollLeft) top.scrollLeft = gantt.scrollLeft;
+    };
+    this.topScrollHandler = () => {
+      if (gantt.scrollLeft !== top.scrollLeft) gantt.scrollLeft = top.scrollLeft;
+    };
+    gantt.addEventListener('scroll', this.ganttScrollHandler, { passive: true });
+    top.addEventListener('scroll', this.topScrollHandler, { passive: true });
+
+    // Match the top bar to the chart's width whenever the chart (or its content) changes size
+    const sync = () => this.syncPlannerScrollSizes();
+    if (typeof ResizeObserver !== 'undefined') {
+      this.ganttObserver = new ResizeObserver(sync);
+      this.ganttObserver.observe(gantt);
+      const body = gantt.firstElementChild;
+      if (body) this.ganttObserver.observe(body);
+    }
+    sync();
+  }
+
+  private syncPlannerScrollSizes(): void {
+    const gantt = this.ganttEl;
+    const top = this.topScrollEl;
+    if (!gantt || !top || gantt.clientWidth === 0) return;   // hidden tab: measure when it becomes visible
+
+    top.style.width = `${gantt.clientWidth}px`;
+    const inner = top.firstElementChild as HTMLElement | null;
+    if (inner) inner.style.width = `${gantt.scrollWidth}px`;
+
+    if (!this.plannerScrollPlaced && gantt.scrollWidth > 0) {
+      this.plannerScrollPlaced = true;
+      this.placePlannerScroll();
+    }
+  }
+
+  /** Default position: today's column just right of the sticky room column; otherwise the start (or where the user was). */
+  private placePlannerScroll(): void {
+    const gantt = this.ganttEl;
+    if (!gantt) return;
+
+    const todayHeader = gantt.querySelector('.gantt-header-row .day-header.today') as HTMLElement | null;
+    let left = this.plannerScrollLeft;
+    if (todayHeader && left === 0) {
+      const sidebar = gantt.querySelector('.room-sidebar') as HTMLElement | null;
+      const sidebarWidth = sidebar?.offsetWidth ?? 0;
+      const dayWidth = todayHeader.offsetWidth || 50;
+      const todayX = todayHeader.getBoundingClientRect().left - gantt.getBoundingClientRect().left + gantt.scrollLeft;
+      left = Math.max(0, todayX - sidebarWidth - dayWidth * 2);   // leave two earlier days visible for context
+    }
+    gantt.scrollLeft = left;
+    if (this.topScrollEl) this.topScrollEl.scrollLeft = left;
+    this.plannerScrollLeft = left;
+  }
+
+  private teardownPlannerScroll(): void {
+    this.ganttObserver?.disconnect();
+    this.ganttObserver = undefined;
+    // Listeners live on the (about to be replaced) elements; removing them from the old ones is not needed
+    // because Angular discards those elements, but drop the references so nothing keeps them alive.
+    this.ganttScrollHandler = undefined;
+    this.topScrollHandler = undefined;
+  }
+
+  ngOnDestroy(): void {
+    this.teardownPlannerScroll();
   }
 
   /**

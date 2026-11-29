@@ -733,3 +733,16 @@ body.resizing * {
 .planner-legend .legend-color.unconfirmed {
   border-style: dashed;
 }
+
+/* Mirror of the chart's horizontal scrollbar, shown above the chart (kept in step by the component) */
+.gantt-scroll-top {
+  overflow-x: auto;
+  overflow-y: hidden;
+  height: 16px;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.gantt-scroll-top-inner {
+  height: 1px; /* only its width matters: it gives the bar the same scroll range as the chart */
+}
