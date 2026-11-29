@@ -258,9 +258,15 @@ namespace MyWarehouse.WebApi.API.V1
         /// <returns>KPI value with trend</returns>
         [HttpGet("kpi/occupancy-rate")]
         [ProducesResponseType(typeof(KpiValueResponse), 200)]
-        public async Task<ActionResult<KpiValueResponse>> GetOccupancyRateKpi([FromQuery] int userId)
+        public async Task<ActionResult<KpiValueResponse>> GetOccupancyRateKpi(
+            [FromQuery] int userId,
+            [FromQuery] List<int>? propertyIds = null)
         {
-            var result = await _mediator.Send(new GetOccupancyRateQuery { UserId = userId });
+            var result = await _mediator.Send(new GetOccupancyRateQuery
+            {
+                UserId = userId,
+                PropertyIds = propertyIds ?? new List<int>()
+            });
             return Ok(result);
         }
 

@@ -246,7 +246,9 @@ const overlapsReal = (key, from, to) => (realByRoom[key] || []).some(([a, b]) =>
 
 const docs = [];
 let n = 1;
-const makeBooking = (pid, roomNumber, guest, checkIn, checkOut, status, id) => ({
+const makeBooking = (pid, roomNumber, guest, checkIn, checkOut, status, id) => {
+    const total = Math.round((checkOut - checkIn) / DAY_MS) * randInt(CONFIG.pricePerNightMin, CONFIG.pricePerNightMax);
+    return {
     bookingId: id || `DUMMY-${String(n++).padStart(4, "0")}`,
     propertyId: NumberInt(pid),            // Int32, as the planner query expects
     roomNumber: roomNumber,                // the planner matches bars to rows by room number
@@ -255,10 +257,15 @@ const makeBooking = (pid, roomNumber, guest, checkIn, checkOut, status, id) => (
     checkOutDate: checkOut,
     status: status,
     numberOfGuests: randInt(1, 3),
-    totalAmount: Math.round((checkOut - checkIn) / DAY_MS) * randInt(CONFIG.pricePerNightMin, CONFIG.pricePerNightMax),
+    totalAmount: total,
+    // Fields the dashboard widgets read (same names as the real Bookings documents)
+    totalPrice: total,
+    bookingDate: new Date(),
+    isConfirmed: true,
     createdDate: new Date(),
     seedTag: TAG
-});
+    };
+};
 
 propertyKeys.forEach(pid => {
     const roomNumbers = roomsByProperty[pid];
