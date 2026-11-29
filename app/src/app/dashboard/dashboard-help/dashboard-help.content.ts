@@ -3,6 +3,10 @@ import { WidgetLibraryItem } from '../../models/dashboard.models';
 /**
  * The text of the Dashboard help. It is data (not markup) so it is easy to keep up to date and to test:
  * add or change a section or a widget description here.
+ *
+ * KEEP THIS UP TO DATE: when a new widget (or dashboard template) is added, add its entry to WIDGET_GUIDE below; when a new
+ * button or dashboard feature is added, add it to the "What each button does" table or to a section. A backend test
+ * (WidgetHelpGuideTests) fails if a widget in scripts/mongo/seed/Seed-WidgetLibrary.js has no entry here.
  */
 
 export interface HelpTable {
