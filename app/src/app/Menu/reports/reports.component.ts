@@ -79,7 +79,7 @@
     filterMode: 'today' | 'recent' | 'trends' | 'calendar' | null = null;
 
     // "Needs confirmation" filter (same definition as the dashboard widget)
-    confirmationFilter: 'all' | 'unconfirmed' | 'cancelled' = 'all';
+    confirmationFilter: 'all' | 'unconfirmed' | 'checkedin' | 'cancelled' = 'all';
     unconfirmedCount = 0;
     startDate: string | null = null;
     endDate: string | null = null;
@@ -116,6 +116,7 @@
       // Check for query parameters from dashboard navigation
       this.route.queryParams.subscribe(params => {
         this.confirmationFilter = params['confirmation'] === 'unconfirmed' ? 'unconfirmed'
+          : params['confirmation'] === 'checkedin' ? 'checkedin'
           : params['confirmation'] === 'cancelled' ? 'cancelled' : 'all';
 
         if (params['filter']) {
@@ -267,7 +268,7 @@
         });
     }
 
-    setConfirmationFilter(mode: 'all' | 'unconfirmed' | 'cancelled'): void {
+    setConfirmationFilter(mode: 'all' | 'unconfirmed' | 'checkedin' | 'cancelled'): void {
       if (mode === this.confirmationFilter) return;
       this.confirmationFilter = mode;
       this.paginator.pageIndex = 0;

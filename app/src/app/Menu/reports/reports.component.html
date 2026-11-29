@@ -40,6 +40,7 @@
           Needs confirmation
           @if (unconfirmedCount > 0) { <span class="chip-count">{{ unconfirmedCount }}</span> }
         </button>
+        <button type="button" class="chip" [class.active]="confirmationFilter === 'checkedin'" (click)="setConfirmationFilter('checkedin')">Checked in</button>
         <button type="button" class="chip" [class.active]="confirmationFilter === 'cancelled'" (click)="setConfirmationFilter('cancelled')">Cancelled</button>
       </div>
       <label class="search-box">
