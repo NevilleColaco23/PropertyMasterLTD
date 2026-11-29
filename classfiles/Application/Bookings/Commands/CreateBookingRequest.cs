@@ -40,11 +40,48 @@ namespace MyWarehouse.Application.Bookings.Commands
 
         public string? SpecialRequests { get; set; }
 
+        [Range(1, 20, ErrorMessage = "Adults must be between 1 and 20")]
+        public int Adults { get; set; } = 1;
+
+        [Range(0, 20, ErrorMessage = "Children must be between 0 and 20")]
+        public int Children { get; set; }
+
+        /// <summary>Internal staff remarks about the booking.</summary>
+        public string? Remarks { get; set; }
+
+        /// <summary>Free-text room preferences (floor, view, bed type, ...).</summary>
+        public string? RoomPreferences { get; set; }
+
+        [Range(0, double.MaxValue, ErrorMessage = "Tax must be a positive value")]
+        public double TaxAmount { get; set; }
+
+        /// <summary>ISO currency code, e.g. INR, USD.</summary>
+        [StringLength(3, MinimumLength = 3, ErrorMessage = "Currency must be a 3-letter code")]
+        public string? Currency { get; set; }
+
+        /// <summary>Contact and profile details for the guest. Details missing on the guest record are filled from this.</summary>
+        [Required(ErrorMessage = "Guest details are required")]
+        public BookingGuestDetails Guest { get; set; } = new();
+
         public bool IsConfirmed { get; set; } = true;
 
         /// <summary>
         /// User ID performing the action (for activity logging)
         /// </summary>
         public int UserId { get; set; }
+    }
+
+    /// <summary>Guest profile details captured while booking.</summary>
+    public class BookingGuestDetails
+    {
+        [Required(ErrorMessage = "Guest email is required")]
+        [EmailAddress(ErrorMessage = "Enter a valid email address")]
+        public string Email { get; set; } = string.Empty;
+
+        public string? PhoneNumber { get; set; }
+        public string? Nationality { get; set; }
+        public DateTime? DateOfBirth { get; set; }
+        public string? PlaceOfBirth { get; set; }
+        public string? Address { get; set; }
     }
 }

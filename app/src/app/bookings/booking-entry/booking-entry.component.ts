@@ -31,6 +31,26 @@ export interface BookingDocument {
 export const DOCUMENT_TYPES = ['Passport', 'National ID', 'Driving licence', 'Visa', 'Booking voucher', 'Payment proof', 'Other'];
 const MAX_DOC_BYTES = 10 * 1024 * 1024;
 
+export const CURRENCIES = [
+  { code: 'INR', label: 'INR – Indian rupee' },
+  { code: 'USD', label: 'USD – US dollar' },
+  { code: 'EUR', label: 'EUR – Euro' },
+  { code: 'GBP', label: 'GBP – Pound sterling' },
+  { code: 'AED', label: 'AED – UAE dirham' },
+  { code: 'AUD', label: 'AUD – Australian dollar' },
+  { code: 'SGD', label: 'SGD – Singapore dollar' }
+];
+
+/** Guest profile fields that can be missing on the guest record, with their labels. */
+const GUEST_FIELDS: { key: string; label: string }[] = [
+  { key: 'email', label: 'Email' },
+  { key: 'phoneNumber', label: 'Phone number' },
+  { key: 'nationality', label: 'Nationality' },
+  { key: 'dateOfBirth', label: 'Date of birth' },
+  { key: 'placeOfBirth', label: 'Place of birth' },
+  { key: 'address', label: 'Home address' }
+];
+
 function dateRangeValidator(group: AbstractControl) {
   const start = group.get('checkInDate')?.value;
   const end = group.get('checkOutDate')?.value;
@@ -83,6 +103,11 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
   documents: BookingDocument[] = [];
   dragOver = false;
 
+  currencies = CURRENCIES;
+  /** Guest profile fields that were blank on the guest record, so the user knows they will be saved back. */
+  missingGuestFields = new Set<string>();
+  readonly guestFields = GUEST_FIELDS;
+
   paymentStatuses = PAYMENT_STATUSES;
   bookingSources = BOOKING_SOURCES;
 
@@ -95,8 +120,23 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
       roomNumber: ['', [Validators.required, Validators.maxLength(10)]],
       checkInDate: [null, [Validators.required]],
       checkOutDate: [null, [Validators.required]],
-      numberOfGuests: [1, [Validators.required, Validators.min(1), Validators.max(20)]],
+      adults: [1, [Validators.required, Validators.min(1), Validators.max(20)]],
+      children: [0, [Validators.required, Validators.min(0), Validators.max(20)]],
       totalPrice: [0, [Validators.required, Validators.min(0)]],
+      // Tax is typed in for now; it will be calculated automatically later
+      taxAmount: [0, [Validators.required, Validators.min(0)]],
+      currency: [CURRENCIES[0].code, [Validators.required]],
+      roomPreferences: [''],
+      remarks: [''],
+      // Guest profile: prefilled from the guest record, anything missing is entered here and saved back to the guest
+      guest: this.fb.group({
+        email: ['', [Validators.required, Validators.email]],
+        phoneNumber: [''],
+        nationality: [''],
+        dateOfBirth: [null as Date | null],
+        placeOfBirth: [''],
+        address: ['']
+      }),
       paymentStatusId: [this.paymentStatuses[1].id, [Validators.required]],
       bookingSourceId: [this.bookingSources[0].id, [Validators.required]],
       specialRequests: [''],
@@ -176,6 +216,7 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
     if (!guest) return;
     this.selectedGuest = guest;
     this.bookingForm.patchValue({ guestId: guest.guestId });
+    this.fillGuestDetails(guest);
     // Use emitEvent: false so valueChanges doesn't fire another search
     this.guestSearch.setValue(`${guest.firstName} ${guest.lastName}`, { emitEvent: false });
     this.guestOptions = [];
@@ -195,6 +236,28 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
 
   get f() { return this.bookingForm.controls; }
 
+  get gf() { return (this.bookingForm.get('guest') as FormGroup).controls; }
+
+  /** Adults + children, which is what the API stores as the number of guests. */
+  get totalGuests(): number {
+    return (Number(this.f['adults'].value) || 0) + (Number(this.f['children'].value) || 0);
+  }
+
+  /** Copy the guest's stored details into the form and remember which ones were blank. */
+  private fillGuestDetails(g: GuestSummary): void {
+    const dob = g.dateOfBirth ? new Date(g.dateOfBirth + 'T00:00:00') : null;
+    const values: Record<string, any> = {
+      email: g.email || '',
+      phoneNumber: g.phoneNumber || '',
+      nationality: g.nationality || '',
+      dateOfBirth: dob && !isNaN(dob.getTime()) ? dob : null,
+      placeOfBirth: g.placeOfBirth || '',
+      address: g.address || ''
+    };
+    (this.bookingForm.get('guest') as FormGroup).reset(values);
+    this.missingGuestFields = new Set(GUEST_FIELDS.filter(x => !values[x.key]).map(x => x.key));
+  }
+
   /** rate x nights, or null until both are known. */
   get suggestedTotal(): number | null {
     const rate = this.ratePerNight.value;
@@ -212,7 +275,7 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
 
   get overCapacity(): boolean {
     const cap = this.selectedRoom?.capacity;
-    return !!cap && (this.f['numberOfGuests'].value || 0) > cap;
+    return !!cap && this.totalGuests > cap;
   }
 
   // ---- Documents (tab 2) ----
@@ -268,6 +331,14 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
     return days > 0 ? days : 0;
   }
 
+  /** yyyy-MM-dd in local time, so a picked date is not shifted by the timezone. */
+  private toDateOnly(d: Date | null): string | null {
+    if (!d) return null;
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${m}-${day}`;
+  }
+
   cancel(): void {
     this.router.navigate(['/propertyLanding/bookingsReport']);
   }
@@ -280,7 +351,13 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
     }
 
     this.saving = true;
-    this.bookingsService.createBooking(this.bookingForm.value).subscribe({
+    const raw = this.bookingForm.getRawValue();
+    const payload = {
+      ...raw,
+      numberOfGuests: this.totalGuests,
+      guest: { ...raw.guest, dateOfBirth: this.toDateOnly(raw.guest.dateOfBirth) }
+    };
+    this.bookingsService.createBooking(payload).subscribe({
       next: () => {
         this.notifications.success('Booking created');
         this.router.navigate(['/propertyLanding/bookingsReport']);

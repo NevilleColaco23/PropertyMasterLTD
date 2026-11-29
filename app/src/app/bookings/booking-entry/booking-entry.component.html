@@ -54,11 +54,58 @@
               <mat-error *ngIf="f['roomNumber'].touched && f['roomNumber'].invalid">Select a room from the list</mat-error>
             </mat-form-field>
           </div>
-          <p class="guest-meta" *ngIf="selectedGuest && f['guestId'].value">
-            <mat-icon>public</mat-icon>
-            {{ selectedGuest.nationality || 'Nationality not recorded' }}
-            <ng-container *ngIf="selectedGuest.phoneNumber"> · {{ selectedGuest.phoneNumber }}</ng-container>
+        </section>
+
+        <!-- Guest details: prefilled from the guest record; blank ones are filled in here and saved back to the guest -->
+        <section class="section-card" *ngIf="f['guestId'].value" formGroupName="guest">
+          <h2><mat-icon>badge</mat-icon> Guest details</h2>
+          <p class="hint-text" *ngIf="missingGuestFields.size">
+            Highlighted fields are not on the guest's record yet. Whatever you enter is saved to the guest.
           </p>
+
+          <div class="row">
+            <mat-form-field appearance="outline" [class.missing]="missingGuestFields.has('email')">
+              <mat-label>Email</mat-label>
+              <input matInput type="email" formControlName="email" autocomplete="off" />
+              <mat-hint *ngIf="missingGuestFields.has('email')">Not on file</mat-hint>
+              <mat-error *ngIf="gf['email'].hasError('required')">Email is required</mat-error>
+              <mat-error *ngIf="gf['email'].hasError('email')">Enter a valid email address</mat-error>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" [class.missing]="missingGuestFields.has('phoneNumber')">
+              <mat-label>Phone number</mat-label>
+              <input matInput type="tel" formControlName="phoneNumber" autocomplete="off" />
+              <mat-hint *ngIf="missingGuestFields.has('phoneNumber')">Not on file</mat-hint>
+            </mat-form-field>
+          </div>
+
+          <div class="row">
+            <mat-form-field appearance="outline" [class.missing]="missingGuestFields.has('nationality')">
+              <mat-label>Nationality</mat-label>
+              <input matInput formControlName="nationality" autocomplete="off" />
+              <mat-hint *ngIf="missingGuestFields.has('nationality')">Not on file</mat-hint>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" [class.missing]="missingGuestFields.has('dateOfBirth')">
+              <mat-label>Date of birth</mat-label>
+              <input matInput [matDatepicker]="dobPicker" formControlName="dateOfBirth" [max]="today" />
+              <mat-datepicker-toggle matSuffix [for]="dobPicker"></mat-datepicker-toggle>
+              <mat-datepicker #dobPicker startView="multi-year"></mat-datepicker>
+              <mat-hint *ngIf="missingGuestFields.has('dateOfBirth')">Not on file</mat-hint>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" [class.missing]="missingGuestFields.has('placeOfBirth')">
+              <mat-label>Place of birth</mat-label>
+              <input matInput formControlName="placeOfBirth" autocomplete="off" />
+              <mat-hint *ngIf="missingGuestFields.has('placeOfBirth')">Not on file</mat-hint>
+            </mat-form-field>
+          </div>
+
+          <mat-form-field appearance="outline" class="full-width" [class.missing]="missingGuestFields.has('address')">
+            <mat-label>Home address</mat-label>
+            <textarea matInput rows="2" formControlName="address"></textarea>
+            <mat-hint *ngIf="missingGuestFields.has('address')">Not on file</mat-hint>
+          </mat-form-field>
         </section>
 
         <!-- Stay -->
@@ -83,9 +130,23 @@
             </mat-form-field>
 
             <mat-form-field appearance="outline" class="narrow">
-              <mat-label>Guests</mat-label>
-              <input matInput type="number" min="1" max="20" formControlName="numberOfGuests" />
-              <mat-error *ngIf="f['numberOfGuests'].touched && f['numberOfGuests'].invalid">1 to 20 guests</mat-error>
+              <mat-label>Nights</mat-label>
+              <input matInput [value]="nights > 0 ? nights : ''" readonly tabindex="-1" />
+              <mat-hint>Calculated</mat-hint>
+            </mat-form-field>
+          </div>
+
+          <div class="row">
+            <mat-form-field appearance="outline">
+              <mat-label>Adults</mat-label>
+              <input matInput type="number" min="1" max="20" formControlName="adults" />
+              <mat-error *ngIf="f['adults'].touched && f['adults'].invalid">1 to 20 adults</mat-error>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Children</mat-label>
+              <input matInput type="number" min="0" max="20" formControlName="children" />
+              <mat-error *ngIf="f['children'].touched && f['children'].invalid">0 to 20 children</mat-error>
             </mat-form-field>
           </div>
         </section>
@@ -113,6 +174,22 @@
             </mat-form-field>
 
             <mat-form-field appearance="outline">
+              <mat-label>Tax</mat-label>
+              <input matInput type="number" min="0" formControlName="taxAmount" />
+              <mat-hint>Entered manually for now</mat-hint>
+              <mat-error *ngIf="f['taxAmount'].touched && f['taxAmount'].invalid">Valid tax amount required</mat-error>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="narrow">
+              <mat-label>Currency</mat-label>
+              <mat-select formControlName="currency">
+                <mat-option *ngFor="let c of currencies" [value]="c.code">{{ c.label }}</mat-option>
+              </mat-select>
+            </mat-form-field>
+          </div>
+
+          <div class="row">
+            <mat-form-field appearance="outline">
               <mat-label>Payment status</mat-label>
               <mat-select formControlName="paymentStatusId">
                 <mat-option *ngFor="let p of paymentStatuses" [value]="p.id">{{p.label}}</mat-option>
@@ -135,6 +212,18 @@
             <mat-label>Anything the guest asked for (optional)</mat-label>
             <textarea matInput rows="3" formControlName="specialRequests"
                       placeholder="Late check-in, extra bed, dietary needs..."></textarea>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Room preferences (optional)</mat-label>
+            <textarea matInput rows="3" formControlName="roomPreferences"
+                      placeholder="Higher floor, sea view, quiet room, twin beds..."></textarea>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Remarks (optional, internal)</mat-label>
+            <textarea matInput rows="3" formControlName="remarks"
+                      placeholder="Anything staff should know about this booking..."></textarea>
           </mat-form-field>
         </section>
          </div>
@@ -215,13 +304,19 @@
             </div>
             <div>
               <dt>Guests</dt>
-              <dd [class.warn]="overCapacity">{{ f['numberOfGuests'].value || '—' }}<ng-container *ngIf="overCapacity"> (room sleeps {{ selectedRoom?.capacity }})</ng-container></dd>
+              <dd [class.warn]="overCapacity">
+                {{ f['adults'].value || 0 }} {{ f['adults'].value === 1 ? 'adult' : 'adults' }}<ng-container *ngIf="f['children'].value > 0">, {{ f['children'].value }} {{ f['children'].value === 1 ? 'child' : 'children' }}</ng-container><ng-container *ngIf="overCapacity"> (room sleeps {{ selectedRoom?.capacity }})</ng-container>
+              </dd>
             </div>
           </dl>
 
+          <dl class="amounts" *ngIf="f['taxAmount'].value > 0">
+            <div><dt>Price</dt><dd>{{ f['totalPrice'].value || 0 | number:'1.0-2' }}</dd></div>
+            <div><dt>Tax</dt><dd>{{ f['taxAmount'].value || 0 | number:'1.0-2' }}</dd></div>
+          </dl>
           <div class="total">
-            <span>Total</span>
-            <strong>{{ f['totalPrice'].value || 0 | number:'1.0-2' }}</strong>
+            <span>Total ({{ f['currency'].value }})</span>
+            <strong>{{ (+(f['totalPrice'].value) || 0) + (+(f['taxAmount'].value) || 0) | number:'1.0-2' }}</strong>
           </div>
           <p class="per-night" *ngIf="nights > 0 && f['totalPrice'].value > 0">
             {{ (f['totalPrice'].value / nights) | number:'1.0-2' }} per night

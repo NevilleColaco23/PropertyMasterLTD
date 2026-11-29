@@ -66,7 +66,11 @@ namespace MyWarehouse.WebApi.API.V1
                 firstName = GetString(doc, "firstName"),
                 lastName = GetString(doc, "lastName"),
                 email = string.Empty,
-                phoneNumber = GetString(doc, "phoneNumber")
+                phoneNumber = GetString(doc, "phoneNumber"),
+                nationality = GetString(doc, "nationality"),
+                address     = GetString(doc, "address"),
+                placeOfBirth = GetString(doc, "placeOfBirth"),
+                dateOfBirth = GetDate(doc, "dateOfBirth")
             });
         }
 
@@ -100,7 +104,10 @@ namespace MyWarehouse.WebApi.API.V1
                     lastName    = GetString(d, "lastName"),
                     email       = GetString(d, "email"),
                     phoneNumber = GetString(d, "phoneNumber"),
-                    nationality = GetString(d, "nationality")
+                    nationality = GetString(d, "nationality"),
+                    address     = GetString(d, "address"),
+                    placeOfBirth = GetString(d, "placeOfBirth"),
+                    dateOfBirth = GetDate(d, "dateOfBirth")
                 }).ToList();
 
                 return Ok(results);
@@ -138,6 +145,10 @@ namespace MyWarehouse.WebApi.API.V1
         // --- helpers ---
         private static string GetString(BsonDocument d, string key)
             => d.Contains(key) && !d[key].IsBsonNull ? d[key].AsString : "";
+
+        // Stored as a BSON date; returned as yyyy-MM-dd (null when missing or not a date)
+        private static string? GetDate(BsonDocument d, string key)
+            => d.Contains(key) && d[key].IsValidDateTime ? d[key].ToUniversalTime().ToString("yyyy-MM-dd") : null;
 
         private static long GetLong(BsonDocument d, string key)
         {

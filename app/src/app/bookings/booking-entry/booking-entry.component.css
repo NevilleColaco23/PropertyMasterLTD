@@ -220,3 +220,8 @@ mat-form-field mat-icon[matPrefix] {
   .row { flex-direction: column; gap: 0; }
   .row mat-form-field.narrow { flex: 1; }
 }
+
+/* Guest fields that are blank on the guest record */
+mat-form-field.missing { --mdc-outlined-text-field-outline-color: #f79009; --mdc-outlined-text-field-hover-outline-color: #dc6803; }
+mat-form-field.missing .mat-mdc-form-field-subscript-wrapper .mat-mdc-form-field-hint { color: #b54708; }
+.summary-card dl.amounts { margin-top: 10px; }

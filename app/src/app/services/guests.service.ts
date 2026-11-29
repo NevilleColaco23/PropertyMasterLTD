@@ -10,6 +10,10 @@ export interface GuestSummary {
   email?: string;
   phoneNumber?: string;
   nationality?: string;
+  address?: string;
+  placeOfBirth?: string;
+  /** yyyy-MM-dd */
+  dateOfBirth?: string | null;
 }
 
 @Injectable({ providedIn: 'root' })

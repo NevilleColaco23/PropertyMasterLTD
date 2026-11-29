@@ -86,6 +86,13 @@ namespace MyWarehouse.Application.Bookings.Commands
                     CheckInDate = request.CheckInDate,
                     CheckOutDate = request.CheckOutDate,
                     NumberOfGuests = request.NumberOfGuests,
+                    Adults = request.Adults,
+                    Children = request.Children,
+                    Nights = (int)(request.CheckOutDate.Date - request.CheckInDate.Date).TotalDays,
+                    Remarks = string.IsNullOrWhiteSpace(request.Remarks) ? null : request.Remarks.Trim(),
+                    RoomPreferences = string.IsNullOrWhiteSpace(request.RoomPreferences) ? null : request.RoomPreferences.Trim(),
+                    TaxAmount = request.TaxAmount,
+                    Currency = string.IsNullOrWhiteSpace(request.Currency) ? null : request.Currency.Trim().ToUpperInvariant(),
                     TotalPrice = request.TotalPrice,
                     PaymentStatusId = request.PaymentStatusId,
                     BookingSourceId = request.BookingSourceId,
@@ -102,6 +109,8 @@ namespace MyWarehouse.Application.Bookings.Commands
                 };
 
                 await bookingsCollection.InsertOneAsync(booking, cancellationToken: cancellationToken);
+
+                await SaveGuestDetailsAsync(request, cancellationToken);
 
                 await _activityLogger.LogBookingCreation(
                     bookingId: booking.BookingId,
@@ -128,6 +137,37 @@ namespace MyWarehouse.Application.Bookings.Commands
 
                 throw;
             }
+        }
+
+        /// <summary>
+        /// Writes the contact/profile details entered on the booking onto the guest record. Blank values never
+        /// erase what is already stored.
+        /// </summary>
+        private async Task SaveGuestDetailsAsync(CreateBookingCommand request, CancellationToken ct)
+        {
+            var g = request.Guest;
+            if (g == null) return;
+
+            var u = Builders<MongoDB.Bson.BsonDocument>.Update;
+            var update = new List<UpdateDefinition<MongoDB.Bson.BsonDocument>>();
+            void SetText(string field, string? value)
+            {
+                if (!string.IsNullOrWhiteSpace(value)) update.Add(u.Set(field, value.Trim()));
+            }
+            SetText("email", g.Email);
+            SetText("phoneNumber", g.PhoneNumber);
+            SetText("nationality", g.Nationality);
+            SetText("placeOfBirth", g.PlaceOfBirth);
+            SetText("address", g.Address);
+            if (g.DateOfBirth.HasValue)
+                update.Add(u.Set("dateOfBirth", DateTime.SpecifyKind(g.DateOfBirth.Value.Date, DateTimeKind.Utc)));
+            if (update.Count == 0) return;
+
+            update.Add(u.Set("lastModified", DateTime.UtcNow));
+            var guests = _database.GetCollection<MongoDB.Bson.BsonDocument>("Guests");
+            await guests.UpdateOneAsync(
+                Builders<MongoDB.Bson.BsonDocument>.Filter.Eq("guestId", MongoDB.Bson.BsonValue.Create(request.GuestId)),
+                u.Combine(update), cancellationToken: ct);
         }
 
         private static string GenerateBookingId()

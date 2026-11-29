@@ -46,7 +46,16 @@ namespace MyWarehouse.WebApi.API.V1
                     request.BookingSourceId,
                     request.SpecialRequests,
                     request.IsConfirmed,
-                    this.ActingUserId(request.UserId));
+                    this.ActingUserId(request.UserId))
+                {
+                    Adults = request.Adults,
+                    Children = request.Children,
+                    Remarks = request.Remarks,
+                    RoomPreferences = request.RoomPreferences,
+                    TaxAmount = request.TaxAmount,
+                    Currency = request.Currency,
+                    Guest = request.Guest
+                };
 
                 var result = await _mediator.Send(command);
                 return Ok(new { success = true, message = "Booking created successfully", data = result });
