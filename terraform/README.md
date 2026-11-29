@@ -23,7 +23,7 @@ terraform apply tfplan
    `az webapp deployment list-publishing-profiles --name <api app name> --resource-group rg-propertymaster --xml`
    (paste the whole XML).
 4. **GitHub secret** `AZURE_STATIC_WEB_APPS_API_TOKEN` = `terraform output -raw static_web_app_api_token`.
-5. Push to `Azure_web_App_Deployment` (this triggers production deployment, so do it deliberately).
+5. Merge or push to `master` (this triggers production deployment, so do it deliberately), or run the workflows manually from the Actions tab.
 6. Add the new frontend URL (`terraform output -raw frontend_url`) to Atlas / Google OAuth settings if used.
 
 ## Switching to another Azure account

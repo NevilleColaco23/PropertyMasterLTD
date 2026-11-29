@@ -10,7 +10,7 @@
 #   Secret    AZURE_WEBAPP_PUBLISH_PROFILE  = az webapp deployment list-publishing-profiles \
 #                                               --name <app name> --resource-group rg-propertymaster --xml
 #
-# Triggers only on pushes to 'Azure_web_App_Deployment' (production) or manually.
+# Triggers only on pushes to 'master' (production) or manually.
 # ==============================================================================
 
 name: Build and deploy ASP.Net Core app to Azure Web App
@@ -18,7 +18,7 @@ name: Build and deploy ASP.Net Core app to Azure Web App
 on:
   push:
     branches:
-      - Azure_web_App_Deployment
+      - master
   workflow_dispatch:
 
 jobs:

@@ -64,14 +64,14 @@ Project dependency chain (everything is in `classfiles/` except `WebApi/`, `Mess
 
 ## Deployment
 
-All GitHub Actions workflows (`.github/workflows/`) trigger on pushes to the **`Azure_web_App_Deployment`** branch, not `master`. They deploy the API to Azure App Service (`dotnet publish WebApi -f net6.0`) and the Angular app to Azure Static Web Apps. The Azure infrastructure is defined in `terraform/` (see its README). Railway was used for hosting earlier and is no longer used; its config and guides were removed. There are also Vercel configs (`vercel.json`).
+All GitHub Actions workflows (`.github/workflows/`) trigger on pushes to **`master`** (production) and can also be run manually from the Actions tab. They used to trigger on a separate `Azure_web_App_Deployment` branch, which is retired. They deploy the API to Azure App Service (`dotnet publish WebApi -f net6.0`) and the Angular app to Azure Static Web Apps. The Azure infrastructure is defined in `terraform/` (see its README). Railway was used for hosting earlier and is no longer used; its config and guides were removed. There are also Vercel configs (`vercel.json`).
 
 
 ## Working rules
 
 - After any backend change, run `dotnet build WebApi/WebApi.csproj`; after changing handlers or controllers, also run the relevant tests in `APIUnitProject.Tests`.
 - After frontend changes, run `npm run build` from `app/`.
-- Never push to `Azure_web_App_Deployment` — it triggers production deployment. Ask first.
+- Never push to `master` — it triggers production deployment. Ask first.
 - Never put secrets, connection strings or API keys in code or appsettings files; they come from Azure Key Vault / user secrets.
 - Keep changes small and focused on the task; don't refactor or rename unrelated code.
 - New backend features follow the existing pattern: thin controller → MediatR command/query + handler in the matching `Application/<Feature>` folder → unit test.
