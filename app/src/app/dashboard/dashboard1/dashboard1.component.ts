@@ -27,11 +27,13 @@ import { ListWidgetComponent, ListWidgetData, ListItem } from '../../widgets/lis
 import { ChartWidgetComponent, ChartWidgetData } from '../../widgets/chart-widget/chart-widget.component';
 import { CalendarWidgetComponent, CalendarWidgetData, CalendarEvent } from '../../widgets/calendar-widget/calendar-widget.component';
 import { ActivityStreamWidgetComponent } from '../../widgets/activity-stream-widget/activity-stream-widget.component';
+import { NeedsConfirmationWidgetComponent } from '../../widgets/needs-confirmation-widget/needs-confirmation-widget.component';
 import { TeamFeedWidgetComponent } from '../../widgets/team-feed-widget/team-feed-widget.component';
 import { WidgetPickerDialogComponent } from '../../widgets/widget-picker-dialog/widget-picker-dialog.component';
 import { SaveDashboardDialogComponent, SaveDashboardDialogData } from '../../dialogs/save-dashboard-dialog/save-dashboard-dialog.component';
 import { BookingDetailsDialogComponent, BookingDetailsData } from '../booking-details-dialog/booking-details-dialog.component';
 import { BookingContextMenuComponent, BookingContextMenuData, BookingContextMenuResult } from './booking-context-menu/booking-context-menu.component';
+import { QuickBookingDialogComponent, QuickBookingData } from '../quick-booking-dialog/quick-booking-dialog.component';
 import { GridsterConfigService } from '../../services/gridster-config.service';
 import { NotificationService } from '../../services/notification.service';
 import { PostsService } from '../../profile/posts.service';
@@ -108,6 +110,7 @@ export interface BookingBar {
     ChartWidgetComponent,
     CalendarWidgetComponent,
     ActivityStreamWidgetComponent,
+    NeedsConfirmationWidgetComponent,
     TeamFeedWidgetComponent
   ],
   templateUrl: './dashboard1.component.html',
@@ -482,6 +485,10 @@ export class Dashboard1Component implements OnInit {
       case 'activity-stream':
         // Activity stream widget loads its own data directly from ActivityService
         item.data = true; // Mark as loaded so it doesn't show loading spinner
+        break;
+      case 'needs-confirmation':
+        // Loads its own data from the Dashboard API
+        item.data = true;
         break;
       default:
         console.warn('Unknown widget type:', item.widgetType);
@@ -1592,7 +1599,8 @@ export class Dashboard1Component implements OnInit {
       case 'checkin': return '#2196f3';
       case 'checkout': return '#ff9800';
       case 'cancelled': return '#f44336';
-      case 'pending': return '#ffc107';
+      case 'pending':
+      case 'unconfirmed': return '#f79009';
       default: return '#4caf50';
     }
   }
@@ -1748,11 +1756,7 @@ export class Dashboard1Component implements OnInit {
       if (result) {
         console.log('Dialog result:', result);
 
-        if (result.action === 'create') {
-          this.notificationService.info('Booking creation coming soon!');
-        } else if (result.action === 'view') {
-          this.notificationService.info('View booking details coming soon!');
-        }
+        this.handleBookingDialogResult(result);
       }
     });
   }
@@ -1885,15 +1889,36 @@ export class Dashboard1Component implements OnInit {
       if (result) {
         console.log('Dialog result:', result);
 
-        if (result.action === 'create') {
-          // TODO: Navigate to booking creation or open booking form
-          console.log('Create new booking for room:', result.room.roomNumber, 'on', result.date);
-          this.notificationService.info('Booking creation coming soon!');
-        } else if (result.action === 'view') {
-          // TODO: Navigate to booking details page
-          console.log('View booking:', result.bookingId);
-          this.notificationService.info('View booking details coming soon!');
-        }
+        this.handleBookingDialogResult(result);
+      }
+    });
+  }
+
+  private handleBookingDialogResult(result: { action: string; room?: any; date?: Date; bookingId?: string }): void {
+    if (result.action === 'create') {
+      this.openQuickBooking(result.room, result.date as Date);
+    } else if (result.action === 'view' && result.bookingId) {
+      this.router.navigate(['/propertyLanding/bookingsReport/edit', result.bookingId]);
+    }
+  }
+
+  /**
+   * Quick booking from the planner: saved unconfirmed, staff complete it later.
+   */
+  private openQuickBooking(room: { roomNumber: string; roomName?: string; roomType?: string }, date: Date): void {
+    const propertyId = Number(this.selectedPlannerPropertyId ?? this.getSelectedPropertyIds()[0]);
+    if (!propertyId) {
+      this.notificationService.warning('Select a property first.');
+      return;
+    }
+
+    this.dialog.open(QuickBookingDialogComponent, {
+      width: '520px',
+      data: { propertyId, room, date } as QuickBookingData
+    }).afterClosed().subscribe(res => {
+      if (res?.created) {
+        this.notificationService.success(`Booking saved as unconfirmed for Room ${room.roomNumber}`);
+        this.loadRoomPlannerData();
       }
     });
   }

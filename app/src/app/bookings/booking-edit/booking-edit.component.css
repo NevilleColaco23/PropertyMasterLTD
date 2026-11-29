@@ -1,0 +1,52 @@
+.status-badge {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.status-badge.unconfirmed { background: #fffaeb; color: #93370d; border: 1px dashed #f79009; }
+.status-badge.confirmed { background: #ecfdf3; color: #067647; border: 1px solid #abefc6; }
+
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 48px 0;
+  color: #667085;
+}
+.state mat-icon { font-size: 40px; width: 40px; height: 40px; color: #98a2b3; }
+
+.stay-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.stay-grid > div { display: flex; flex-direction: column; gap: 2px; }
+.stay-grid .k { font-size: 12px; color: #667085; text-transform: uppercase; letter-spacing: 0.4px; }
+.stay-grid .v { font-size: 15px; font-weight: 600; color: #101828; }
+.hint { margin: 0 0 12px; font-size: 13px; color: #667085; }
+
+.checklist { list-style: none; margin: 0 0 4px; padding: 0; }
+.checklist li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: 14px;
+  color: #667085;
+}
+.checklist li mat-icon { font-size: 18px; width: 18px; height: 18px; color: #98a2b3; }
+.checklist li.done { color: #101828; }
+.checklist li.done mat-icon { color: #12b76a; }
+
+.error { display: flex; align-items: flex-start; gap: 6px; margin: 10px 0 0; color: #b42318; font-size: 14px; }
+.error mat-icon { font-size: 18px; width: 18px; height: 18px; flex-shrink: 0; }
+
+@media (max-width: 600px) {
+  .stay-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

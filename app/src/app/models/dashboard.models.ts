@@ -172,3 +172,22 @@ export interface BookingWithGuestData {
   guestNationality: string;
 }
 
+
+/** A booking saved without being confirmed (e.g. a quick booking) that staff still need to complete. */
+export interface UnconfirmedBookingItem {
+  bookingId: string;
+  roomNumber: string;
+  propertyId: number;
+  guestName: string;
+  checkInDate: string;
+  checkOutDate: string;
+  nights: number;
+  /** Whole days from today to check-in; negative when the guest should already have arrived. */
+  daysUntilCheckIn: number;
+}
+
+export interface UnconfirmedBookingsResponse {
+  /** All unconfirmed bookings, not just the ones in `items` (the list is capped). */
+  total: number;
+  items: UnconfirmedBookingItem[];
+}

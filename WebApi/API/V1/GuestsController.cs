@@ -12,9 +12,63 @@ namespace MyWarehouse.WebApi.API.V1
     [Route("api/v{v:apiversion}/Guests")]
     public class GuestsController : ControllerBase
     {
+        // Same collection the Room Planner and dashboard queries join against (names are case-sensitive in Mongo)
+        private const string GuestsCollection = "Guests";
+
         private readonly IMongoDatabase _db;
 
         public GuestsController(IMongoDatabase db) => _db = db;
+
+        public class QuickGuestRequest
+        {
+            public string FirstName { get; set; } = string.Empty;
+            public string? LastName { get; set; }
+            public string? PhoneNumber { get; set; }
+        }
+
+        /// <summary>
+        /// Create a guest with just a name (and optionally a phone number), for quick bookings.
+        /// Staff complete the rest of the details later.
+        /// </summary>
+        [HttpPost("quick")]
+        public async Task<IActionResult> CreateQuick([FromBody] QuickGuestRequest request)
+        {
+            if (request == null || string.IsNullOrWhiteSpace(request.FirstName))
+                return BadRequest(new { success = false, message = "Guest name is required" });
+
+            var collection = _db.GetCollection<BsonDocument>(GuestsCollection);
+
+            // Next guestId = highest existing + 1
+            var last = await collection.Find(Builders<BsonDocument>.Filter.Exists("guestId"))
+                .Sort(Builders<BsonDocument>.Sort.Descending("guestId"))
+                .Limit(1)
+                .FirstOrDefaultAsync();
+            var guestId = (last == null ? 0 : GetLong(last, "guestId")) + 1;
+
+            var now = DateTime.UtcNow;
+            var doc = new BsonDocument
+            {
+                { "guestId", guestId },
+                { "firstName", request.FirstName.Trim() },
+                { "lastName", (request.LastName ?? string.Empty).Trim() },
+                { "email", string.Empty },
+                { "phoneNumber", (request.PhoneNumber ?? string.Empty).Trim() },
+                { "createdDate", now },
+                { "lastModified", now },
+                { "isActive", true },
+                { "needsDetails", true }
+            };
+            await collection.InsertOneAsync(doc);
+
+            return Ok(new
+            {
+                guestId,
+                firstName = GetString(doc, "firstName"),
+                lastName = GetString(doc, "lastName"),
+                email = string.Empty,
+                phoneNumber = GetString(doc, "phoneNumber")
+            });
+        }
 
         /// <summary>
         /// Search guests by name, email or phone number (case-insensitive)
@@ -27,7 +81,7 @@ namespace MyWarehouse.WebApi.API.V1
 
             try
             {
-                var collection = _db.GetCollection<BsonDocument>("guests");
+                var collection = _db.GetCollection<BsonDocument>(GuestsCollection);
                 var pattern = new BsonRegularExpression(Regex.Escape(q.Trim()), "i");
 
                 var filter = Builders<BsonDocument>.Filter.Or(
@@ -63,7 +117,7 @@ namespace MyWarehouse.WebApi.API.V1
         [HttpGet("{guestId}")]
         public async Task<IActionResult> GetById(long guestId)
         {
-            var collection = _db.GetCollection<BsonDocument>("guests");
+            var collection = _db.GetCollection<BsonDocument>(GuestsCollection);
             // guestId may be stored as Int32, Int64 or Double - query handles all
             var filter = Builders<BsonDocument>.Filter.Eq("guestId", BsonValue.Create(guestId));
             var doc = await collection.Find(filter).FirstOrDefaultAsync();

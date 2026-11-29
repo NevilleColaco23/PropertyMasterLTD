@@ -1,6 +1,6 @@
 import { Component, inject, OnInit, OnDestroy } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, AbstractControl, FormControl } from '@angular/forms';
-import { BookingsService } from '../services/bookings.service';
+import { BookingsService, PAYMENT_STATUSES, BOOKING_SOURCES } from '../services/bookings.service';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
@@ -62,17 +62,8 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
 
   bookingForm: FormGroup;
 
-  paymentStatuses = [
-    { id: 50000000000000013, label: 'Paid' },
-    { id: 50000000000000012, label: 'Pending' },
-    { id: 50000000000000011, label: 'Cancelled' },
-  ];
-
-  bookingSources = [
-    { id: 50000000000000002, label: 'Walk-in' },
-    { id: 50000000000000003, label: 'Phone' },
-    { id: 50000000000000004, label: 'OTA' },
-  ];
+  paymentStatuses = PAYMENT_STATUSES;
+  bookingSources = BOOKING_SOURCES;
 
   constructor() {
     this.bookingForm = this.fb.group({

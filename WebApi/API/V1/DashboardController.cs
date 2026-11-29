@@ -318,6 +318,25 @@ namespace MyWarehouse.WebApi.API.V1
         }
 
         /// <summary>
+        /// Get bookings that still need confirming (saved unconfirmed), soonest check-in first
+        /// </summary>
+        /// <param name="limit">Maximum number of bookings to return</param>
+        /// <param name="propertyIds">Optional property IDs to filter by</param>
+        [HttpGet("bookings/unconfirmed")]
+        [ProducesResponseType(typeof(UnconfirmedBookingsResponse), 200)]
+        public async Task<ActionResult<UnconfirmedBookingsResponse>> GetUnconfirmedBookings(
+            [FromQuery] int limit = 10,
+            [FromQuery] List<int>? propertyIds = null)
+        {
+            var result = await _mediator.Send(new GetUnconfirmedBookingsQuery
+            {
+                Limit = limit,
+                PropertyIds = propertyIds ?? new List<int>()
+            });
+            return Ok(result);
+        }
+
+        /// <summary>
         /// Get calendar events for dashboard
         /// </summary>
         /// <param name="userId">User ID</param>

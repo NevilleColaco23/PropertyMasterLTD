@@ -264,6 +264,7 @@
 
     editBooking(booking: Booking): void {
       this.loggingService.logPageNavigation(`editBooking`, LOG_EDIT_GRID, `User edited booking with ID: ${booking.bookingId}`);
+      this.router.navigate(['/propertyLanding/bookingsReport/edit', booking.bookingId]);
     }
 
     deleteBooking(booking: Booking): void {

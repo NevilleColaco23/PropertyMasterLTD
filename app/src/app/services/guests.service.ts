@@ -24,6 +24,11 @@ export class GuestsService {
     return this.http.get<GuestSummary[]>(`${this.apiUrl}/search`, { params });
   }
 
+  // Create a guest with just a name (+ optional phone) for quick bookings
+  createQuickGuest(firstName: string, lastName: string, phoneNumber: string): Observable<GuestSummary> {
+    return this.http.post<GuestSummary>(`${this.apiUrl}/quick`, { firstName, lastName, phoneNumber });
+  }
+
   // Get single guest by id
   getGuestById(guestId: number): Observable<GuestSummary> {
     return this.http.get<GuestSummary>(`${this.apiUrl}/${guestId}`);

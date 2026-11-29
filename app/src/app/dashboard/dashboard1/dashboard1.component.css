@@ -641,6 +641,7 @@ gridster-item.gridster-item-resizing .widget-card {
 .widget-card mat-card-content > app-list-widget,
 .widget-card mat-card-content > app-chart-widget,
 .widget-card mat-card-content > app-calendar-widget,
+.widget-card mat-card-content > app-needs-confirmation-widget,
 .widget-card mat-card-content > app-activity-stream-widget {
   display: block !important;
   height: 100% !important;

@@ -116,7 +116,14 @@ namespace MyWarehouse.Application.Dashboard.Queries
                 },
                 { "checkInDate", new BsonDocument("$ifNull", new BsonArray { "$checkInDate", "$checkinDate" }) },
                 { "checkOutDate", new BsonDocument("$ifNull", new BsonArray { "$checkOutDate", "$checkoutDate" }) },
-                { "status", new BsonDocument("$ifNull", new BsonArray { "$Status", "$status", "confirmed" }) },
+                // Quick-created bookings are saved with isConfirmed=false until staff complete them
+                { "status", new BsonDocument("$cond", new BsonArray
+                    {
+                        new BsonDocument("$eq", new BsonArray { "$isConfirmed", false }),
+                        "unconfirmed",
+                        new BsonDocument("$ifNull", new BsonArray { "$Status", "$status", "confirmed" })
+                    })
+                },
                 { "guestId", new BsonDocument("$ifNull", new BsonArray { "$guestId", "" }) },
                 
                 // Guest details with fallback

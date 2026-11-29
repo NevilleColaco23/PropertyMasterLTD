@@ -7,6 +7,7 @@ import { silentLoadingContext } from '../core/interceptors/loading.interceptor';
 import {
   DashboardConfiguration,
   WidgetLibraryItem,
+  UnconfirmedBookingsResponse,
   DashboardTemplate,
   SaveDashboardRequest,
   GetWidgetLibraryParams,
@@ -153,6 +154,15 @@ export class DashboardService {
     }
 
     return this.http.get<KpiValueResponse>(`${this.apiUrl}/kpi/${widgetId}`, { params });
+  }
+
+  /**
+   * Get bookings that still need confirming (saved unconfirmed), soonest check-in first
+   */
+  getUnconfirmedBookings(limit: number = 10, propertyIds?: number[]): Observable<UnconfirmedBookingsResponse> {
+    let params = new HttpParams().set('limit', limit.toString());
+    (propertyIds || []).forEach(id => { params = params.append('propertyIds', id.toString()); });
+    return this.http.get<UnconfirmedBookingsResponse>(`${this.apiUrl}/bookings/unconfirmed`, { params });
   }
 
   /**

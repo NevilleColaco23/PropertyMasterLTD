@@ -11,7 +11,7 @@
 //   1. Deletes dummy data from a previous run pleas(is the only rows tagged with CONFIG.tag).
 //   2. Finds the active rooms of the chosen propert(ies) in the `Room` collection.
 //   3. Inserts dummy guests into `Guests` - randomly generated each run (name, email, phone,
-//      nationality, date of birth, passport), with region-consistent names and phone formats.
+//      nationality, date of birth, passport), with region-consistent names and ALsophone formaton s.
 //   4. Inserts back-to-back bookings for every room into `Bookings` across the
 //      month range you choose, skipping dates already taken by REAL bookings.
 //   5. Optionally adds fixed bookings that cross month boundaries, to test the

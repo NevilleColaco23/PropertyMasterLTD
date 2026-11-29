@@ -56,10 +56,12 @@
 .checkin     { --bar-bg: #dbeafe; --bar-edge: #3b82f6; --bar-text: #1e40af; }
 .checkout    { --bar-bg: #fef3c7; --bar-edge: #f59e0b; --bar-text: #92400e; }
 .maintenance { --bar-bg: #e2e8f0; --bar-edge: #64748b; --bar-text: #334155; }
+.unconfirmed { --bar-bg: #fffaeb; --bar-edge: #f79009; --bar-text: #93370d; }
 
 .planner-legend .legend-color.occupied,
 .planner-legend .legend-color.checkin,
 .planner-legend .legend-color.checkout,
+.planner-legend .legend-color.unconfirmed,
 .planner-legend .legend-color.maintenance {
   background: var(--bar-bg);
   border: 1px solid var(--bar-edge);
@@ -575,6 +577,7 @@ body.resizing * {
 .booking-bar.occupied,
 .booking-bar.checkin,
 .booking-bar.checkout,
+.booking-bar.unconfirmed,
 .booking-bar.maintenance {
   background: var(--bar-bg);
   border: 1px solid var(--bar-edge);
@@ -585,6 +588,7 @@ body.resizing * {
 .booking-bar.occupied:hover,
 .booking-bar.checkin:hover,
 .booking-bar.checkout:hover,
+.booking-bar.unconfirmed:hover,
 .booking-bar.maintenance:hover {
   box-shadow: inset 4px 0 0 var(--bar-edge), 0 2px 8px rgba(15, 23, 42, 0.18);
 }
@@ -720,4 +724,12 @@ body.resizing * {
 .room-planner-gantt .empty-planner p {
   font-size: 18px;
   font-weight: 500;
+}
+
+/* Unconfirmed (quick-created) bookings: dashed border so they read as "needs attention" */
+.booking-bar.unconfirmed {
+  border-style: dashed;
+}
+.planner-legend .legend-color.unconfirmed {
+  border-style: dashed;
 }

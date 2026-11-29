@@ -151,8 +151,8 @@ export interface BookingDetailsData {
         Create Booking
       </button>
       <button mat-flat-button color="primary" *ngIf="data.booking" (click)="viewFullBooking()">
-        <mat-icon>visibility</mat-icon>
-        View Full Booking
+        <mat-icon>{{ data.booking.type === 'unconfirmed' ? 'task_alt' : 'edit' }}</mat-icon>
+        {{ data.booking.type === 'unconfirmed' ? 'Confirm booking' : 'Edit booking' }}
       </button>
     </mat-dialog-actions>
   `,
@@ -345,6 +345,7 @@ export class BookingDetailsDialogComponent {
       case 'checkin': return 'login';
       case 'checkout': return 'logout';
       case 'maintenance': return 'build';
+      case 'unconfirmed': return 'hourglass_top';
       default: return 'person';
     }
   }
@@ -353,6 +354,7 @@ export class BookingDetailsDialogComponent {
   getStatusClass(): string {
     if (!this.data.booking) return 'available';
     const t = this.data.booking.type;
+    if (t === 'unconfirmed') return 'checkout'; // amber pill, same family as the unconfirmed bar
     return t === 'checkin' || t === 'checkout' || t === 'maintenance' ? t : 'occupied';
   }
 
@@ -363,6 +365,7 @@ export class BookingDetailsDialogComponent {
       case 'checkin': return 'Check-in';
       case 'checkout': return 'Check-out';
       case 'maintenance': return 'Maintenance';
+      case 'unconfirmed': return 'Unconfirmed';
       default: return 'Occupied';
     }
   }

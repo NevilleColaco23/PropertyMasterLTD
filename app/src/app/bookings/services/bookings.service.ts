@@ -14,6 +14,52 @@ export interface BookingDTO {
 }
 
 
+/** A booking with its guest, as returned for the Edit & confirm screen. Master-data ids are strings (they exceed JS safe integers). */
+export interface BookingEditDTO {
+  bookingId: string;
+  propertyId: number;
+  roomNumber: string;
+  checkInDate: string;
+  checkOutDate: string;
+  numberOfGuests: number;
+  totalPrice: number;
+  paymentStatusId: string;
+  bookingSourceId: string;
+  specialRequests: string;
+  isConfirmed: boolean;
+  guest: {
+    guestId: number;
+    firstName: string;
+    lastName: string;
+    email: string;
+    phoneNumber: string;
+    nationality: string;
+  };
+}
+
+export interface UpdateBookingDetailsPayload {
+  numberOfGuests: number;
+  totalPrice: number;
+  paymentStatusId: string;
+  bookingSourceId: string;
+  specialRequests: string;
+  isConfirmed: boolean;
+  guest: { firstName: string; lastName: string; email: string; phoneNumber: string; nationality: string };
+}
+
+/** Payment status / booking source options. Ids are strings on purpose: as numbers they would be rounded by JavaScript. */
+export const PAYMENT_STATUSES = [
+  { id: '50000000000000013', label: 'Paid' },
+  { id: '50000000000000012', label: 'Pending' },
+  { id: '50000000000000011', label: 'Cancelled' },
+];
+
+export const BOOKING_SOURCES = [
+  { id: '50000000000000002', label: 'Walk-in' },
+  { id: '50000000000000003', label: 'Phone' },
+  { id: '50000000000000004', label: 'OTA' },
+];
+
 export interface BookingsListResponse {
   results: BookingDTO[];
   pageIndex: number;
@@ -33,6 +79,15 @@ export class BookingsService {
 
   createBooking(payload: any) {
     return this.http.post<any>(`${this.apiUrl}/CreateBooking`, payload);
+  }
+
+  getBookingDetails(bookingId: string) {
+    return this.http.get<BookingEditDTO>(`${this.apiUrl}/${encodeURIComponent(bookingId)}/details`);
+  }
+
+  updateBookingDetails(bookingId: string, payload: UpdateBookingDetailsPayload) {
+    return this.http.put<{ success: boolean; message: string }>(
+      `${this.apiUrl}/${encodeURIComponent(bookingId)}/details`, payload);
   }
 
   getBookings(
