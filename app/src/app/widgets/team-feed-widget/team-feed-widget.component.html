@@ -5,6 +5,13 @@
       <span>Team Feed</span>
     </div>
 
+    <!-- Help: how to post, comment, acknowledge and mention colleagues -->
+    <button mat-stroked-button type="button" class="feed-help-btn" (click)="openHelp()"
+            matTooltip="How to use the Team Feed" aria-label="Team Feed help">
+      <mat-icon>help_outline</mat-icon>
+      Help
+    </button>
+
     <button mat-icon-button matTooltip="Feed settings" type="button" [matMenuTriggerFor]="feedMenu">
       <mat-icon>more_vert</mat-icon>
     </button>

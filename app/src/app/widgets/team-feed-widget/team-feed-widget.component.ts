@@ -7,12 +7,15 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatDialog } from '@angular/material/dialog';
 import { Observable } from 'rxjs';
 import { AuthService } from '../../core/auth/services/auth.service';
 import { PostsService } from '../../profile/posts.service';
 import { FeedSettingsService } from '../../profile/feed-settings.service';
 import { MentionsService, MentionableUser } from '../../profile/mentions.service';
 import { Post } from '../../profile/post.model';
+import { HelpGuideDialogComponent, HELP_GUIDE_DIALOG_CONFIG } from '../../shared/help-guide-dialog/help-guide-dialog.component';
+import { TEAM_FEED_HELP } from './team-feed-help.content';
 
 interface MentionState {
   active: boolean;
@@ -62,7 +65,8 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
     private authService: AuthService,
     private postsService: PostsService,
     private feedSettingsService: FeedSettingsService,
-    private mentionsService: MentionsService
+    private mentionsService: MentionsService,
+    private dialog: MatDialog
   ) {
     this.authService.signInState.subscribe(userData => {
       this.currentUsername = userData?.username || null;
@@ -130,6 +134,11 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
 
   isNewPost(postId: number): boolean {
     return this.unseenPostIds.has(postId);
+  }
+
+  /** Opens the Team Feed help: posting, comments, acknowledging, mentions and the posts-shown setting. */
+  openHelp(): void {
+    this.dialog.open(HelpGuideDialogComponent, { ...HELP_GUIDE_DIALOG_CONFIG, data: TEAM_FEED_HELP });
   }
 
   submitPost(): void {

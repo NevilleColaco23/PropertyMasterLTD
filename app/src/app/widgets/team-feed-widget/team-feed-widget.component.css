@@ -508,3 +508,9 @@
     padding: 14px 14px 6px;
   }
 }
+
+/* Help button: sits just left of the settings menu on the right of the header */
+.feed-help-btn {
+  margin-left: auto;
+  margin-right: 4px;
+}

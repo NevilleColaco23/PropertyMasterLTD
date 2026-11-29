@@ -1,4 +1,5 @@
 import { HelpSection } from '../dashboard-help/dashboard-help.content';
+import { HelpGuideData } from '../../shared/help-guide-dialog/help-guide-dialog.component';
 
 /**
  * The text of the Room Planner help (the Room Planner tab of the dashboard page). It is data, like the Dashboard help,
@@ -154,3 +155,11 @@ export const ROOM_PLANNER_HELP_SECTIONS: HelpSection[] = [
     }
   }
 ];
+
+/** What the shared help window shows for the Room Planner. */
+export const ROOM_PLANNER_HELP: HelpGuideData = {
+  title: 'Room Planner help',
+  subtitle: 'How to read the calendar, and how to create, move, check in and cancel bookings or block a room.',
+  searchExample: 'move booking',
+  sections: ROOM_PLANNER_HELP_SECTIONS
+};

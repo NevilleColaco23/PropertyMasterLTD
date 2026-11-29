@@ -1,28 +1,41 @@
-import { Component, ElementRef, ViewChild } from '@angular/core';
+import { Component, ElementRef, Inject, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { HelpSection, matchesQuery, sectionText } from '../dashboard-help/dashboard-help.content';
-import { ROOM_PLANNER_HELP_SECTIONS } from './room-planner-help.content';
+import { HelpSection, matchesQuery, sectionText } from '../../dashboard/dashboard-help/dashboard-help.content';
+
+export interface HelpGuideData {
+  /** Window heading, e.g. "Room Planner help" */
+  title: string;
+  /** One line under the heading */
+  subtitle: string;
+  /** Example search shown in the search box, e.g. "move booking" */
+  searchExample: string;
+  /** The text: a contents entry and a section for each item */
+  sections: HelpSection[];
+}
+
+/** Opens a help guide with the same size and look everywhere. */
+export const HELP_GUIDE_DIALOG_CONFIG = { width: '1040px', maxWidth: '96vw', height: '85vh' } as const;
 
 /**
- * The Room Planner help: a contents list, a search box and step-by-step guides. Same look as the Dashboard help;
- * the text lives in room-planner-help.content.ts.
+ * A reusable help window: a contents list, a search box and step-by-step sections.
+ * The text is passed in as data (see room-planner-help.content.ts and team-feed-help.content.ts).
  */
 @Component({
-  selector: 'app-room-planner-help-dialog',
+  selector: 'app-help-guide-dialog',
   standalone: true,
   imports: [CommonModule, FormsModule, MatDialogModule, MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule],
   template: `
     <header class="help-header">
       <mat-icon class="help-header-icon">help_outline</mat-icon>
       <div class="help-title">
-        <h2 mat-dialog-title>Room Planner help</h2>
-        <p>How to read the calendar, and how to create, move, check in and cancel bookings or block a room.</p>
+        <h2 mat-dialog-title>{{ data.title }}</h2>
+        <p>{{ data.subtitle }}</p>
       </div>
       <button mat-icon-button type="button" aria-label="Close help" (click)="close()"><mat-icon>close</mat-icon></button>
     </header>
@@ -31,7 +44,7 @@ import { ROOM_PLANNER_HELP_SECTIONS } from './room-planner-help.content';
       <nav class="help-toc" aria-label="Help contents">
         <mat-form-field appearance="outline" class="help-search" subscriptSizing="dynamic">
           <mat-label>Search help</mat-label>
-          <input matInput type="search" [(ngModel)]="query" autocomplete="off" placeholder="e.g. move booking" />
+          <input matInput type="search" [(ngModel)]="query" autocomplete="off" [placeholder]="'e.g. ' + data.searchExample" />
           <mat-icon matSuffix>search</mat-icon>
         </mat-form-field>
 
@@ -143,18 +156,19 @@ import { ROOM_PLANNER_HELP_SECTIONS } from './room-planner-help.content';
     }
   `]
 })
-export class RoomPlannerHelpDialogComponent {
+export class HelpGuideDialogComponent {
   query = '';
-
-  private readonly sections: HelpSection[] = ROOM_PLANNER_HELP_SECTIONS;
 
   @ViewChild('content') private content?: ElementRef<HTMLElement>;
 
-  constructor(private ref: MatDialogRef<RoomPlannerHelpDialogComponent>) {}
+  constructor(
+    private ref: MatDialogRef<HelpGuideDialogComponent>,
+    @Inject(MAT_DIALOG_DATA) public data: HelpGuideData
+  ) {}
 
   /** The sections that match the search (all of them when it is empty). */
   get visibleSections(): HelpSection[] {
-    return this.sections.filter(s => matchesQuery(sectionText(s), this.query));
+    return this.data.sections.filter(s => matchesQuery(sectionText(s), this.query));
   }
 
   goTo(sectionId: string): void {
