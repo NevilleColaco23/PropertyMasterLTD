@@ -96,6 +96,12 @@
             "styles": [
               "src/styles.css"
             ]
+          },
+          "configurations": {
+            "ci": {
+              "karmaConfig": "karma.ci.conf.js",
+              "watch": false
+            }
           }
         }
       }
