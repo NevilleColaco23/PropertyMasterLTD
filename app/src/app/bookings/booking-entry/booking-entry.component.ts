@@ -19,6 +19,8 @@ import { of } from 'rxjs';
 import { PropertySelectionComponent } from '../../property/property-selection/property-selection.component';
 import { GuestsService, GuestSummary } from '../../services/guests.service';
 import { RoomsService, RoomSummary } from '../../services/rooms.service';
+import { NotificationService } from '../../services/notification.service';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
 function dateRangeValidator(group: AbstractControl) {
   const start = group.get('checkInDate')?.value;
@@ -32,7 +34,7 @@ function dateRangeValidator(group: AbstractControl) {
 @Component({
   selector: 'app-booking-entry',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatDatepickerModule, MatNativeDateModule, MatCheckboxModule, MatAutocompleteModule, MatProgressSpinnerModule],
+  imports: [CommonModule, ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatDatepickerModule, MatNativeDateModule, MatCheckboxModule, MatAutocompleteModule, MatProgressSpinnerModule, MatTooltipModule],
   templateUrl: './booking-entry.component.html',
   styleUrls: ['./booking-entry.component.css']
 })
@@ -42,6 +44,9 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
   router = inject(Router);
   private guestsService = inject(GuestsService);
   private roomsService = inject(RoomsService);
+  private notifications = inject(NotificationService);
+
+  saving = false;
 
   // UI helpers
   selectedPropertyId: number | null = null;
@@ -163,26 +168,49 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
 
   get f() { return this.bookingForm.controls; }
 
+  /** Earliest selectable check-in (today, local). */
+  readonly today = new Date(new Date().setHours(0, 0, 0, 0));
+
+  /** Check-out must be after check-in: earliest selectable is the day after. */
+  get minCheckOut(): Date {
+    const start = this.f['checkInDate'].value;
+    const base = start ? new Date(start) : this.today;
+    return new Date(base.getFullYear(), base.getMonth(), base.getDate() + 1);
+  }
+
+  /** Whole nights between check-in and check-out (0 until both are valid). */
+  get nights(): number {
+    const start = this.f['checkInDate'].value;
+    const end = this.f['checkOutDate'].value;
+    if (!start || !end) return 0;
+    const s = new Date(start); const e = new Date(end);
+    const days = Math.round((Date.UTC(e.getFullYear(), e.getMonth(), e.getDate())
+      - Date.UTC(s.getFullYear(), s.getMonth(), s.getDate())) / 86400000);
+    return days > 0 ? days : 0;
+  }
+
+  cancel(): void {
+    this.router.navigate(['/propertyLanding/bookingsReport']);
+  }
+
   submit(): void {
+    if (this.saving) return;
     if (this.bookingForm.invalid) {
       this.bookingForm.markAllAsTouched();
       return;
     }
 
-    const payload = this.bookingForm.value;
-
-    // Provide some lightweight UX feedback via console and then call service.
-    console.log('Submitting booking', payload);
-
-    this.bookingsService.createBooking(payload).subscribe({
-      next: (res: any) => {
-        console.log('Booking created', res);
-        // Navigate to bookings report after successful create
+    this.saving = true;
+    this.bookingsService.createBooking(this.bookingForm.value).subscribe({
+      next: () => {
+        this.notifications.success('Booking created');
         this.router.navigate(['/propertyLanding/bookingsReport']);
       },
       error: (err: any) => {
         console.error('Failed to create booking', err);
-        // keep form so user can correct
+        this.saving = false;
+        // keep the form so the user can correct it
+        this.notifications.error('Could not save the booking. Please check the details and try again.');
       }
     });
   }

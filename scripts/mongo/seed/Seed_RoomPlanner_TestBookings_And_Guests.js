@@ -8,7 +8,7 @@
 //   navigation and responsive layout.
 //
 // WHAT IT DOES
-//   1. Deletes dummy data from a previous run (is the only rows tagged with CONFIG.tag).
+//   1. Deletes dummy data from a previous run pleas(is the only rows tagged with CONFIG.tag).
 //   2. Finds the active rooms of the chosen propert(ies) in the `Room` collection.
 //   3. Inserts dummy guests into `Guests` - randomly generated each run (name, email, phone,
 //      nationality, date of birth, passport), with region-consistent names and phone formats.
