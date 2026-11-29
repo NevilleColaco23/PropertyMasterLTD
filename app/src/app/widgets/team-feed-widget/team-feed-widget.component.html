@@ -35,7 +35,7 @@
 
   <div class="feed-card composer-card">
     <div class="feed-composer">
-      <div class="composer-avatar">{{ (currentUsername ?? '?') | slice:0:1 | uppercase }}</div>
+      <div class="composer-avatar" [ngStyle]="avatarColors(currentUsername)">{{ (currentUsername ?? '?') | slice:0:1 | uppercase }}</div>
       <div class="composer-pill">
         <textarea
           class="composer-input"
@@ -61,14 +61,13 @@
         }
       </div>
       <button
-        mat-icon-button
-        class="composer-send-btn"
-        matTooltip="Post"
+        mat-flat-button
+        class="composer-post-btn"
         type="button"
         [disabled]="!composerText.trim()"
         (click)="submitPost()"
       >
-        <mat-icon>send</mat-icon>
+        Post
       </button>
     </div>
   </div>
@@ -79,10 +78,10 @@
         @for (post of posts; track post.id) {
           <div class="feed-card post-card" [class.post-card-new]="isNewPost(post.id)">
             <div class="feed-post-header">
-              <div class="feed-post-avatar">{{ post.authorName | slice:0:1 | uppercase }}</div>
+              <div class="feed-post-avatar" [ngStyle]="avatarColors(post.authorName)">{{ post.authorName | slice:0:1 | uppercase }}</div>
               <div class="feed-post-meta">
                 <span class="feed-post-author">{{ post.authorName }}</span>
-                <span class="feed-post-time">{{ post.createdAt | date:'MMM d, h:mm a' }}</span>
+                <span class="feed-post-time" [matTooltip]="post.createdAt | date:'EEEE, MMM d, y, h:mm a'">{{ timeAgo(post.createdAt) }}</span>
               </div>
               @if (isNewPost(post.id)) {
                 <span class="feed-new-badge">New</span>
@@ -115,8 +114,8 @@
                 [class.active]="hasAcknowledged(post.acknowledgements)"
                 (click)="acknowledgePost(post.id)"
               >
-                <mat-icon>thumb_up</mat-icon>
-                <span>Acknowledge</span>
+                <mat-icon>{{ hasAcknowledged(post.acknowledgements) ? 'thumb_up' : 'thumb_up_off_alt' }}</mat-icon>
+                <span>{{ hasAcknowledged(post.acknowledgements) ? 'Acknowledged' : 'Acknowledge' }}</span>
               </button>
               <button
                 mat-button
@@ -133,7 +132,7 @@
               <div class="feed-comments-section">
                 @for (comment of post.comments; track comment.id) {
                   <div class="feed-comment">
-                    <div class="feed-comment-avatar">{{ comment.authorName | slice:0:1 | uppercase }}</div>
+                    <div class="feed-comment-avatar" [ngStyle]="avatarColors(comment.authorName)">{{ comment.authorName | slice:0:1 | uppercase }}</div>
                     <div class="feed-comment-bubble">
                       <span class="feed-comment-author">{{ comment.authorName }}</span>
                       <p class="feed-comment-text">{{ comment.text }}</p>
@@ -142,7 +141,7 @@
                 }
 
                 <div class="feed-comment-composer">
-                  <div class="composer-avatar small">{{ (currentUsername ?? '?') | slice:0:1 | uppercase }}</div>
+                  <div class="composer-avatar small" [ngStyle]="avatarColors(currentUsername)">{{ (currentUsername ?? '?') | slice:0:1 | uppercase }}</div>
                   <div class="composer-pill comment-pill">
                     <input
                       type="text"

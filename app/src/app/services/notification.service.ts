@@ -30,7 +30,8 @@ export class NotificationService {
       message,
       icon: 'check_circle',
       type: 'success',
-      action
+      action,
+      duration
     };
 
     this.snackBar.openFromComponent(CustomSnackbarComponent, {
@@ -49,7 +50,8 @@ export class NotificationService {
       message,
       icon: 'error',
       type: 'error',
-      action
+      action,
+      duration
     };
 
     this.snackBar.openFromComponent(CustomSnackbarComponent, {
@@ -68,7 +70,8 @@ export class NotificationService {
       message,
       icon: 'warning',
       type: 'warning',
-      action
+      action,
+      duration
     };
 
     this.snackBar.openFromComponent(CustomSnackbarComponent, {
@@ -87,7 +90,8 @@ export class NotificationService {
       message,
       icon: 'info',
       type: 'info',
-      action
+      action,
+      duration
     };
 
     this.snackBar.openFromComponent(CustomSnackbarComponent, {

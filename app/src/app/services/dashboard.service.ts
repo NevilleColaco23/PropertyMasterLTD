@@ -3,6 +3,7 @@ import { HttpClient, HttpParams, HttpErrorResponse } from '@angular/common/http'
 import { Observable, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { environment } from '../environments/environment';
+import { silentLoadingContext } from '../core/interceptors/loading.interceptor';
 import {
   DashboardConfiguration,
   WidgetLibraryItem,
@@ -261,7 +262,7 @@ export class DashboardService {
       });
     }
 
-    return this.http.get<RoomData[]>(`${this.apiUrl}/rooms`, { params });
+    return this.http.get<RoomData[]>(`${this.apiUrl}/rooms`, { params, context: silentLoadingContext() });
   }
 
   /**
@@ -296,7 +297,7 @@ export class DashboardService {
       });
     }
 
-    return this.http.get<BookingWithGuestData[]>(`${this.apiUrl}/bookings-with-guests`, { params });
+    return this.http.get<BookingWithGuestData[]>(`${this.apiUrl}/bookings-with-guests`, { params, context: silentLoadingContext() });
   }
 
   // ========================================

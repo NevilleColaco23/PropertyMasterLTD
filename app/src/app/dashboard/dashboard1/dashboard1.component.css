@@ -687,10 +687,13 @@ app-calendar-widget > mat-card > mat-card-content {
   align-items: center;
   gap: 24px;
   flex: 1;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .property-selector {
   width: 280px;
+  max-width: 100%;
   margin-bottom: -12px !important;
 }
 
@@ -1498,6 +1501,17 @@ app-calendar-widget > mat-card > mat-card-content {
 
   .planner-header h2 {
     font-size: 22px;
+  }
+
+  .planner-title-section {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .property-selector {
+    width: 100%;
   }
 
   .planner-controls {
