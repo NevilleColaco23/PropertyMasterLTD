@@ -46,7 +46,7 @@ namespace MyWarehouse.WebApi.API.V1
                     request.BookingSourceId,
                     request.SpecialRequests,
                     request.IsConfirmed,
-                    request.UserId);
+                    this.ActingUserId(request.UserId));
 
                 var result = await _mediator.Send(command);
                 return Ok(new { success = true, message = "Booking created successfully", data = result });
@@ -115,7 +115,7 @@ namespace MyWarehouse.WebApi.API.V1
         {
             try
             {
-                var command = new MoveBookingCommand(bookingId, request.NewRoomNumber, request.UserId);
+                var command = new MoveBookingCommand(bookingId, request.NewRoomNumber, this.ActingUserId(request.UserId));
                 var result = await _mediator.Send(command);
                 return Ok(new { success = true, message = "Booking moved successfully", data = result });
             }
@@ -147,7 +147,7 @@ namespace MyWarehouse.WebApi.API.V1
                     bookingId, 
                     request.NewCheckInDate, 
                     request.NewCheckOutDate, 
-                    request.UserId,
+                    this.ActingUserId(request.UserId),
                     request.Reason
                 );
                 var result = await _mediator.Send(command);
@@ -174,6 +174,7 @@ namespace MyWarehouse.WebApi.API.V1
         {
             try
             {
+                request.UserId = this.ActingUserId(request.UserId);
                 await _mediator.Send(new CheckInBookingCommand(bookingId, request));
                 return Ok(new { success = true, message = "Guest checked in" });
             }
@@ -194,6 +195,7 @@ namespace MyWarehouse.WebApi.API.V1
         {
             try
             {
+                request.UserId = this.ActingUserId(request.UserId);
                 await _mediator.Send(new CheckOutBookingCommand(bookingId, request));
                 return Ok(new { success = true, message = "Guest checked out" });
             }
@@ -210,7 +212,7 @@ namespace MyWarehouse.WebApi.API.V1
         {
             try
             {
-                await _mediator.Send(new UndoCheckInCommand(bookingId, request.UserId));
+                await _mediator.Send(new UndoCheckInCommand(bookingId, this.ActingUserId(request.UserId)));
                 return Ok(new { success = true, message = "Check-in undone" });
             }
             catch (InvalidOperationException ex)
@@ -226,7 +228,7 @@ namespace MyWarehouse.WebApi.API.V1
         {
             try
             {
-                var result = await _mediator.Send(new UndoCheckOutCommand(bookingId, request.UserId));
+                var result = await _mediator.Send(new UndoCheckOutCommand(bookingId, this.ActingUserId(request.UserId)));
                 return Ok(new { success = true, message = "Check-out undone", stayRestored = result.StayRestored, warning = result.Warning });
             }
             catch (InvalidOperationException ex)
@@ -249,7 +251,7 @@ namespace MyWarehouse.WebApi.API.V1
         {
             try
             {
-                var command = new CancelBookingCommand(bookingId, request.UserId, request.CancellationReason);
+                var command = new CancelBookingCommand(bookingId, this.ActingUserId(request.UserId), request.CancellationReason);
                 var result = await _mediator.Send(command);
                 return Ok(new { success = true, message = "Booking cancelled successfully", data = result });
             }

@@ -11,6 +11,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { BookingsService, BookingEditDTO, CheckOutPayload, PAYMENT_STATUSES, PAYMENT_METHODS } from '../services/bookings.service';
 import { BookingHistoryComponent } from '../booking-history/booking-history.component';
+import { getCurrentUserId } from '../../core/auth/current-user';
 
 export interface CheckOutDialogData {
   bookingId: string;
@@ -237,7 +238,7 @@ export class CheckOutDialogComponent implements OnInit {
     const amount = this.received > 0 ? this.received : null;
 
     const payload: CheckOutPayload = {
-      userId: currentUserId(),
+      userId: getCurrentUserId(),
       localDate: this.localToday(),
       earlyCheckOutConfirmed: this.earlyCtrl.value,
       balanceDueConfirmed: this.balanceCtrl.value,
@@ -265,16 +266,4 @@ export class CheckOutDialogComponent implements OnInit {
   private dayDiff(a: string, b: string): number {
     return Math.round((Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 86400000);
   }
-}
-
-/** Same lookup the planner uses: the user id from the JWT, or 1 when there is no token. */
-function currentUserId(): number {
-  const token = localStorage.getItem('token');
-  if (token) {
-    try {
-      const payload = JSON.parse(atob(token.split('.')[1]));
-      return parseInt(payload.UserId || payload.sub || '1');
-    } catch { /* fall through */ }
-  }
-  return 1;
 }

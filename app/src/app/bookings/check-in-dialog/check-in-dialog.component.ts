@@ -14,6 +14,7 @@ import {
   PAYMENT_STATUSES, BOOKING_SOURCES, ID_TYPES, PAYMENT_METHODS
 } from '../services/bookings.service';
 import { BookingHistoryComponent } from '../booking-history/booking-history.component';
+import { getCurrentUserId } from '../../core/auth/current-user';
 
 export interface CheckInDialogData {
   bookingId: string;
@@ -307,7 +308,7 @@ export class CheckInDialogComponent implements OnInit {
 
     const amount = v.amountPaid != null && Number(v.amountPaid) > 0 ? Number(v.amountPaid) : null;
     const payload: CheckInPayload = {
-      userId: currentUserId(),
+      userId: getCurrentUserId(),
       localDate: this.localToday(),
       earlyCheckInConfirmed: this.earlyCtrl.value,
       numberOfGuests: Number(v.numberOfGuests),
@@ -345,16 +346,4 @@ export class CheckInDialogComponent implements OnInit {
   private dayDiff(a: string, b: string): number {
     return Math.round((Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 86400000);
   }
-}
-
-/** Same lookup the planner uses: the user id from the JWT, or 1 when there is no token. */
-function currentUserId(): number {
-  const token = localStorage.getItem('token');
-  if (token) {
-    try {
-      const payload = JSON.parse(atob(token.split('.')[1]));
-      return parseInt(payload.UserId || payload.sub || '1');
-    } catch { /* fall through */ }
-  }
-  return 1;
 }

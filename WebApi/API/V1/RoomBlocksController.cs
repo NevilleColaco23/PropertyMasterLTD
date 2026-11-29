@@ -39,7 +39,7 @@ namespace MyWarehouse.WebApi.API.V1
                     StartDate = request.StartDate,
                     EndDate = request.EndDate,
                     Reason = request.Reason,
-                    UserId = request.UserId
+                    UserId = this.ActingUserId(request.UserId)
                 });
                 return Ok(new { success = true, message = "Room blocked", data = block });
             }
@@ -55,7 +55,7 @@ namespace MyWarehouse.WebApi.API.V1
         {
             try
             {
-                await _mediator.Send(new RemoveRoomBlockCommand { BlockId = blockId, UserId = request.UserId });
+                await _mediator.Send(new RemoveRoomBlockCommand { BlockId = blockId, UserId = this.ActingUserId(request.UserId) });
                 return Ok(new { success = true, message = "Block removed" });
             }
             catch (InvalidOperationException ex)
