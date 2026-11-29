@@ -1704,7 +1704,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       case 'checkout': return '#ff9800';
       case 'cancelled': return '#f44336';
       case 'pending':
-      case 'unconfirmed': return '#f79009';
+      case 'unconfirmed': return '#9333ea';
       default: return '#4caf50';
     }
   }

@@ -56,7 +56,7 @@
 .checkin     { --bar-bg: #dbeafe; --bar-edge: #3b82f6; --bar-text: #1e40af; }
 .checkout    { --bar-bg: #fef3c7; --bar-edge: #f59e0b; --bar-text: #92400e; }
 .maintenance { --bar-bg: #e2e8f0; --bar-edge: #64748b; --bar-text: #334155; }
-.unconfirmed { --bar-bg: #fffaeb; --bar-edge: #f79009; --bar-text: #93370d; }
+.unconfirmed { --bar-bg: #f3e8ff; --bar-edge: #9333ea; --bar-text: #6b21a8; }
 
 .planner-legend .legend-color.occupied,
 .planner-legend .legend-color.checkin,
