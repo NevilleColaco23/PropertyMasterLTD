@@ -1,9 +1,7 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { FormControl, ReactiveFormsModule  } from '@angular/forms';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { FormControl } from '@angular/forms';
 import { UserPropertyAccessService, PropertyModel } from '../services/user-property-access.service';
 import { Router } from '@angular/router';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -16,7 +14,7 @@ import { ActivityMessages } from '../../constants/activity-messages';
 @Component({
   selector: 'app-property-selection',
   standalone: true,
-  imports: [MatSelectModule, MatFormFieldModule, ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule],
   templateUrl: './property-selection.component.html',
   styleUrls: ['./property-selection.component.css']
 })
@@ -29,6 +27,8 @@ export class PropertySelectionComponent implements OnInit {
   private http = inject(HttpClient);
   private activityMessage = inject(ActivityMessageService);
   private config = inject(APP_CONFIG);
+  // The app is zoneless, so state set in an HTTP callback must mark the view for check.
+  private cdr = inject(ChangeDetectorRef);
 
   constructor( private router: Router) {  }
 
@@ -40,10 +40,12 @@ export class PropertySelectionComponent implements OnInit {
       if (this.toppingList.length > 0 && (this.toppings.value?.length ?? 0) === 0) {
         this.toppings.setValue([this.toppingList[0]]);
       }
+      this.cdr.markForCheck();
     },
     error: err => {
       console.error(err);
       this.isLoading = false;
+      this.cdr.markForCheck();
     }
   });
 
@@ -66,6 +68,37 @@ export class PropertySelectionComponent implements OnInit {
     if (!a || !b) return a === b;
     return a.id === b.id;
   };
+
+  /** Text typed in the search box (the box is shown when there are many properties). */
+  searchTerm = '';
+
+  get filteredList(): PropertyModel[] {
+    const term = this.searchTerm.trim().toLowerCase();
+    return term
+      ? this.toppingList.filter(p => (p.name ?? '').toLowerCase().includes(term))
+      : this.toppingList;
+  }
+
+  get selectedCount(): number {
+    return this.toppings.value?.length ?? 0;
+  }
+
+  isSelected(property: PropertyModel): boolean {
+    return (this.toppings.value ?? []).some(s => this.compareProperties(s, property));
+  }
+
+  toggle(property: PropertyModel): void {
+    const current = this.toppings.value ?? [];
+    this.toppings.setValue(
+      this.isSelected(property)
+        ? current.filter(s => !this.compareProperties(s, property))
+        : [...current, property]
+    );
+  }
+
+  selectAll(): void {
+    this.toppings.setValue([...this.toppingList]);
+  }
 
    applySelection(): void {
     const selected = this.toppings.value ?? [];

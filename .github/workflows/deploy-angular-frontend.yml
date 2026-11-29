@@ -11,8 +11,19 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Frontend build + unit tests (ci.yml). Nothing is deployed unless the build passes.
+  # Same condition as the deploy job, so a closed PR does not start a test run.
+  test:
+    name: ✅ Tests
+    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.action != 'closed')
+    uses: ./.github/workflows/ci.yml
+    with:
+      backend: 'false'
+      frontend: 'true'
+
   build-and-deploy-frontend:
     name: 🌐 Angular Frontend
+    needs: test
     if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.action != 'closed')
     runs-on: ubuntu-latest
 

@@ -1,6 +1,8 @@
 # 🚀 GitHub Actions CI/CD Pipeline Documentation
 
-This document details the GitHub Actions workflows configured for the **Property Master** repository. These workflows automate the build, containerization, and deployment processes across frontend, backend, and background worker microservices.
+This document describes the GitHub Actions workflows in the **Property Master** repository. They test the code and deploy the backend API and the Angular frontend to Azure.
+
+Production is deployed from the **`master`** branch. (An older, separate deployment branch is retired.) Never push to `master` without intending to deploy to production.
 
 ---
 
@@ -8,63 +10,62 @@ This document details the GitHub Actions workflows configured for the **Property
 
 | Service Component | Tech Stack | Hosting / Infrastructure | GitHub Workflow File |
 | :--- | :--- | :--- | :--- |
+| **Tests (CI)** | .NET 6/8 + Angular 21 | GitHub-hosted runners | `.github/workflows/ci.yml` |
 | **Frontend UI** | Angular 21 | **Azure Static Web Apps** | `.github/workflows/deploy-angular-frontend.yml` |
-| **Main Web API** | .NET 6 ASP.NET Core | **Azure App Service** (`propertymaster-api-de09`) | `.github/workflows/azure_web_app_deployment_propertymaster-api-de09.yml` |
-| **Worker Microservices**<br>*(EmailWorker & AccessLogWorker)* | .NET 6 Background Services | **GitHub Container Registry (GHCR)** & **Azure Container Apps** | `.github/workflows/docker-build-push.yml` |
+| **Main Web API** | .NET 6 ASP.NET Core | **Azure App Service** (`propertymaster-api`) | `.github/workflows/deploy-API.yml` |
+
+The Azure resources (App Service, Static Web App, app settings, budgets) are created by Terraform (see `terraform/`). The workflows only build and deploy code.
+
+Email is sent from inside the API (Resend), so there is no separate worker deployment, and no workflow builds container images.
 
 ---
 
 ## 🛠️ Detailed Workflow Specifications
 
-### 1. Main Web API Workflow
-* **File:** `.github/workflows/azure_web_app_deployment_propertymaster-api-de09.yml`
-* **Trigger:** Push to branch `Azure_web_App_Deployment` (or manual trigger via `workflow_dispatch`)
-* **Primary Target:** Azure App Service (`propertymaster-api-de09`)
+### 1. CI (`ci.yml`)
+* **Triggers:** every pull request, every push to a branch other than `master`, and `workflow_call` (the two deploy workflows call it).
+* **Inputs (when called):** `backend` and `frontend`, as the strings `'true'` or `'false'`, to choose which job runs.
+
+#### Backend job (`windows-latest`)
+1. Set up .NET 6 and 8.
+2. `dotnet restore testAngularAPI.sln` and `dotnet build` in Release (`ShouldRunNpmInstall=false`, so the Angular `.esproj` does not run `npm install`).
+3. `dotnet test APIUnitProject.Tests`; the `.trx` results are uploaded as the `backend-test-results` artifact.
+
+#### Frontend job (`ubuntu-latest`)
+1. Set up Node, `npm ci`, `npm run build`.
+2. `npm run test:ci` (headless Chrome via `app/karma.ci.conf.js`).
+
+> **TODO:** the frontend unit-test step is non-blocking (`continue-on-error`) because the Angular specs are out of date. It shows a warning on the run. Delete that line in `ci.yml` once the specs are repaired.
+
+### 2. Main Web API (`deploy-API.yml`)
+* **Triggers:** push to `master`, or manual (`workflow_dispatch`).
+* **Jobs:** `test` (calls `ci.yml`, backend only) → `build` → `deploy`. Nothing is built or deployed unless the tests pass.
+* **Target:** Azure App Service, app name taken from the `AZURE_WEBAPP_NAME` variable.
 
 #### 🔐 Authentication Mechanism
-This workflow uses **OpenID Connect (OIDC) / Workload Identity Federation** via an Azure User-Assigned Managed Identity (`oidc-msi-87a2`). It eliminates the need to store long-lived credentials or publish profiles in GitHub Secrets.
+Uses the App Service **publish profile**, stored as the repository secret `AZURE_WEBAPP_PUBLISH_PROFILE`.
 
 #### ⚙️ Pipeline Steps
-1. **Checkout Code:** Retrieves repository files.
-2. **Azure Login:** Authenticates using OIDC federated credentials (`azure/login@v2`).
-3. **Setup .NET:** Configures .NET 6 SDK.
-4. **Build & Publish:** Executes `dotnet build` and `dotnet publish -c Release -o ./publish`.
-5. **Deploy:** Uploads published binaries to Azure App Service (`azure/webapps-deploy@v2`).
+1. **Checkout** with full history (the version number is counted from git).
+2. **Work out the version** with `scripts/stamp-version.mjs`.
+3. **Setup .NET 6**, `dotnet build` and `dotnet publish -c Release -f net6.0`.
+4. **Upload** the published output as an artifact.
+5. **Deploy** it with `azure/webapps-deploy@v3`.
 
----
-
-### 2. Angular Frontend Workflow
-* **File:** `.github/workflows/deploy-angular-frontend.yml`
-* **Trigger:** Pushes or Pull Requests to target deployment branches
-* **Primary Target:** Azure Static Web Apps
+### 3. Angular Frontend (`deploy-angular-frontend.yml`)
+* **Triggers:** push to `master`, pull requests into `master` (opened, synchronized, reopened, closed), and manual.
+* **Jobs:** `test` (calls `ci.yml`, frontend only) → `build-and-deploy-frontend`; plus `close-pull-request`.
+* **Target:** Azure Static Web Apps. Pull requests get a preview environment, which the close job removes when the PR is closed or merged.
 
 #### 🔐 Authentication Mechanism
-Uses an Azure Static Web Apps deployment API token stored as a repository secret (`AZURE_STATIC_WEB_APPS_API_TOKEN...`).
+Uses the Static Web Apps deployment token stored as the secret `AZURE_STATIC_WEB_APPS_API_TOKEN`.
 
 #### ⚙️ Pipeline Steps
-1. **Checkout Code:** Pulls the repository.
-2. **Build & Deploy:** Executes `Azure/static-web-apps-deploy@v1` to compile the Angular single-page application and deploy compiled static assets directly to Azure's global CDN network.
+1. **Checkout** with full history.
+2. **Stamp version and change log** (`scripts/stamp-version.mjs`).
+3. **Build and deploy** with `Azure/static-web-apps-deploy@v1` (`app_location: app`, output `dist/propertyMasterV3.0/browser`).
 
-*Note: Angular builds are served as static assets directly and are NOT stored as packages under GitHub Packages.*
-
----
-
-### 3. Worker Microservices Workflow
-* **File:** `.github/workflows/docker-build-push.yml`
-* **Trigger:** Pushes to deployment branches
-* **Primary Target:** GitHub Container Registry (GHCR) & Azure Container Apps
-
-#### 🔐 Authentication Mechanism
-Uses `secrets.GITHUB_TOKEN` to authenticate against GitHub Container Registry (`ghcr.io`).
-
-#### ⚙️ Pipeline Steps
-1. **Docker Build:** Builds Docker container images for:
-   * `propertymaster-emailworker` (`EmailWorker/Dockerfile`)
-   * `propertymaster-accesslogworker` (`AccessLogWorker/Dockerfile`)
-2. **Registry Push:** Pushes built images to GitHub Container Registry (`ghcr.io/nevillecolaco23/...`).
-3. **Azure Container Apps Deployment:** Triggers container revision updates on Azure.
-
-*Note: Container images published by this workflow appear directly under **Packages** on the repository landing page.*
+*Note: the deploy job only runs for `push` and `pull_request` events, so a manual run of this workflow does not deploy.*
 
 ---
 
@@ -76,14 +77,14 @@ Uses `secrets.GITHUB_TOKEN` to authenticate against GitHub Container Registry (`
 > PropertyMasterLTD/
 >  └── .github/
 >       └── workflows/
->            ├── azure_web_app_deployment_propertymaster-api-de09.yml
->            ├── deploy-angular-frontend.yml
->            └── docker-build-push.yml
+>            ├── ci.yml
+>            ├── deploy-API.yml
+>            └── deploy-angular-frontend.yml
 > ```
 
 ### IDE Solution Explorer Mapping
 To view workflow files inside Visual Studio project folders without altering their physical disk locations:
-1. Right-click the project (e.g., `WebApi` or `EmailWorker`) $ightarrow$ **Add** $ightarrow$ **Existing Item...**
+1. Right-click the project (e.g., `WebApi`) → **Add** → **Existing Item...**
 2. Browse to `.github/workflows/` and select the `.yml` file.
 3. Click the dropdown arrow on **Add** and select **Add As Link**.
 
@@ -91,10 +92,11 @@ To view workflow files inside Visual Studio project folders without altering the
 
 ## 🔒 Required GitHub Secrets & Variables
 
-| Name | Source / Type | Used By |
+Both values come from Terraform outputs (see `terraform/README.md`).
+
+| Name | Type | Used By |
 | :--- | :--- | :--- |
-| `AZURECLIENTID_...` | Azure OIDC Identity | `azure_web_app_deployment_propertymaster-api-de09.yml` |
-| `AZURETENANTID_...` | Azure OIDC Identity | `azure_web_app_deployment_propertymaster-api-de09.yml` |
-| `AZURESUBSCRIPTIONID_...` | Azure OIDC Identity | `azure_web_app_deployment_propertymaster-api-de09.yml` |
-| `AZURE_STATIC_WEB_APPS_API_TOKEN_...` | Azure Static Web Apps | `deploy-angular-frontend.yml` |
-| `GITHUB_TOKEN` | Automatic GitHub Token | `docker-build-push.yml` |
+| `AZURE_WEBAPP_NAME` | Variable (`terraform output -raw api_app_name`) | `deploy-API.yml` |
+| `AZURE_WEBAPP_PUBLISH_PROFILE` | Secret (App Service publish profile) | `deploy-API.yml` |
+| `AZURE_STATIC_WEB_APPS_API_TOKEN` | Secret (`terraform output -raw static_web_app_api_token`) | `deploy-angular-frontend.yml` |
+| `GITHUB_TOKEN` | Automatic GitHub token | `deploy-angular-frontend.yml` (PR preview comments) |

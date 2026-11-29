@@ -1,0 +1,107 @@
+# ==============================================================================
+# Continuous integration: build and test the backend and the frontend.
+#
+# Runs on every pull request and on every push to a branch other than 'master'.
+# Pushes to 'master' do not trigger it directly. Instead the two deploy workflows
+# call this file (workflow_call) and only deploy when it passes.
+#
+# Inputs (only used when called from another workflow). They are strings on
+# purpose: when this workflow runs from a push or pull request the inputs are
+# empty, and an empty string must still mean "run this job".
+#   backend  = 'false' to skip the backend job
+#   frontend = 'false' to skip the frontend job
+# ==============================================================================
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches-ignore:
+      - master
+  workflow_call:
+    inputs:
+      backend:
+        type: string
+        default: 'true'
+      frontend:
+        type: string
+        default: 'true'
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (build + unit tests)
+    if: ${{ inputs.backend != 'false' }}
+    # Same runner as deploy-API.yml.
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # WebApi and Messaging.Shared target net6.0, the tests, functions and worker target net8.0.
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            6.0.x
+            8.0.x
+
+      # ShouldRunNpmInstall=false: the solution contains the Angular .esproj, and
+      # its restore would otherwise run 'npm install' here. The frontend job covers Angular.
+      - name: Restore
+        run: dotnet restore testAngularAPI.sln -p:ShouldRunNpmInstall=false
+
+      - name: Build (Release)
+        run: dotnet build testAngularAPI.sln --configuration Release --no-restore -p:ShouldRunNpmInstall=false
+
+      - name: Test
+        run: dotnet test APIUnitProject.Tests --configuration Release --no-build --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-results
+          path: TestResults
+          if-no-files-found: warn
+
+  frontend:
+    name: Frontend (build + unit tests)
+    if: ${{ inputs.frontend != 'false' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      # TODO: make this step blocking. It is non-blocking for now because the
+      # Angular specs are out of date: they do not compile, and most of the
+      # rest fail ("should create" specs without providers). While it is
+      # non-blocking, a failure here does not stop CI or a deploy. Once the
+      # specs are repaired, delete the 'continue-on-error' line below.
+      - name: Unit tests (ChromeHeadless)
+        id: unit_tests
+        continue-on-error: true
+        run: npm run test:ci
+
+      - name: Flag failing unit tests
+        if: ${{ steps.unit_tests.outcome == 'failure' }}
+        run: echo "::warning title=Frontend unit tests are failing::The 'Unit tests' step failed but is non-blocking until the Angular specs are repaired. See the step log."

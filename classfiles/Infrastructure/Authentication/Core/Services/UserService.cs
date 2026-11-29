@@ -46,10 +46,12 @@ public class UserService : IUserService
         _configuration = configuration;
     }
 
+    // FrontendSettings:BaseUrl is set by Azure (app setting FrontendSettings__BaseUrl) and by
+    // appsettings.Development.json. The local default only applies when it is missing.
     private string FrontendBaseUrl =>
         (_configuration["FrontendSettings:BaseUrl"]?.Trim('/') is { Length: > 0 } url
             ? url
-            : "https://brave-rock-0db8c8503.7.azurestaticapps.net");
+            : "http://localhost:4200");
 
     public async Task<(MySignInResult result, SignInData? data)> SignIn(string username, string password)
     {

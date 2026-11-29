@@ -1,0 +1,12 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
+
+    "MONGODB_URI": "<MongoDB connection string: mongodb+srv://<user>:<password>@<host>/ListingDB>",
+
+    "ServiceBusConnection": "<Service Bus connection string: Endpoint=sb://<namespace>.servicebus.windows.net/;SharedAccessKeyName=<name>;SharedAccessKey=<key>>",
+    "ServiceBusQueueName": "app-queue"
+  }
+}
