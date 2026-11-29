@@ -16,6 +16,7 @@ import { AuthService } from '../services/auth.service'; //Tip: this services is 
 import { LoaderService } from '../../../core/auth/services/loader-service.service'; //Tip: this services is injected using inject() function (popular in standalone) (NEW)
 import { LOG_LOGIN_SUCCESS } from '../../../common/Constants/Constants';
 import { LoggingService } from '../../system/service/logging.service';
+import { AppVersionComponent } from '../../system/app-version/app-version';
 import { environment } from '../../../environments/environment';
 
 
@@ -31,7 +32,7 @@ enum LocalLoginState {
 @Component({
   selector: 'app-login-form',
   standalone: true,
-  imports: [MatCardModule, ReactiveFormsModule, MatFormFieldModule, MatIconModule, MatDivider, MatInputModule, MatButtonModule],
+  imports: [MatCardModule, ReactiveFormsModule, MatFormFieldModule, MatIconModule, MatDivider, MatInputModule, MatButtonModule, AppVersionComponent],
   templateUrl: './login-form.html',
   styleUrl: './login-form.css'
 })

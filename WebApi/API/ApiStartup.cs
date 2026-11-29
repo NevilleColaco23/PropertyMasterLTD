@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using System.Text.Json;
 using MyWarehouse.Infrastructure.Filters;
 
@@ -34,6 +35,12 @@ internal static class ApiStartup
         {
             endpoints.MapControllers();
             endpoints.MapHealthChecks("/health");
+
+            // Deployed version, stamped by the deploy workflow ("dev" locally). Shown on the login page.
+            // Newer SDKs append "+<commit>", which is dropped here.
+            var version = typeof(ApiStartup).Assembly
+                .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "dev";
+            endpoints.MapGet("/api/v1/version", () => Results.Json(new { version }));
         });
     }
 }
