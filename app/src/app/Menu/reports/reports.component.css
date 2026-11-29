@@ -278,6 +278,11 @@ tr.mat-mdc-row:hover {
   color: #067647;
 }
 
+.status--cancelled {
+  background: #fef3f2;
+  color: #b42318;
+}
+
 .status--pending {
   background: #f3e8ff;
   color: #6b21a8;

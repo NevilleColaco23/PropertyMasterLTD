@@ -89,7 +89,7 @@ namespace MyWarehouse.Application.Dashboard.Queries
             {
                 var bookingsCollection = _database.GetCollection<BsonDocument>("Bookings");
                 var recentBookings = await bookingsCollection
-                    .Find(Builders<BsonDocument>.Filter.Empty)
+                    .Find(BookingWidgetFilters.NotCancelled())
                     .SortByDescending(b => b["bookingDate"])
                     .Limit(limit / 2)
                     .ToListAsync(cancellationToken);

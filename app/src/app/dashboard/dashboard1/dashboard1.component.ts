@@ -33,6 +33,7 @@ import { WidgetPickerDialogComponent } from '../../widgets/widget-picker-dialog/
 import { SaveDashboardDialogComponent, SaveDashboardDialogData } from '../../dialogs/save-dashboard-dialog/save-dashboard-dialog.component';
 import { BookingDetailsDialogComponent, BookingDetailsData } from '../booking-details-dialog/booking-details-dialog.component';
 import { BookingContextMenuComponent, BookingContextMenuData, BookingContextMenuResult } from './booking-context-menu/booking-context-menu.component';
+import { CancelBookingDialogComponent, CancelBookingDialogData } from '../cancel-booking-dialog/cancel-booking-dialog.component';
 import { QuickBookingDialogComponent, QuickBookingData } from '../quick-booking-dialog/quick-booking-dialog.component';
 import { GridsterConfigService } from '../../services/gridster-config.service';
 import { NotificationService } from '../../services/notification.service';
@@ -2901,17 +2902,12 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     const room = this.rooms.find(r => r.id === roomId);
     if (!room) return;
 
-    this.notificationService.confirm(
-      'Cancel Booking?',
-      `Are you sure you want to cancel the booking for ${bar.guestName} in Room ${room.roomNumber}? This action cannot be undone.`,
-      'Cancel Booking',
-      'Keep Booking',
-      'cancel',
-      '#f44336',
-      'warn'
-    ).subscribe(confirmed => {
-      if (confirmed) {
-        this.performBookingCancellation(bar, roomId);
+    this.dialog.open<CancelBookingDialogComponent, CancelBookingDialogData, string>(CancelBookingDialogComponent, {
+      width: '440px',
+      data: { guestName: bar.guestName, roomNumber: room.roomNumber }
+    }).afterClosed().subscribe(reason => {
+      if (reason) {
+        this.performBookingCancellation(bar, roomId, reason);
       }
     });
   }
@@ -2919,7 +2915,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
   /**
    * Perform booking cancellation
    */
-  private performBookingCancellation(bar: BookingBar, roomId: number): void {
+  private performBookingCancellation(bar: BookingBar, roomId: number, reason: string): void {
     console.log('🚀 Cancelling booking:', bar.bookingId);
 
     // Show loading state
@@ -2927,7 +2923,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
 
     // Call backend API
     const userId = this.getCurrentUserId();
-    this.dashboardService.cancelBooking(bar.bookingId, userId, 'Cancelled by user').subscribe({
+    this.dashboardService.cancelBooking(bar.bookingId, userId, reason).subscribe({
       next: (response) => {
         console.log('✅ Backend confirmed booking cancellation:', response);
 

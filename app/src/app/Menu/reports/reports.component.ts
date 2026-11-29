@@ -28,6 +28,8 @@
     BookingDate: Date;
     totalPrice: number;
     isConfirmed: boolean;
+    status?: string;
+    cancellationReason?: string;
   }
 
   @Component({
@@ -72,7 +74,7 @@
     filterMode: 'today' | 'recent' | 'trends' | 'calendar' | null = null;
 
     // "Needs confirmation" filter (same definition as the dashboard widget)
-    confirmationFilter: 'all' | 'unconfirmed' = 'all';
+    confirmationFilter: 'all' | 'unconfirmed' | 'cancelled' = 'all';
     unconfirmedCount = 0;
     startDate: string | null = null;
     endDate: string | null = null;
@@ -108,7 +110,8 @@
 
       // Check for query parameters from dashboard navigation
       this.route.queryParams.subscribe(params => {
-        this.confirmationFilter = params['confirmation'] === 'unconfirmed' ? 'unconfirmed' : 'all';
+        this.confirmationFilter = params['confirmation'] === 'unconfirmed' ? 'unconfirmed'
+          : params['confirmation'] === 'cancelled' ? 'cancelled' : 'all';
 
         if (params['filter']) {
           this.filterMode = params['filter'];
@@ -211,8 +214,8 @@
 
       params = params.set('ActiveFilter', '10');
       params = params.set('SearchItem', this.filterString);
-      if (this.confirmationFilter === 'unconfirmed') {
-        params = params.set('Confirmation', 'unconfirmed');
+      if (this.confirmationFilter !== 'all') {
+        params = params.set('Confirmation', this.confirmationFilter);
       }
       params = params.set('ActiveSortDirection', this.sortOrder == 'asc' ? 1 : -1);
 
@@ -259,7 +262,7 @@
         });
     }
 
-    setConfirmationFilter(mode: 'all' | 'unconfirmed'): void {
+    setConfirmationFilter(mode: 'all' | 'unconfirmed' | 'cancelled'): void {
       if (mode === this.confirmationFilter) return;
       this.confirmationFilter = mode;
       this.paginator.pageIndex = 0;
@@ -267,7 +270,7 @@
       // Keep the URL in sync so the view can be bookmarked or linked to (e.g. from the dashboard widget)
       this.router.navigate([], {
         relativeTo: this.route,
-        queryParams: { confirmation: mode === 'unconfirmed' ? 'unconfirmed' : null },
+        queryParams: { confirmation: mode === 'all' ? null : mode },
         queryParamsHandling: 'merge',
         replaceUrl: true
       });

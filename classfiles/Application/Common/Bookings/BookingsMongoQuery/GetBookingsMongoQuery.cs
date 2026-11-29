@@ -17,6 +17,7 @@ namespace MyWarehouse.Application.Common.Bookings.BookingsQuery
         private readonly DateTime? _startDate;
         private readonly DateTime? _endDate;
         private readonly bool _onlyUnconfirmed;
+        private readonly bool _onlyCancelled;
 
         public GetBookingsMongoQuery(string bookingId, string filterString, int pageIndex, int pageSize, string orderBy, int sortDirection
             , List<int> propertyIds = null, bool getAllProperties = false, DateTime? startDate = null, DateTime? endDate = null, string? confirmation = null)
@@ -32,6 +33,7 @@ namespace MyWarehouse.Application.Common.Bookings.BookingsQuery
             _startDate = startDate;
             _endDate = endDate;
             _onlyUnconfirmed = string.Equals(confirmation, "unconfirmed", StringComparison.OrdinalIgnoreCase);
+            _onlyCancelled = string.Equals(confirmation, "cancelled", StringComparison.OrdinalIgnoreCase);
         }
 
         public BsonArray? BsonPipeline => GetBookingsPipeline();
@@ -101,6 +103,12 @@ namespace MyWarehouse.Application.Common.Bookings.BookingsQuery
                 matchDoc.Add("checkOutDate", new BsonDocument("$gte", new BsonDateTime(DateTime.UtcNow.Date)));
                 matchDoc.Add("status", new BsonDocument("$nin", cancelled));
                 matchDoc.Add("Status", new BsonDocument("$nin", cancelled));
+            }
+
+            // Cancelled bookings are kept for history; this filter shows only those
+            if (_onlyCancelled)
+            {
+                matchDoc.Add("status", "cancelled");
             }
 
             // Only add $match if we actually have something to match on

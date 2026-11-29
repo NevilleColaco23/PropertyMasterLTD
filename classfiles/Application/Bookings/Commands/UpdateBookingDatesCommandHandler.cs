@@ -65,6 +65,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                 var conflictFilter = Builders<BookingEntity>.Filter.And(
                     Builders<BookingEntity>.Filter.Eq(b => b.RoomNumber, booking.RoomNumber),
                     Builders<BookingEntity>.Filter.Ne(b => b.BookingId, request.BookingId), // Exclude current booking
+                    Builders<BookingEntity>.Filter.Ne(b => b.Status, "cancelled"), // cancelled bookings don't block the room
                     Builders<BookingEntity>.Filter.Or(
                         // New dates overlap with existing booking
                         Builders<BookingEntity>.Filter.And(

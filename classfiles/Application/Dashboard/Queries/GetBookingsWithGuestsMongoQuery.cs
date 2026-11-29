@@ -76,6 +76,11 @@ namespace MyWarehouse.Application.Dashboard.Queries
                 }));
             }
 
+            // Cancelled bookings stay in the collection for history but don't appear on the planner
+            var cancelledValues = new BsonArray { "cancelled", "Cancelled", "canceled", "Canceled" };
+            matchConditions.Add(new BsonDocument("status", new BsonDocument("$nin", cancelledValues)));
+            matchConditions.Add(new BsonDocument("Status", new BsonDocument("$nin", cancelledValues)));
+
             var matchDocument = new BsonDocument("$and", matchConditions);
             pipeline.Add(new BsonDocument("$match", matchDocument));
 

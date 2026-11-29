@@ -4,6 +4,12 @@ using MyWarehouse.Domain.Common;
 
 namespace MyWarehouse.Domain.Bookings
 {
+    public static class BookingStatuses
+    {
+        public const string Confirmed = "confirmed";
+        public const string Cancelled = "cancelled";
+    }
+
     public class Bookings : IEntity<long>
     {
         [BsonId]
@@ -62,6 +68,25 @@ namespace MyWarehouse.Domain.Bookings
         // Boolean for confirmation status
         [BsonElement("isConfirmed")]
         public bool IsConfirmed { get; set; }
+
+        // Lifecycle status. "confirmed" (default) or "cancelled". Separate from IsConfirmed, which only says whether
+        // staff have completed/confirmed the booking. Cancelled bookings stay in the collection for history.
+        [BsonElement("status")]
+        public string Status { get; set; } = BookingStatuses.Confirmed;
+
+        // Set when the booking is cancelled
+        [BsonElement("cancelledAt")]
+        [BsonDateTimeOptions(Kind = DateTimeKind.Utc)]
+        [BsonIgnoreIfNull]
+        public DateTime? CancelledAt { get; set; }
+
+        [BsonElement("cancelledBy")]
+        [BsonIgnoreIfNull]
+        public int? CancelledBy { get; set; }
+
+        [BsonElement("cancellationReason")]
+        [BsonIgnoreIfNull]
+        public string? CancellationReason { get; set; }
 
         // Last modified timestamp
         [BsonElement("lastModified")]

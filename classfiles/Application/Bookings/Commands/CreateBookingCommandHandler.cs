@@ -51,6 +51,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                 // Check for overlapping bookings on the same room
                 var conflictFilter = Builders<BookingEntity>.Filter.And(
                     Builders<BookingEntity>.Filter.Eq(b => b.RoomNumber, request.RoomNumber),
+                    Builders<BookingEntity>.Filter.Ne(b => b.Status, "cancelled"), // cancelled bookings don't block the room
                     Builders<BookingEntity>.Filter.Lt(b => b.CheckInDate, request.CheckOutDate),
                     Builders<BookingEntity>.Filter.Gt(b => b.CheckOutDate, request.CheckInDate)
                 );

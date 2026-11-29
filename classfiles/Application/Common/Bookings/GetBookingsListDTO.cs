@@ -33,6 +33,13 @@ namespace MyWarehouse.Application.Common.Bookings
 
         public bool isConfirmed { get; set; }
 
+        /// <summary>"confirmed" or "cancelled" (older bookings have no status and read as confirmed).</summary>
+        public string? status { get; set; }
+
+        public string? cancellationReason { get; set; }
+
+        public DateTime? cancelledAt { get; set; }
+
         public DateTime LastModified { get; set; }
     }
 }
