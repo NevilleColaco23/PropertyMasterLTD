@@ -4,10 +4,21 @@ on:
   push:
     branches:
       - master
+    # Only redeploy the frontend when something it is built from changes.
+    paths:
+      - 'app/**'
+      - 'scripts/stamp-version.mjs'
+      - '.github/workflows/deploy-angular-frontend.yml'
+      - '.github/workflows/ci.yml'
   pull_request:
     types: [opened, synchronize, reopened, closed]
     branches:
       - master
+    paths:
+      - 'app/**'
+      - 'scripts/stamp-version.mjs'
+      - '.github/workflows/deploy-angular-frontend.yml'
+      - '.github/workflows/ci.yml'
   workflow_dispatch:
 
 jobs:

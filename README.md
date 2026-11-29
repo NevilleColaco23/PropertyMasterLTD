@@ -312,6 +312,8 @@ More detail: [EMAIL_ACTIVATION_SYSTEM.md](<Project.Documentation/document files/
 
 `terraform/` creates the resource group, an App Service plan with a Linux web app for the API, a free Static Web App for the frontend, and monthly budget alerts. It also sets the API's app settings, including the MongoDB connection string, JWT key, Resend key, `FrontendSettings__BaseUrl` and the CORS origin for the Static Web App. MongoDB stays on Atlas and is not managed by Terraform. Terraform does not create Service Bus or the Functions. First-time setup is in [terraform/README.md](terraform/README.md).
 
+Terraform state is stored remotely in a private Azure Storage blob (versioning and soft delete on, Azure AD sign-in, no access keys). The storage account is created once by `terraform/bootstrap/create-state-storage.ps1`, outside the Terraform configuration, and each machine points at it with a gitignored `terraform/backend.hcl` (template: `backend.hcl.example`) using `terraform init -backend-config=backend.hcl`. See [Remote state](terraform/README.md#remote-state), including how to migrate an existing local state.
+
 ### CI/CD (GitHub Actions)
 
 | Workflow | Trigger | What it does |

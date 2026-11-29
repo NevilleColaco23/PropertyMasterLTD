@@ -93,6 +93,12 @@ variable "app_location" {
   default     = "belgiumcentral"
 }
 
+variable "allow_preview_origins" {
+  description = "Let pull request preview environments of the Static Web App call the (production) API by allowing their hostnames in CORS. Off by default: previews would run unmerged frontend code against the production API and database."
+  type        = bool
+  default     = false
+}
+
 variable "subscription_budget_amount" {
   description = "Monthly budget in USD for the whole subscription. Alerts only, it does not stop spending."
   type        = number

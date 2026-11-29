@@ -55,6 +55,11 @@ internal static class CorsStartup
             }
         }
 
+        var validator = new CorsOriginValidator(corsSettings.AllowedOrigins, corsSettings.StaticWebAppPreviewPrefix);
+        Console.WriteLine(string.IsNullOrWhiteSpace(corsSettings.StaticWebAppPreviewPrefix)
+            ? "   Static Web App preview origins: disabled"
+            : $"   Static Web App preview origins: allowed for '{corsSettings.StaticWebAppPreviewPrefix}-<PR>.*.azurestaticapps.net'");
+
         services.AddCors(options =>
         {
             options.AddDefaultPolicy(builder =>
@@ -63,10 +68,7 @@ internal static class CorsStartup
                 .AllowAnyMethod()
                 .AllowAnyHeader()
                 .AllowCredentials()
-                .SetIsOriginAllowedToAllowWildcardSubdomains()
-                .WithOrigins(
-                    corsSettings.AllowedOrigins)
-                .Build();
+                .SetIsOriginAllowed(validator.IsAllowed);
             });
         });
 

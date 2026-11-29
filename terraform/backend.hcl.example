@@ -1,0 +1,10 @@
+# Copy to backend.hcl (gitignored) and fill in, or let terraform/bootstrap/create-state-storage.ps1 write it.
+# Used with: terraform init -backend-config=backend.hcl
+# These values are not secrets (access is by Azure AD role, there are no keys), but they are
+# environment specific, so they are kept out of providers.tf.
+resource_group_name  = "rg-propertymaster-tfstate"
+storage_account_name = "stpmtf0123456789ab" # globally unique, 3-24 lowercase letters/digits
+container_name       = "tfstate"
+
+# Optional: only if the state storage is in a different subscription than the one `az account show` reports.
+# subscription_id = "00000000-0000-0000-0000-000000000000"
