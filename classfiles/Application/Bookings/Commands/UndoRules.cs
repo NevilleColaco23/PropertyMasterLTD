@@ -19,6 +19,19 @@ namespace MyWarehouse.Application.Bookings.Commands
                 throw new InvalidOperationException("This booking isn't checked out");
         }
 
+        /// <summary>
+        /// Where the guest's stay ends once the check-out is undone: the originally booked end when an early check-out
+        /// had shortened it, otherwise the current check-out date.
+        /// </summary>
+        public static DateTime StayEnd(DateTime currentCheckOut, DateTime? bookedCheckOut)
+            => bookedCheckOut is { } booked && booked > currentCheckOut ? booked : currentCheckOut;
+
+        /// <summary>What staff are told when another guest is in the room at the same time.</summary>
+        public static string RoomOccupiedMessage(string roomNumber, string otherBookingId, DateTime otherCheckIn, DateTime otherCheckOut)
+            => $"Room '{roomNumber}' has booking {otherBookingId} ({otherCheckIn:d MMM yyyy} - {otherCheckOut:d MMM yyyy}) " +
+               "checked in at the same time, so this check-out can't be undone. " +
+               "Check that guest out, or undo their check-in, and then try again.";
+
         /// <summary>Amount paid after taking back a payment that was recorded at check-out (never below zero).</summary>
         public static double AmountPaidAfterUndo(double amountPaid, double? checkOutPayment)
             => Math.Max(0, Math.Round(amountPaid - (checkOutPayment ?? 0), 2));

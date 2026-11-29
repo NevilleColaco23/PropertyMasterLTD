@@ -53,18 +53,30 @@ namespace MyWarehouse.Application.Bookings.Commands
 
             var propertyId = booking.TryGetValue("propertyId", out var pid) && pid.IsNumeric ? pid.ToInt32() : 0;
             var roomNumber = booking.TryGetValue("roomNumber", out var rn) && rn.IsString ? rn.AsString : string.Empty;
+            var checkIn = booking.GetValue("checkInDate", DateTime.MinValue).ToUniversalTime();
             var currentCheckOut = booking.GetValue("checkOutDate", DateTime.MinValue).ToUniversalTime();
+            DateTime? bookedEnd = booking.TryGetValue("scheduledCheckOutDate", out var bookedEndValue) && bookedEndValue.IsValidDateTime
+                ? bookedEndValue.ToUniversalTime()
+                : null;
 
-            // Another guest may have moved into the room since: two guests can't be in one room
+            // Undoing puts this guest back in the room for the whole stay (up to the originally booked end after an early
+            // check-out). Refuse only if a guest checked in to the room is there at the same time: two guests can't share
+            // a room. A checked-in booking on other dates is no obstacle.
+            var stayEnd = UndoRules.StayEnd(currentCheckOut, bookedEnd);
             var inHouse = await bookings.Find(f.And(
                     f.Eq("propertyId", propertyId),
                     f.Eq("roomNumber", roomNumber),
                     f.Ne("bookingId", request.BookingId),
-                    f.In("status", new[] { BookingStatuses.CheckedIn, BookingStatuses.LegacyCheckIn })))
+                    f.In("status", new[] { BookingStatuses.CheckedIn, BookingStatuses.LegacyCheckIn }),
+                    f.Lt("checkInDate", stayEnd),
+                    f.Gt("checkOutDate", checkIn)))
                 .FirstOrDefaultAsync(cancellationToken);
             if (inHouse != null)
-                throw new InvalidOperationException(
-                    $"Room '{roomNumber}' now has booking {inHouse.GetValue("bookingId", "").AsString} checked in, so this check-out can't be undone");
+                throw new InvalidOperationException(UndoRules.RoomOccupiedMessage(
+                    roomNumber,
+                    inHouse.GetValue("bookingId", "").AsString,
+                    inHouse.GetValue("checkInDate", DateTime.MinValue).ToUniversalTime(),
+                    inHouse.GetValue("checkOutDate", DateTime.MinValue).ToUniversalTime()));
 
             var after = new Dictionary<string, object?> { ["status"] = BookingStatuses.CheckedIn };   // for the log
             var update = Builders<BsonDocument>.Update
