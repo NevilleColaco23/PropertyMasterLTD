@@ -3,6 +3,11 @@ import { CommonModule } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { FormsModule } from '@angular/forms';
+import { DashboardService } from '../../services/dashboard.service';
 
 export interface BookingDetailsData {
   room: {
@@ -14,6 +19,9 @@ export interface BookingDetailsData {
     status: string;
   };
   propertyName?: string;
+  /** Needed to block the room for maintenance / remove a block */
+  propertyId?: number;
+  userId?: number;
   date: Date;
   booking?: {
     type: string;
@@ -22,6 +30,8 @@ export interface BookingDetailsData {
     color: string;
     checkInDate?: Date;
     checkOutDate?: Date;
+    /** Maintenance blocks: why the room is blocked */
+    reason?: string;
     guestDetails?: {
       guestId: string;
       firstName: string;
@@ -36,7 +46,7 @@ export interface BookingDetailsData {
 @Component({
   selector: 'app-booking-details-dialog',
   standalone: true,
-  imports: [CommonModule, MatDialogModule, MatButtonModule, MatIconModule],
+  imports: [CommonModule, FormsModule, MatDialogModule, MatButtonModule, MatIconModule, MatMenuModule, MatFormFieldModule, MatInputModule],
   template: `
     <!-- Header: what room/date this is + status at a glance -->
     <header class="dlg-header">
@@ -48,10 +58,25 @@ export interface BookingDetailsData {
           {{ data.propertyName || 'Unknown Property' }} · {{ data.date | date:'EEE, d MMM y' }}
         </p>
       </div>
-      <span class="status-pill" [ngClass]="getStatusClass()">
+      <!-- A free room's status can be changed: block it for maintenance from here -->
+      <button type="button" class="status-pill status-pill--button" *ngIf="!data.booking && canBlock"
+              [ngClass]="getStatusClass()" [matMenuTriggerFor]="statusMenu" aria-label="Change room status">
+        <mat-icon>{{ getBookingIcon() }}</mat-icon>
+        {{ getStatusLabel() }}
+        <mat-icon class="caret">arrow_drop_down</mat-icon>
+      </button>
+      <span class="status-pill" *ngIf="data.booking || !canBlock" [ngClass]="getStatusClass()">
         <mat-icon>{{ getBookingIcon() }}</mat-icon>
         {{ getStatusLabel() }}
       </span>
+      <mat-menu #statusMenu="matMenu">
+        <button mat-menu-item (click)="blockMode = false">
+          <mat-icon>event_available</mat-icon><span>Available</span>
+        </button>
+        <button mat-menu-item (click)="startBlock()">
+          <mat-icon>build</mat-icon><span>Under maintenance (block room)</span>
+        </button>
+      </mat-menu>
       <button mat-icon-button class="dlg-close" aria-label="Close" (click)="close()">
         <mat-icon>close</mat-icon>
       </button>
@@ -59,7 +84,7 @@ export interface BookingDetailsData {
 
     <mat-dialog-content>
       <!-- Booked: guest + stay summary -->
-      <ng-container *ngIf="data.booking">
+      <ng-container *ngIf="data.booking && data.booking.type !== 'maintenance'">
         <section class="summary">
           <div class="avatar" [ngClass]="getStatusClass()">{{ getInitials() }}</div>
           <div class="summary-main">
@@ -114,8 +139,50 @@ export interface BookingDetailsData {
         </section>
       </ng-container>
 
+      <!-- An existing maintenance block -->
+      <section class="card" *ngIf="data.booking?.type === 'maintenance'">
+        <h3><mat-icon>build</mat-icon> Maintenance block</h3>
+        <div class="info-grid">
+          <div class="info-item">
+            <span class="label">From</span>
+            <span class="value">{{ data.booking!.checkInDate | date:'EEE, d MMM y' }}</span>
+          </div>
+          <div class="info-item">
+            <span class="label">Back in service</span>
+            <span class="value">{{ data.booking!.checkOutDate | date:'EEE, d MMM y' }}</span>
+          </div>
+          <div class="info-item wide">
+            <span class="label">Reason</span>
+            <span class="value">{{ data.booking!.reason || 'No reason given' }}</span>
+          </div>
+        </div>
+        <p class="hint">Bookings can't be made for this room while it is blocked.</p>
+      </section>
+
+      <!-- Block this room for maintenance -->
+      <section class="card" *ngIf="!data.booking && blockMode">
+        <h3><mat-icon>build</mat-icon> Block room for maintenance</h3>
+        <div class="block-form">
+          <mat-form-field appearance="outline">
+            <mat-label>From</mat-label>
+            <input matInput type="date" [(ngModel)]="startStr" name="startStr" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Back in service on</mat-label>
+            <input matInput type="date" [(ngModel)]="endStr" name="endStr" [min]="startStr" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="wide">
+            <mat-label>Reason (optional)</mat-label>
+            <textarea matInput rows="2" maxlength="200" [(ngModel)]="reason" name="reason"
+                      placeholder="e.g. Plumbing repair"></textarea>
+          </mat-form-field>
+        </div>
+        <p class="hint">The room can't be booked from the first date until the day it is back in service.</p>
+        <p class="error" *ngIf="error"><mat-icon>error_outline</mat-icon> {{ error }}</p>
+      </section>
+
       <!-- Free: friendly empty state -->
-      <section class="empty-state" *ngIf="!data.booking">
+      <section class="empty-state" *ngIf="!data.booking && !blockMode">
         <mat-icon>event_available</mat-icon>
         <strong>Available on this date</strong>
         <span>No booking exists for this room on {{ data.date | date:'d MMM y' }}.</span>
@@ -145,14 +212,39 @@ export interface BookingDetailsData {
     </mat-dialog-content>
 
     <mat-dialog-actions align="end">
-      <button mat-button (click)="close()">Close</button>
-      <button mat-flat-button color="primary" *ngIf="!data.booking" (click)="createBooking()">
+      <ng-container *ngIf="!data.booking && blockMode">
+        <button mat-button (click)="blockMode = false" [disabled]="saving">Back</button>
+        <button mat-flat-button color="primary" (click)="saveBlock()" [disabled]="saving">
+          <mat-icon>build</mat-icon>
+          {{ saving ? 'Blocking...' : 'Block room' }}
+        </button>
+      </ng-container>
+
+      <ng-container *ngIf="data.booking?.type === 'maintenance'">
+        <p class="error inline" *ngIf="error"><mat-icon>error_outline</mat-icon> {{ error }}</p>
+        <button mat-button (click)="close()" [disabled]="saving">Close</button>
+        <button mat-button class="danger" *ngIf="!confirmingRemove" (click)="confirmingRemove = true">
+          <mat-icon>delete_outline</mat-icon> Remove block
+        </button>
+        <button mat-flat-button color="warn" *ngIf="confirmingRemove" (click)="removeBlock()" [disabled]="saving">
+          {{ saving ? 'Removing...' : 'Yes, remove it' }}
+        </button>
+      </ng-container>
+
+      <ng-container *ngIf="!blockMode && data.booking?.type !== 'maintenance'">
+        <button mat-button (click)="close()">Close</button>
+      </ng-container>
+      <button mat-stroked-button *ngIf="!data.booking && !blockMode && canBlock" (click)="startBlock()">
+        <mat-icon>build</mat-icon>
+        Block room
+      </button>
+      <button mat-flat-button color="primary" *ngIf="!data.booking && !blockMode" (click)="createBooking()">
         <mat-icon>add</mat-icon>
         Create Booking
       </button>
-      <button mat-flat-button color="primary" *ngIf="data.booking" (click)="viewFullBooking()">
-        <mat-icon>visibility</mat-icon>
-        View Full Booking
+      <button mat-flat-button color="primary" *ngIf="data.booking && data.booking.type !== 'maintenance'" (click)="viewFullBooking()">
+        <mat-icon>{{ data.booking.type === 'unconfirmed' ? 'task_alt' : 'edit' }}</mat-icon>
+        {{ data.booking.type === 'unconfirmed' ? 'Confirm booking' : 'Edit booking' }}
       </button>
     </mat-dialog-actions>
   `,
@@ -201,6 +293,9 @@ export interface BookingDetailsData {
       border: 1px solid var(--st-edge);
     }
     .status-pill mat-icon { font-size: 16px; width: 16px; height: 16px; }
+    .status-pill--button { cursor: pointer; font-family: inherit; padding-right: 4px; }
+    .status-pill--button:hover { filter: brightness(0.97); }
+    .status-pill .caret { font-size: 20px; width: 20px; height: 20px; }
 
     .available   { --st-bg: #dcfce7; --st-edge: #16a34a; --st-text: #166534; }
     .occupied    { --st-bg: #fee2e2; --st-edge: #ef4444; --st-text: #991b1b; }
@@ -312,6 +407,15 @@ export interface BookingDetailsData {
     .empty-state mat-icon { font-size: 36px; width: 36px; height: 36px; color: #16a34a; }
     .empty-state strong { font-size: 15px; color: #166534; }
 
+    .wide { grid-column: 1 / -1; }
+    .block-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; }
+    .block-form mat-form-field.wide { grid-column: 1 / -1; }
+    .hint { margin: 4px 0 0; font-size: 12px; color: #64748b; }
+    .error { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 13px; color: #b42318; }
+    .error mat-icon { font-size: 18px; width: 18px; height: 18px; }
+    .error.inline { margin: 0 auto 0 0; }
+    .danger { color: #b42318; }
+
     /* ---- Actions ---- */
     mat-dialog-actions {
       padding: 12px 24px 16px !important;
@@ -325,7 +429,7 @@ export interface BookingDetailsData {
       .dlg-header { flex-wrap: wrap; padding-left: 16px; }
       .status-pill { order: 3; margin-left: 0; }
       mat-dialog-content { padding: 16px !important; }
-      .info-grid { grid-template-columns: 1fr; }
+      .info-grid, .block-form { grid-template-columns: 1fr; }
       .stay { flex-wrap: wrap; }
       .stay-middle { order: 3; flex-basis: 100%; flex-direction: row; justify-content: center; }
       .line { display: none; }
@@ -333,36 +437,113 @@ export interface BookingDetailsData {
   `]
 })
 export class BookingDetailsDialogComponent {
+  /** Showing the "block for maintenance" form for a free room */
+  blockMode = false;
+  startStr = '';
+  endStr = '';
+  reason = '';
+  saving = false;
+  error = '';
+  confirmingRemove = false;
+
   constructor(
     public dialogRef: MatDialogRef<BookingDetailsDialogComponent>,
-    @Inject(MAT_DIALOG_DATA) public data: BookingDetailsData
+    @Inject(MAT_DIALOG_DATA) public data: BookingDetailsData,
+    private dashboardService: DashboardService
   ) {}
 
+  /** Blocking needs to know the property and the user */
+  get canBlock(): boolean {
+    return !!this.data.propertyId && !!this.data.userId;
+  }
+
+  startBlock(): void {
+    const d = new Date(this.data.date);
+    const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+    this.startStr = this.toInputDate(d);
+    this.endStr = this.toInputDate(next);   // one night by default
+    this.error = '';
+    this.blockMode = true;
+  }
+
+  saveBlock(): void {
+    this.error = '';
+    if (!this.startStr || !this.endStr) { this.error = 'Choose both dates.'; return; }
+    const start = this.fromInputDate(this.startStr);
+    const end = this.fromInputDate(this.endStr);
+    if (end <= start) { this.error = 'The room must be back in service after the first blocked day.'; return; }
+
+    this.saving = true;
+    this.dashboardService.createRoomBlock({
+      propertyId: this.data.propertyId!,
+      roomNumber: this.data.room.roomNumber,
+      startDate: start,
+      endDate: end,
+      reason: this.reason.trim(),
+      userId: this.data.userId!
+    }).subscribe({
+      next: () => this.dialogRef.close({ action: 'blockChanged', message: `Room ${this.data.room.roomNumber} blocked for maintenance` }),
+      error: err => {
+        this.error = err?.error?.message || 'Could not block the room. Please try again.';
+        this.saving = false;
+      }
+    });
+  }
+
+  removeBlock(): void {
+    if (!this.data.booking || !this.data.userId) return;
+    this.error = '';
+    this.saving = true;
+    this.dashboardService.removeRoomBlock(this.data.booking.bookingId, this.data.userId).subscribe({
+      next: () => this.dialogRef.close({ action: 'blockChanged', message: `Maintenance block removed from Room ${this.data.room.roomNumber}` }),
+      error: err => {
+        this.error = err?.error?.message || 'Could not remove the block. Please try again.';
+        this.saving = false;
+        this.confirmingRemove = false;
+      }
+    });
+  }
+
+  private toInputDate(d: Date): string {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  private fromInputDate(s: string): Date {
+    const [y, m, d] = s.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+
   getBookingIcon(): string {
+    if (this.blockMode) return 'build';
     if (!this.data.booking) return 'event_available';
 
     switch (this.data.booking.type) {
       case 'checkin': return 'login';
       case 'checkout': return 'logout';
       case 'maintenance': return 'build';
+      case 'unconfirmed': return 'hourglass_top';
       default: return 'person';
     }
   }
 
   /** Maps a booking type to one of the colour classes; "confirmed" (and anything unknown) shows as occupied, like the planner bar. */
   getStatusClass(): string {
+    if (this.blockMode) return 'maintenance';
     if (!this.data.booking) return 'available';
     const t = this.data.booking.type;
+    if (t === 'unconfirmed') return 'checkout'; // amber pill, same family as the unconfirmed bar
     return t === 'checkin' || t === 'checkout' || t === 'maintenance' ? t : 'occupied';
   }
 
   getStatusLabel(): string {
+    if (this.blockMode) return 'Maintenance';
     if (!this.data.booking) return 'Available';
 
     switch (this.data.booking.type) {
       case 'checkin': return 'Check-in';
       case 'checkout': return 'Check-out';
       case 'maintenance': return 'Maintenance';
+      case 'unconfirmed': return 'Unconfirmed';
       default: return 'Occupied';
     }
   }

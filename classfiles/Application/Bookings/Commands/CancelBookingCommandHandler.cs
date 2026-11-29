@@ -1,5 +1,6 @@
 using MediatR;
 using MongoDB.Driver;
+using MyWarehouse.Domain.Bookings;
 using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
 using MyWarehouse.Application.Bookings.Services;
 using BookingEntity = MyWarehouse.Domain.Bookings.Bookings;
@@ -55,25 +56,22 @@ namespace MyWarehouse.Application.Bookings.Commands
                 Console.WriteLine($"   - Dates: {booking.CheckInDate:yyyy-MM-dd} to {booking.CheckOutDate:yyyy-MM-dd}");
                 Console.WriteLine($"   - Current Status: {(booking.IsConfirmed ? "Confirmed" : "Not Confirmed")}");
 
-                // 2. Check if already cancelled (using isConfirmed as cancellation indicator)
-                if (!booking.IsConfirmed)
+                // 2. Check if already cancelled
+                if (string.Equals(booking.Status, BookingStatuses.Cancelled, StringComparison.OrdinalIgnoreCase))
                 {
                     Console.WriteLine($"⚠️ Booking is already cancelled");
                     throw new InvalidOperationException($"Booking '{request.BookingId}' is already cancelled");
                 }
 
-                // 3. Update booking status to cancelled
+                // 3. Mark the booking cancelled. IsConfirmed is left as it was; the lifecycle lives in Status.
+                var cancelledAt = DateTime.UtcNow;
+                var reason = string.IsNullOrWhiteSpace(request.CancellationReason) ? null : request.CancellationReason.Trim();
                 var update = Builders<BookingEntity>.Update
-                    .Set(b => b.IsConfirmed, false) // Set to false to indicate cancelled
-                    .Set(b => b.LastModified, DateTime.UtcNow);
-
-                // Add cancellation reason to special requests if provided
-                if (!string.IsNullOrWhiteSpace(request.CancellationReason))
-                {
-                    var cancellationNote = $"[CANCELLED] {request.CancellationReason}";
-                    update = update.Push(b => b.SpecialRequests, cancellationNote);
-                    Console.WriteLine($"📝 Added cancellation note to special requests");
-                }
+                    .Set(b => b.Status, BookingStatuses.Cancelled)
+                    .Set(b => b.CancelledAt, cancelledAt)
+                    .Set(b => b.CancelledBy, request.UserId)
+                    .Set(b => b.CancellationReason, reason)
+                    .Set(b => b.LastModified, cancelledAt);
 
                 var updateResult = await bookingsCollection.UpdateOneAsync(filter, update, cancellationToken: cancellationToken);
 
@@ -84,13 +82,11 @@ namespace MyWarehouse.Application.Bookings.Commands
                 }
 
                 // Update local object
-                booking.IsConfirmed = false;
-                booking.LastModified = DateTime.UtcNow;
-                if (!string.IsNullOrWhiteSpace(request.CancellationReason))
-                {
-                    booking.SpecialRequests ??= new List<string>();
-                    booking.SpecialRequests.Add($"[CANCELLED] {request.CancellationReason}");
-                }
+                booking.Status = BookingStatuses.Cancelled;
+                booking.CancelledAt = cancelledAt;
+                booking.CancelledBy = request.UserId;
+                booking.CancellationReason = reason;
+                booking.LastModified = cancelledAt;
 
                 Console.WriteLine($"✅ Booking cancelled successfully");
                 Console.WriteLine($"✅ Modified {updateResult.ModifiedCount} document(s)");

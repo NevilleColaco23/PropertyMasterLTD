@@ -34,6 +34,14 @@
     }
 
     <div class="toolbar">
+      <div class="filter-chips" role="group" aria-label="Filter bookings">
+        <button type="button" class="chip" [class.active]="confirmationFilter === 'all'" (click)="setConfirmationFilter('all')">All bookings</button>
+        <button type="button" class="chip chip--attention" [class.active]="confirmationFilter === 'unconfirmed'" (click)="setConfirmationFilter('unconfirmed')">
+          Needs confirmation
+          @if (unconfirmedCount > 0) { <span class="chip-count">{{ unconfirmedCount }}</span> }
+        </button>
+        <button type="button" class="chip" [class.active]="confirmationFilter === 'cancelled'" (click)="setConfirmationFilter('cancelled')">Cancelled</button>
+      </div>
       <label class="search-box">
         <mat-icon>search</mat-icon>
         <input type="search" (input)="onFilterChange($event)" placeholder="Search bookings" aria-label="Search bookings" #input />
@@ -79,9 +87,13 @@
         <ng-container matColumnDef="isConfirmed">
           <th mat-header-cell *matHeaderCellDef mat-sort-header> Status </th>
           <td mat-cell *matCellDef="let booking">
-            <span class="status" [class.status--confirmed]="booking.isConfirmed" [class.status--pending]="!booking.isConfirmed">
-              {{ booking.isConfirmed ? 'Confirmed' : 'Pending' }}
-            </span>
+            @if (booking.status === 'cancelled') {
+              <span class="status status--cancelled" [matTooltip]="booking.cancellationReason || ''">Cancelled</span>
+            } @else {
+              <span class="status" [class.status--confirmed]="booking.isConfirmed" [class.status--pending]="!booking.isConfirmed">
+                {{ booking.isConfirmed ? 'Confirmed' : 'Unconfirmed' }}
+              </span>
+            }
           </td>
         </ng-container>
 

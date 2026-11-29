@@ -12,6 +12,9 @@ namespace MyWarehouse.Application.Common.Bookings
         public List<int> PropertyIds { get; init; } = new List<int>();
         public DateTime? StartDate { get; init; }
         public DateTime? EndDate { get; init; }
+
+        /// <summary>"unconfirmed" = bookings still needing confirmation (same definition as the dashboard widget); anything else = all.</summary>
+        public string? Confirmation { get; init; }
     }
 
     public class GetBookingsListQueryHandler : IRequestHandler<GetBookingsListQuery, IListResponseModel<GetBookingsListDTO>>
@@ -37,7 +40,8 @@ namespace MyWarehouse.Application.Common.Bookings
                 request.PropertyIds,
                 getAllProperties: false,
                 startDate: request.StartDate,
-                endDate: request.EndDate);
+                endDate: request.EndDate,
+                confirmation: request.Confirmation);
 
             // 🔍 DEBUG: Store query debug info in local variables (set breakpoint here to inspect)
             var debugInfo = mongoQuery.GetDebugInfo();

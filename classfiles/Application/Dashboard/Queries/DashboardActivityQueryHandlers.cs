@@ -89,14 +89,18 @@ namespace MyWarehouse.Application.Dashboard.Queries
             {
                 var bookingsCollection = _database.GetCollection<BsonDocument>("Bookings");
                 var recentBookings = await bookingsCollection
-                    .Find(Builders<BsonDocument>.Filter.Empty)
-                    .SortByDescending(b => b["CreatedAt"])
+                    .Find(BookingWidgetFilters.NotCancelled())
+                    .SortByDescending(b => b["bookingDate"])
                     .Limit(limit / 2)
                     .ToListAsync(cancellationToken);
 
                 foreach (var booking in recentBookings)
                 {
-                    var status = booking.GetValue("Status", "").AsString;
+                    var status = booking.GetValue("status", booking.GetValue("Status", "")).ToString() ?? "";
+                    if (status.Length == 0 && booking.GetValue("isConfirmed", false).ToBoolean())
+                    {
+                        status = "confirmed";
+                    }
                     string icon, iconColor, title, metadata;
 
                     switch (status.ToLower())
@@ -127,8 +131,8 @@ namespace MyWarehouse.Application.Dashboard.Queries
                         Icon = icon,
                         IconColor = iconColor,
                         Title = title,
-                        Subtitle = $"Room {booking.GetValue("RoomNumber", "N/A")} - {booking.GetValue("GuestName", "Guest")}",
-                        Timestamp = booking.GetValue("CreatedAt", DateTime.UtcNow).ToUniversalTime(),
+                        Subtitle = $"Room {booking.GetValue("roomNumber", "N/A")} - Booking {booking.GetValue("bookingId", "")}",
+                        Timestamp = BookingWidgetFilters.MadeOn(booking),
                         Metadata = metadata,
                         ActivityType = "booking"
                     });
@@ -173,7 +177,7 @@ namespace MyWarehouse.Application.Dashboard.Queries
                 {
                     Builders<BsonDocument>.Filter.Gte("checkInDate", request.StartDate),
                     Builders<BsonDocument>.Filter.Lte("checkInDate", request.EndDate),
-                    Builders<BsonDocument>.Filter.Eq("Status", "Active") // Only active bookings
+                    BookingWidgetFilters.NotCancelled()
                 };
 
                 // Add property filter if property IDs are provided
@@ -280,9 +284,8 @@ namespace MyWarehouse.Application.Dashboard.Queries
                 // Build filters list conditionally
                 var filters = new List<FilterDefinition<BsonDocument>>
                 {
-                    Builders<BsonDocument>.Filter.Gte("CreatedAt", startDate),
-                    Builders<BsonDocument>.Filter.Lt("CreatedAt", endDate),
-                    Builders<BsonDocument>.Filter.Eq("Status", "Active")
+                    BookingWidgetFilters.MadeBetween(startDate, endDate),
+                    BookingWidgetFilters.NotCancelled()
                 };
 
                 // Add property filter if property IDs are provided
@@ -309,7 +312,7 @@ namespace MyWarehouse.Application.Dashboard.Queries
                 // Count bookings per date
                 foreach (var booking in bookings)
                 {
-                    var createdAt = booking.GetValue("CreatedAt", DateTime.UtcNow).ToUniversalTime().Date;
+                    var createdAt = BookingWidgetFilters.MadeOn(booking).Date;
                     if (bookingsByDate.ContainsKey(createdAt))
                     {
                         bookingsByDate[createdAt]++;

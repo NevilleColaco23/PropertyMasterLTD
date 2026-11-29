@@ -1,5 +1,6 @@
 using MediatR;
 using MongoDB.Driver;
+using MyWarehouse.Application.RoomBlocks;
 using MyWarehouse.Application.Services;
 using MyWarehouse.Application.Bookings.Services;
 using BookingEntity = MyWarehouse.Domain.Bookings.Bookings;
@@ -51,6 +52,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                 // Check for overlapping bookings on the same room
                 var conflictFilter = Builders<BookingEntity>.Filter.And(
                     Builders<BookingEntity>.Filter.Eq(b => b.RoomNumber, request.RoomNumber),
+                    Builders<BookingEntity>.Filter.Ne(b => b.Status, "cancelled"), // cancelled bookings don't block the room
                     Builders<BookingEntity>.Filter.Lt(b => b.CheckInDate, request.CheckOutDate),
                     Builders<BookingEntity>.Filter.Gt(b => b.CheckOutDate, request.CheckInDate)
                 );
@@ -59,6 +61,13 @@ namespace MyWarehouse.Application.Bookings.Commands
                 if (conflictingBooking != null)
                 {
                     throw new InvalidOperationException($"Room '{request.RoomNumber}' is not available for the selected dates");
+                }
+
+                var block = await RoomBlockAvailability.FindOverlappingBlockAsync(
+                    _database, request.PropertyId, request.RoomNumber, request.CheckInDate, request.CheckOutDate, cancellationToken);
+                if (block != null)
+                {
+                    throw new InvalidOperationException($"Room '{request.RoomNumber}' is {RoomBlockAvailability.Describe(block)} for the selected dates");
                 }
 
                 var nextId = await _counterService.GetNextSequenceValue(nameof(BookingEntity));

@@ -66,12 +66,13 @@ export interface KpiCardData {
       box-shadow: none !important;
     }
 
-    /* Header at the top, value at the bottom: cards line up whether or not they show a trend. */
+    /* Header and value stacked and centred, so tall cards don't leave a big empty gap between them. */
     mat-card-content {
       padding: 18px 20px !important;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
+      justify-content: center;
+      gap: 18px;
       height: 100%;
       box-sizing: border-box;
     }

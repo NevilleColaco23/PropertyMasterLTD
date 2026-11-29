@@ -28,6 +28,8 @@
     BookingDate: Date;
     totalPrice: number;
     isConfirmed: boolean;
+    status?: string;
+    cancellationReason?: string;
   }
 
   @Component({
@@ -70,6 +72,10 @@
 
     // Filter parameters from dashboard
     filterMode: 'today' | 'recent' | 'trends' | 'calendar' | null = null;
+
+    // "Needs confirmation" filter (same definition as the dashboard widget)
+    confirmationFilter: 'all' | 'unconfirmed' | 'cancelled' = 'all';
+    unconfirmedCount = 0;
     startDate: string | null = null;
     endDate: string | null = null;
     daysBack: number | null = null;
@@ -104,6 +110,9 @@
 
       // Check for query parameters from dashboard navigation
       this.route.queryParams.subscribe(params => {
+        this.confirmationFilter = params['confirmation'] === 'unconfirmed' ? 'unconfirmed'
+          : params['confirmation'] === 'cancelled' ? 'cancelled' : 'all';
+
         if (params['filter']) {
           this.filterMode = params['filter'];
         }
@@ -130,6 +139,7 @@
         }
       });
 
+      this.loadUnconfirmedCount();
       this.getBookings();
     }
 
@@ -204,6 +214,9 @@
 
       params = params.set('ActiveFilter', '10');
       params = params.set('SearchItem', this.filterString);
+      if (this.confirmationFilter !== 'all') {
+        params = params.set('Confirmation', this.confirmationFilter);
+      }
       params = params.set('ActiveSortDirection', this.sortOrder == 'asc' ? 1 : -1);
 
       // Add date range filters if present
@@ -249,6 +262,30 @@
         });
     }
 
+    setConfirmationFilter(mode: 'all' | 'unconfirmed' | 'cancelled'): void {
+      if (mode === this.confirmationFilter) return;
+      this.confirmationFilter = mode;
+      this.paginator.pageIndex = 0;
+      this.pageIndex = 0;
+      // Keep the URL in sync so the view can be bookmarked or linked to (e.g. from the dashboard widget)
+      this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { confirmation: mode === 'all' ? null : mode },
+        queryParamsHandling: 'merge',
+        replaceUrl: true
+      });
+      this.getBookings();
+    }
+
+    /** Badge on the filter chip: how many bookings are waiting to be confirmed. */
+    private loadUnconfirmedCount(): void {
+      let params = new HttpParams().set('limit', '1');
+      this.selectedPropertyIds.forEach(id => { params = params.append('propertyIds', id.toString()); });
+      this.http.get<{ total: number }>(this.pathAPI + '/Dashboard/widgets/needs-confirmation/data', { params })
+        .pipe(catchError(() => of({ total: 0 })))
+        .subscribe(res => { this.unconfirmedCount = res?.total ?? 0; });
+    }
+
     applyFilter(event: Event): void {
       const filterValue = (event.target as HTMLInputElement).value;
       this.dataSource.filter = filterValue.trim().toLowerCase();
@@ -264,6 +301,7 @@
 
     editBooking(booking: Booking): void {
       this.loggingService.logPageNavigation(`editBooking`, LOG_EDIT_GRID, `User edited booking with ID: ${booking.bookingId}`);
+      this.router.navigate(['/propertyLanding/bookingsReport/edit', booking.bookingId]);
     }
 
     deleteBooking(booking: Booking): void {

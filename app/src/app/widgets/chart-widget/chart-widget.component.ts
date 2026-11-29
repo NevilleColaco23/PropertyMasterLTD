@@ -166,50 +166,72 @@ export interface ChartRefreshEvent {
       display: flex;
       flex-direction: column;
       box-shadow: none !important;
-      border-radius: 14px;
+      background: transparent;
+      border-radius: 0;
       overflow: hidden;
     }
 
+    /* Header matches the KPI cards: flat, same padding, small quiet icon buttons. */
     mat-card-header {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      padding: 16px 20px;
-      background: #fbfbfe;
-      border-bottom: 1px solid #eef0f4;
+      gap: 4px;
+      padding: 18px 20px 12px;
+      background: transparent;
+      border-bottom: none;
+    }
+
+    mat-card-header ::ng-deep .mat-mdc-card-header-text {
+      flex: 0 1 auto;
+      min-width: 0;
     }
 
     mat-card-title {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
       font-size: 15px;
       font-weight: 700;
+      line-height: 1.3;
       margin: 0;
-      flex: 1;
-      color: #111827;
+      padding: 0;
+      color: #101828;
+    }
+
+    .chart-menu,
+    .refresh-button,
+    .more-details-button {
+      width: 32px;
+      height: 32px;
+      padding: 4px;
+      color: #667085;
+      opacity: 0.55;
+      transition: opacity 0.15s ease, color 0.15s ease;
     }
 
     .chart-menu {
       margin-left: auto;
-      color: #6b7280;
     }
 
-    .refresh-button {
-      color: #6b7280;
-      transition: transform 0.3s ease;
+    .chart-widget:hover .chart-menu,
+    .chart-widget:hover .refresh-button,
+    .chart-widget:hover .more-details-button {
+      opacity: 1;
     }
 
-    .refresh-button:hover {
-      transform: rotate(180deg);
-      color: #1976d2;
-    }
-
-    .more-details-button {
-      color: #6b7280;
-      transition: all 0.2s ease;
-    }
-
+    .chart-menu:hover,
+    .refresh-button:hover,
     .more-details-button:hover {
-      transform: scale(1.1);
-      color: #1976d2;
+      color: #101828;
+    }
+
+    .chart-menu ::ng-deep .mat-icon,
+    .refresh-button ::ng-deep .mat-icon,
+    .more-details-button ::ng-deep .mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
     }
 
     mat-card-content {
@@ -339,9 +361,9 @@ export interface ChartRefreshEvent {
 
     .subtitle {
       display: block;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 500;
-      color: #6b7280;
+      color: #667085;
       margin-top: 2px;
     }
 

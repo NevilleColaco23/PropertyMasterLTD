@@ -41,9 +41,10 @@ namespace MyWarehouse.Application.Dashboard.Queries
 
             pipeline.Add(new BsonDocument("$lookup", new BsonDocument
             {
-                { "from", "guests" },
+                // Same join as the Room Planner query: Bookings.guestId -> Guests.guestId
+                { "from", "Guests" },
                 { "localField", "guestId" },
-                { "foreignField", "_id" },
+                { "foreignField", "guestId" },
                 { "as", "guestInfo" }
             }));
 

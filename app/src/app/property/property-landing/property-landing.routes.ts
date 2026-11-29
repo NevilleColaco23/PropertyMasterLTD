@@ -29,6 +29,13 @@ export const PROPERTY_LANDING_ROUTES: Routes = [
         canActivate: [noGuestGuard],
       },
 
+      // Edit & confirm a booking (e.g. complete a quick booking) — nested to keep the nav shell
+      {
+        path: 'bookingsReport/edit/:bookingId',
+        loadComponent: () => import('../../bookings/booking-edit/booking-edit.component').then(m => m.BookingEditComponent),
+        canActivate: [noGuestGuard],
+      },
+
       // Menu access matrix — admin only, block guests
       { path: 'MenuAccessmapping', component: MenuAccessMap, canActivate: [noGuestGuard] },
 

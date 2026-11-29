@@ -1,0 +1,159 @@
+<div class="booking-page">
+  <div class="page-header">
+    <button mat-icon-button type="button" class="back-btn" matTooltip="Back to bookings" (click)="cancel()">
+      <mat-icon>arrow_back</mat-icon>
+    </button>
+    <div>
+      <h1>
+        {{ booking && !booking.isConfirmed ? 'Complete & confirm booking' : 'Edit booking' }}
+        <span class="status-badge" *ngIf="booking" [class.unconfirmed]="!booking.isConfirmed" [class.confirmed]="booking.isConfirmed">
+          {{ booking.isConfirmed ? 'Confirmed' : 'Unconfirmed' }}
+        </span>
+      </h1>
+      <p class="page-subtitle" *ngIf="booking">
+        Booking {{ booking.bookingId }} · Room {{ booking.roomNumber }}
+      </p>
+    </div>
+  </div>
+
+  <div class="state" *ngIf="loading"><mat-spinner diameter="36"></mat-spinner><p>Loading booking...</p></div>
+
+  <div class="state" *ngIf="notFound">
+    <mat-icon>event_busy</mat-icon>
+    <p>That booking could not be found.</p>
+    <button mat-stroked-button type="button" (click)="cancel()">Back to bookings</button>
+  </div>
+
+  <form *ngIf="booking" [formGroup]="form" class="booking-form">
+    <div class="layout">
+      <div class="main-col">
+
+        <!-- Guest details -->
+        <section class="section-card">
+          <h2><mat-icon>person</mat-icon> Guest details</h2>
+          <div class="row">
+            <mat-form-field appearance="outline">
+              <mat-label>First name</mat-label>
+              <input matInput formControlName="firstName" autocomplete="off">
+              <mat-error>First name is required</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Last name</mat-label>
+              <input matInput formControlName="lastName" autocomplete="off">
+            </mat-form-field>
+          </div>
+          <div class="row">
+            <mat-form-field appearance="outline">
+              <mat-label>Phone</mat-label>
+              <mat-icon matPrefix>phone</mat-icon>
+              <input matInput type="tel" formControlName="phoneNumber">
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Email</mat-label>
+              <mat-icon matPrefix>mail</mat-icon>
+              <input matInput type="email" formControlName="email">
+              <mat-error>Enter a valid email</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Nationality</mat-label>
+              <input matInput formControlName="nationality">
+            </mat-form-field>
+          </div>
+        </section>
+
+        <!-- Stay (read only) -->
+        <section class="section-card">
+          <h2><mat-icon>event</mat-icon> Stay</h2>
+          <div class="stay-grid">
+            <div><span class="k">Room</span><span class="v">{{ booking.roomNumber }}</span></div>
+            <div><span class="k">Check-in</span><span class="v">{{ booking.checkInDate | date:'EEE, d MMM y' : 'UTC' }}</span></div>
+            <div><span class="k">Check-out</span><span class="v">{{ booking.checkOutDate | date:'EEE, d MMM y' : 'UTC' }}</span></div>
+            <div><span class="k">Nights</span><span class="v">{{ nights }}</span></div>
+          </div>
+          <p class="hint">To change the room or dates, drag or resize the booking on the Room Planner.</p>
+        </section>
+
+        <!-- Payment -->
+        <section class="section-card">
+          <h2><mat-icon>payments</mat-icon> Payment &amp; source</h2>
+          <div class="row">
+            <mat-form-field appearance="outline">
+              <mat-label>Total price</mat-label>
+              <input matInput type="number" min="0" formControlName="totalPrice">
+              <mat-error>Valid price required</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Payment status</mat-label>
+              <mat-select formControlName="paymentStatusId">
+                <mat-option *ngFor="let p of paymentStatuses" [value]="p.id">{{ p.label }}</mat-option>
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Booking source</mat-label>
+              <mat-select formControlName="bookingSourceId">
+                <mat-option *ngFor="let s of bookingSources" [value]="s.id">{{ s.label }}</mat-option>
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="narrow">
+              <mat-label>Guests</mat-label>
+              <input matInput type="number" min="1" max="20" formControlName="numberOfGuests">
+              <mat-error>1 to 20</mat-error>
+            </mat-form-field>
+          </div>
+        </section>
+
+        <section class="section-card">
+          <h2><mat-icon>notes</mat-icon> Special requests</h2>
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Anything the guest asked for (optional)</mat-label>
+            <textarea matInput rows="3" formControlName="specialRequests"></textarea>
+          </mat-form-field>
+        </section>
+      </div>
+
+      <!-- Side panel -->
+      <aside class="summary-col">
+        <div class="summary-card">
+          <h2>{{ booking.isConfirmed ? 'Booking' : 'Ready to confirm?' }}</h2>
+
+          <ng-container *ngIf="!booking.isConfirmed">
+            <ul class="checklist">
+              <li *ngFor="let item of ['Guest name', 'Phone or email', 'Total price', 'Payment status', 'Booking source']"
+                  [class.done]="!missingToConfirm.includes(item)">
+                <mat-icon>{{ missingToConfirm.includes(item) ? 'radio_button_unchecked' : 'check_circle' }}</mat-icon>
+                {{ item }}
+              </li>
+            </ul>
+          </ng-container>
+
+          <div class="total">
+            <span>Total</span>
+            <strong>{{ f['totalPrice'].value || 0 | number:'1.0-2' }}</strong>
+          </div>
+
+          <p class="error" *ngIf="errorMessage"><mat-icon>error</mat-icon> {{ errorMessage }}</p>
+
+          <div class="actions">
+            <button *ngIf="!booking.isConfirmed" mat-flat-button color="primary" type="button" class="save-btn"
+                    (click)="save(true)" [disabled]="saving || !canConfirm">
+              <mat-spinner *ngIf="saving" diameter="18"></mat-spinner>
+              <mat-icon *ngIf="!saving">task_alt</mat-icon>
+              {{ saving ? 'Saving...' : 'Confirm booking' }}
+            </button>
+            <button *ngIf="!booking.isConfirmed" mat-stroked-button type="button" (click)="save(false)" [disabled]="saving">
+              Save without confirming
+            </button>
+
+            <button *ngIf="booking.isConfirmed" mat-flat-button color="primary" type="button" class="save-btn"
+                    (click)="save(true)" [disabled]="saving">
+              <mat-spinner *ngIf="saving" diameter="18"></mat-spinner>
+              <mat-icon *ngIf="!saving">check</mat-icon>
+              {{ saving ? 'Saving...' : 'Save changes' }}
+            </button>
+            <button mat-button type="button" (click)="cancel()" [disabled]="saving">Cancel</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </form>
+</div>

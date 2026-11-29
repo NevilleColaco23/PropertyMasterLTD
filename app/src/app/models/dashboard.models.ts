@@ -172,3 +172,22 @@ export interface BookingWithGuestData {
   guestNationality: string;
 }
 
+
+/** A booking saved without being confirmed (e.g. a quick booking) that staff still need to complete. */
+export interface UnconfirmedBookingItem {
+  bookingId: string;
+  roomNumber: string;
+  propertyId: number;
+  guestName: string;
+  checkInDate: string;
+  checkOutDate: string;
+  nights: number;
+  /** Whole days from today to check-in; negative when the guest should already have arrived. */
+  daysUntilCheckIn: number;
+}
+
+/** Rows returned by the universal widget-data endpoint. `total` counts every match, `items` is capped. */
+export interface WidgetDataResponse<T> {
+  total: number;
+  items: T[];
+}

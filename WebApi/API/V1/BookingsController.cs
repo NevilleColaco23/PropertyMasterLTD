@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using MyWarehouse.Application.Common.Bookings;
 using MyWarehouse.Application.Bookings.Commands;
+using MyWarehouse.Application.Bookings.Queries;
 using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
 using MyWarehouse.Application.Partners.CreatePartner;
 using MyWarehouse.Application.UserActivity.Attributes;
@@ -57,6 +58,46 @@ namespace MyWarehouse.WebApi.API.V1
             catch (Exception ex)
             {
                 return StatusCode(500, new { success = false, message = "An error occurred while creating the booking", error = ex.Message });
+            }
+        }
+
+        /// <summary>
+        /// Get a booking with its guest, for the Edit &amp; confirm screen
+        /// </summary>
+        [HttpGet("{bookingId}/details")]
+        public async Task<ActionResult> GetBookingDetails([FromRoute] string bookingId)
+        {
+            var result = await _mediator.Send(new GetBookingForEditQuery(bookingId));
+            return result == null
+                ? NotFound(new { success = false, message = $"Booking '{bookingId}' not found" })
+                : Ok(result);
+        }
+
+        /// <summary>
+        /// Save the details staff add to a booking and optionally confirm it
+        /// </summary>
+        [HttpPut("{bookingId}/details")]
+        [LogUpdate("Bookings", "Update Details")]
+        public async Task<ActionResult> UpdateBookingDetails(
+            [FromRoute] string bookingId,
+            [FromBody] UpdateBookingDetailsRequest request)
+        {
+            try
+            {
+                await _mediator.Send(new UpdateBookingDetailsCommand(bookingId, request));
+                return Ok(new
+                {
+                    success = true,
+                    message = request.IsConfirmed ? "Booking confirmed" : "Booking details saved"
+                });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { success = false, message = "An error occurred while saving the booking", error = ex.Message });
             }
         }
 

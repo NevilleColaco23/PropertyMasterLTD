@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace MyWarehouse.Application.Bookings.Commands
 {
@@ -27,10 +28,14 @@ namespace MyWarehouse.Application.Bookings.Commands
         [Range(0, double.MaxValue, ErrorMessage = "Total price must be a positive value")]
         public double TotalPrice { get; set; }
 
+        // Master-data ids are larger than JavaScript's safe integer range (2^53), so clients
+        // send them as strings; sending them as numbers silently rounds them.
         [Required(ErrorMessage = "Payment status is required")]
+        [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
         public long PaymentStatusId { get; set; }
 
         [Required(ErrorMessage = "Booking source is required")]
+        [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
         public long BookingSourceId { get; set; }
 
         public string? SpecialRequests { get; set; }

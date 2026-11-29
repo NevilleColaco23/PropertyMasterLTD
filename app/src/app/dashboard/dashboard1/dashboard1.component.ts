@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewEncapsulation, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewEncapsulation, ChangeDetectorRef, ElementRef, ViewChild } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -16,7 +16,7 @@ import { Router } from '@angular/router';
 import { Gridster, GridsterItem, GridsterConfig } from 'angular-gridster2';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { DashboardService } from '../../services/dashboard.service';
+import { DashboardService, RoomBlock } from '../../services/dashboard.service';
 import { 
   DashboardConfiguration, 
   WidgetLibraryItem, 
@@ -27,11 +27,14 @@ import { ListWidgetComponent, ListWidgetData, ListItem } from '../../widgets/lis
 import { ChartWidgetComponent, ChartWidgetData } from '../../widgets/chart-widget/chart-widget.component';
 import { CalendarWidgetComponent, CalendarWidgetData, CalendarEvent } from '../../widgets/calendar-widget/calendar-widget.component';
 import { ActivityStreamWidgetComponent } from '../../widgets/activity-stream-widget/activity-stream-widget.component';
+import { NeedsConfirmationWidgetComponent } from '../../widgets/needs-confirmation-widget/needs-confirmation-widget.component';
 import { TeamFeedWidgetComponent } from '../../widgets/team-feed-widget/team-feed-widget.component';
 import { WidgetPickerDialogComponent } from '../../widgets/widget-picker-dialog/widget-picker-dialog.component';
 import { SaveDashboardDialogComponent, SaveDashboardDialogData } from '../../dialogs/save-dashboard-dialog/save-dashboard-dialog.component';
 import { BookingDetailsDialogComponent, BookingDetailsData } from '../booking-details-dialog/booking-details-dialog.component';
 import { BookingContextMenuComponent, BookingContextMenuData, BookingContextMenuResult } from './booking-context-menu/booking-context-menu.component';
+import { CancelBookingDialogComponent, CancelBookingDialogData } from '../cancel-booking-dialog/cancel-booking-dialog.component';
+import { QuickBookingDialogComponent, QuickBookingData } from '../quick-booking-dialog/quick-booking-dialog.component';
 import { GridsterConfigService } from '../../services/gridster-config.service';
 import { NotificationService } from '../../services/notification.service';
 import { PostsService } from '../../profile/posts.service';
@@ -73,6 +76,7 @@ export interface BookingBar {
   propertyName?: string;
   checkInDate?: Date;
   checkOutDate?: Date;
+  reason?: string; // maintenance blocks only: why the room is blocked
   guestDetails?: {
     guestId: string;
     firstName: string;
@@ -108,13 +112,14 @@ export interface BookingBar {
     ChartWidgetComponent,
     CalendarWidgetComponent,
     ActivityStreamWidgetComponent,
+    NeedsConfirmationWidgetComponent,
     TeamFeedWidgetComponent
   ],
   templateUrl: './dashboard1.component.html',
   styleUrls: ['./dashboard1.component.css', './room-planner-gantt.css'],
   encapsulation: ViewEncapsulation.None
 })
-export class Dashboard1Component implements OnInit {
+export class Dashboard1Component implements OnInit, OnDestroy {
 
   // ===== Dashboard Selection =====
   selectedDashboard: string | null = null;
@@ -482,6 +487,10 @@ export class Dashboard1Component implements OnInit {
       case 'activity-stream':
         // Activity stream widget loads its own data directly from ActivityService
         item.data = true; // Mark as loaded so it doesn't show loading spinner
+        break;
+      case 'needs-confirmation':
+        // Loads its own data from the Dashboard API
+        item.data = true;
         break;
       default:
         console.warn('Unknown widget type:', item.widgetType);
@@ -1284,6 +1293,19 @@ export class Dashboard1Component implements OnInit {
   // TAB MANAGEMENT
   // ========================================
 
+  /** Quick actions strip on the Overview tab */
+  newBooking(): void {
+    this.router.navigate(['/propertyLanding/bookingsReport/new']);
+  }
+
+  viewBookingsReport(): void {
+    this.router.navigate(['/propertyLanding/bookingsReport']);
+  }
+
+  openTab(index: number): void {
+    this.selectedTabIndex = index;
+  }
+
   /**
    * Handle tab change event
    */
@@ -1381,6 +1403,110 @@ export class Dashboard1Component implements OnInit {
     this.loadRoomsForPlanner(propertyIds, userId);
   }
 
+  // ===== Planner horizontal scroll: top scrollbar + start at today =====
+  private ganttEl: HTMLElement | null = null;
+  private topScrollEl: HTMLElement | null = null;
+  private ganttObserver?: ResizeObserver;
+  private ganttScrollHandler?: () => void;
+  private topScrollHandler?: () => void;
+  private plannerScrollKey = '';      // which property + month the saved scroll position belongs to
+  private plannerScrollLeft = 0;      // last horizontal position, kept across reloads (drag, refresh, ...)
+  private plannerScrollPlaced = false;
+
+  // The gantt only exists once data has loaded (and is re-created on every reload), so the elements arrive through setters.
+  @ViewChild('ganttContainer') set ganttContainerRef(ref: ElementRef<HTMLElement> | undefined) {
+    this.ganttEl = ref?.nativeElement ?? null;
+    this.setupPlannerScroll();
+  }
+
+  @ViewChild('plannerTopScroll') set plannerTopScrollRef(ref: ElementRef<HTMLElement> | undefined) {
+    this.topScrollEl = ref?.nativeElement ?? null;
+    this.setupPlannerScroll();
+  }
+
+  private setupPlannerScroll(): void {
+    this.teardownPlannerScroll();
+    const gantt = this.ganttEl;
+    const top = this.topScrollEl;
+    if (!gantt || !top) return;
+
+    // New property or month starts at "today" again; a reload of the same view keeps where the user was
+    const key = `${this.selectedPlannerPropertyId}|${this.currentPlannerMonth.getFullYear()}-${this.currentPlannerMonth.getMonth()}`;
+    if (key !== this.plannerScrollKey) {
+      this.plannerScrollKey = key;
+      this.plannerScrollLeft = 0;
+    }
+    this.plannerScrollPlaced = false;   // the elements are new: place the scroll again (saved position, or today)
+
+    // Keep the two scrollbars in step (assigning the same value fires no event, so there is no feedback loop)
+    this.ganttScrollHandler = () => {
+      this.plannerScrollLeft = gantt.scrollLeft;
+      if (top.scrollLeft !== gantt.scrollLeft) top.scrollLeft = gantt.scrollLeft;
+    };
+    this.topScrollHandler = () => {
+      if (gantt.scrollLeft !== top.scrollLeft) gantt.scrollLeft = top.scrollLeft;
+    };
+    gantt.addEventListener('scroll', this.ganttScrollHandler, { passive: true });
+    top.addEventListener('scroll', this.topScrollHandler, { passive: true });
+
+    // Match the top bar to the chart's width whenever the chart (or its content) changes size
+    const sync = () => this.syncPlannerScrollSizes();
+    if (typeof ResizeObserver !== 'undefined') {
+      this.ganttObserver = new ResizeObserver(sync);
+      this.ganttObserver.observe(gantt);
+      const body = gantt.firstElementChild;
+      if (body) this.ganttObserver.observe(body);
+    }
+    sync();
+  }
+
+  private syncPlannerScrollSizes(): void {
+    const gantt = this.ganttEl;
+    const top = this.topScrollEl;
+    if (!gantt || !top || gantt.clientWidth === 0) return;   // hidden tab: measure when it becomes visible
+
+    top.style.width = `${gantt.clientWidth}px`;
+    const inner = top.firstElementChild as HTMLElement | null;
+    if (inner) inner.style.width = `${gantt.scrollWidth}px`;
+
+    if (!this.plannerScrollPlaced && gantt.scrollWidth > 0) {
+      this.plannerScrollPlaced = true;
+      this.placePlannerScroll();
+    }
+  }
+
+  /** Default position: today's column just right of the sticky room column; otherwise the start (or where the user was). */
+  private placePlannerScroll(): void {
+    const gantt = this.ganttEl;
+    if (!gantt) return;
+
+    const todayHeader = gantt.querySelector('.gantt-header-row .day-header.today') as HTMLElement | null;
+    let left = this.plannerScrollLeft;
+    if (todayHeader && left === 0) {
+      const sidebar = gantt.querySelector('.room-sidebar') as HTMLElement | null;
+      const sidebarWidth = sidebar?.offsetWidth ?? 0;
+      const dayWidth = todayHeader.offsetWidth || 50;
+      const todayX = todayHeader.getBoundingClientRect().left - gantt.getBoundingClientRect().left + gantt.scrollLeft;
+      left = Math.max(0, todayX - sidebarWidth - dayWidth * 2);   // leave two earlier days visible for context
+    }
+    gantt.scrollLeft = left;
+    if (this.topScrollEl) this.topScrollEl.scrollLeft = left;
+    this.plannerScrollLeft = left;
+  }
+
+  private teardownPlannerScroll(): void {
+    this.ganttObserver?.disconnect();
+    this.ganttObserver = undefined;
+    // Listeners live on the (about to be replaced) elements; removing them from the old ones is not needed
+    // because Angular discards those elements, but drop the references so nothing keeps them alive.
+    this.ganttScrollHandler = undefined;
+    this.topScrollHandler = undefined;
+  }
+
+  ngOnDestroy(): void {
+    this.teardownPlannerScroll();
+  }
+
   /**
    * Generate days for the current planner month
    */
@@ -1450,11 +1576,59 @@ export class Dashboard1Component implements OnInit {
         })
       ).subscribe(bookings => {
         console.log(`✅ Bookings with guests loaded: ${bookings.length} bookings`);
-        this.processBookingsForPlanner(bookings);
-        this.calculateOccupancyStats();
-        this.loadingRoomPlanner = false;
-        this.roomPlannerDataLoaded = true; // Mark as loaded
-        this.cdr.detectChanges();
+
+        // Maintenance blocks are stored separately from bookings; draw them on the same grid
+        this.dashboardService.getRoomBlocks(startDate, endDate, propertyIds).pipe(
+          catchError(error => {
+            console.error('❌ Error loading room blocks:', error);
+            return of([] as RoomBlock[]);
+          })
+        ).subscribe(blocks => {
+          this.processBookingsForPlanner(bookings);
+          this.processBlocksForPlanner(blocks);
+          this.calculateOccupancyStats();
+          this.loadingRoomPlanner = false;
+          this.roomPlannerDataLoaded = true; // Mark as loaded
+          this.cdr.detectChanges();
+        });
+      });
+    });
+  }
+
+  /**
+   * Draw maintenance blocks as grey bars (and mark their days) next to the bookings.
+   * Must run after processBookingsForPlanner, which clears the bars.
+   */
+  private processBlocksForPlanner(blocks: RoomBlock[]): void {
+    blocks.forEach(block => {
+      const room = this.rooms.find(r => r.roomNumber === block.roomNumber && (!r.propertyId || r.propertyId === block.propertyId));
+      if (!room) return;
+
+      const startDate = new Date(block.startDate);
+      const endDate = new Date(block.endDate);
+      const label = block.reason ? `Maintenance · ${block.reason}` : 'Maintenance';
+
+      // Day cells: block days only (the end day is when the room is back in service), never over a booking
+      const day = new Date(startDate);
+      while (day < endDate) {
+        const key = `${room.id}-${day.toISOString().split('T')[0]}`;
+        if (!this.roomBookings.has(key)) {
+          this.roomBookings.set(key, { type: 'maintenance', guestName: label, bookingId: block.blockId, color: '#64748b' });
+        }
+        day.setDate(day.getDate() + 1);
+      }
+
+      this.addBookingBar(room.id, {
+        bookingId: block.blockId,
+        guestName: label,
+        type: 'maintenance',
+        color: '#64748b',
+        startDate,
+        endDate,
+        propertyName: room.propertyName,
+        checkInDate: startDate,
+        checkOutDate: endDate,
+        reason: block.reason
       });
     });
   }
@@ -1505,7 +1679,7 @@ export class Dashboard1Component implements OnInit {
         console.log(`   - Guest: ${booking.guestFirstName} ${booking.guestLastName}`);
 
         // Determine booking type/status
-        const bookingType = booking.status || 'confirmed';
+        const bookingType = this.normalizeBookingType(booking.status);
         const color = this.getBookingColor(bookingType);
 
         // Construct guest name
@@ -1571,6 +1745,29 @@ export class Dashboard1Component implements OnInit {
   }
 
   /**
+   * Map whatever status the data holds ("Confirmed", "checked-in", "Booked", ...) to one of the planner's
+   * bar styles. Unrecognised values render as "occupied" instead of an uncoloured (white) bar.
+   */
+  private normalizeBookingType(status: string | null | undefined): string {
+    const s = (status || '').toLowerCase().replace(/[\s_-]/g, '');
+    switch (s) {
+      case 'checkin':
+      case 'checkedin':
+        return 'checkin';
+      case 'checkout':
+      case 'checkedout':
+        return 'checkout';
+      case 'unconfirmed':
+      case 'pending':
+        return 'unconfirmed';
+      case 'maintenance':
+        return 'maintenance';
+      default:
+        return 'occupied';
+    }
+  }
+
+  /**
    * Get color for booking type
    */
   private getBookingColor(status: string): string {
@@ -1579,7 +1776,8 @@ export class Dashboard1Component implements OnInit {
       case 'checkin': return '#2196f3';
       case 'checkout': return '#ff9800';
       case 'cancelled': return '#f44336';
-      case 'pending': return '#ffc107';
+      case 'pending':
+      case 'unconfirmed': return '#9333ea';
       default: return '#4caf50';
     }
   }
@@ -1597,6 +1795,7 @@ export class Dashboard1Component implements OnInit {
     propertyName?: string;
     checkInDate?: Date;
     checkOutDate?: Date;
+    reason?: string;
     guestDetails?: {
       guestId: string;
       firstName: string;
@@ -1704,6 +1903,8 @@ export class Dashboard1Component implements OnInit {
 
     // Open dialog with comprehensive booking and guest details
     const dialogData: BookingDetailsData = {
+      propertyId: room.propertyId ?? Number(this.selectedPlannerPropertyId ?? this.getSelectedPropertyIds()[0]),
+      userId: this.getCurrentUserId(),
       room: {
         roomNumber: room.roomNumber,
         roomName: room.roomName,
@@ -1721,7 +1922,8 @@ export class Dashboard1Component implements OnInit {
         color: bar.color,
         checkInDate: bar.checkInDate,
         checkOutDate: bar.checkOutDate,
-        guestDetails: bar.guestDetails
+        guestDetails: bar.guestDetails,
+        reason: bar.reason
       }
     };
 
@@ -1735,11 +1937,7 @@ export class Dashboard1Component implements OnInit {
       if (result) {
         console.log('Dialog result:', result);
 
-        if (result.action === 'create') {
-          this.notificationService.info('Booking creation coming soon!');
-        } else if (result.action === 'view') {
-          this.notificationService.info('View booking details coming soon!');
-        }
+        this.handleBookingDialogResult(result);
       }
     });
   }
@@ -1848,6 +2046,8 @@ export class Dashboard1Component implements OnInit {
 
     // Prepare dialog data
     const dialogData: BookingDetailsData = {
+      propertyId: room.propertyId ?? Number(this.selectedPlannerPropertyId ?? this.getSelectedPropertyIds()[0]),
+      userId: this.getCurrentUserId(),
       room: {
         roomNumber: room.roomNumber,
         roomName: room.roomName,
@@ -1872,15 +2072,40 @@ export class Dashboard1Component implements OnInit {
       if (result) {
         console.log('Dialog result:', result);
 
-        if (result.action === 'create') {
-          // TODO: Navigate to booking creation or open booking form
-          console.log('Create new booking for room:', result.room.roomNumber, 'on', result.date);
-          this.notificationService.info('Booking creation coming soon!');
-        } else if (result.action === 'view') {
-          // TODO: Navigate to booking details page
-          console.log('View booking:', result.bookingId);
-          this.notificationService.info('View booking details coming soon!');
-        }
+        this.handleBookingDialogResult(result);
+      }
+    });
+  }
+
+  private handleBookingDialogResult(result: { action: string; room?: any; date?: Date; bookingId?: string; message?: string }): void {
+    if (result.action === 'create') {
+      this.openQuickBooking(result.room, result.date as Date);
+    } else if (result.action === 'view' && result.bookingId) {
+      this.router.navigate(['/propertyLanding/bookingsReport/edit', result.bookingId]);
+    } else if (result.action === 'blockChanged') {
+      // A maintenance block was added or removed in the dialog
+      if (result.message) this.notificationService.success(result.message);
+      this.loadRoomPlannerData();
+    }
+  }
+
+  /**
+   * Quick booking from the planner: saved unconfirmed, staff complete it later.
+   */
+  private openQuickBooking(room: { roomNumber: string; roomName?: string; roomType?: string }, date: Date): void {
+    const propertyId = Number(this.selectedPlannerPropertyId ?? this.getSelectedPropertyIds()[0]);
+    if (!propertyId) {
+      this.notificationService.warning('Select a property first.');
+      return;
+    }
+
+    this.dialog.open(QuickBookingDialogComponent, {
+      width: '520px',
+      data: { propertyId, room, date } as QuickBookingData
+    }).afterClosed().subscribe(res => {
+      if (res?.created) {
+        this.notificationService.success(`Booking saved as unconfirmed for Room ${room.roomNumber}`);
+        this.loadRoomPlannerData();
       }
     });
   }
@@ -2081,6 +2306,11 @@ export class Dashboard1Component implements OnInit {
    * Handle booking drag start
    */
   onBookingDragStart(bar: BookingBar, roomId: number, event: DragEvent): void {
+    // Maintenance blocks are not bookings: they can't be moved by dragging
+    if (bar.type === 'maintenance') {
+      event.preventDefault();
+      return;
+    }
     console.log('🎯 Drag started:', bar.guestName, 'from room', roomId);
 
     this.draggedBooking = bar;
@@ -2635,6 +2865,12 @@ export class Dashboard1Component implements OnInit {
     const room = this.rooms.find(r => r.id === roomId);
     if (!room) return;
 
+    // A maintenance block has no booking actions (cancel, upgrade, ...): open its details, where it can be removed
+    if (bar.type === 'maintenance') {
+      this.onBookingBarClick(room, bar, event);
+      return;
+    }
+
     const data: BookingContextMenuData = {
       bookingId: bar.bookingId,
       guestName: bar.guestName,
@@ -2724,6 +2960,8 @@ export class Dashboard1Component implements OnInit {
     if (!room) return;
 
     const dialogData: BookingDetailsData = {
+      propertyId: room.propertyId ?? Number(this.selectedPlannerPropertyId ?? this.getSelectedPropertyIds()[0]),
+      userId: this.getCurrentUserId(),
       room: {
         roomNumber: room.roomNumber,
         roomName: room.roomName,
@@ -2741,7 +2979,8 @@ export class Dashboard1Component implements OnInit {
         color: bar.color,
         checkInDate: bar.checkInDate,
         checkOutDate: bar.checkOutDate,
-        guestDetails: bar.guestDetails
+        guestDetails: bar.guestDetails,
+        reason: bar.reason
       }
     };
 
@@ -2759,17 +2998,12 @@ export class Dashboard1Component implements OnInit {
     const room = this.rooms.find(r => r.id === roomId);
     if (!room) return;
 
-    this.notificationService.confirm(
-      'Cancel Booking?',
-      `Are you sure you want to cancel the booking for ${bar.guestName} in Room ${room.roomNumber}? This action cannot be undone.`,
-      'Cancel Booking',
-      'Keep Booking',
-      'cancel',
-      '#f44336',
-      'warn'
-    ).subscribe(confirmed => {
-      if (confirmed) {
-        this.performBookingCancellation(bar, roomId);
+    this.dialog.open<CancelBookingDialogComponent, CancelBookingDialogData, string>(CancelBookingDialogComponent, {
+      width: '440px',
+      data: { guestName: bar.guestName, roomNumber: room.roomNumber }
+    }).afterClosed().subscribe(reason => {
+      if (reason) {
+        this.performBookingCancellation(bar, roomId, reason);
       }
     });
   }
@@ -2777,7 +3011,7 @@ export class Dashboard1Component implements OnInit {
   /**
    * Perform booking cancellation
    */
-  private performBookingCancellation(bar: BookingBar, roomId: number): void {
+  private performBookingCancellation(bar: BookingBar, roomId: number, reason: string): void {
     console.log('🚀 Cancelling booking:', bar.bookingId);
 
     // Show loading state
@@ -2785,7 +3019,7 @@ export class Dashboard1Component implements OnInit {
 
     // Call backend API
     const userId = this.getCurrentUserId();
-    this.dashboardService.cancelBooking(bar.bookingId, userId, 'Cancelled by user').subscribe({
+    this.dashboardService.cancelBooking(bar.bookingId, userId, reason).subscribe({
       next: (response) => {
         console.log('✅ Backend confirmed booking cancellation:', response);
 

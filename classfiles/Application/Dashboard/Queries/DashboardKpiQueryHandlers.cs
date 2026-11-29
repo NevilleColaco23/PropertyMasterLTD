@@ -120,14 +120,14 @@ namespace MyWarehouse.Application.Dashboard.Queries
             // Build filters list conditionally
             var filtersToday = new List<FilterDefinition<BsonDocument>>
             {
-                Builders<BsonDocument>.Filter.Gte("CreatedAt", today),
-                Builders<BsonDocument>.Filter.Lt("CreatedAt", tomorrow)
+                BookingWidgetFilters.MadeBetween(today, tomorrow),
+                BookingWidgetFilters.NotCancelled()
             };
 
             var filtersYesterday = new List<FilterDefinition<BsonDocument>>
             {
-                Builders<BsonDocument>.Filter.Gte("CreatedAt", today.AddDays(-1)),
-                Builders<BsonDocument>.Filter.Lt("CreatedAt", today)
+                BookingWidgetFilters.MadeBetween(today.AddDays(-1), today),
+                BookingWidgetFilters.NotCancelled()
             };
 
             // Add property filter only if property IDs are provided
@@ -183,12 +183,22 @@ namespace MyWarehouse.Application.Dashboard.Queries
             // Get total rooms
             var propertiesCollection = _database.GetCollection<BsonDocument>(MongoCollections.PropertyCollection);
 
-            var filter = Builders<BsonDocument>.Filter.And(
+            var propertyFilters = new List<FilterDefinition<BsonDocument>>
+            {
                 Builders<BsonDocument>.Filter.Ne("IsDeleted", true),
                 Builders<BsonDocument>.Filter.Eq("Active", true)
-            );
+            };
 
-            var properties = await propertiesCollection.Find(filter).ToListAsync(cancellationToken);
+            // Respect the selected properties (property documents are keyed by _id)
+            var hasPropertyFilter = request.PropertyIds != null && request.PropertyIds.Any();
+            if (hasPropertyFilter)
+            {
+                propertyFilters.Add(Builders<BsonDocument>.Filter.In("_id", request.PropertyIds));
+            }
+
+            var properties = await propertiesCollection
+                .Find(Builders<BsonDocument>.Filter.And(propertyFilters))
+                .ToListAsync(cancellationToken);
 
             // Sum up all active rooms
             var totalRooms = 0;
@@ -216,29 +226,30 @@ namespace MyWarehouse.Application.Dashboard.Queries
             var bookingsCollection = _database.GetCollection<BsonDocument>("Bookings");
             var today = DateTime.UtcNow.Date;
 
-            var occupiedRooms = await bookingsCollection.CountDocumentsAsync(
-                Builders<BsonDocument>.Filter.And(
-                    Builders<BsonDocument>.Filter.Lte("CheckInDate", today),
-                    Builders<BsonDocument>.Filter.Gte("CheckOutDate", today),
-                    Builders<BsonDocument>.Filter.Eq("Status", "Active")
-                ),
-                cancellationToken: cancellationToken
-            );
+            async Task<long> CountOccupiedOn(DateTime day)
+            {
+                // A room is occupied the night of every day from check-in up to (not including) check-out.
+                var filters = new List<FilterDefinition<BsonDocument>>
+                {
+                    Builders<BsonDocument>.Filter.Lte("checkInDate", day),
+                    Builders<BsonDocument>.Filter.Gt("checkOutDate", day),
+                    BookingWidgetFilters.NotCancelled()
+                };
+                if (hasPropertyFilter)
+                {
+                    filters.Add(Builders<BsonDocument>.Filter.In("propertyId", request.PropertyIds));
+                }
+                return await bookingsCollection.CountDocumentsAsync(
+                    Builders<BsonDocument>.Filter.And(filters),
+                    cancellationToken: cancellationToken);
+            }
 
-            var occupancyRate = (double)occupiedRooms / totalRooms * 100;
+            var occupiedRooms = await CountOccupiedOn(today);
+            var occupancyRate = Math.Min(100.0, (double)occupiedRooms / totalRooms * 100);
 
             // Calculate trend (compare with last week)
-            var lastWeek = today.AddDays(-7);
-            var occupiedRoomsLastWeek = await bookingsCollection.CountDocumentsAsync(
-                Builders<BsonDocument>.Filter.And(
-                    Builders<BsonDocument>.Filter.Lte("CheckInDate", lastWeek),
-                    Builders<BsonDocument>.Filter.Gte("CheckOutDate", lastWeek),
-                    Builders<BsonDocument>.Filter.Eq("Status", "Active")
-                ),
-                cancellationToken: cancellationToken
-            );
-
-            var occupancyRateLastWeek = (double)occupiedRoomsLastWeek / totalRooms * 100;
+            var occupiedRoomsLastWeek = await CountOccupiedOn(today.AddDays(-7));
+            var occupancyRateLastWeek = Math.Min(100.0, (double)occupiedRoomsLastWeek / totalRooms * 100);
             var trendPercentage = occupancyRate - occupancyRateLastWeek;
 
             return new KpiValueResponse

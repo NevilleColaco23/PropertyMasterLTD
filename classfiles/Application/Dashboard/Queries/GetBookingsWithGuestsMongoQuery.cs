@@ -76,6 +76,11 @@ namespace MyWarehouse.Application.Dashboard.Queries
                 }));
             }
 
+            // Cancelled bookings stay in the collection for history but don't appear on the planner
+            var cancelledValues = new BsonArray { "cancelled", "Cancelled", "canceled", "Canceled" };
+            matchConditions.Add(new BsonDocument("status", new BsonDocument("$nin", cancelledValues)));
+            matchConditions.Add(new BsonDocument("Status", new BsonDocument("$nin", cancelledValues)));
+
             var matchDocument = new BsonDocument("$and", matchConditions);
             pipeline.Add(new BsonDocument("$match", matchDocument));
 
@@ -116,7 +121,14 @@ namespace MyWarehouse.Application.Dashboard.Queries
                 },
                 { "checkInDate", new BsonDocument("$ifNull", new BsonArray { "$checkInDate", "$checkinDate" }) },
                 { "checkOutDate", new BsonDocument("$ifNull", new BsonArray { "$checkOutDate", "$checkoutDate" }) },
-                { "status", new BsonDocument("$ifNull", new BsonArray { "$Status", "$status", "confirmed" }) },
+                // Quick-created bookings are saved with isConfirmed=false until staff complete them
+                { "status", new BsonDocument("$cond", new BsonArray
+                    {
+                        new BsonDocument("$eq", new BsonArray { "$isConfirmed", false }),
+                        "unconfirmed",
+                        new BsonDocument("$ifNull", new BsonArray { "$Status", "$status", "confirmed" })
+                    })
+                },
                 { "guestId", new BsonDocument("$ifNull", new BsonArray { "$guestId", "" }) },
                 
                 // Guest details with fallback

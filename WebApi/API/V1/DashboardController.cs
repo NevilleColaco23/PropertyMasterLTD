@@ -258,9 +258,15 @@ namespace MyWarehouse.WebApi.API.V1
         /// <returns>KPI value with trend</returns>
         [HttpGet("kpi/occupancy-rate")]
         [ProducesResponseType(typeof(KpiValueResponse), 200)]
-        public async Task<ActionResult<KpiValueResponse>> GetOccupancyRateKpi([FromQuery] int userId)
+        public async Task<ActionResult<KpiValueResponse>> GetOccupancyRateKpi(
+            [FromQuery] int userId,
+            [FromQuery] List<int>? propertyIds = null)
         {
-            var result = await _mediator.Send(new GetOccupancyRateQuery { UserId = userId });
+            var result = await _mediator.Send(new GetOccupancyRateQuery
+            {
+                UserId = userId,
+                PropertyIds = propertyIds ?? new List<int>()
+            });
             return Ok(result);
         }
 
@@ -309,6 +315,35 @@ namespace MyWarehouse.WebApi.API.V1
                 PropertyIds = propertyIds ?? new List<int>()
             });
             return Ok(result);
+        }
+
+        /// <summary>
+        /// Universal widget data: runs the DataSource definition stored on the widget's WidgetLibrary document
+        /// </summary>
+        /// <param name="widgetId">The widget's WidgetId</param>
+        /// <param name="limit">Maximum number of rows to return</param>
+        /// <param name="propertyIds">Optional property IDs to filter by</param>
+        [HttpGet("widgets/{widgetId}/data")]
+        [ProducesResponseType(typeof(WidgetDataResponse), 200)]
+        public async Task<ActionResult<WidgetDataResponse>> GetWidgetData(
+            [FromRoute] string widgetId,
+            [FromQuery] int limit = 10,
+            [FromQuery] List<int>? propertyIds = null)
+        {
+            try
+            {
+                var result = await _mediator.Send(new GetWidgetDataQuery
+                {
+                    WidgetId = widgetId,
+                    Limit = limit,
+                    PropertyIds = propertyIds ?? new List<int>()
+                });
+                return result == null ? NotFound(new { message = $"Widget '{widgetId}' has no data source" }) : Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
         }
 
         /// <summary>

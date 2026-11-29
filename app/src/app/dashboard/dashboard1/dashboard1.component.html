@@ -134,6 +134,25 @@
           </div>
         </div>
 
+        <!-- Quick Actions -->
+        @if (!editMode) {
+          <div class="quick-actions">
+            <span class="quick-actions-label">Quick actions</span>
+            <button type="button" class="quick-action quick-action--primary" (click)="newBooking()">
+              <mat-icon>add_circle</mat-icon> New Booking
+            </button>
+            <button type="button" class="quick-action" (click)="openTab(1)">
+              <mat-icon>calendar_month</mat-icon> Room Planner
+            </button>
+            <button type="button" class="quick-action" (click)="viewBookingsReport()">
+              <mat-icon>list_alt</mat-icon> Bookings Report
+            </button>
+            <button type="button" class="quick-action" (click)="openTab(2)">
+              <mat-icon>forum</mat-icon> Team Feed
+            </button>
+          </div>
+        }
+
         <!-- Dashboard Content Wrapper -->
         <div class="dashboard-content-wrapper">
           <!-- Loading Spinner -->
@@ -207,6 +226,11 @@
               <!-- Activity Stream Widget -->
               @if (item.widgetType === 'activity-stream') {
                 <app-activity-stream-widget [settings]="item.settings" style="display: block; height: 100%; width: 100%;"></app-activity-stream-widget>
+              }
+
+              <!-- Needs Confirmation Widget -->
+              @if (item.widgetType === 'needs-confirmation') {
+                <app-needs-confirmation-widget [settings]="item.settings" style="display: block; height: 100%; width: 100%;"></app-needs-confirmation-widget>
               }
 
               <!-- Loading State -->
@@ -300,13 +324,26 @@
                 <span>Check-out</span>
               </div>
               <div class="legend-item">
+                <div class="legend-color unconfirmed"></div>
+                <span>Unconfirmed</span>
+              </div>
+              <div class="legend-item">
                 <div class="legend-color maintenance"></div>
                 <span>Maintenance</span>
+              </div>
+              <div class="planner-hint">
+                <mat-icon>mouse</mat-icon>
+                <span>Tip: right-click a booking for details, cancel and more</span>
               </div>
             </div>
 
             <!-- Gantt Grid Container -->
-            <div class="gantt-container">
+            <!-- Horizontal scrollbar mirrored above the chart so staff needn't scroll down to reach it -->
+            <div class="gantt-scroll-top" #plannerTopScroll aria-hidden="true">
+              <div class="gantt-scroll-top-inner"></div>
+            </div>
+
+            <div class="gantt-container" #ganttContainer>
               <!-- Room Rows with Booking Bars -->
               <div class="gantt-body">
                 <!-- Date Header Row (Sticky within scroll) -->
@@ -360,10 +397,11 @@
                            [class.checkin]="bar.type === 'checkin'"
                            [class.checkout]="bar.type === 'checkout'"
                            [class.maintenance]="bar.type === 'maintenance'"
+                           [class.unconfirmed]="bar.type === 'unconfirmed'"
                            [class.continues-from-previous-month]="bar.continuesFromPreviousMonth"
                            [class.continues-next-month]="bar.continuesNextMonth"
                            [class.selected]="draggedBooking?.bookingId === bar.bookingId"
-                           [attr.draggable]="true"
+                           [attr.draggable]="bar.type !== 'maintenance'"
                            (dragstart)="onBookingDragStart(bar, room.id, $event)"
                            (dragend)="onBookingDragEnd($event)"
                            (contextmenu)="onBookingRightClick(bar, room.id, $event)"
@@ -379,18 +417,18 @@
                         <!-- Resize Handle - Left (Start Date) -->
                         <div class="resize-handle resize-handle-left"
                              (mousedown)="onResizeStart(bar, room.id, 'left', $event)"
-                             *ngIf="!bar.continuesFromPreviousMonth"></div>
+                             *ngIf="!bar.continuesFromPreviousMonth && bar.type !== 'maintenance'"></div>
 
                         <!-- Booking Label -->
                         <span class="bar-label">{{ bar.guestName }}</span>
 
                         <!-- Action Hint (shows on hover) -->
-                        <span class="action-hint">Drag to move • Right-click for options</span>
+                        <span class="action-hint">{{ bar.type === 'maintenance' ? 'Click for details' : 'Drag to move • Right-click for options' }}</span>
 
                         <!-- Resize Handle - Right (End Date) -->
                         <div class="resize-handle resize-handle-right"
                              (mousedown)="onResizeStart(bar, room.id, 'right', $event)"
-                             *ngIf="!bar.continuesNextMonth"></div>
+                             *ngIf="!bar.continuesNextMonth && bar.type !== 'maintenance'"></div>
 
                         <div class="bar-marker start"></div>
                         <div class="bar-marker end"></div>
