@@ -9,6 +9,8 @@ export interface SnackbarData {
   icon: string;
   type: 'success' | 'error' | 'warning' | 'info';
   action?: string;
+  /** Auto-dismiss time in ms; drives the progress bar so it matches the real timeout. */
+  duration?: number;
 }
 
 @Component({
@@ -16,86 +18,83 @@ export interface SnackbarData {
   standalone: true,
   imports: [CommonModule, MatIconModule, MatButtonModule],
   template: `
-    <div class="custom-snackbar-container">
+    <div class="custom-snackbar-container" role="status">
       <div class="snackbar-icon-wrapper">
         <mat-icon class="snackbar-icon">{{ data.icon }}</mat-icon>
       </div>
       <div class="snackbar-message">{{ data.message }}</div>
-      <button *ngIf="data.action" 
-              mat-button 
-              class="snackbar-action" 
+      <button *ngIf="data.action"
+              mat-button
+              class="snackbar-action"
               (click)="snackBarRef.dismissWithAction()">
         {{ data.action }}
       </button>
-      <button mat-icon-button 
-              class="snackbar-close" 
+      <button mat-icon-button
+              class="snackbar-close"
+              aria-label="Dismiss notification"
               (click)="snackBarRef.dismiss()">
         <mat-icon>close</mat-icon>
       </button>
+      <div *ngIf="data.duration" class="snackbar-progress"
+           [style.animation-duration.ms]="data.duration"></div>
     </div>
   `,
   styles: [`
+    /* Colours come from --accent / --accent-soft set per type in styles/notifications.css */
     .custom-snackbar-container {
+      position: relative;
       display: flex;
       align-items: center;
       gap: 12px;
-      padding: 4px 8px 4px 4px;
-      min-height: 48px;
+      padding: 12px 8px 12px 14px;
+      min-height: 52px;
     }
 
     .snackbar-icon-wrapper {
       display: flex;
       align-items: center;
       justify-content: center;
-      width: 40px;
-      height: 40px;
+      width: 34px;
+      height: 34px;
       border-radius: 50%;
-      background: rgba(255, 255, 255, 0.2);
+      background: var(--accent-soft);
       flex-shrink: 0;
     }
 
     .snackbar-icon {
-      color: white;
-      font-size: 22px;
-      width: 22px;
-      height: 22px;
-      animation: iconPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+      color: var(--accent);
+      font-size: 20px;
+      width: 20px;
+      height: 20px;
+      animation: iconPop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
     @keyframes iconPop {
-      0% {
-        transform: scale(0);
-        opacity: 0;
-      }
-      50% {
-        transform: scale(1.2);
-      }
-      100% {
-        transform: scale(1);
-        opacity: 1;
-      }
+      0% { transform: scale(0); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
     }
 
     .snackbar-message {
       flex: 1;
-      color: white;
+      color: #1e293b;
       font-size: 14px;
       font-weight: 500;
       line-height: 1.4;
     }
 
     .snackbar-action {
-      color: white;
+      color: var(--accent);
       font-weight: 600;
       text-transform: uppercase;
-      font-size: 13px;
+      font-size: 12px;
       letter-spacing: 0.5px;
     }
 
     .snackbar-close {
-      color: rgba(255, 255, 255, 0.8);
+      color: #94a3b8;
       width: 32px;
       height: 32px;
+      padding: 4px;
     }
 
     .snackbar-close mat-icon {
@@ -105,8 +104,26 @@ export interface SnackbarData {
     }
 
     .snackbar-close:hover {
-      background: rgba(255, 255, 255, 0.1);
-      color: white;
+      background: #f1f5f9;
+      color: #334155;
+    }
+
+    /* Time-left indicator along the bottom edge */
+    .snackbar-progress {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 3px;
+      width: 100%;
+      background: var(--accent);
+      opacity: 0.35;
+      transform-origin: left;
+      animation: snackbarProgress linear forwards;
+    }
+
+    @keyframes snackbarProgress {
+      from { transform: scaleX(1); }
+      to { transform: scaleX(0); }
     }
   `]
 })
