@@ -38,7 +38,7 @@ The dev frontend calls `https://localhost:44346/api/v1` (`app/src/app/environmen
 
 - **The API project is `WebApi/` at the repo root.** `classfiles/` holds the shared libraries (Domain, Application, Infrastructure, MongoDBBackend, SampleData).
 - `AccessLogWorker/` has only build output; access logs are now handled by `AccessLogFunction`.
-- `docs/history/` holds historical implementation notes (`*.md`). `scripts/mongo/{seed,fixes,debug}/` holds ad-hoc MongoDB shell scripts (seeding, data fixes, debugging). Neither is part of the build. `scripts/` and `Database/Scripts/` hold more mongo shell scripts.
+- `docs/history/` holds a few older implementation notes (`*.md`) and `CHANGE_TRACKING.md`. `scripts/mongo/{seed,fixes,debug}/` holds ad-hoc MongoDB shell scripts (seeding, data fixes, debugging). Neither is part of the build. `scripts/` and `Database/Scripts/` hold more mongo shell scripts.
 - C# namespaces use the legacy `MyWarehouse.*` prefix (e.g. `MyWarehouse.Application.Bookings.Commands`), even though the product is Property Master.
 
 ## Backend architecture

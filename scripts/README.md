@@ -20,7 +20,7 @@ Older ad-hoc mongosh scripts that used to sit in the repo root. They are not par
 | `mongo/fixes/` | One-off data repairs | `Fix_Bookings_ID_Inconsistency.js`, `MongoDB_Menu_Home_Fix.js` |
 | `mongo/debug/` | Read-only queries and checks | `Debug_RoomPlanner.js`, `check-user-id.js` |
 
-For a new menu page, copy `mongo/seed/Add-GroupMaster-MenuItem.js` and `mongo/seed/Copy-MenuPermissions-ForUser.js`. The historical notes that describe these scripts are in `docs/history/` and still use the old root file names. More booking scripts are in `Database/Scripts/`.
+For a new menu page, copy `mongo/seed/Add-GroupMaster-MenuItem.js` and `mongo/seed/Copy-MenuPermissions-ForUser.js`. More booking scripts are in `Database/Scripts/`.
 
 ---
 
