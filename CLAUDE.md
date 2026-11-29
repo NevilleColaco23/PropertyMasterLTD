@@ -37,7 +37,7 @@ The dev frontend calls `https://localhost:44346/api/v1` (`app/src/app/environmen
 
 - **The API project is `WebApi/` at the repo root.** `classfiles/` holds the shared libraries (Domain, Application, Infrastructure, MongoDBBackend, SampleData).
 - `AccessLogWorker/` has only build output; access logs are now handled by `AccessLogFunction`.
-- The many `*.md` files and `*.js` files at the root are historical implementation notes and ad-hoc MongoDB shell scripts (seeding, data fixes, debugging). They are not part of the build. `scripts/` and `Database/Scripts/` hold more mongo shell scripts.
+- `docs/history/` holds historical implementation notes (`*.md`). `scripts/mongo/{seed,fixes,debug}/` holds ad-hoc MongoDB shell scripts (seeding, data fixes, debugging). Neither is part of the build. `scripts/` and `Database/Scripts/` hold more mongo shell scripts.
 - C# namespaces use the legacy `MyWarehouse.*` prefix (e.g. `MyWarehouse.Application.Bookings.Commands`), even though the product is Property Master.
 
 ## Backend architecture
@@ -59,7 +59,7 @@ Project dependency chain (everything is in `classfiles/` except `WebApi/`, `Mess
 - Routing: `app.routes.ts` holds only the auth/landing entry routes (login, `propertySelector`, `create-user`, `activate`). **Every feature route must be nested as a child of `propertyLanding`** in `property/property-landing/property-landing.routes.ts`. That keeps the `PropertyLandingComponent` nav shell mounted and avoids menu re-fetching and flicker. Legacy top-level URLs redirect into `propertyLanding/...`.
 - HTTP interceptors in `core/interceptors/`: `property-context.interceptor.ts` adds `X-Selected-Property` from `localStorage.selectedPropertyIds` to every request, and the others handle loading state and activity messages. Auth (JWT + Google) and guards live in `core/auth/`.
 - Services build URLs from `environment.apiUrl`, which already includes `/api/v1` (e.g. `${environment.apiUrl}/Bookings`).
-- The app shell menu is data-driven from MongoDB (`Menus` / `MenuPermissions` collections), so a new page usually also needs a menu document and permissions. The root `Add-*-MenuItem.js` / `Copy-MenuPermissions-ForUser.js` scripts are the pattern to follow.
+- The app shell menu is data-driven from MongoDB (`Menus` / `MenuPermissions` collections), so a new page usually also needs a menu document and permissions. The `scripts/mongo/seed/Add-*-MenuItem.js` / `Copy-MenuPermissions-ForUser.js` scripts are the pattern to follow.
 - UI convention: social/feed features (`profile/`, team feed) should follow LinkedIn's visual style: card-based posts, distinct spacing, comment sections and stat rows, not flat continuous tiles.
 
 ## Deployment
@@ -75,6 +75,6 @@ All GitHub Actions workflows (`.github/workflows/`) trigger on pushes to **`mast
 - Never put secrets, connection strings or API keys in code or appsettings files; they come from Azure Key Vault / user secrets.
 - Keep changes small and focused on the task; don't refactor or rename unrelated code.
 - New backend features follow the existing pattern: thin controller → MediatR command/query + handler in the matching `Application/<Feature>` folder → unit test.
-- New pages need a route under `propertyLanding` plus a menu document and permissions (see the `Add-*-MenuItem.js` scripts).
+- New pages need a route under `propertyLanding` plus a menu document and permissions (see the `scripts/mongo/seed/Add-*-MenuItem.js` scripts).
 
 
