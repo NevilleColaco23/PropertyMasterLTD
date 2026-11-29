@@ -36,7 +36,7 @@
     <div class="toolbar">
       <label class="search-box">
         <mat-icon>search</mat-icon>
-        <input type="search" (keyup)="onFilterChange($event)" placeholder="Search bookings" aria-label="Search bookings" #input />
+        <input type="search" (input)="onFilterChange($event)" placeholder="Search bookings" aria-label="Search bookings" #input />
       </label>
       <span class="result-count">Showing {{ dataSource.data.length | number }} of {{ totalCount | number }} bookings</span>
     </div>
