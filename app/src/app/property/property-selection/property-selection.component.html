@@ -1,44 +1,82 @@
-<div class="property-selection-container">
-  <div class="header-actions">
-    <button mat-button color="warn" (click)="signOut()" class="sign-out-btn">
+<div class="page">
+  <header class="topbar">
+    <div class="brand">
+      <mat-icon>apartment</mat-icon>
+      <span>Property Master</span>
+    </div>
+    <button mat-button (click)="signOut()" class="sign-out-btn">
       <mat-icon>logout</mat-icon>
       Sign Out
     </button>
-  </div>
+  </header>
 
-  @if (isLoading) {
-    <div class="empty-state">
-      <mat-spinner diameter="40"></mat-spinner>
-      <p>Loading properties...</p>
-    </div>
-  } @else if (toppingList.length === 0) {
-    <div class="empty-state">
-      <mat-icon class="empty-icon">home_work</mat-icon>
-      <h3>No Properties Assigned</h3>
-      <p>Your account has no properties linked yet. Please contact your administrator to get access.</p>
-      <button mat-stroked-button color="warn" (click)="signOut()">Sign Out</button>
-    </div>
-  } @else {
-    <div class="property-selection">
-      <mat-form-field appearance="fill" class="property-field narrow">
-        <mat-label>Select Properties</mat-label>
-        <mat-select [formControl]="toppings" multiple [compareWith]="compareProperties">
-          <mat-select-trigger>{{ selectedLabel }}</mat-select-trigger>
-          @for (topping of toppingList; track topping.name) {
-            <mat-option [value]="topping">
-              {{ topping.name }}
-            </mat-option>
+  <main class="content">
+    <section class="card" aria-labelledby="selection-title">
+      @if (isLoading) {
+        <div class="empty-state">
+          <mat-spinner diameter="40"></mat-spinner>
+          <p>Loading properties...</p>
+        </div>
+      } @else if (toppingList.length === 0) {
+        <div class="empty-state">
+          <mat-icon class="empty-icon">home_work</mat-icon>
+          <h1 id="selection-title">No Properties Assigned</h1>
+          <p>Your account has no properties linked yet. Please contact your administrator to get access.</p>
+          <button mat-stroked-button (click)="signOut()">Sign Out</button>
+        </div>
+      } @else {
+        <h1 id="selection-title">Choose your properties</h1>
+        <p class="subtitle">
+          Select one or more properties to work with. You can change this later with
+          "Change Properties" in the top bar.
+        </p>
+
+        <div class="list-toolbar">
+          <span class="count" aria-live="polite">{{ selectedCount }} of {{ toppingList.length }} selected</span>
+          <span class="toolbar-actions">
+            <button mat-button type="button" (click)="selectAll()" [disabled]="selectedCount === toppingList.length">
+              Select all
+            </button>
+            <button mat-button type="button" (click)="clearSelection()" [disabled]="selectedCount === 0">
+              Clear
+            </button>
+          </span>
+        </div>
+
+        @if (toppingList.length > 6) {
+          <label class="search">
+            <mat-icon>search</mat-icon>
+            <input type="search" placeholder="Search properties" aria-label="Search properties"
+                   [value]="searchTerm" (input)="searchTerm = $any($event.target).value" />
+          </label>
+        }
+
+        <div class="property-list" role="group" aria-label="Properties">
+          @for (p of filteredList; track p.id) {
+            <button type="button" class="property-option" [class.selected]="isSelected(p)"
+                    role="checkbox" [attr.aria-checked]="isSelected(p)" (click)="toggle(p)">
+              <span class="option-icon"><mat-icon>home_work</mat-icon></span>
+              <span class="option-text">
+                <span class="option-name">{{ p.name }}</span>
+                @if (p.rooms?.length) {
+                  <span class="option-meta">{{ p.rooms!.length }} {{ p.rooms!.length === 1 ? 'room' : 'rooms' }}</span>
+                }
+              </span>
+              <mat-icon class="option-check">{{ isSelected(p) ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+            </button>
+          } @empty {
+            <p class="no-match">No properties match "{{ searchTerm }}".</p>
           }
-        </mat-select>
-      </mat-form-field>
+        </div>
 
-      <div class="actions">
-        <button mat-raised-button color="primary"
-                (click)="applySelection()" [disabled]="!toppings.value || toppings.value.length === 0">
-          Apply
-        </button>
-        <button mat-button type="button" (click)="clearSelection()">Clear</button>
-      </div>
-    </div>
-  }
+        <div class="actions">
+          <button mat-flat-button color="primary" class="continue-btn"
+                  (click)="applySelection()" [disabled]="selectedCount === 0">
+            Continue
+            <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+          </button>
+        </div>
+      }
+    </section>
+  </main>
 </div>
