@@ -134,6 +134,25 @@
           </div>
         </div>
 
+        <!-- Quick Actions -->
+        @if (!editMode) {
+          <div class="quick-actions">
+            <span class="quick-actions-label">Quick actions</span>
+            <button type="button" class="quick-action quick-action--primary" (click)="newBooking()">
+              <mat-icon>add_circle</mat-icon> New Booking
+            </button>
+            <button type="button" class="quick-action" (click)="openTab(1)">
+              <mat-icon>calendar_month</mat-icon> Room Planner
+            </button>
+            <button type="button" class="quick-action" (click)="viewBookingsReport()">
+              <mat-icon>list_alt</mat-icon> Bookings Report
+            </button>
+            <button type="button" class="quick-action" (click)="openTab(2)">
+              <mat-icon>forum</mat-icon> Team Feed
+            </button>
+          </div>
+        }
+
         <!-- Dashboard Content Wrapper -->
         <div class="dashboard-content-wrapper">
           <!-- Loading Spinner -->

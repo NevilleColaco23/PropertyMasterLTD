@@ -1284,6 +1284,19 @@ export class Dashboard1Component implements OnInit {
   // TAB MANAGEMENT
   // ========================================
 
+  /** Quick actions strip on the Overview tab */
+  newBooking(): void {
+    this.router.navigate(['/propertyLanding/bookingsReport/new']);
+  }
+
+  viewBookingsReport(): void {
+    this.router.navigate(['/propertyLanding/bookingsReport']);
+  }
+
+  openTab(index: number): void {
+    this.selectedTabIndex = index;
+  }
+
   /**
    * Handle tab change event
    */
