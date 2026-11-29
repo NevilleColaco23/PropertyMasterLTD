@@ -29,6 +29,14 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history: the version is counted from git
+
+      - name: Work out version
+        shell: bash
+        run: |
+          version=$(node scripts/stamp-version.mjs)
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Set up .NET Core
         uses: actions/setup-dotnet@v4
@@ -36,10 +44,10 @@ jobs:
           dotnet-version: '6.0.x'
 
       - name: Build with dotnet
-        run: dotnet build ./WebApi/WebApi.csproj --configuration Release
+        run: dotnet build ./WebApi/WebApi.csproj --configuration Release -p:InformationalVersion=${{ env.APP_VERSION }}
 
       - name: dotnet publish
-        run: dotnet publish ./WebApi/WebApi.csproj -c Release -f net6.0 -o "${{env.DOTNET_ROOT}}/myapp"
+        run: dotnet publish ./WebApi/WebApi.csproj -c Release -f net6.0 -p:InformationalVersion=${{ env.APP_VERSION }} -o "${{env.DOTNET_ROOT}}/myapp"
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
