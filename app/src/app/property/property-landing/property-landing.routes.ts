@@ -22,6 +22,12 @@ export const PROPERTY_LANDING_ROUTES: Routes = [
       // Report screen shown when user clicks the "Bookings report" menu item (guests can view)
       { path: 'bookingsReport', component: ReportsComponent },
 
+      // Revenue, occupancy, arrivals & departures, outstanding payments, cancellations (one screen, keyed by report)
+      {
+        path: 'reports/:reportKey',
+        loadComponent: () => import('../../Menu/reports/report-view/report-view.component').then(m => m.ReportViewComponent),
+      },
+
       // New booking entry form — nested so the persistent top nav is preserved
       {
         path: 'bookingsReport/new',

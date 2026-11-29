@@ -1,0 +1,85 @@
+<div class="report-page">
+  <header class="page-header">
+    <div class="page-title">
+      <button mat-icon-button (click)="goBackToDashboard()" matTooltip="Back to Dashboard" aria-label="Back to Dashboard">
+        <mat-icon>arrow_back</mat-icon>
+      </button>
+      <div>
+        <h1>{{ report()?.title ?? 'Report' }}</h1>
+        <p class="page-subtitle">{{ report()?.description }}</p>
+      </div>
+    </div>
+
+    <button mat-stroked-button class="export-btn" (click)="exportCsv()" [disabled]="!report()?.rows?.length">
+      <mat-icon>download</mat-icon>
+      Export CSV
+    </button>
+  </header>
+
+  <section class="filters" aria-label="Report filters">
+    <div class="presets" role="group" aria-label="Date range">
+      @for (p of presets; track p.id) {
+        <button type="button" class="chip" [class.active]="activePreset === p.id" (click)="applyPreset(p.id)">{{ p.label }}</button>
+      }
+    </div>
+    <div class="range">
+      <label>From <input type="date" [value]="from" (change)="onDateChange('from', $event)" /></label>
+      <label>To <input type="date" [value]="to" (change)="onDateChange('to', $event)" /></label>
+      @if (isRevenue) {
+        <label>Group by
+          <select [value]="groupBy" (change)="onGroupByChange($event)">
+            <option value="day">Day</option>
+            <option value="week">Week</option>
+            <option value="month">Month</option>
+          </select>
+        </label>
+      }
+    </div>
+  </section>
+
+  @if (isLoading()) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  }
+
+  @if (report(); as r) {
+    <section class="summary">
+      @for (m of r.summary; track m.label) {
+        <div class="metric">
+          <span class="metric-label">{{ m.label }}</span>
+          <span class="metric-value">{{ formatMetric(m) }}</span>
+        </div>
+      }
+    </section>
+
+    <section class="data-card">
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              @for (c of r.columns; track c.key) {
+                <th [class.num]="isNumeric(c)">{{ c.label }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of r.rows; track $index) {
+              <tr>
+                @for (c of r.columns; track c.key) {
+                  <td [class.num]="isNumeric(c)">{{ formatCell(row, c) }}</td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td class="empty-state" [attr.colspan]="r.columns.length">
+                  <mat-icon>inbox</mat-icon>
+                  <p>Nothing to show for this period.</p>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="table-foot">{{ r.rows.length }} {{ r.rows.length === 1 ? 'row' : 'rows' }}</div>
+    </section>
+  }
+</div>
