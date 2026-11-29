@@ -38,7 +38,8 @@ import { SaveDashboardDialogComponent, SaveDashboardDialogData } from '../../dia
 import { BookingDetailsDialogComponent, BookingDetailsData } from '../booking-details-dialog/booking-details-dialog.component';
 import { BookingContextMenuComponent, BookingContextMenuData, BookingContextMenuResult } from './booking-context-menu/booking-context-menu.component';
 import { DashboardHelpDialogComponent, DashboardHelpData } from '../dashboard-help/dashboard-help-dialog.component';
-import { CheckOutDialogComponent, CheckOutDialogData } from '../../bookings/check-out-dialog/check-out-dialog.component';
+import { RoomPlannerHelpDialogComponent } from '../room-planner-help/room-planner-help-dialog.component';
+import { CheckOutDialogComponent,CheckOutDialogData } from '../../bookings/check-out-dialog/check-out-dialog.component';
 import { CheckInDialogComponent, CheckInDialogData } from '../../bookings/check-in-dialog/check-in-dialog.component';
 import { CancelBookingDialogComponent, CancelBookingDialogData } from '../cancel-booking-dialog/cancel-booking-dialog.component';
 import { QuickBookingDialogComponent, QuickBookingData } from '../quick-booking-dialog/quick-booking-dialog.component';
@@ -807,6 +808,15 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         widgetLibrary: this.widgetLibrary,
         addedWidgetIds: this.dashboardItems.map(item => item.widgetId)
       } as DashboardHelpData
+    });
+  }
+
+  /** Opens the Room Planner help: how to read the calendar and create, move, check in, cancel or block rooms. */
+  openPlannerHelp(): void {
+    this.dialog.open(RoomPlannerHelpDialogComponent, {
+      width: '1040px',
+      maxWidth: '96vw',
+      height: '85vh'
     });
   }
 

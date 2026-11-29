@@ -169,7 +169,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     title: 'The other tabs',
     icon: 'tab',
     bullets: [
-      'Room Planner: a calendar of every room. Click an empty day to see the room, create a booking or block it for maintenance. Click or right-click a booking to open it, check a guest in or out, undo that, or cancel it.',
+      'Room Planner: a calendar of every room. Click an empty day to see the room, create a booking or block it for maintenance. Click or right-click a booking to open it, check a guest in or out, undo that, or cancel it. The Room Planner has its own Help button with the full guide.',
       'Team Feed: posts and updates from your team. A number on the tab shows how many posts you have not seen yet.',
       'Bookings Report: the full list of bookings, with filters for Needs confirmation, Checked in, Checked out and Cancelled. Open it from Quick actions or from a widget\'s More details.'
     ]
