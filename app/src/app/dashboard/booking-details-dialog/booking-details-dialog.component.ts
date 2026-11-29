@@ -4,6 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
+import { BookingHistoryComponent } from '../../bookings/booking-history/booking-history.component';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { FormsModule } from '@angular/forms';
@@ -46,7 +47,7 @@ export interface BookingDetailsData {
 @Component({
   selector: 'app-booking-details-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatDialogModule, MatButtonModule, MatIconModule, MatMenuModule, MatFormFieldModule, MatInputModule],
+  imports: [CommonModule, FormsModule, MatDialogModule, MatButtonModule, MatIconModule, MatMenuModule, BookingHistoryComponent, MatFormFieldModule, MatInputModule],
   template: `
     <!-- Header: what room/date this is + status at a glance -->
     <header class="dlg-header">
@@ -209,6 +210,8 @@ export interface BookingDetailsData {
           </div>
         </div>
       </section>
+      <!-- Booking history: collapsed on open, loaded the first time it is opened -->
+      <app-booking-history *ngIf="canShowHistory" [bookingId]="data.booking!.bookingId"></app-booking-history>
     </mat-dialog-content>
 
     <mat-dialog-actions align="end">
@@ -241,6 +244,22 @@ export interface BookingDetailsData {
       <button mat-flat-button color="primary" *ngIf="!data.booking && !blockMode" (click)="createBooking()">
         <mat-icon>add</mat-icon>
         Create Booking
+      </button>
+      <button mat-button *ngIf="canUndoCheckIn" (click)="undo('undo-checkin')">
+        <mat-icon>undo</mat-icon>
+        Undo check-in
+      </button>
+      <button mat-button *ngIf="canUndoCheckOut" (click)="undo('undo-checkout')">
+        <mat-icon>undo</mat-icon>
+        Undo check-out
+      </button>
+      <button mat-stroked-button *ngIf="canCheckOut" (click)="checkOut()">
+        <mat-icon>logout</mat-icon>
+        Check out
+      </button>
+      <button mat-stroked-button *ngIf="canCheckIn" (click)="checkIn()">
+        <mat-icon>login</mat-icon>
+        Check in
       </button>
       <button mat-flat-button color="primary" *ngIf="data.booking && data.booking.type !== 'maintenance'" (click)="viewFullBooking()">
         <mat-icon>{{ data.booking.type === 'unconfirmed' ? 'task_alt' : 'edit' }}</mat-icon>
@@ -451,6 +470,38 @@ export class BookingDetailsDialogComponent {
     @Inject(MAT_DIALOG_DATA) public data: BookingDetailsData,
     private dashboardService: DashboardService
   ) {}
+
+  /** Maintenance blocks aren't bookings and have no history */
+  get canShowHistory(): boolean {
+    return !!this.data.booking && this.data.booking.type !== 'maintenance';
+  }
+
+  /** A booking that is not yet checked in (maintenance blocks aren't bookings) */
+  get canCheckIn(): boolean {
+    const t = this.data.booking?.type;
+    return !!this.data.booking && t !== 'maintenance' && t !== 'checkin' && t !== 'checkout';
+  }
+
+  /** In the house (the planner's blue "Check-in" style) */
+  get canCheckOut(): boolean {
+    return this.data.booking?.type === 'checkin';
+  }
+
+  checkIn(): void {
+    this.dialogRef.close({ action: 'checkin', bookingId: this.data.booking?.bookingId });
+  }
+
+  checkOut(): void {
+    this.dialogRef.close({ action: 'checkout', bookingId: this.data.booking?.bookingId });
+  }
+
+  /** A mistake can be taken back: in the house (blue) -> undo check-in, checked out (amber) -> undo check-out */
+  get canUndoCheckIn(): boolean { return this.data.booking?.type === 'checkin'; }
+  get canUndoCheckOut(): boolean { return this.data.booking?.type === 'checkout'; }
+
+  undo(kind: 'undo-checkin' | 'undo-checkout'): void {
+    this.dialogRef.close({ action: kind, bookingId: this.data.booking?.bookingId, guestName: this.data.booking?.guestName });
+  }
 
   /** Blocking needs to know the property and the user */
   get canBlock(): boolean {

@@ -265,6 +265,13 @@ const overlapsReal = (key, from, to) => (realByRoom[key] || []).some(([a, b]) =>
 
 const docs = [];
 let n = 1;
+// Ids of the rows in the BookingStatuses master collection (see Seed-BookingStatuses.js)
+const STATUS_IDS = {
+    confirmed: NumberLong("50000000000000021"),
+    checkin: NumberLong("50000000000000022"),     // the old seeded spelling of "checked in"
+    checkout: NumberLong("50000000000000023")      // the old seeded spelling of "checked out"
+};
+
 const makeBooking = (pid, roomNumber, guest, checkIn, checkOut, status, id) => {
     const total = Math.round((checkOut - checkIn) / DAY_MS) * randInt(CONFIG.pricePerNightMin, CONFIG.pricePerNightMax);
     return {
@@ -275,6 +282,7 @@ const makeBooking = (pid, roomNumber, guest, checkIn, checkOut, status, id) => {
     checkInDate: checkIn,
     checkOutDate: checkOut,
     status: status,
+    statusId: STATUS_IDS[status],          // same status as an id into BookingStatuses
     numberOfGuests: randInt(1, 3),
     totalAmount: total,
     // Fields the dashboard widgets read (same names as the real Bookings documents)

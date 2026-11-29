@@ -46,7 +46,7 @@ namespace MyWarehouse.WebApi.API.V1
                     request.BookingSourceId,
                     request.SpecialRequests,
                     request.IsConfirmed,
-                    request.UserId);
+                    this.ActingUserId(request.UserId));
 
                 var result = await _mediator.Send(command);
                 return Ok(new { success = true, message = "Booking created successfully", data = result });
@@ -115,7 +115,7 @@ namespace MyWarehouse.WebApi.API.V1
         {
             try
             {
-                var command = new MoveBookingCommand(bookingId, request.NewRoomNumber, request.UserId);
+                var command = new MoveBookingCommand(bookingId, request.NewRoomNumber, this.ActingUserId(request.UserId));
                 var result = await _mediator.Send(command);
                 return Ok(new { success = true, message = "Booking moved successfully", data = result });
             }
@@ -147,7 +147,7 @@ namespace MyWarehouse.WebApi.API.V1
                     bookingId, 
                     request.NewCheckInDate, 
                     request.NewCheckOutDate, 
-                    request.UserId,
+                    this.ActingUserId(request.UserId),
                     request.Reason
                 );
                 var result = await _mediator.Send(command);
@@ -160,6 +160,80 @@ namespace MyWarehouse.WebApi.API.V1
             catch (Exception ex)
             {
                 return StatusCode(500, new { success = false, message = "An error occurred while updating booking dates", error = ex.Message });
+            }
+        }
+
+        /// <summary>
+        /// Check a guest in: saves their details and ID, confirms the booking, records any payment, sets status "checkedin".
+        /// </summary>
+        [HttpPut("{bookingId}/checkin")]
+        [LogUpdate("Bookings", "CheckIn")]
+        public async Task<ActionResult> CheckInBooking(
+            [FromRoute] string bookingId,
+            [FromBody] CheckInBookingRequest request)
+        {
+            try
+            {
+                request.UserId = this.ActingUserId(request.UserId);
+                await _mediator.Send(new CheckInBookingCommand(bookingId, request));
+                return Ok(new { success = true, message = "Guest checked in" });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+        }
+
+        /// <summary>
+        /// Check a guest out: records any payment, sets status "checkedout", and shortens the stay if they leave early.
+        /// </summary>
+        [HttpPut("{bookingId}/checkout")]
+        [LogUpdate("Bookings", "CheckOut")]
+        public async Task<ActionResult> CheckOutBooking(
+            [FromRoute] string bookingId,
+            [FromBody] CheckOutBookingRequest request)
+        {
+            try
+            {
+                request.UserId = this.ActingUserId(request.UserId);
+                await _mediator.Send(new CheckOutBookingCommand(bookingId, request));
+                return Ok(new { success = true, message = "Guest checked out" });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+        }
+
+        /// <summary>Undo a check-in (a mistake): the booking goes back to confirmed.</summary>
+        [HttpPut("{bookingId}/undo-checkin")]
+        [LogUpdate("Bookings", "UndoCheckIn")]
+        public async Task<ActionResult> UndoCheckIn([FromRoute] string bookingId, [FromBody] UndoRequest request)
+        {
+            try
+            {
+                await _mediator.Send(new UndoCheckInCommand(bookingId, this.ActingUserId(request.UserId)));
+                return Ok(new { success = true, message = "Check-in undone" });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+        }
+
+        /// <summary>Undo a check-out (a mistake): the guest is back in the house, and an early check-out's stay is restored when the room is free.</summary>
+        [HttpPut("{bookingId}/undo-checkout")]
+        [LogUpdate("Bookings", "UndoCheckOut")]
+        public async Task<ActionResult> UndoCheckOut([FromRoute] string bookingId, [FromBody] UndoRequest request)
+        {
+            try
+            {
+                var result = await _mediator.Send(new UndoCheckOutCommand(bookingId, this.ActingUserId(request.UserId)));
+                return Ok(new { success = true, message = "Check-out undone", stayRestored = result.StayRestored, warning = result.Warning });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
             }
         }
 
@@ -177,7 +251,7 @@ namespace MyWarehouse.WebApi.API.V1
         {
             try
             {
-                var command = new CancelBookingCommand(bookingId, request.UserId, request.CancellationReason);
+                var command = new CancelBookingCommand(bookingId, this.ActingUserId(request.UserId), request.CancellationReason);
                 var result = await _mediator.Send(command);
                 return Ok(new { success = true, message = "Booking cancelled successfully", data = result });
             }

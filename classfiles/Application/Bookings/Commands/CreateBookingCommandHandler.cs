@@ -1,6 +1,7 @@
 using MediatR;
 using MongoDB.Driver;
 using MyWarehouse.Application.RoomBlocks;
+using MyWarehouse.Application.Bookings;
 using MyWarehouse.Application.Services;
 using MyWarehouse.Application.Bookings.Services;
 using BookingEntity = MyWarehouse.Domain.Bookings.Bookings;
@@ -70,6 +71,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                     throw new InvalidOperationException($"Room '{request.RoomNumber}' is {RoomBlockAvailability.Describe(block)} for the selected dates");
                 }
 
+                var who = await BookingLog.UserLabelAsync(_database, request.UserId, cancellationToken);
                 var nextId = await _counterService.GetNextSequenceValue(nameof(BookingEntity));
 
                 var booking = new BookingEntity
@@ -91,6 +93,11 @@ namespace MyWarehouse.Application.Bookings.Commands
                         ? new List<string>()
                         : new List<string> { request.SpecialRequests },
                     IsConfirmed = request.IsConfirmed,
+                    Log = new List<string>
+                    {
+                        BookingLog.Entry(request.IsConfirmed ? "Booking created" : "Booking created (unconfirmed)", who,
+                            $"room {request.RoomNumber}, {request.CheckInDate:d MMM yyyy} to {request.CheckOutDate:d MMM yyyy}")
+                    },
                     LastModified = DateTime.UtcNow
                 };
 

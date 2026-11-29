@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { getCurrentUserId } from '../../core/auth/current-user';
 
 export interface BookingDTO {
   bookingId: string;
@@ -27,6 +28,13 @@ export interface BookingEditDTO {
   bookingSourceId: string;
   specialRequests: string;
   isConfirmed: boolean;
+  /** "confirmed", "checkedin", "checkedout" or "cancelled" */
+  status?: string;
+  /** The booking's history, one line per action, oldest first */
+  log?: string[];
+  /** Money received so far (at check-in or check-out) */
+  amountPaid?: number;
+  paymentMethod?: string;
   guest: {
     guestId: number;
     firstName: string;
@@ -34,8 +42,44 @@ export interface BookingEditDTO {
     email: string;
     phoneNumber: string;
     nationality: string;
+    idType?: string;
+    idNumber?: string;
+    dateOfBirth?: string | null;
+    address?: string;
   };
 }
+
+/** What staff fill in to check a guest in (see CheckInBookingRequest on the API). */
+export interface CheckInPayload {
+  userId: number;
+  localDate: string;                 // the hotel's local date, yyyy-MM-dd
+  earlyCheckInConfirmed: boolean;
+  numberOfGuests: number;
+  totalPrice: number;
+  paymentStatusId: string;
+  bookingSourceId: string;
+  specialRequests: string;
+  amountPaid: number | null;         // optional
+  paymentMethod: string | null;      // optional
+  guest: {
+    firstName: string; lastName: string; email: string; phoneNumber: string; nationality: string;
+    idType: string; idNumber: string; dateOfBirth: string | null; address: string;
+  };
+}
+
+/** What staff fill in to check a guest out (see CheckOutBookingRequest on the API). */
+export interface CheckOutPayload {
+  userId: number;
+  localDate: string;                 // the hotel's local date, yyyy-MM-dd
+  earlyCheckOutConfirmed: boolean;
+  balanceDueConfirmed: boolean;
+  amountReceived: number | null;     // optional
+  paymentMethod: string | null;      // optional
+  notes: string;
+}
+
+export const ID_TYPES =['Passport', 'National ID', 'Driving licence', 'Voter ID', 'Other'];
+export const PAYMENT_METHODS = ['Cash', 'Card', 'UPI', 'Bank transfer', 'Other'];
 
 export interface UpdateBookingDetailsPayload {
   numberOfGuests: number;
@@ -83,6 +127,28 @@ export class BookingsService {
 
   getBookingDetails(bookingId: string) {
     return this.http.get<BookingEditDTO>(`${this.apiUrl}/${encodeURIComponent(bookingId)}/details`);
+  }
+
+  checkIn(bookingId: string, payload: CheckInPayload) {
+    return this.http.put<{ success: boolean; message: string }>(
+      `${this.apiUrl}/${encodeURIComponent(bookingId)}/checkin`, payload);
+  }
+
+  /** Takes a checked-in booking back to confirmed (a check-in done by mistake). */
+  undoCheckIn(bookingId: string) {
+    return this.http.put<{ success: boolean; message: string }>(
+      `${this.apiUrl}/${encodeURIComponent(bookingId)}/undo-checkin`, { userId: getCurrentUserId() });
+  }
+
+  /** Takes a checked-out guest back into the house; `warning` is set when something couldn't be put back. */
+  undoCheckOut(bookingId: string) {
+    return this.http.put<{ success: boolean; message: string; stayRestored: boolean; warning: string | null }>(
+      `${this.apiUrl}/${encodeURIComponent(bookingId)}/undo-checkout`, { userId: getCurrentUserId() });
+  }
+
+  checkOut(bookingId: string, payload: CheckOutPayload) {
+    return this.http.put<{ success: boolean; message: string }>(
+      `${this.apiUrl}/${encodeURIComponent(bookingId)}/checkout`, payload);
   }
 
   updateBookingDetails(bookingId: string, payload: UpdateBookingDetailsPayload) {

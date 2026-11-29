@@ -19,6 +19,11 @@
   import { LoggingService } from '../../core/system/service/logging.service';
   import { LOG_DELETE_BOOKING, LOG_EDIT_GRID, LOG_EDIT_VIEW } from '../../common/Constants/Constants';
   import { PropertySelectionComponent } from '../../property/property-selection/property-selection.component';
+  import { MatDialog } from '@angular/material/dialog';
+  import { CheckOutDialogComponent, CheckOutDialogData } from '../../bookings/check-out-dialog/check-out-dialog.component';
+  import { CheckInDialogComponent, CheckInDialogData } from '../../bookings/check-in-dialog/check-in-dialog.component';
+  import { NotificationService } from '../../services/notification.service';
+  import { BookingsService } from '../../bookings/services/bookings.service';
 
   export interface Booking {
     _id: string;
@@ -65,6 +70,9 @@
     selectedPropertyIds: number[] = [];
     private appConfig = inject<AppConfig>(APP_CONFIG);
     private destroyRef = inject(DestroyRef);
+    private dialog = inject(MatDialog);
+    private notifications = inject(NotificationService);
+    private bookingsService = inject(BookingsService);
 
     // Search text typed by the user. It is sent to the API only after a short pause in typing.
     private readonly searchTerms$ = new Subject<string>();
@@ -74,7 +82,7 @@
     filterMode: 'today' | 'recent' | 'trends' | 'calendar' | null = null;
 
     // "Needs confirmation" filter (same definition as the dashboard widget)
-    confirmationFilter: 'all' | 'unconfirmed' | 'cancelled' = 'all';
+    confirmationFilter: 'all' | 'unconfirmed' | 'checkedin' | 'checkedout' | 'cancelled' = 'all';
     unconfirmedCount = 0;
     startDate: string | null = null;
     endDate: string | null = null;
@@ -111,6 +119,8 @@
       // Check for query parameters from dashboard navigation
       this.route.queryParams.subscribe(params => {
         this.confirmationFilter = params['confirmation'] === 'unconfirmed' ? 'unconfirmed'
+          : params['confirmation'] === 'checkedin' ? 'checkedin'
+          : params['confirmation'] === 'checkedout' ? 'checkedout'
           : params['confirmation'] === 'cancelled' ? 'cancelled' : 'all';
 
         if (params['filter']) {
@@ -262,7 +272,7 @@
         });
     }
 
-    setConfirmationFilter(mode: 'all' | 'unconfirmed' | 'cancelled'): void {
+    setConfirmationFilter(mode: 'all' | 'unconfirmed' | 'checkedin' | 'checkedout' | 'cancelled'): void {
       if (mode === this.confirmationFilter) return;
       this.confirmationFilter = mode;
       this.paginator.pageIndex = 0;
@@ -297,6 +307,80 @@
 
     viewBooking(booking: Booking): void {
       this.loggingService.logPageNavigation(`viewBooking`, LOG_EDIT_VIEW, `User viewed booking with ID: ${booking.bookingId}`);
+    }
+
+    /** Cancelled and already-checked-in bookings can't be checked in. */
+    canCheckIn(booking: Booking): boolean {
+      return booking.status !== 'cancelled' && booking.status !== 'checkedin' && booking.status !== 'checkedout';
+    }
+
+    /** Only a guest who is in the house can be checked out. */
+    canCheckOut(booking: Booking): boolean {
+      return booking.status === 'checkedin';
+    }
+
+    /** A checked-in or checked-out booking can have that step taken back (a mistake). */
+    canUndo(booking: Booking): boolean {
+      return booking.status === 'checkedin' || booking.status === 'checkedout';
+    }
+
+    undoTooltip(booking: Booking): string {
+      return booking.status === 'checkedout' ? 'Undo check-out' : 'Undo check-in';
+    }
+
+    undoBooking(booking: Booking): void {
+      const isOut = booking.status === 'checkedout';
+      this.notifications.confirm(
+        isOut ? 'Undo check-out?' : 'Undo check-in?',
+        isOut
+          ? 'The guest goes back to being checked in. A payment taken at check-out is taken back, and a shortened stay is restored if the room is still free.'
+          : 'The booking goes back to confirmed. The guest details and any payment taken stay saved.',
+        'Undo', 'Keep as is', 'undo', '#ff9800', 'warn'
+      ).subscribe(confirmed => {
+        if (!confirmed) return;
+        if (isOut) {
+          this.bookingsService.undoCheckOut(booking.bookingId).subscribe({
+            next: res => {
+              if (res?.warning) this.notifications.warning(res.warning);
+              else this.notifications.success(res?.stayRestored ? 'Check-out undone and the stay restored' : 'Check-out undone');
+              this.getBookings();
+            },
+            error: err => this.notifications.error(err?.error?.message || 'Could not undo the check-out', 'Close')
+          });
+        } else {
+          this.bookingsService.undoCheckIn(booking.bookingId).subscribe({
+            next: () => { this.notifications.success('Check-in undone'); this.getBookings(); this.loadUnconfirmedCount(); },
+            error: err => this.notifications.error(err?.error?.message || 'Could not undo the check-in', 'Close')
+          });
+        }
+      });
+    }
+
+    checkOutBooking(booking: Booking): void {
+      this.dialog.open(CheckOutDialogComponent, {
+        width: '640px',
+        maxWidth: '96vw',
+        data: { bookingId: booking.bookingId } as CheckOutDialogData
+      }).afterClosed().subscribe(res => {
+        if (res?.checkedOut) {
+          this.notifications.success('Guest checked out');
+          this.getBookings();
+        }
+      });
+    }
+
+    checkInBooking(booking: Booking): void {
+      this.dialog.open(CheckInDialogComponent, {
+        width: '720px',
+        maxWidth: '96vw',
+        data: { bookingId: booking.bookingId } as CheckInDialogData
+      }).afterClosed().subscribe(res => {
+        if (res?.checkedIn) {
+          this.notifications.success('Guest checked in');
+          this.getBookings();
+          this.loadUnconfirmedCount();
+        }
+      });
     }
 
     editBooking(booking: Booking): void {

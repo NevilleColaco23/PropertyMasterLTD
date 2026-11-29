@@ -16,6 +16,8 @@ import { Router } from '@angular/router';
 import { Gridster, GridsterItem, GridsterConfig } from 'angular-gridster2';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
+import { BookingsService } from '../../bookings/services/bookings.service';
+import { getCurrentUserId } from '../../core/auth/current-user';
 import { DashboardService, RoomBlock } from '../../services/dashboard.service';
 import { 
   DashboardConfiguration, 
@@ -28,11 +30,15 @@ import { ChartWidgetComponent, ChartWidgetData } from '../../widgets/chart-widge
 import { CalendarWidgetComponent, CalendarWidgetData, CalendarEvent } from '../../widgets/calendar-widget/calendar-widget.component';
 import { ActivityStreamWidgetComponent } from '../../widgets/activity-stream-widget/activity-stream-widget.component';
 import { NeedsConfirmationWidgetComponent } from '../../widgets/needs-confirmation-widget/needs-confirmation-widget.component';
+import { ArrivalsTodayWidgetComponent } from '../../widgets/arrivals-today-widget/arrivals-today-widget.component';
+import { DeparturesTodayWidgetComponent } from '../../widgets/departures-today-widget/departures-today-widget.component';
 import { TeamFeedWidgetComponent } from '../../widgets/team-feed-widget/team-feed-widget.component';
 import { WidgetPickerDialogComponent } from '../../widgets/widget-picker-dialog/widget-picker-dialog.component';
 import { SaveDashboardDialogComponent, SaveDashboardDialogData } from '../../dialogs/save-dashboard-dialog/save-dashboard-dialog.component';
 import { BookingDetailsDialogComponent, BookingDetailsData } from '../booking-details-dialog/booking-details-dialog.component';
 import { BookingContextMenuComponent, BookingContextMenuData, BookingContextMenuResult } from './booking-context-menu/booking-context-menu.component';
+import { CheckOutDialogComponent, CheckOutDialogData } from '../../bookings/check-out-dialog/check-out-dialog.component';
+import { CheckInDialogComponent, CheckInDialogData } from '../../bookings/check-in-dialog/check-in-dialog.component';
 import { CancelBookingDialogComponent, CancelBookingDialogData } from '../cancel-booking-dialog/cancel-booking-dialog.component';
 import { QuickBookingDialogComponent, QuickBookingData } from '../quick-booking-dialog/quick-booking-dialog.component';
 import { GridsterConfigService } from '../../services/gridster-config.service';
@@ -113,6 +119,8 @@ export interface BookingBar {
     CalendarWidgetComponent,
     ActivityStreamWidgetComponent,
     NeedsConfirmationWidgetComponent,
+    ArrivalsTodayWidgetComponent,
+    DeparturesTodayWidgetComponent,
     TeamFeedWidgetComponent
   ],
   templateUrl: './dashboard1.component.html',
@@ -195,6 +203,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     private snackBar: MatSnackBar,
     private dialog: MatDialog,
     private cdr: ChangeDetectorRef,
+    private bookingsService: BookingsService,
     private notificationService: NotificationService,
     private postsService: PostsService,
     private feedSettingsService: FeedSettingsService
@@ -255,6 +264,9 @@ export class Dashboard1Component implements OnInit, OnDestroy {
           });
           this.loadDefaultWidgets();
           this.refreshAllWidgetData();
+          // loadDashboard() clears the spinner on the path above; this path never goes through it, so the
+          // page stayed on "Loading dashboard..." for anyone with no saved dashboard
+          this.loading = false;
         }
 
         this.isLoadingDashboards = false;
@@ -264,6 +276,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         this.notificationService.error('Failed to load dashboards', 'Close', 3000);
         this.loadDefaultWidgets();
         this.refreshAllWidgetData();
+        this.loading = false;
         this.isLoadingDashboards = false;
       }
     });
@@ -489,7 +502,9 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         item.data = true; // Mark as loaded so it doesn't show loading spinner
         break;
       case 'needs-confirmation':
-        // Loads its own data from the Dashboard API
+      case 'arrivals-today':
+      case 'departures-today':
+        // Load their own data from the Dashboard API
         item.data = true;
         break;
       default:
@@ -1262,18 +1277,12 @@ export class Dashboard1Component implements OnInit, OnDestroy {
   /**
    * Get current user ID
    */
+  /**
+   * The signed-in user's id. This used to read a localStorage key the login never writes and fall back to a
+   * hard-coded test user 1, so dashboards were loaded and saved under user 1 for everybody.
+   */
   private getCurrentUserId(): number {
-    // TODO: Get from AuthService or JWT token
-    const token = localStorage.getItem('token');
-    if (token) {
-      try {
-        const payload = JSON.parse(atob(token.split('.')[1]));
-        return parseInt(payload.UserId || payload.sub || '1');
-      } catch (e) {
-        console.error('Error parsing token:', e);
-      }
-    }
-    return 1; // Default test user
+    return getCurrentUserId();
   }
 
   /**
@@ -2077,16 +2086,86 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     });
   }
 
-  private handleBookingDialogResult(result: { action: string; room?: any; date?: Date; bookingId?: string; message?: string }): void {
+  private handleBookingDialogResult(result: { action: string; room?: any; date?: Date; bookingId?: string; message?: string; guestName?: string }): void {
     if (result.action === 'create') {
       this.openQuickBooking(result.room, result.date as Date);
     } else if (result.action === 'view' && result.bookingId) {
       this.router.navigate(['/propertyLanding/bookingsReport/edit', result.bookingId]);
+    } else if (result.action === 'checkin' && result.bookingId) {
+      this.openCheckIn(result.bookingId);
+    } else if (result.action === 'checkout' && result.bookingId) {
+      this.openCheckOut(result.bookingId);
+    } else if (result.action === 'undo-checkin' && result.bookingId) {
+      this.confirmUndo('checkin', result.bookingId, result.guestName);
+    } else if (result.action === 'undo-checkout' && result.bookingId) {
+      this.confirmUndo('checkout', result.bookingId, result.guestName);
     } else if (result.action === 'blockChanged') {
       // A maintenance block was added or removed in the dialog
       if (result.message) this.notificationService.success(result.message);
       this.loadRoomPlannerData();
     }
+  }
+
+  /** Take back a check-in or check-out done by mistake, after asking. */
+  private confirmUndo(kind: 'checkin' | 'checkout', bookingId: string, guestName?: string): void {
+    const who = guestName || 'this guest';
+    const isIn = kind === 'checkin';
+    this.notificationService.confirm(
+      isIn ? 'Undo check-in?' : 'Undo check-out?',
+      isIn
+        ? `${who} goes back to a confirmed booking. Their details and any payment taken stay saved.`
+        : `${who} goes back to being checked in. A payment taken at check-out is taken back, and a shortened stay is restored if the room is still free.`,
+      'Undo',
+      'Keep as is',
+      'undo',
+      '#ff9800',
+      'warn'
+    ).subscribe(confirmed => {
+      if (!confirmed) return;
+      if (isIn) {
+        this.bookingsService.undoCheckIn(bookingId).subscribe({
+          next: () => { this.notificationService.success('Check-in undone'); this.loadRoomPlannerData(); },
+          error: err => this.notificationService.error(err?.error?.message || 'Could not undo the check-in', 'Close')
+        });
+      } else {
+        this.bookingsService.undoCheckOut(bookingId).subscribe({
+          next: res => {
+            if (res?.warning) this.notificationService.warning(res.warning);
+            else this.notificationService.success(res?.stayRestored ? 'Check-out undone and the stay restored' : 'Check-out undone');
+            this.loadRoomPlannerData();
+          },
+          error: err => this.notificationService.error(err?.error?.message || 'Could not undo the check-out', 'Close')
+        });
+      }
+    });
+  }
+
+  /** Check a guest out (bill, optional payment); the planner reloads so the bar turns amber. */
+  private openCheckOut(bookingId: string): void {
+    this.dialog.open(CheckOutDialogComponent, {
+      width: '640px',
+      maxWidth: '96vw',
+      data: { bookingId } as CheckOutDialogData
+    }).afterClosed().subscribe(res => {
+      if (res?.checkedOut) {
+        this.notificationService.success('Guest checked out');
+        this.loadRoomPlannerData();
+      }
+    });
+  }
+
+  /** Check a guest in (collects ID and details); the planner reloads so the bar turns blue. */
+  private openCheckIn(bookingId: string): void {
+    this.dialog.open(CheckInDialogComponent, {
+      width: '720px',
+      maxWidth: '96vw',
+      data: { bookingId } as CheckInDialogData
+    }).afterClosed().subscribe(res => {
+      if (res?.checkedIn) {
+        this.notificationService.success('Guest checked in');
+        this.loadRoomPlannerData();
+      }
+    });
   }
 
   /**
@@ -2916,6 +2995,22 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     console.log('⚡ Context menu action:', result.action, 'for booking:', result.bookingId);
 
     switch (result.action) {
+      case 'check-in':
+        this.openCheckIn(result.bookingId);
+        break;
+
+      case 'check-out':
+        this.openCheckOut(result.bookingId);
+        break;
+
+      case 'undo-check-in':
+        this.confirmUndo('checkin', result.bookingId, bar.guestName);
+        break;
+
+      case 'undo-check-out':
+        this.confirmUndo('checkout', result.bookingId, bar.guestName);
+        break;
+
       case 'view-details':
         // Open booking details dialog
         this.openBookingDetailsDialog(bar, roomId);

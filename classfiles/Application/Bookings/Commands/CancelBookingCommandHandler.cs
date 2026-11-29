@@ -1,6 +1,7 @@
 using MediatR;
 using MongoDB.Driver;
 using MyWarehouse.Domain.Bookings;
+using MyWarehouse.Application.Bookings;
 using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
 using MyWarehouse.Application.Bookings.Services;
 using BookingEntity = MyWarehouse.Domain.Bookings.Bookings;
@@ -63,14 +64,28 @@ namespace MyWarehouse.Application.Bookings.Commands
                     throw new InvalidOperationException($"Booking '{request.BookingId}' is already cancelled");
                 }
 
+                if (string.Equals(booking.Status, BookingStatuses.CheckedIn, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException($"Booking '{request.BookingId}' is already checked in and can't be cancelled");
+                }
+                if (string.Equals(booking.Status, BookingStatuses.CheckedOut, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException($"Booking '{request.BookingId}' is already checked out and can't be cancelled");
+                }
+
                 // 3. Mark the booking cancelled. IsConfirmed is left as it was; the lifecycle lives in Status.
                 var cancelledAt = DateTime.UtcNow;
                 var reason = string.IsNullOrWhiteSpace(request.CancellationReason) ? null : request.CancellationReason.Trim();
+                var who = await BookingLog.UserLabelAsync(_database, request.UserId, cancellationToken);
                 var update = Builders<BookingEntity>.Update
                     .Set(b => b.Status, BookingStatuses.Cancelled)
+                    .Set(b => b.StatusId, BookingStatuses.CancelledId)
                     .Set(b => b.CancelledAt, cancelledAt)
                     .Set(b => b.CancelledBy, request.UserId)
                     .Set(b => b.CancellationReason, reason)
+                    .Push(b => b.Log, BookingLog.Entry("Booking cancelled", who, BookingChanges.Describe(
+                        new Dictionary<string, object?> { ["status"] = booking.Status, ["cancellationReason"] = booking.CancellationReason },
+                        new Dictionary<string, object?> { ["status"] = BookingStatuses.Cancelled, ["cancellationReason"] = reason })))
                     .Set(b => b.LastModified, cancelledAt);
 
                 var updateResult = await bookingsCollection.UpdateOneAsync(filter, update, cancellationToken: cancellationToken);
@@ -83,6 +98,7 @@ namespace MyWarehouse.Application.Bookings.Commands
 
                 // Update local object
                 booking.Status = BookingStatuses.Cancelled;
+                booking.StatusId = BookingStatuses.CancelledId;
                 booking.CancelledAt = cancelledAt;
                 booking.CancelledBy = request.UserId;
                 booking.CancellationReason = reason;

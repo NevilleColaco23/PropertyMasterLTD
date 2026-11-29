@@ -1,6 +1,7 @@
 using MediatR;
 using MongoDB.Driver;
 using MyWarehouse.Application.RoomBlocks;
+using MyWarehouse.Application.Bookings;
 using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
 using MyWarehouse.Application.Bookings.Services;
 using BookingEntity = MyWarehouse.Domain.Bookings.Bookings;
@@ -103,8 +104,13 @@ namespace MyWarehouse.Application.Bookings.Commands
                 booking.RoomNumber = request.NewRoomNumber;
                 booking.LastModified = DateTime.UtcNow;
 
+                var who = await BookingLog.UserLabelAsync(_database, request.UserId, cancellationToken);
                 var update = Builders<BookingEntity>.Update
                     .Set(b => b.RoomNumber, request.NewRoomNumber)
+                    .Push(b => b.Log, BookingLog.Entry("Moved to another room", who,
+                        BookingChanges.Describe(
+                            new Dictionary<string, object?> { ["roomNumber"] = oldRoomNumber },
+                            new Dictionary<string, object?> { ["roomNumber"] = request.NewRoomNumber })))
                     .Set(b => b.LastModified, DateTime.UtcNow);
 
                 var updateResult = await bookingsCollection.UpdateOneAsync(filter, update, cancellationToken: cancellationToken);
