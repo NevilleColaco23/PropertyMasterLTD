@@ -102,6 +102,32 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** "5 min ago", "3 days ago", "Aug 11" - the full date stays available as a tooltip. */
+  timeAgo(value: string | Date): string {
+    const d = new Date(value);
+    const sec = Math.floor((Date.now() - d.getTime()) / 1000);
+    if (isNaN(sec)) return '';
+    if (sec < 60) return 'Just now';
+    const min = Math.floor(sec / 60);
+    if (min < 60) return `${min} min ago`;
+    const hr = Math.floor(min / 60);
+    if (hr < 24) return `${hr} hr ago`;
+    const days = Math.floor(hr / 24);
+    if (days < 7) return `${days} day${days === 1 ? '' : 's'} ago`;
+    const sameYear = d.getFullYear() === new Date().getFullYear();
+    return d.toLocaleDateString('en-US', sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  /** Stable per-person avatar colours (same name = same colour everywhere). */
+  avatarColors(name: string | null | undefined): { background: string; color: string } {
+    const text = name || '?';
+    let hash = 0;
+    for (let i = 0; i < text.length; i++) {
+      hash = (hash * 31 + text.charCodeAt(i)) % 360;
+    }
+    return { background: `hsl(${hash} 80% 93%)`, color: `hsl(${hash} 60% 32%)` };
+  }
+
   isNewPost(postId: number): boolean {
     return this.unseenPostIds.has(postId);
   }
