@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { getCurrentUserId } from '../../core/auth/current-user';
 
 export interface BookingDTO {
   bookingId: string;
@@ -129,6 +130,18 @@ export class BookingsService {
   checkIn(bookingId: string, payload: CheckInPayload) {
     return this.http.put<{ success: boolean; message: string }>(
       `${this.apiUrl}/${encodeURIComponent(bookingId)}/checkin`, payload);
+  }
+
+  /** Takes a checked-in booking back to confirmed (a check-in done by mistake). */
+  undoCheckIn(bookingId: string) {
+    return this.http.put<{ success: boolean; message: string }>(
+      `${this.apiUrl}/${encodeURIComponent(bookingId)}/undo-checkin`, { userId: getCurrentUserId() });
+  }
+
+  /** Takes a checked-out guest back into the house; `warning` is set when something couldn't be put back. */
+  undoCheckOut(bookingId: string) {
+    return this.http.put<{ success: boolean; message: string; stayRestored: boolean; warning: string | null }>(
+      `${this.apiUrl}/${encodeURIComponent(bookingId)}/undo-checkout`, { userId: getCurrentUserId() });
   }
 
   checkOut(bookingId: string, payload: CheckOutPayload) {

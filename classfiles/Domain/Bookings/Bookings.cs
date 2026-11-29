@@ -108,6 +108,15 @@ namespace MyWarehouse.Domain.Bookings
         [BsonIgnoreIfNull]
         public string? CheckOutNotes { get; set; }
 
+        // What check-out changed about payment, so that undoing the check-out can reverse exactly that
+        [BsonElement("checkOutPaymentAmount")]
+        [BsonIgnoreIfNull]
+        public double? CheckOutPaymentAmount { get; set; }
+
+        [BsonElement("paymentStatusBeforeCheckOut")]
+        [BsonIgnoreIfNull]
+        public long? PaymentStatusBeforeCheckOut { get; set; }
+
         // When a guest leaves early the stay is shortened; this keeps the originally booked check-out date
         [BsonElement("scheduledCheckOutDate")]
         [BsonDateTimeOptions(Kind = DateTimeKind.Utc)]

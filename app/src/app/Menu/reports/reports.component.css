@@ -321,7 +321,8 @@ tr.mat-mdc-row:hover {
 .row-actions .action-view:hover,
 .row-actions .action-edit:hover,
 .row-actions .action-checkin:hover,
-.row-actions .action-checkout:hover {
+.row-actions .action-checkout:hover,
+.row-actions .action-undo:hover {
   background: #eff4ff;
   color: #1d4ed8;
 }

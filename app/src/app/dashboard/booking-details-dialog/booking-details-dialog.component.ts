@@ -242,6 +242,14 @@ export interface BookingDetailsData {
         <mat-icon>add</mat-icon>
         Create Booking
       </button>
+      <button mat-button *ngIf="canUndoCheckIn" (click)="undo('undo-checkin')">
+        <mat-icon>undo</mat-icon>
+        Undo check-in
+      </button>
+      <button mat-button *ngIf="canUndoCheckOut" (click)="undo('undo-checkout')">
+        <mat-icon>undo</mat-icon>
+        Undo check-out
+      </button>
       <button mat-stroked-button *ngIf="canCheckOut" (click)="checkOut()">
         <mat-icon>logout</mat-icon>
         Check out
@@ -477,6 +485,14 @@ export class BookingDetailsDialogComponent {
 
   checkOut(): void {
     this.dialogRef.close({ action: 'checkout', bookingId: this.data.booking?.bookingId });
+  }
+
+  /** A mistake can be taken back: in the house (blue) -> undo check-in, checked out (amber) -> undo check-out */
+  get canUndoCheckIn(): boolean { return this.data.booking?.type === 'checkin'; }
+  get canUndoCheckOut(): boolean { return this.data.booking?.type === 'checkout'; }
+
+  undo(kind: 'undo-checkin' | 'undo-checkout'): void {
+    this.dialogRef.close({ action: kind, bookingId: this.data.booking?.bookingId, guestName: this.data.booking?.guestName });
   }
 
   /** Blocking needs to know the property and the user */

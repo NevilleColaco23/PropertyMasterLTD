@@ -203,6 +203,38 @@ namespace MyWarehouse.WebApi.API.V1
             }
         }
 
+        /// <summary>Undo a check-in (a mistake): the booking goes back to confirmed.</summary>
+        [HttpPut("{bookingId}/undo-checkin")]
+        [LogUpdate("Bookings", "UndoCheckIn")]
+        public async Task<ActionResult> UndoCheckIn([FromRoute] string bookingId, [FromBody] UndoRequest request)
+        {
+            try
+            {
+                await _mediator.Send(new UndoCheckInCommand(bookingId, request.UserId));
+                return Ok(new { success = true, message = "Check-in undone" });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+        }
+
+        /// <summary>Undo a check-out (a mistake): the guest is back in the house, and an early check-out's stay is restored when the room is free.</summary>
+        [HttpPut("{bookingId}/undo-checkout")]
+        [LogUpdate("Bookings", "UndoCheckOut")]
+        public async Task<ActionResult> UndoCheckOut([FromRoute] string bookingId, [FromBody] UndoRequest request)
+        {
+            try
+            {
+                var result = await _mediator.Send(new UndoCheckOutCommand(bookingId, request.UserId));
+                return Ok(new { success = true, message = "Check-out undone", stayRestored = result.StayRestored, warning = result.Warning });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+        }
+
         /// <summary>
         /// Cancel a booking
         /// </summary>

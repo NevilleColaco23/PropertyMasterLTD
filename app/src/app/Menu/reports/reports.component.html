@@ -110,6 +110,11 @@
               <button mat-icon-button class="action-view" (click)="viewBooking(booking)" matTooltip="View details" aria-label="View details">
                 <mat-icon>visibility</mat-icon>
               </button>
+              @if (canUndo(booking)) {
+                <button mat-icon-button class="action-undo" (click)="undoBooking(booking)" [matTooltip]="undoTooltip(booking)" [attr.aria-label]="undoTooltip(booking)">
+                  <mat-icon>undo</mat-icon>
+                </button>
+              }
               @if (canCheckOut(booking)) {
                 <button mat-icon-button class="action-checkout" (click)="checkOutBooking(booking)" matTooltip="Check out" aria-label="Check out">
                   <mat-icon>logout</mat-icon>

@@ -23,6 +23,7 @@
   import { CheckOutDialogComponent, CheckOutDialogData } from '../../bookings/check-out-dialog/check-out-dialog.component';
   import { CheckInDialogComponent, CheckInDialogData } from '../../bookings/check-in-dialog/check-in-dialog.component';
   import { NotificationService } from '../../services/notification.service';
+  import { BookingsService } from '../../bookings/services/bookings.service';
 
   export interface Booking {
     _id: string;
@@ -71,6 +72,7 @@
     private destroyRef = inject(DestroyRef);
     private dialog = inject(MatDialog);
     private notifications = inject(NotificationService);
+    private bookingsService = inject(BookingsService);
 
     // Search text typed by the user. It is sent to the API only after a short pause in typing.
     private readonly searchTerms$ = new Subject<string>();
@@ -315,6 +317,43 @@
     /** Only a guest who is in the house can be checked out. */
     canCheckOut(booking: Booking): boolean {
       return booking.status === 'checkedin';
+    }
+
+    /** A checked-in or checked-out booking can have that step taken back (a mistake). */
+    canUndo(booking: Booking): boolean {
+      return booking.status === 'checkedin' || booking.status === 'checkedout';
+    }
+
+    undoTooltip(booking: Booking): string {
+      return booking.status === 'checkedout' ? 'Undo check-out' : 'Undo check-in';
+    }
+
+    undoBooking(booking: Booking): void {
+      const isOut = booking.status === 'checkedout';
+      this.notifications.confirm(
+        isOut ? 'Undo check-out?' : 'Undo check-in?',
+        isOut
+          ? 'The guest goes back to being checked in. A payment taken at check-out is taken back, and a shortened stay is restored if the room is still free.'
+          : 'The booking goes back to confirmed. The guest details and any payment taken stay saved.',
+        'Undo', 'Keep as is', 'undo', '#ff9800', 'warn'
+      ).subscribe(confirmed => {
+        if (!confirmed) return;
+        if (isOut) {
+          this.bookingsService.undoCheckOut(booking.bookingId).subscribe({
+            next: res => {
+              if (res?.warning) this.notifications.warning(res.warning);
+              else this.notifications.success(res?.stayRestored ? 'Check-out undone and the stay restored' : 'Check-out undone');
+              this.getBookings();
+            },
+            error: err => this.notifications.error(err?.error?.message || 'Could not undo the check-out', 'Close')
+          });
+        } else {
+          this.bookingsService.undoCheckIn(booking.bookingId).subscribe({
+            next: () => { this.notifications.success('Check-in undone'); this.getBookings(); this.loadUnconfirmedCount(); },
+            error: err => this.notifications.error(err?.error?.message || 'Could not undo the check-in', 'Close')
+          });
+        }
+      });
     }
 
     checkOutBooking(booking: Booking): void {

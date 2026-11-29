@@ -54,6 +54,11 @@ namespace MyWarehouse.Application.Bookings.Commands
                     update = update.Set("paymentMethod", r.PaymentMethod.Trim());
                 if (CheckOutRules.BalanceDue(totalPrice, paidBefore, r.AmountReceived, paymentStatusId) == 0)
                     update = update.Set("paymentStatusId", BookingStatuses.PaidPaymentStatusId);
+
+                // Remember what this changed so an undo can reverse exactly it
+                update = update
+                    .Set("checkOutPaymentAmount", r.AmountReceived.Value)
+                    .Set("paymentStatusBeforeCheckOut", paymentStatusId);
             }
 
             // Leaving early: shorten the stay (keeping the booked date) so the room frees up from today.
