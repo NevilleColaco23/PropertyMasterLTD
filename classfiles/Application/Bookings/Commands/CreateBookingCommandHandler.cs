@@ -1,6 +1,7 @@
 using MediatR;
 using MongoDB.Driver;
 using MyWarehouse.Application.RoomBlocks;
+using MyWarehouse.Application.Bookings;
 using MyWarehouse.Application.Services;
 using MyWarehouse.Application.Bookings.Services;
 using BookingEntity = MyWarehouse.Domain.Bookings.Bookings;
@@ -91,6 +92,11 @@ namespace MyWarehouse.Application.Bookings.Commands
                         ? new List<string>()
                         : new List<string> { request.SpecialRequests },
                     IsConfirmed = request.IsConfirmed,
+                    Log = new List<string>
+                    {
+                        BookingLog.Entry(request.IsConfirmed ? "Booking created" : "Booking created (unconfirmed)", request.UserId,
+                            $"room {request.RoomNumber}, {request.CheckInDate:d MMM yyyy} to {request.CheckOutDate:d MMM yyyy}")
+                    },
                     LastModified = DateTime.UtcNow
                 };
 

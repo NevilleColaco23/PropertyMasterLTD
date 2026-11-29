@@ -1,6 +1,7 @@
 using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using MyWarehouse.Application.Bookings;
 using MyWarehouse.Domain.Bookings;
 
 namespace MyWarehouse.Application.Bookings.Commands
@@ -19,8 +20,9 @@ namespace MyWarehouse.Application.Bookings.Commands
     }
 
     /// <summary>
-    /// Only the check-in itself is undone: the status and who/when. The guest's details and any payment taken stay,
-    /// because staff entered them for real and can correct them on the Edit screen.
+    /// Reverses what the check-in did to the booking: status, who/when, and the price, payment, source, guest count and
+    /// requests it overwrote (back to what they were, or removed if they were not there). The guest's own record in
+    /// Guests (ID details, contact) is left alone because it may belong to the guest's other bookings.
     /// </summary>
     public class UndoCheckInCommandHandler : IRequestHandler<UndoCheckInCommand, bool>
     {
@@ -40,14 +42,30 @@ namespace MyWarehouse.Application.Bookings.Commands
             var status = booking.TryGetValue("status", out var s) && s.IsString ? s.AsString : null;
             UndoRules.ValidateUndoCheckIn(status);
 
+            var update = Builders<BsonDocument>.Update
+                .Set("status", BookingStatuses.Confirmed)
+                .Unset("checkedInAt")
+                .Unset("checkedInBy")
+                .Unset(PreCheckInSnapshot.Field);
+
+            // Put back what the check-in overwrote (or remove the field when it wasn't there before).
+            // Check-ins made before this was recorded have no snapshot, so their details are left as they are.
+            var restored = false;
+            if (booking.TryGetValue(PreCheckInSnapshot.Field, out var snap) && snap.IsBsonDocument)
+            {
+                foreach (var (field, value) in PreCheckInSnapshot.Restore(snap.AsBsonDocument))
+                    update = value == null ? update.Unset(field) : update.Set(field, value);
+                restored = true;
+            }
+
+            update = update
+                .Push(BookingLog.Field, BookingLog.Entry("Check-in undone", request.UserId,
+                    restored ? "booking details restored to before check-in" : "guest and payment details kept"))
+                .Set("lastModified", DateTime.UtcNow);
+
             var result = await bookings.UpdateOneAsync(
                 f.And(f.Eq("bookingId", request.BookingId), f.In("status", new[] { BookingStatuses.CheckedIn, BookingStatuses.LegacyCheckIn })),
-                Builders<BsonDocument>.Update
-                    .Set("status", BookingStatuses.Confirmed)
-                    .Unset("checkedInAt")
-                    .Unset("checkedInBy")
-                    .Set("lastModified", DateTime.UtcNow),
-                cancellationToken: cancellationToken);
+                update, cancellationToken: cancellationToken);
 
             if (result.MatchedCount == 0)
                 throw new InvalidOperationException("The booking was just changed. Refresh and try again");

@@ -2,6 +2,7 @@ using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using MyWarehouse.Application.RoomBlocks;
+using MyWarehouse.Application.Bookings;
 using MyWarehouse.Domain.Bookings;
 
 namespace MyWarehouse.Application.Bookings.Commands
@@ -78,7 +79,10 @@ namespace MyWarehouse.Application.Bookings.Commands
             if (booking.TryGetValue("checkOutPaymentAmount", out var cop) && cop.IsNumeric)
             {
                 var paid = booking.TryGetValue("amountPaid", out var ap) && ap.IsNumeric ? ap.ToDouble() : 0;
-                update = update.Set("amountPaid", UndoRules.AmountPaidAfterUndo(paid, cop.ToDouble()));
+                var paidAfter = UndoRules.AmountPaidAfterUndo(paid, cop.ToDouble());
+                update = paidAfter > 0
+                    ? update.Set("amountPaid", paidAfter)
+                    : update.Unset("amountPaid").Unset("paymentMethod");   // nothing was paid before this check-out
                 if (booking.TryGetValue("paymentStatusBeforeCheckOut", out var before) && before.IsNumeric)
                     update = update.Set("paymentStatusId", before.ToInt64());
             }
@@ -112,6 +116,9 @@ namespace MyWarehouse.Application.Bookings.Commands
                                      "Move the other booking if the guest should stay longer.";
                 }
             }
+
+            update = update.Push(BookingLog.Field, BookingLog.Entry("Check-out undone", request.UserId,
+                result.StayRestored ? "original stay restored" : result.Warning != null ? "stay left shortened, room taken" : null));
 
             var updated = await bookings.UpdateOneAsync(
                 f.And(f.Eq("bookingId", request.BookingId), f.Eq("status", BookingStatuses.CheckedOut)),

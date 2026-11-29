@@ -1,6 +1,7 @@
 using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using MyWarehouse.Application.Bookings;
 using MyWarehouse.Domain.Bookings;
 
 namespace MyWarehouse.Application.Bookings.Commands
@@ -48,6 +49,8 @@ namespace MyWarehouse.Application.Bookings.Commands
                 .Set("status", BookingStatuses.CheckedIn)
                 .Set("checkedInAt", now)
                 .Set("checkedInBy", r.UserId)
+                .Set(PreCheckInSnapshot.Field, PreCheckInSnapshot.Capture(booking))   // so an undo can put things back
+                .Push(BookingLog.Field, BookingLog.Entry("Checked in", r.UserId, CheckInDetail(r, checkIn, today)))
                 .Set("lastModified", now);
 
             if (r.AmountPaid is > 0)
@@ -89,6 +92,15 @@ namespace MyWarehouse.Application.Bookings.Commands
             }
 
             return true;
+        }
+
+        private static string CheckInDetail(CheckInBookingRequest r, DateTime arrival, DateTime today)
+        {
+            var parts = new List<string>();
+            if (today.Date < arrival.Date) parts.Add($"early, booked arrival {arrival:d MMM yyyy}");
+            if (r.AmountPaid is > 0)
+                parts.Add($"payment {r.AmountPaid:0.##}" + (string.IsNullOrWhiteSpace(r.PaymentMethod) ? "" : $" by {r.PaymentMethod.Trim()}"));
+            return string.Join(", ", parts);
         }
     }
 }

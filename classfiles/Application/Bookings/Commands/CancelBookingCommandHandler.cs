@@ -1,6 +1,7 @@
 using MediatR;
 using MongoDB.Driver;
 using MyWarehouse.Domain.Bookings;
+using MyWarehouse.Application.Bookings;
 using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
 using MyWarehouse.Application.Bookings.Services;
 using BookingEntity = MyWarehouse.Domain.Bookings.Bookings;
@@ -80,6 +81,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                     .Set(b => b.CancelledAt, cancelledAt)
                     .Set(b => b.CancelledBy, request.UserId)
                     .Set(b => b.CancellationReason, reason)
+                    .Push(b => b.Log, BookingLog.Entry("Booking cancelled", request.UserId, reason))
                     .Set(b => b.LastModified, cancelledAt);
 
                 var updateResult = await bookingsCollection.UpdateOneAsync(filter, update, cancellationToken: cancellationToken);

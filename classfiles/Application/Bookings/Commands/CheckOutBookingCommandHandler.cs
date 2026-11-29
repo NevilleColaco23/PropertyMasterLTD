@@ -1,6 +1,7 @@
 using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using MyWarehouse.Application.Bookings;
 using MyWarehouse.Domain.Bookings;
 
 namespace MyWarehouse.Application.Bookings.Commands
@@ -42,6 +43,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                 .Set("checkedOutAt", now)
                 .Set("checkedOutBy", r.UserId)
                 .Set("lastModified", now);
+            var logDetail = new List<string>();
 
             if (!string.IsNullOrWhiteSpace(r.Notes))
                 update = update.Set("checkOutNotes", r.Notes.Trim());
@@ -70,7 +72,11 @@ namespace MyWarehouse.Application.Bookings.Commands
                 update = update
                     .Set("scheduledCheckOutDate", checkOut)
                     .Set("checkOutDate", newCheckOut);
+                logDetail.Add($"early, stay shortened from {checkOut:d MMM yyyy} to {newCheckOut:d MMM yyyy}");
             }
+            if (r.AmountReceived is > 0)
+                logDetail.Add($"payment {r.AmountReceived:0.##}" + (string.IsNullOrWhiteSpace(r.PaymentMethod) ? "" : $" by {r.PaymentMethod.Trim()}"));
+            update = update.Push(BookingLog.Field, BookingLog.Entry("Checked out", r.UserId, string.Join(", ", logDetail)));
 
             // Only if nobody checked out or cancelled it since we read it
             var result = await bookings.UpdateOneAsync(

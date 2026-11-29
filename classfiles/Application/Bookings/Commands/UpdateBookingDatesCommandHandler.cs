@@ -1,6 +1,7 @@
 using MediatR;
 using MongoDB.Driver;
 using MyWarehouse.Application.RoomBlocks;
+using MyWarehouse.Application.Bookings;
 using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
 using MyWarehouse.Application.Bookings.Services;
 using BookingEntity = MyWarehouse.Domain.Bookings.Bookings;
@@ -112,6 +113,8 @@ namespace MyWarehouse.Application.Bookings.Commands
                     .Set(b => b.CheckInDate, request.NewCheckInDate)
                     .Set(b => b.CheckOutDate, request.NewCheckOutDate)
                     .Set(b => b.TotalPrice, newTotalPrice)
+                    .Push(b => b.Log, BookingLog.Entry("Dates changed", request.UserId,
+                        $"{oldCheckInDate:d MMM yyyy} - {oldCheckOutDate:d MMM yyyy} to {request.NewCheckInDate:d MMM yyyy} - {request.NewCheckOutDate:d MMM yyyy}"))
                     .Set(b => b.LastModified, DateTime.UtcNow);
 
                 var updateResult = await bookingsCollection.UpdateOneAsync(filter, update, cancellationToken: cancellationToken);

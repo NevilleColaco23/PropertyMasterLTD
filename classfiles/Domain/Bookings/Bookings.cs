@@ -146,6 +146,11 @@ namespace MyWarehouse.Domain.Bookings
         [BsonIgnoreIfNull]
         public string? CancellationReason { get; set; }
 
+        // One readable line per action on the booking (created, edited, checked in/out, undone, cancelled...), oldest first
+        [BsonElement("log")]
+        [BsonIgnoreIfNull]
+        public List<string>? Log { get; set; }
+
         // Last modified timestamp
         [BsonElement("lastModified")]
         [BsonDateTimeOptions(Kind = DateTimeKind.Utc)] // Store as UTC

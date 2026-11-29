@@ -1,6 +1,8 @@
 using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using MyWarehouse.Application.Bookings;
+using MyWarehouse.Application.Dependencies.Services;
 
 namespace MyWarehouse.Application.Bookings.Commands
 {
@@ -14,7 +16,13 @@ namespace MyWarehouse.Application.Bookings.Commands
 
         private readonly IMongoDatabase _database;
 
-        public UpdateBookingDetailsCommandHandler(IMongoDatabase database) => _database = database;
+        private readonly ICurrentUserService _currentUser;
+
+        public UpdateBookingDetailsCommandHandler(IMongoDatabase database, ICurrentUserService currentUser)
+        {
+            _database = database;
+            _currentUser = currentUser;
+        }
 
         public async Task<bool> Handle(UpdateBookingDetailsCommand request, CancellationToken cancellationToken)
         {
@@ -54,6 +62,8 @@ namespace MyWarehouse.Application.Bookings.Commands
                     ? new BsonArray()
                     : new BsonArray { d.SpecialRequests.Trim() })
                 .Set("isConfirmed", d.IsConfirmed)
+                .Push(BookingLog.Field, BookingLog.Entry(
+                    d.IsConfirmed ? "Booking confirmed" : "Details saved", _currentUser.UserId))
                 .Set("lastModified", now);
             await bookings.UpdateOneAsync(bookingFilter, bookingUpdate, cancellationToken: cancellationToken);
 
