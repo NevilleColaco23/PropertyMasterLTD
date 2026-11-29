@@ -1,236 +1,240 @@
 .dialog-container {
-  min-width: 500px;
-  max-width: 600px;
   width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+}
+
+/* ---------- Header ---------- */
+.dialog-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px 20px 12px 24px;
+}
+
+.header-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #eff4ff;
+  color: #1d4ed8;
+  flex-shrink: 0;
+}
+
+.header-text {
+  flex: 1;
+  min-width: 0;
 }
 
 h2[mat-dialog-title] {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: #2c3e50;
-  font-size: 20px;
+  margin: 0;
+  padding: 0;
+  font-size: 18px;
   font-weight: 600;
-  margin: 0 0 16px 0;
-  position: relative;
-  padding-right: 40px;
+  letter-spacing: -0.1px;
+  color: #101828;
 }
 
-h2[mat-dialog-title] mat-icon:first-child {
-  color: #667eea;
-  font-size: 28px;
-  width: 28px;
-  height: 28px;
+/* Remove the baseline spacer Material adds before the title */
+h2[mat-dialog-title]::before {
+  display: none;
 }
 
-h2[mat-dialog-title] .close-button {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #7f8c8d;
+.header-sub {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: #667085;
 }
 
-h2[mat-dialog-title] .close-button:hover {
-  color: #e74c3c;
-  background-color: #f8f9fa;
+.close-button {
+  flex-shrink: 0;
+  color: #667085;
 }
 
+.close-button:hover {
+  background: #f2f4f7;
+  color: #101828;
+}
+
+/* ---------- Body ---------- */
 mat-dialog-content {
-  padding: 20px 24px;
+  padding: 8px 24px 16px;
+  max-height: 65vh;
   overflow-y: auto;
-  max-height: 70vh;
 }
 
 .permission-form {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
+  padding-top: 6px;
 }
 
 .full-width {
   width: 100%;
 }
 
-/* Responsive Design */
-@media (max-width: 768px) {
-  .dialog-container {
-    min-width: 100%;
-    max-width: 100%;
-  }
-
-  h2[mat-dialog-title] {
-    font-size: 18px;
-  }
-
-  mat-dialog-content {
-    padding: 16px;
-    max-height: 60vh;
-  }
-}
-
-@media (max-width: 480px) {
-  .dialog-container {
-    min-width: 100%;
-  }
-
-  h2[mat-dialog-title] {
-    font-size: 16px;
-    padding-right: 36px;
-  }
-
-  .datetime-field {
-    grid-template-columns: 1fr !important;
-  }
-
-  .time-field {
-    width: 100%;
-  }
-}
-
-/* Menu Option Styling */
-.menu-option {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.menu-option mat-icon {
-  color: #667eea;
-  font-size: 20px;
-  width: 20px;
-  height: 20px;
-}
-
-/* Selected Access Display */
+/* Menu and access-level options */
+.menu-option,
 .selected-access {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
+.menu-option mat-icon,
 .selected-access mat-icon {
-  color: #667eea;
+  color: #667085;
   font-size: 20px;
   width: 20px;
   height: 20px;
 }
 
-.selected-access span {
-  font-size: 14px;
-}
-/* Access Option Styling */
 .access-option {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 0;
+  padding: 6px 0;
 }
 
 .access-option mat-icon {
-  color: #667eea;
-  font-size: 24px;
-  width: 24px;
-  height: 24px;
+  color: #667085;
+  font-size: 22px;
+  width: 22px;
+  height: 22px;
 }
 
 .option-title {
   font-weight: 500;
   font-size: 14px;
-  color: #2c3e50;
+  color: #101828;
 }
 
 .option-desc {
-  font-size: 12px;
-  color: #7f8c8d;
   margin-top: 2px;
+  font-size: 12px;
+  color: #667085;
 }
 
-/* Toggle Field */
+/* Active toggle: text on the left, switch on the right */
 .toggle-field {
-  padding: 16px;
-  background: #f8f9fa;
-  border-radius: 8px;
-  border: 1px solid #e0e0e0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  background: #f9fafb;
+  border: 1px solid #eaecf0;
+  border-radius: 10px;
 }
 
-.toggle-label {
+.toggle-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #101828;
+}
+
+.toggle-hint {
+  margin-top: 2px;
+  font-size: 13px;
+  color: #667085;
+}
+
+/* Validity period */
+.validity {
+  padding-top: 8px;
+}
+
+.section-title {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin: 0 0 12px;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
+  color: #101828;
 }
 
-.toggle-label mat-icon {
+.section-title mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: #667085;
+}
+
+.date-grid {
+  display: grid;
+  grid-template-columns: 1fr 160px;
+  gap: 16px 12px;
+}
+
+.date-field,
+.time-field {
+  width: 100%;
+  min-width: 0;
+}
+
+.validity-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #667085;
+}
+
+/* ---------- Footer ---------- */
+mat-dialog-actions {
+  margin: 0;
+  padding: 14px 24px 18px;
+  gap: 8px;
+  border-top: 1px solid #eaecf0;
+}
+
+.cancel-btn {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: #475467;
+}
+
+button.submit-btn:not(:disabled) {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  background-color: #1d4ed8;
+  color: #ffffff;
+}
+
+button.submit-btn:not(:disabled):hover {
+  background-color: #1e40af;
+  box-shadow: 0 2px 6px rgba(29, 78, 216, 0.3);
+}
+
+button.submit-btn mat-icon {
   font-size: 20px;
   width: 20px;
   height: 20px;
 }
 
-.toggle-hint {
-  font-size: 12px;
-  color: #7f8c8d;
-  margin-top: 8px;
-  margin-left: 56px;
-}
-
-/* Date Range Section */
-.date-range-container {
-  margin-top: 8px;
-}
-
-.section-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: #2c3e50;
-  margin: 0 0 16px 0;
-}
-
-.date-fields {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.datetime-field {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 12px;
-  align-items: start;
-}
-
-.date-field {
-  flex: 1;
-  min-width: 0;
-}
-
-.time-field {
-  width: 140px;
-  flex-shrink: 0;
-}
-
-/* Dialog Actions */
-mat-dialog-actions {
-  padding: 16px 24px;
-  background: #f8f9fa;
-  margin: 0;
-  gap: 12px;
-}
-
-mat-dialog-actions button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* Responsive */
-@media (max-width: 600px) {
-  .dialog-container {
-    min-width: 100%;
+/* ---------- Responsive ---------- */
+@media (max-width: 520px) {
+  .dialog-header {
+    padding: 16px 12px 8px 16px;
   }
 
-  .date-fields {
+  mat-dialog-content {
+    padding: 8px 16px;
+  }
+
+  mat-dialog-actions {
+    padding: 12px 16px 16px;
+  }
+
+  .date-grid {
     grid-template-columns: 1fr;
   }
 }

@@ -1,102 +1,100 @@
 <div class="profile-page">
   <button mat-button class="back-btn" type="button" (click)="goBack()">
     <mat-icon>arrow_back</mat-icon>
-    Back
+    Back to dashboard
   </button>
 
   @if (user$ | async; as user) {
     <div class="profile-layout">
       <aside class="profile-sidebar">
-        <mat-card class="profile-header-card">
+        <section class="card profile-header-card">
           <div class="profile-banner"></div>
 
           <div class="profile-header-content">
             <div class="profile-avatar">{{ (displayUsername ?? user.username) | slice:0:1 | uppercase }}</div>
 
             <div class="profile-header-actions">
-              <button mat-icon-button class="settings-btn" matTooltip="Edit profile" type="button" (click)="openSettings(user)">
+              <button mat-icon-button class="settings-btn" matTooltip="Edit profile" aria-label="Edit profile" type="button" (click)="openSettings(user)">
                 <mat-icon>settings</mat-icon>
               </button>
-              <button mat-icon-button class="signout-btn" matTooltip="Sign out" type="button" (click)="signOut()">
+              <button mat-icon-button class="signout-btn" matTooltip="Sign out" aria-label="Sign out" type="button" (click)="signOut()">
                 <mat-icon>logout</mat-icon>
               </button>
             </div>
 
             <div class="profile-heading">
               <h2 class="profile-title">{{ displayUsername ?? user.username }}</h2>
-              <span class="profile-handle">{{ displayEmail ?? user.email }}</span>
+              @if ((displayEmail ?? user.email) !== (displayUsername ?? user.username)) {
+                <span class="profile-handle">{{ displayEmail ?? user.email }}</span>
+              }
 
-              <div class="profile-chips">
-                @if (isGuest) {
+              @if (isGuest) {
+                <div class="profile-chips">
                   <span class="profile-chip guest-chip">
                     <mat-icon>badge</mat-icon>
                     Guest Demo Account
                   </span>
-                }
-                <span class="profile-chip login-chip">
-                  <mat-icon>verified_user</mat-icon>
-                  {{ user.isExternalLogin ? user.externalAuthenticationProvider : 'Standard' }}
-                </span>
-              </div>
+                </div>
+              }
             </div>
           </div>
-        </mat-card>
+        </section>
 
-        <mat-card class="stats-card">
+        <section class="card stats-card">
           <div class="stat-row">
-            <mat-icon>forum</mat-icon>
+            <span class="stat-icon"><mat-icon>forum</mat-icon></span>
             <div class="stat-text">
-              <span class="stat-value">{{ (posts$ | async)?.length ?? 0 }}</span>
               <span class="stat-label">Posts</span>
+              <span class="stat-value">{{ (posts$ | async)?.length ?? 0 }}</span>
             </div>
           </div>
           <div class="stat-row">
-            <mat-icon>mail</mat-icon>
+            <span class="stat-icon"><mat-icon>mail</mat-icon></span>
             <div class="stat-text">
-              <span class="stat-value stat-value-small">{{ displayEmail ?? user.email }}</span>
               <span class="stat-label">Email</span>
+              <span class="stat-value stat-value-small">{{ displayEmail ?? user.email }}</span>
             </div>
           </div>
           <div class="stat-row">
-            <mat-icon>verified_user</mat-icon>
+            <span class="stat-icon"><mat-icon>verified_user</mat-icon></span>
             <div class="stat-text">
+              <span class="stat-label">Sign-in method</span>
               <span class="stat-value stat-value-small">{{ user.isExternalLogin ? user.externalAuthenticationProvider : 'Standard' }}</span>
-              <span class="stat-label">Login Type</span>
             </div>
           </div>
-        </mat-card>
+        </section>
       </aside>
 
       <main class="profile-main">
-        <mat-card class="composer-card">
+        <section class="card composer-card">
           <div class="composer-row">
-            <div class="composer-avatar">{{ (displayUsername ?? user.username) | slice:0:1 | uppercase }}</div>
+            <div class="avatar composer-avatar">{{ (displayUsername ?? user.username) | slice:0:1 | uppercase }}</div>
             <textarea
               class="composer-input"
-              rows="2"
-              placeholder="What's happening?"
+              rows="3"
+              placeholder="Share an update with the team"
+              aria-label="Write a post"
               [(ngModel)]="composerText"
               maxlength="280"
             ></textarea>
           </div>
-          <div class="composer-options">
-            <mat-form-field appearance="outline" class="composer-type-field">
-              <mat-label>Type</mat-label>
-              <mat-select [(ngModel)]="composerPostType">
-                @for (type of postTypes; track type.value) {
-                  <mat-option [value]="type.value">{{ type.label }}</mat-option>
-                }
-              </mat-select>
-            </mat-form-field>
 
-            <button mat-icon-button matTooltip="Attach files" type="button" (click)="composerFileInput.click()">
-              <mat-icon>attach_file</mat-icon>
-            </button>
-            <input #composerFileInput type="file" multiple hidden accept="image/*,.pdf,.doc,.docx,.xls,.xlsx" (change)="onComposerFilesSelected($event)" />
-          </div>
+          @if (composerAttachments.length) {
+            <div class="composer-attachments">
+              @for (attachment of composerAttachments; track $index) {
+                <span class="attachment-chip">
+                  <mat-icon>description</mat-icon>
+                  {{ attachment.fileName }}
+                  <button type="button" class="chip-remove" aria-label="Remove attachment" (click)="removeComposerAttachment($index)">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </span>
+              }
+            </div>
+          }
 
           <div class="composer-group-tags">
-            <span class="group-tags-label">Target group (optional):</span>
+            <span class="group-tags-label">Post to group (optional)</span>
             <mat-chip-grid #groupChipGrid aria-label="Groups">
               @for (group of (groups$ | async); track group.id) {
                 @if (editingGroupId === group.id) {
@@ -108,10 +106,10 @@
                       maxlength="100"
                       [(ngModel)]="editGroupName"
                     />
-                    <button mat-icon-button matTooltip="Save" type="button" [disabled]="!editGroupName.trim()" (click)="saveEditGroup()">
+                    <button mat-icon-button matTooltip="Save" aria-label="Save" type="button" [disabled]="!editGroupName.trim()" (click)="saveEditGroup()">
                       <mat-icon>check</mat-icon>
                     </button>
-                    <button mat-icon-button matTooltip="Cancel" type="button" (click)="cancelEditGroup()">
+                    <button mat-icon-button matTooltip="Cancel" aria-label="Cancel" type="button" (click)="cancelEditGroup()">
                       <mat-icon>close</mat-icon>
                     </button>
                   </span>
@@ -139,45 +137,45 @@
                 (matChipInputTokenEnd)="addGroupChip($event)"
               />
             </mat-chip-grid>
-            <span class="group-tags-hint">Click a tag to target it; double-click to rename; use the ✕ to delete.</span>
+            <span class="group-tags-hint">Click a group to post to it, double-click to rename, or use the cross to delete it.</span>
           </div>
-
-          @if (composerAttachments.length) {
-            <div class="composer-attachments">
-              @for (attachment of composerAttachments; track $index) {
-                <span class="attachment-chip">
-                  <mat-icon>description</mat-icon>
-                  {{ attachment.fileName }}
-                  <button mat-icon-button type="button" (click)="removeComposerAttachment($index)">
-                    <mat-icon>close</mat-icon>
-                  </button>
-                </span>
-              }
-            </div>
-          }
 
           <div class="composer-footer">
-            <span class="composer-count">{{ composerText.length }}/280</span>
-            <button
-              mat-raised-button
-              color="primary"
-              class="post-btn"
-              type="button"
-              [disabled]="!composerText.trim()"
-              (click)="submitPost(displayUsername ?? user.username)"
-            >
-              Post
-            </button>
+            <div class="composer-tools">
+              <select class="type-select" aria-label="Post type" [(ngModel)]="composerPostType">
+                @for (type of postTypes; track type.value) {
+                  <option [ngValue]="type.value">{{ type.label }}</option>
+                }
+              </select>
+
+              <button mat-icon-button class="attach-btn" matTooltip="Attach files" aria-label="Attach files" type="button" (click)="composerFileInput.click()">
+                <mat-icon>attach_file</mat-icon>
+              </button>
+              <input #composerFileInput type="file" multiple hidden accept="image/*,.pdf,.doc,.docx,.xls,.xlsx" (change)="onComposerFilesSelected($event)" />
+            </div>
+
+            <div class="composer-submit">
+              <span class="composer-count" [class.composer-count--near]="composerText.length > 250">{{ composerText.length }}/280</span>
+              <button
+                mat-flat-button
+                class="post-btn"
+                type="button"
+                [disabled]="!composerText.trim()"
+                (click)="submitPost(displayUsername ?? user.username)"
+              >
+                Post
+              </button>
+            </div>
           </div>
-        </mat-card>
+        </section>
 
         <div class="feed">
           @if (posts$ | async; as posts) {
             @if (posts.length) {
               @for (post of posts; track post.id) {
-                <mat-card class="post-card" [class.post-card-important]="post.postType === 1" [class.post-card-announcement]="post.postType === 2">
+                <article class="card post-card" [class.post-card-important]="post.postType === 1" [class.post-card-announcement]="post.postType === 2">
                   <div class="post-header">
-                    <div class="post-avatar">{{ post.authorName | slice:0:1 | uppercase }}</div>
+                    <div class="avatar post-avatar">{{ post.authorName | slice:0:1 | uppercase }}</div>
                     <div class="post-meta">
                       <span class="post-author">
                         {{ post.authorName }}
@@ -194,10 +192,11 @@
                     } @else if (post.postType === 3) {
                       <span class="post-type-badge post-type-question">Question</span>
                     }
-                    <button mat-icon-button class="post-delete-btn" matTooltip="Delete post" type="button" (click)="deletePost(post.id)">
+                    <button mat-icon-button class="post-delete-btn" matTooltip="Delete post" aria-label="Delete post" type="button" (click)="deletePost(post.id)">
                       <mat-icon>delete_outline</mat-icon>
                     </button>
                   </div>
+
                   <p class="post-text">{{ post.text }}</p>
 
                   @if (post.attachments.length) {
@@ -211,19 +210,35 @@
                     </div>
                   }
 
+                  @if (post.acknowledgements.length || post.comments.length) {
+                    <div class="post-stats">
+                      @if (post.acknowledgements.length) {
+                        <span class="stat-ack">
+                          <span class="stat-ack-icon"><mat-icon>thumb_up</mat-icon></span>
+                          {{ post.acknowledgements.length }}
+                        </span>
+                      }
+                      @if (post.comments.length) {
+                        <button type="button" class="stat-comments" (click)="toggleComments(post.id)">
+                          {{ post.comments.length }} {{ post.comments.length === 1 ? 'comment' : 'comments' }}
+                        </button>
+                      }
+                    </div>
+                  }
+
                   <div class="post-actions">
                     <button
-                      mat-button
                       type="button"
-                      [color]="hasAcknowledged(post.acknowledgements, displayUsername ?? user.username) ? 'primary' : ''"
+                      class="action-btn"
+                      [class.is-active]="hasAcknowledged(post.acknowledgements, displayUsername ?? user.username)"
                       (click)="acknowledgePost(post.id, displayUsername ?? user.username)"
                     >
                       <mat-icon>thumb_up</mat-icon>
-                      Acknowledge ({{ post.acknowledgements.length }})
+                      Acknowledge
                     </button>
-                    <button mat-button type="button" (click)="toggleComments(post.id)">
+                    <button type="button" class="action-btn" [class.is-active]="expandedComments[post.id]" (click)="toggleComments(post.id)">
                       <mat-icon>chat_bubble_outline</mat-icon>
-                      Comments ({{ post.comments.length }})
+                      Comment
                     </button>
                   </div>
 
@@ -231,47 +246,51 @@
                     <div class="post-comments">
                       @for (comment of post.comments; track comment.id) {
                         <div class="comment-row">
-                          <div class="comment-avatar">{{ comment.authorName | slice:0:1 | uppercase }}</div>
-                          <div class="comment-body">
-                            <div class="comment-meta">
-                              <span class="comment-author">
-                                {{ comment.authorName }}
-                                @if (comment.authorAlias) {
-                                  <span class="post-alias">&#64;{{ comment.authorAlias }}</span>
-                                }
-                              </span>
-                              <span class="comment-time">{{ comment.createdAt | date:'MMM d, h:mm a' }}</span>
+                          <div class="avatar comment-avatar">{{ comment.authorName | slice:0:1 | uppercase }}</div>
+                          <div class="comment-main">
+                            <div class="comment-bubble">
+                              <div class="comment-meta">
+                                <span class="comment-author">
+                                  {{ comment.authorName }}
+                                  @if (comment.authorAlias) {
+                                    <span class="post-alias">&#64;{{ comment.authorAlias }}</span>
+                                  }
+                                </span>
+                                <span class="comment-time">{{ comment.createdAt | date:'MMM d, h:mm a' }}</span>
+                              </div>
+                              <p class="comment-text">{{ comment.text }}</p>
                             </div>
-                            <p class="comment-text">{{ comment.text }}</p>
                             <button
-                              mat-button
-                              class="comment-ack-btn"
                               type="button"
-                              [color]="hasAcknowledged(comment.acknowledgements, displayUsername ?? user.username) ? 'primary' : ''"
+                              class="comment-ack-btn"
+                              [class.is-active]="hasAcknowledged(comment.acknowledgements, displayUsername ?? user.username)"
                               (click)="acknowledgeComment(post.id, comment.id, displayUsername ?? user.username)"
                             >
                               <mat-icon>thumb_up</mat-icon>
-                              {{ comment.acknowledgements.length }}
+                              {{ comment.acknowledgements.length || 'Acknowledge' }}
                             </button>
                           </div>
                         </div>
                       }
 
                       <div class="comment-composer">
+                        <div class="avatar comment-avatar">{{ (displayUsername ?? user.username) | slice:0:1 | uppercase }}</div>
                         <input
                           class="comment-input"
                           type="text"
                           placeholder="Write a comment..."
+                          aria-label="Write a comment"
                           maxlength="280"
                           [(ngModel)]="commentDrafts[post.id]"
+                          (keyup.enter)="submitComment(post.id, displayUsername ?? user.username)"
                         />
-                        <button mat-icon-button type="button" (click)="submitComment(post.id, displayUsername ?? user.username)">
+                        <button mat-icon-button class="comment-send-btn" matTooltip="Comment" aria-label="Send comment" type="button" (click)="submitComment(post.id, displayUsername ?? user.username)">
                           <mat-icon>send</mat-icon>
                         </button>
                       </div>
                     </div>
                   }
-                </mat-card>
+                </article>
               }
             } @else {
               <div class="feed-empty">
@@ -284,9 +303,8 @@
       </main>
     </div>
   } @else {
-    <mat-card class="profile-header-card">
+    <section class="card profile-empty-card">
       <p class="profile-empty">No profile information available. Please sign in again.</p>
-    </mat-card>
+    </section>
   }
 </div>
-

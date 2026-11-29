@@ -28,6 +28,7 @@
         @if (logoPath) {
           <img [src]="logoPath" alt="Company Logo" class="topbar-logo-img">
         } @else {
+          <mat-icon class="brand-mark" aria-hidden="true">apartment</mat-icon>
           <span class="topbar-logo-text">{{ brandName }}</span>
         }
       </div>

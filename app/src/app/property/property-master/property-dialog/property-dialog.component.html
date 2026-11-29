@@ -1,118 +1,125 @@
-<h2 mat-dialog-title>
-  <mat-icon>{{ data.mode === 'add' ? 'add_business' : 'edit' }}</mat-icon>
-  {{ dialogTitle }}
-  <button mat-icon-button class="close-button" (click)="onCancel()" matTooltip="Close">
+<div class="dialog-header">
+  <span class="header-badge"><mat-icon>{{ data.mode === 'add' ? 'add_business' : 'edit' }}</mat-icon></span>
+  <div class="header-text">
+    <h2 mat-dialog-title>{{ dialogTitle }}</h2>
+    <p class="header-sub">
+      {{ data.mode === 'add' ? 'Create a property and add its logo and rooms.' : 'Update the property details, logo and rooms.' }}
+    </p>
+  </div>
+  <button mat-icon-button class="close-button" (click)="onCancel()" aria-label="Close">
     <mat-icon>close</mat-icon>
   </button>
-</h2>
+</div>
 
 <mat-dialog-content class="dialog-content-scrollable">
   <form [formGroup]="propertyForm" class="property-form">
 
     <!-- Property Name -->
-    <mat-form-field class="full-width" appearance="outline">
-      <mat-label>Property Name</mat-label>
-      <input 
-        matInput 
-        formControlName="name" 
+    <mat-form-field class="full-width" appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Property name</mat-label>
+      <input
+        matInput
+        formControlName="name"
         placeholder="Enter property name"
-        required>
+        required
+        cdkFocusInitial>
       <mat-icon matPrefix>business</mat-icon>
       @if (propertyForm.get('name')?.invalid && propertyForm.get('name')?.touched) {
         <mat-error>{{ nameError }}</mat-error>
+      } @else {
+        <mat-hint>The name that identifies this property</mat-hint>
       }
-      <mat-hint>The name that identifies this property</mat-hint>
     </mat-form-field>
 
     <!-- Company Logo Upload -->
-    <div class="logo-section">
-      <label class="section-label">
-        <mat-icon>image</mat-icon>
-        Company Logo
-      </label>
+    <section class="section">
+      <h3 class="section-title"><mat-icon>image</mat-icon> Company logo</h3>
 
-      <div class="logo-upload-area">
+      <div class="logo-row">
         @if (logoPreviewUrl) {
           <div class="logo-preview">
-            <img 
-              [src]="logoPreviewUrl" 
+            <img
+              [src]="logoPreviewUrl"
               alt="Logo Preview"
               (error)="onImageError($event)"
               (load)="onImageLoad($event)">
-            <button mat-icon-button class="remove-logo-btn" (click)="removeLogo()" matTooltip="Remove logo">
+            <button mat-icon-button class="remove-logo-btn" type="button" (click)="removeLogo()" aria-label="Remove logo" matTooltip="Remove logo">
               <mat-icon>close</mat-icon>
             </button>
           </div>
         } @else {
           <div class="logo-placeholder" (click)="triggerLogoUpload()">
             <mat-icon>add_photo_alternate</mat-icon>
-            <p>Click to select logo</p>
-            <span class="hint-text">Max 2MB, JPG/PNG (uploads when you click Create)</span>
+            <span>No logo</span>
           </div>
         }
 
-        <!-- Upload Progress Bar -->
-        @if (isUploadingLogo) {
-          <div class="upload-progress">
-            <mat-progress-bar 
-              mode="determinate" 
-              [value]="uploadProgress"
-              color="primary">
-            </mat-progress-bar>
-            <span class="progress-text">Uploading... {{ uploadProgress }}%</span>
-          </div>
-        }
-
-        @if (uploadError) {
-          <div class="upload-error">
-            <mat-icon>error</mat-icon>
-            <span>{{ uploadError }}</span>
-          </div>
-        }
-
-        <input 
-          type="file" 
-          id="logoFileInput" 
-          accept="image/*" 
-          (change)="onLogoSelected($event)"
-          [disabled]="isSubmitting"
-          style="display: none;">
-
-        <button 
-          mat-stroked-button 
-          type="button" 
-          (click)="triggerLogoUpload()" 
-          [disabled]="isSubmitting"
-          class="upload-btn">
-          <mat-icon>upload</mat-icon>
-          {{ logoPreviewUrl ? 'Change Logo' : 'Select Logo' }}
-        </button>
+        <div class="logo-info">
+          <button
+            mat-stroked-button
+            type="button"
+            (click)="triggerLogoUpload()"
+            [disabled]="isSubmitting"
+            class="upload-btn">
+            <mat-icon>upload</mat-icon>
+            {{ logoPreviewUrl ? 'Change logo' : 'Select logo' }}
+          </button>
+          <p class="hint-text">JPG or PNG, up to 2 MB. The logo uploads when you save.</p>
+        </div>
       </div>
-    </div>
+
+      <!-- Upload Progress Bar -->
+      @if (isUploadingLogo) {
+        <div class="upload-progress">
+          <mat-progress-bar
+            mode="determinate"
+            [value]="uploadProgress"
+            color="primary">
+          </mat-progress-bar>
+          <span class="progress-text">Uploading... {{ uploadProgress }}%</span>
+        </div>
+      }
+
+      @if (uploadError) {
+        <div class="upload-error">
+          <mat-icon>error</mat-icon>
+          <span>{{ uploadError }}</span>
+        </div>
+      }
+
+      <input
+        type="file"
+        id="logoFileInput"
+        accept="image/*"
+        (change)="onLogoSelected($event)"
+        [disabled]="isSubmitting"
+        style="display: none;">
+    </section>
 
     <!-- Rooms Section -->
-    <div class="rooms-section">
-      <label class="section-label">
-        <mat-icon>meeting_room</mat-icon>
-        Rooms
-      </label>
+    <section class="section">
+      <h3 class="section-title">
+        <mat-icon>meeting_room</mat-icon> Rooms
+        @if (rooms.length > 0) {
+          <span class="count-badge">{{ rooms.length }}</span>
+        }
+      </h3>
 
       <!-- Add New Room -->
       <div class="add-room-form">
-        <mat-form-field class="room-field" appearance="outline">
-          <mat-label>Room Name</mat-label>
+        <mat-form-field class="room-field" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Room name</mat-label>
           <input matInput formControlName="newRoomName" placeholder="e.g., Deluxe Suite">
-          <mat-icon matPrefix>door_front</mat-icon>
         </mat-form-field>
 
-        <mat-form-field class="room-field" appearance="outline">
-          <mat-label>Room Code</mat-label>
+        <mat-form-field class="room-field" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Room code</mat-label>
           <input matInput formControlName="newRoomCode" placeholder="e.g., DS101">
-          <mat-icon matPrefix>tag</mat-icon>
         </mat-form-field>
 
-        <button mat-mini-fab color="primary" type="button" (click)="addRoom()" matTooltip="Add Room">
+        <button mat-stroked-button class="add-room-btn" type="button" (click)="addRoom()">
           <mat-icon>add</mat-icon>
+          Add
         </button>
       </div>
 
@@ -122,7 +129,7 @@
           @for (room of rooms; track room.id; let i = $index) {
             <div class="room-item" [class.room-inactive]="!room.active">
               <div class="room-info">
-                <mat-icon class="room-icon">meeting_room</mat-icon>
+                <span class="room-icon"><mat-icon>meeting_room</mat-icon></span>
                 <div class="room-details">
                   <span class="room-name">{{ room.roomName }}</span>
                   <span class="room-code">{{ room.roomCode }}</span>
@@ -130,19 +137,24 @@
               </div>
 
               <div class="room-actions">
-                <button 
-                  mat-icon-button 
-                  [color]="room.active ? 'primary' : 'warn'"
+                <button
+                  mat-icon-button
+                  type="button"
+                  class="room-toggle"
+                  [class.is-active]="room.active"
                   (click)="toggleRoomActive(room)"
+                  [attr.aria-label]="room.active ? 'Deactivate room' : 'Activate room'"
                   [matTooltip]="room.active ? 'Deactivate' : 'Activate'">
                   <mat-icon>{{ room.active ? 'check_circle' : 'cancel' }}</mat-icon>
                 </button>
 
-                <button 
-                  mat-icon-button 
-                  color="warn" 
+                <button
+                  mat-icon-button
+                  type="button"
+                  class="room-delete"
                   (click)="removeRoom(i)"
-                  matTooltip="Remove Room">
+                  aria-label="Remove room"
+                  matTooltip="Remove room">
                   <mat-icon>delete</mat-icon>
                 </button>
               </div>
@@ -151,35 +163,32 @@
         </div>
       } @else {
         <div class="no-rooms">
-          <mat-icon>info</mat-icon>
+          <mat-icon>meeting_room</mat-icon>
           <p>No rooms added yet</p>
         </div>
       }
-    </div>
+    </section>
 
     <!-- Active Status -->
     <div class="toggle-field">
-      <mat-slide-toggle formControlName="isActive" color="primary">
-        <span class="toggle-label">
-          <mat-icon>{{ propertyForm.get('isActive')?.value ? 'check_circle' : 'cancel' }}</mat-icon>
-          {{ propertyForm.get('isActive')?.value ? 'Active' : 'Inactive' }}
-        </span>
-      </mat-slide-toggle>
-      <div class="toggle-hint">Enable or disable this property</div>
+      <div class="toggle-text">
+        <div class="toggle-title">{{ propertyForm.get('isActive')?.value ? 'Active' : 'Inactive' }}</div>
+        <div class="toggle-hint">Enable or disable this property</div>
+      </div>
+      <mat-slide-toggle formControlName="isActive" color="primary" hideIcon aria-label="Property active"></mat-slide-toggle>
     </div>
 
   </form>
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  <button mat-button (click)="onCancel()" [disabled]="isSubmitting || isUploadingLogo">
-    <mat-icon>close</mat-icon>
+  <button mat-button class="cancel-btn" (click)="onCancel()" [disabled]="isSubmitting || isUploadingLogo">
     Cancel
   </button>
-  <button 
-    mat-raised-button 
-    color="primary" 
-    (click)="onSubmit()" 
+  <button
+    mat-flat-button
+    class="submit-btn"
+    (click)="onSubmit()"
     [disabled]="!propertyForm.valid || isSubmitting || isUploadingLogo">
     @if (isUploadingLogo) {
       <mat-spinner diameter="20" style="display: inline-block; margin-right: 8px;"></mat-spinner>

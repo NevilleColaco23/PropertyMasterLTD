@@ -59,7 +59,10 @@ Property Master is a property and hotel management system: bookings and a room p
 ### Property selection
 ![Property selection](docs/screenshots/property-selection.png)
 
-*Shown with sample property names.*
+### Bookings report
+![Bookings report](docs/screenshots/bookings.png)
+
+*Captured from the live demo in guest mode.*
 
 ### Swagger API documentation
 ![Swagger UI](docs/screenshots/swagger.png)

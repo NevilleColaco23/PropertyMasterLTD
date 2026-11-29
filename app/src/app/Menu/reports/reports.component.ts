@@ -1,19 +1,15 @@
-  import { Component, OnInit, ViewChild, AfterViewInit,Inject, inject } from '@angular/core';
+  import { Component, OnInit, ViewChild, AfterViewInit, Inject, inject, DestroyRef } from '@angular/core';
+  import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
   import { HttpClient, HttpParams } from '@angular/common/http';
   import { MatTableDataSource } from '@angular/material/table';
   import { MatPaginator, PageEvent } from '@angular/material/paginator';
   import { MatSort, Sort, MatSortModule } from '@angular/material/sort';
-  import { MatInputModule } from '@angular/material/input';
-  import {catchError, map,of } from 'rxjs';
+  import { catchError, map, of, Subject, debounceTime, filter } from 'rxjs';
   import { MatProgressBarModule } from '@angular/material/progress-bar'; // For loading indicator
-  import { MatFormFieldModule } from '@angular/material/form-field'; // For search input
   import { MatTableModule } from '@angular/material/table';
-  import { MatCheckboxModule } from '@angular/material/checkbox';
   import { MatIconModule } from '@angular/material/icon'; // For search icon
   import { MatPaginatorModule } from '@angular/material/paginator';
   import { MatButtonModule } from '@angular/material/button';
-  import { MatCardModule } from '@angular/material/card';
-  import { MatChipsModule } from '@angular/material/chips';
   import { MatTooltipModule } from '@angular/material/tooltip';
   import { DatePipe, CurrencyPipe, CommonModule } from '@angular/common';
   import { Router, ActivatedRoute, RouterModule } from '@angular/router';
@@ -37,8 +33,8 @@
   @Component({
     selector: 'app-reports',
     standalone: true,
-    imports: [MatProgressBarModule, MatFormFieldModule, MatTableModule, MatCheckboxModule, MatIconModule
-      , MatPaginatorModule, MatButtonModule, MatCardModule, MatChipsModule, MatTooltipModule, DatePipe, CurrencyPipe, CommonModule, MatInputModule, MatSortModule, RouterModule],
+    imports: [MatProgressBarModule, MatTableModule, MatIconModule, MatPaginatorModule, MatButtonModule,
+      MatTooltipModule, DatePipe, CurrencyPipe, CommonModule, MatSortModule, RouterModule],
     templateUrl: './reports.component.html',
     styleUrl: './reports.component.css'
   })
@@ -66,6 +62,11 @@
     pageIndex = 0;
     selectedPropertyIds: number[] = [];
     private appConfig = inject<AppConfig>(APP_CONFIG);
+    private destroyRef = inject(DestroyRef);
+
+    // Search text typed by the user. It is sent to the API only after a short pause in typing.
+    private readonly searchTerms$ = new Subject<string>();
+    private static readonly SEARCH_DELAY_MS = 350;
 
     // Filter parameters from dashboard
     filterMode: 'today' | 'recent' | 'trends' | 'calendar' | null = null;
@@ -86,6 +87,20 @@
 
     ngOnInit(): void {
       this.loadSelectedProperty();
+
+      this.searchTerms$
+        .pipe(
+          debounceTime(ReportsComponent.SEARCH_DELAY_MS),
+          filter(term => term !== this.filterString), // skip if nothing actually changed
+          takeUntilDestroyed(this.destroyRef)
+        )
+        .subscribe(term => {
+          this.filterString = term;
+          // Reset page index to 0 to start a new search from the first page
+          this.paginator.pageIndex = 0;
+          this.pageIndex = 0;
+          this.getBookings();
+        });
 
       // Check for query parameters from dashboard navigation
       this.route.queryParams.subscribe(params => {
@@ -165,12 +180,7 @@
     }
 
     onFilterChange(event: Event): void {
-      this.filterString = (event.target as HTMLInputElement).value.trim().toLowerCase();
-      // Reset page index to 0 to start a new search from the first page
-      this.paginator.pageIndex = 0;
-      this.pageIndex = 0;
-      
-      this.getBookings();
+      this.searchTerms$.next((event.target as HTMLInputElement).value.trim().toLowerCase());
     }
 
     getBookings(): void {

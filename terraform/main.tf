@@ -23,6 +23,24 @@ resource "azurerm_linux_web_app" "api" {
   https_only          = true
   tags                = var.tags
 
+  # App Service file-system logging, already enabled on the live app (view it with "Log stream" in the
+  # portal). It is declared here so a Terraform apply does not switch it off.
+  logs {
+    detailed_error_messages = false
+    failed_request_tracing  = false
+
+    application_logs {
+      file_system_level = "Information"
+    }
+
+    http_logs {
+      file_system {
+        retention_in_days = 3
+        retention_in_mb   = 100
+      }
+    }
+  }
+
   site_config {
     always_on           = var.app_service_sku == "F1" || var.app_service_sku == "D1" ? false : true
     minimum_tls_version = "1.2"

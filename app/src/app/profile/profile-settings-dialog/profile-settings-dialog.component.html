@@ -1,32 +1,35 @@
 <div class="settings-dialog">
   <div class="dialog-header">
-    <mat-icon class="header-icon">settings</mat-icon>
-    <h2 class="dialog-title">Edit Profile</h2>
-    <button mat-icon-button class="close-btn" type="button" (click)="onCancel()">
+    <span class="header-badge"><mat-icon>manage_accounts</mat-icon></span>
+    <div class="header-text">
+      <h2 class="dialog-title">Edit profile</h2>
+      <p class="header-sub">Update how your name and email appear.</p>
+    </div>
+    <button mat-icon-button class="close-btn" type="button" aria-label="Close" (click)="onCancel()">
       <mat-icon>close</mat-icon>
     </button>
   </div>
 
   <form [formGroup]="form" (ngSubmit)="onSave()">
     <div class="dialog-content">
-      <mat-form-field appearance="outline" class="full-width">
+      <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
         <mat-label>Username</mat-label>
-        <input matInput formControlName="username" maxlength="50" />
+        <input matInput formControlName="username" maxlength="50" cdkFocusInitial />
+        <mat-icon matPrefix>person</mat-icon>
         @if (form.get('username')?.hasError('required') && form.get('username')?.touched) {
           <mat-error>Username is required</mat-error>
-        }
-        @if (form.get('username')?.hasError('minlength') && form.get('username')?.touched) {
+        } @else if (form.get('username')?.hasError('minlength') && form.get('username')?.touched) {
           <mat-error>Username must be at least 2 characters</mat-error>
         }
       </mat-form-field>
 
-      <mat-form-field appearance="outline" class="full-width">
+      <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
         <mat-label>Email</mat-label>
         <input matInput formControlName="email" maxlength="100" />
+        <mat-icon matPrefix>mail</mat-icon>
         @if (form.get('email')?.hasError('required') && form.get('email')?.touched) {
           <mat-error>Email is required</mat-error>
-        }
-        @if (form.get('email')?.hasError('email') && form.get('email')?.touched) {
+        } @else if (form.get('email')?.hasError('email') && form.get('email')?.touched) {
           <mat-error>Enter a valid email address</mat-error>
         }
       </mat-form-field>
@@ -38,12 +41,10 @@
     </div>
 
     <div class="dialog-actions">
-      <button mat-stroked-button type="button" class="cancel-btn" (click)="onCancel()">
-        Cancel
-      </button>
-      <button mat-raised-button color="primary" type="submit" class="save-btn">
+      <button mat-button type="button" class="cancel-btn" (click)="onCancel()">Cancel</button>
+      <button mat-flat-button type="submit" class="save-btn">
         <mat-icon>check</mat-icon>
-        Save Changes
+        Save changes
       </button>
     </div>
   </form>
