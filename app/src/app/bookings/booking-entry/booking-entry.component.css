@@ -171,6 +171,46 @@ mat-form-field mat-icon[matPrefix] {
 
 .save-btn mat-spinner { display: inline-block; margin-right: 8px; }
 
+/* Tabs */
+.entry-tabs { --mdc-tab-indicator-active-indicator-color: #1d4ed8; }
+.tab-body { display: flex; flex-direction: column; gap: 16px; padding-top: 16px; }
+.entry-tabs mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.tab-count {
+  margin-left: 6px; min-width: 18px; padding: 0 6px; border-radius: 9px;
+  background: #1d4ed8; color: #fff; font-size: 12px; line-height: 18px; text-align: center;
+}
+
+/* Option chips + guest meta */
+.chip {
+  margin-left: 8px; padding: 1px 8px; border-radius: 10px;
+  background: #eef4ff; color: #1d4ed8; font-size: 12px; font-weight: 500;
+}
+.chip.rate { background: #ecfdf3; color: #067647; }
+.guest-meta {
+  display: flex; align-items: center; gap: 6px;
+  margin: -4px 0 14px; font-size: 13px; color: #667085;
+}
+.guest-meta mat-icon { font-size: 16px; width: 16px; height: 16px; color: #98a2b3; }
+.summary-card dd.warn { color: #b42318; }
+
+/* Documents */
+.hint-text { margin: -8px 0 14px; font-size: 13px; color: #667085; }
+.doc-type { width: 280px; max-width: 100%; }
+.drop-zone {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  padding: 28px 16px; margin-bottom: 14px; cursor: pointer;
+  border: 2px dashed #d0d5dd; border-radius: 12px; background: #f9fafb; color: #667085; font-size: 14px;
+}
+.drop-zone mat-icon { font-size: 32px; width: 32px; height: 32px; color: #1d4ed8; }
+.drop-zone:hover, .drop-zone.over { border-color: #1d4ed8; background: #eef4ff; }
+.doc-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.doc-list li { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-top: 1px solid #eaecf0; }
+.doc-list li > mat-icon { color: #667085; }
+.doc-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.doc-name { font-size: 14px; font-weight: 500; color: #101828; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-sub { font-size: 12px; color: #667085; }
+.docs-note { margin: 8px 0 0; font-size: 13px; color: #667085; text-align: right; }
+
 @media (max-width: 900px) {
   .layout { grid-template-columns: 1fr; }
   .summary-col { position: static; }

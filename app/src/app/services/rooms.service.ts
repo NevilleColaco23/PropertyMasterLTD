@@ -9,6 +9,9 @@ export interface RoomSummary {
   roomCode: string;
   roomName: string;
   active: boolean;
+  roomType?: string | null;
+  capacity?: number | null;
+  pricePerNight?: number | null;
 }
 
 @Injectable({ providedIn: 'root' })

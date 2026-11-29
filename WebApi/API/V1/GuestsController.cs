@@ -99,7 +99,8 @@ namespace MyWarehouse.WebApi.API.V1
                     firstName   = GetString(d, "firstName"),
                     lastName    = GetString(d, "lastName"),
                     email       = GetString(d, "email"),
-                    phoneNumber = GetString(d, "phoneNumber")
+                    phoneNumber = GetString(d, "phoneNumber"),
+                    nationality = GetString(d, "nationality")
                 }).ToList();
 
                 return Ok(results);

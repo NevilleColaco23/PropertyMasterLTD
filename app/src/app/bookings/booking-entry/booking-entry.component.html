@@ -13,6 +13,10 @@
   <form [formGroup]="bookingForm" (ngSubmit)="submit()" class="booking-form">
     <div class="layout">
       <div class="main-col">
+       <mat-tab-group animationDuration="0ms" class="entry-tabs">
+        <mat-tab>
+         <ng-template mat-tab-label><mat-icon>edit_calendar</mat-icon>&nbsp;Booking</ng-template>
+         <div class="tab-body">
 
         <!-- Guest & room -->
         <section class="section-card">
@@ -28,6 +32,7 @@
               <mat-autocomplete #guestAuto="matAutocomplete" (optionSelected)="onGuestSelected($event.option.value)">
                 <mat-option *ngFor="let g of guestOptions" [value]="g">
                   <span class="opt-main">{{g.firstName}} {{g.lastName}}</span>
+                  <span class="chip" *ngIf="g.nationality">{{g.nationality}}</span>
                   <span class="opt-sub">{{g.phoneNumber || g.email}}</span>
                 </mat-option>
                 <mat-option *ngIf="!guestLoading && guestOptions.length === 0 && (guestSearch.value?.length ?? 0) >= 2" disabled>No guests found</mat-option>
@@ -42,12 +47,18 @@
               <mat-autocomplete #roomAuto="matAutocomplete" (optionSelected)="onRoomSelected($event.option.value)">
                 <mat-option *ngFor="let r of roomOptions" [value]="r">
                   <span class="opt-main">{{r.roomCode}}</span>
-                  <span class="opt-sub">{{r.roomName}}</span>
+                  <span class="opt-sub">{{r.roomName}}<ng-container *ngIf="r.roomType"> · {{r.roomType}}</ng-container></span>
+                  <span class="chip rate" *ngIf="r.pricePerNight">{{r.pricePerNight | number:'1.0-2'}}/night</span>
                 </mat-option>
               </mat-autocomplete>
               <mat-error *ngIf="f['roomNumber'].touched && f['roomNumber'].invalid">Select a room from the list</mat-error>
             </mat-form-field>
           </div>
+          <p class="guest-meta" *ngIf="selectedGuest && f['guestId'].value">
+            <mat-icon>public</mat-icon>
+            {{ selectedGuest.nationality || 'Nationality not recorded' }}
+            <ng-container *ngIf="selectedGuest.phoneNumber"> · {{ selectedGuest.phoneNumber }}</ng-container>
+          </p>
         </section>
 
         <!-- Stay -->
@@ -84,8 +95,20 @@
           <h2><mat-icon>payments</mat-icon> Payment &amp; source</h2>
           <div class="row">
             <mat-form-field appearance="outline">
+              <mat-label>Rate per night</mat-label>
+              <input matInput type="number" min="0" [formControl]="ratePerNight" />
+              <mat-hint *ngIf="selectedRoom?.pricePerNight">Room rate: {{ selectedRoom?.pricePerNight | number:'1.0-2' }}</mat-hint>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
               <mat-label>Total price</mat-label>
               <input matInput type="number" min="0" formControlName="totalPrice" />
+              <mat-hint *ngIf="suggestedTotal !== null && !totalEdited">{{ ratePerNight.value | number:'1.0-2' }} × {{ nights }} {{ nights === 1 ? 'night' : 'nights' }}</mat-hint>
+              <mat-hint *ngIf="suggestedTotal !== null && totalEdited">Suggested {{ suggestedTotal | number:'1.0-2' }}</mat-hint>
+              <button mat-icon-button matSuffix type="button" *ngIf="suggestedTotal !== null && totalEdited"
+                      matTooltip="Use rate × nights" (click)="applySuggestedTotal()">
+                <mat-icon>auto_fix_high</mat-icon>
+              </button>
               <mat-error *ngIf="f['totalPrice'].touched && f['totalPrice'].invalid">Valid price required</mat-error>
             </mat-form-field>
 
@@ -114,6 +137,50 @@
                       placeholder="Late check-in, extra bed, dietary needs..."></textarea>
           </mat-form-field>
         </section>
+         </div>
+        </mat-tab>
+
+        <mat-tab>
+         <ng-template mat-tab-label>
+           <mat-icon>folder_open</mat-icon>&nbsp;Documents
+           <span class="tab-count" *ngIf="documents.length">{{ documents.length }}</span>
+         </ng-template>
+         <div class="tab-body">
+          <section class="section-card">
+            <h2><mat-icon>upload_file</mat-icon> Guest documents</h2>
+            <p class="hint-text">Passport, ID, visa, vouchers or payment proof. PDF or image, up to 10 MB each.</p>
+
+            <mat-form-field appearance="outline" class="doc-type">
+              <mat-label>Document type</mat-label>
+              <mat-select [formControl]="documentType">
+                <mat-option *ngFor="let t of documentTypes" [value]="t">{{ t }}</mat-option>
+              </mat-select>
+            </mat-form-field>
+
+            <label class="drop-zone" [class.over]="dragOver"
+                   (dragover)="$event.preventDefault(); dragOver = true" (dragleave)="dragOver = false"
+                   (drop)="onDrop($event)">
+              <mat-icon>cloud_upload</mat-icon>
+              <span><strong>Click to choose</strong> or drag files here</span>
+              <input type="file" multiple accept="image/*,.pdf" (change)="onFilesPicked($event)" hidden />
+            </label>
+
+            <ul class="doc-list" *ngIf="documents.length">
+              <li *ngFor="let d of documents; let i = index">
+                <mat-icon>{{ d.file.type === 'application/pdf' ? 'picture_as_pdf' : 'image' }}</mat-icon>
+                <div class="doc-info">
+                  <span class="doc-name">{{ d.file.name }}</span>
+                  <span class="doc-sub">{{ d.type }} · {{ formatSize(d.file.size) }}</span>
+                </div>
+                <button mat-icon-button type="button" matTooltip="Remove" (click)="removeDocument(i)">
+                  <mat-icon>close</mat-icon>
+                </button>
+              </li>
+            </ul>
+          </section>
+         </div>
+        </mat-tab>
+       </mat-tab-group>
       </div>
 
       <!-- Summary -->
@@ -125,6 +192,10 @@
             <div>
               <dt>Guest</dt>
               <dd [class.empty]="!guestSearch.value || !f['guestId'].value">{{ f['guestId'].value ? guestSearch.value : 'Not selected' }}</dd>
+            </div>
+            <div *ngIf="f['guestId'].value && selectedGuest?.nationality">
+              <dt>Nationality</dt>
+              <dd>{{ selectedGuest?.nationality }}</dd>
             </div>
             <div>
               <dt>Room</dt>
@@ -144,7 +215,7 @@
             </div>
             <div>
               <dt>Guests</dt>
-              <dd>{{ f['numberOfGuests'].value || '—' }}</dd>
+              <dd [class.warn]="overCapacity">{{ f['numberOfGuests'].value || '—' }}<ng-container *ngIf="overCapacity"> (room sleeps {{ selectedRoom?.capacity }})</ng-container></dd>
             </div>
           </dl>
 
@@ -155,6 +226,8 @@
           <p class="per-night" *ngIf="nights > 0 && f['totalPrice'].value > 0">
             {{ (f['totalPrice'].value / nights) | number:'1.0-2' }} per night
           </p>
+
+          <p class="docs-note" *ngIf="documents.length">{{ documents.length }} document{{ documents.length === 1 ? '' : 's' }} attached (not saved yet)</p>
 
           <mat-checkbox formControlName="isConfirmed" class="confirmed">Mark as confirmed</mat-checkbox>
 

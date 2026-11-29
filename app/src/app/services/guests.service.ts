@@ -9,6 +9,7 @@ export interface GuestSummary {
   lastName: string;
   email?: string;
   phoneNumber?: string;
+  nationality?: string;
 }
 
 @Injectable({ providedIn: 'root' })

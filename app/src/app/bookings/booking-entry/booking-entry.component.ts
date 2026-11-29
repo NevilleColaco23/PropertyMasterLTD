@@ -21,6 +21,15 @@ import { GuestsService, GuestSummary } from '../../services/guests.service';
 import { RoomsService, RoomSummary } from '../../services/rooms.service';
 import { NotificationService } from '../../services/notification.service';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatTabsModule } from '@angular/material/tabs';
+
+export interface BookingDocument {
+  file: File;
+  type: string;
+}
+
+export const DOCUMENT_TYPES = ['Passport', 'National ID', 'Driving licence', 'Visa', 'Booking voucher', 'Payment proof', 'Other'];
+const MAX_DOC_BYTES = 10 * 1024 * 1024;
 
 function dateRangeValidator(group: AbstractControl) {
   const start = group.get('checkInDate')?.value;
@@ -34,7 +43,7 @@ function dateRangeValidator(group: AbstractControl) {
 @Component({
   selector: 'app-booking-entry',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatDatepickerModule, MatNativeDateModule, MatCheckboxModule, MatAutocompleteModule, MatProgressSpinnerModule, MatTooltipModule],
+  imports: [CommonModule, ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatDatepickerModule, MatNativeDateModule, MatCheckboxModule, MatAutocompleteModule, MatProgressSpinnerModule, MatTooltipModule, MatTabsModule],
   templateUrl: './booking-entry.component.html',
   styleUrls: ['./booking-entry.component.css']
 })
@@ -61,6 +70,18 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
   private subs = new Subscription();
 
   bookingForm: FormGroup;
+
+  selectedGuest: GuestSummary | null = null;
+  selectedRoom: RoomSummary | null = null;
+
+  /** Once the user types their own total, stop overwriting it with rate x nights. */
+  totalEdited = false;
+  ratePerNight = new FormControl<number | null>(null, [Validators.min(0)]);
+
+  documentTypes = DOCUMENT_TYPES;
+  documentType = new FormControl<string>(DOCUMENT_TYPES[0], { nonNullable: true });
+  documents: BookingDocument[] = [];
+  dragOver = false;
 
   paymentStatuses = PAYMENT_STATUSES;
   bookingSources = BOOKING_SOURCES;
@@ -127,6 +148,15 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
         : [...this.allRoomOptions];
     });
 
+    // Keep total = rate x nights until the user overrides it
+    const recalc = () => this.applySuggestedTotal(false);
+    this.subs.add(this.ratePerNight.valueChanges.subscribe(recalc));
+    this.subs.add(this.bookingForm.get('checkInDate')!.valueChanges.subscribe(recalc));
+    this.subs.add(this.bookingForm.get('checkOutDate')!.valueChanges.subscribe(recalc));
+    this.subs.add(this.bookingForm.get('totalPrice')!.valueChanges.subscribe(v => {
+      if (v !== this.suggestedTotal) this.totalEdited = true;
+    }));
+
     this.subs.add(guestSub);
     this.subs.add(roomSub);
   }
@@ -144,6 +174,7 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
 
   onGuestSelected(guest: GuestSummary) {
     if (!guest) return;
+    this.selectedGuest = guest;
     this.bookingForm.patchValue({ guestId: guest.guestId });
     // Use emitEvent: false so valueChanges doesn't fire another search
     this.guestSearch.setValue(`${guest.firstName} ${guest.lastName}`, { emitEvent: false });
@@ -152,12 +183,69 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
 
   onRoomSelected(room: RoomSummary) {
     if (!room) return;
+    this.selectedRoom = room;
     this.bookingForm.patchValue({ roomNumber: room.roomCode });
+    if (room.pricePerNight != null && room.pricePerNight > 0) {
+      this.totalEdited = false;
+      this.ratePerNight.setValue(room.pricePerNight);
+    }
     // Use emitEvent: false so valueChanges doesn't re-filter
     this.roomSearch.setValue(`${room.roomCode} - ${room.roomName}`, { emitEvent: false });
   }
 
   get f() { return this.bookingForm.controls; }
+
+  /** rate x nights, or null until both are known. */
+  get suggestedTotal(): number | null {
+    const rate = this.ratePerNight.value;
+    if (!rate || rate <= 0 || this.nights <= 0) return null;
+    return Math.round(rate * this.nights * 100) / 100;
+  }
+
+  /** Fill the total from the suggestion. force=true also overrides a manual edit. */
+  applySuggestedTotal(force = true): void {
+    const s = this.suggestedTotal;
+    if (s == null || (!force && this.totalEdited)) return;
+    this.totalEdited = false;
+    this.bookingForm.patchValue({ totalPrice: s });
+  }
+
+  get overCapacity(): boolean {
+    const cap = this.selectedRoom?.capacity;
+    return !!cap && (this.f['numberOfGuests'].value || 0) > cap;
+  }
+
+  // ---- Documents (tab 2) ----
+  onFilesPicked(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.addFiles(input.files);
+    input.value = '';
+  }
+
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragOver = false;
+    this.addFiles(event.dataTransfer?.files ?? null);
+  }
+
+  private addFiles(files: FileList | null): void {
+    if (!files) return;
+    for (const file of Array.from(files)) {
+      if (file.size > MAX_DOC_BYTES) {
+        this.notifications.error(`${file.name} is larger than 10 MB`);
+        continue;
+      }
+      this.documents.push({ file, type: this.documentType.value });
+    }
+  }
+
+  removeDocument(i: number): void {
+    this.documents.splice(i, 1);
+  }
+
+  formatSize(bytes: number): string {
+    return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
+  }
 
   /** Earliest selectable check-in (today, local). */
   readonly today = new Date(new Date().setHours(0, 0, 0, 0));

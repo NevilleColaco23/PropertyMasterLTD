@@ -39,10 +39,28 @@ namespace MyWarehouse.WebApi.API.V1
                 propertyId = d.Contains("PropertyId") ? d["PropertyId"].AsInt32   : 0,
                 roomCode   = d.Contains("RoomCode")   ? d["RoomCode"].AsString    : "",
                 roomName   = d.Contains("RoomName")   ? d["RoomName"].AsString    : "",
-                active     = d.Contains("Active")     ? d["Active"].AsBoolean     : false
+                active     = d.Contains("Active")     ? d["Active"].AsBoolean     : false,
+                roomType   = ReadString(d, "roomType"),
+                capacity   = ReadNumber(d, "capacity"),
+                pricePerNight = ReadNumber(d, "pricePerNight")
             }).ToList();
 
             return Ok(results);
         }
+
+        // Optional fields may be stored camelCase or PascalCase, and as int/long/double/decimal.
+        private static BsonValue? Field(BsonDocument d, string name)
+        {
+            var pascal = char.ToUpperInvariant(name[0]) + name.Substring(1);
+            if (d.TryGetValue(name, out var v) && !v.IsBsonNull) return v;
+            if (d.TryGetValue(pascal, out v) && !v.IsBsonNull) return v;
+            return null;
+        }
+
+        private static string? ReadString(BsonDocument d, string name)
+            => Field(d, name) is { IsString: true } v ? v.AsString : null;
+
+        private static double? ReadNumber(BsonDocument d, string name)
+            => Field(d, name) is { IsNumeric: true } v ? v.ToDouble() : (double?)null;
     }
 }
