@@ -258,14 +258,14 @@ The application follows a **Clean Architecture** pattern with clear separation o
 
 ##### Production Deployment
 - **Azure App Service** - Backend hosting
-  - Resource Group: `rg-propertymaster-dev`
-  - Region: France Central
-  - WebAPI: `https://propertymaster-api-de09-h0hqbzgsc4arfvez.francecentral-01.azurewebsites.net`
+  - Resource Group: `rg-propertymaster`
+  - Region: Belgium Central
+  - WebAPI: `https://propertymaster-api.azurewebsites.net`
   - Environment variable management via Azure App Service Configuration
-  - Published via Web Deploy
+  - Deployed by GitHub Actions (`.github/workflows/deploy-API.yml`) on pushes to `master`
 
 - **Azure Static Web Apps** - Frontend hosting
-  - Angular SPA deployment: `https://brave-rock-0db8c8503.7.azurestaticapps.net`
+  - Angular SPA deployment: `https://mango-hill-0174c7e10.4.azurestaticapps.net`
   - Global CDN distribution
   - SPA navigation fallback via `staticwebapp.config.json`
 
@@ -1285,13 +1285,13 @@ docker run email-worker
 #### Deployment via Visual Studio (Recommended)
 
 1. **Right-click** `WebApi` project → **Publish**
-2. Select **Azure** → **Azure App Service (Windows)**
+2. Select **Azure** → **Azure App Service (Linux)**
 3. Sign in to your Azure account and select or create an App Service
 4. Click **Publish** — Visual Studio handles the rest
 
-The included publish profile (`propertymaster-api-de09 - Web Deploy.pubxml`) deploys to:
+Production deploys normally run from GitHub Actions (`deploy-API.yml`, on pushes to `master`) and go to:
 ```
-https://propertymaster-api-de09-h0hqbzgsc4arfvez.francecentral-01.azurewebsites.net
+https://propertymaster-api.azurewebsites.net
 ```
 
 #### Deployment via Azure CLI
@@ -1301,8 +1301,8 @@ https://propertymaster-api-de09-h0hqbzgsc4arfvez.francecentral-01.azurewebsites.
 az login
 
 # Deploy WebAPI (from WebApi directory)
-az webapp deploy --resource-group rg-propertymaster-dev \
-  --name propertymaster-api-de09 \
+az webapp deploy --resource-group rg-propertymaster \
+  --name propertymaster-api \
   --src-path ./publish
 ```
 
@@ -1349,7 +1349,7 @@ Use these image URLs when deploying to Azure Container Apps (see Deployment sect
    ```typescript
    export const environment = {
      production: true,
-     apiUrl: 'https://propertymaster-api-de09-h0hqbzgsc4arfvez.francecentral-01.azurewebsites.net/api/v1'
+     apiUrl: 'https://propertymaster-api.azurewebsites.net/api/v1'
    };
    ```
 
@@ -1376,7 +1376,7 @@ Use these image URLs when deploying to Azure Container Apps (see Deployment sect
    }
    ```
 
-Deployed at: `https://brave-rock-0db8c8503.7.azurestaticapps.net`
+Deployed at: `https://mango-hill-0174c7e10.4.azurestaticapps.net`
 
 ### CloudAMQP Setup (RabbitMQ)
 
@@ -1427,13 +1427,13 @@ mongorestore --uri="your-production-mongodb-uri" ./backup/ListingDB
 ### API Base URL
 
 - **Local Development:** `https://localhost:44346/api/v1`
-- **Production:** `https://propertymaster-api-de09-h0hqbzgsc4arfvez.francecentral-01.azurewebsites.net/api/v1`
+- **Production:** `https://propertymaster-api.azurewebsites.net/api/v1`
 
 ### Swagger Documentation
 
 Access interactive API documentation:
 - **Local:** `https://localhost:44346/swagger`
-- **Production:** `https://propertymaster-api-de09-h0hqbzgsc4arfvez.francecentral-01.azurewebsites.net/swagger`
+- **Production:** `https://propertymaster-api.azurewebsites.net/swagger`
 
 ### Authentication
 

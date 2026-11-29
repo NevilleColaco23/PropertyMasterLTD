@@ -60,7 +60,7 @@
 | Env | Search | GetById |
 |---|---|---|
 | Dev | `https://localhost:44346/api/v1/Guests/search?q={term}&limit={n}` | `https://localhost:44346/api/v1/Guests/{guestId}` |
-| Prod | `https://propertymaster-api-de09-...azurewebsites.net/api/v1/Guests/search` | `https://propertymaster-api-de09-...azurewebsites.net/api/v1/Guests/{guestId}` |
+| Prod | `https://propertymaster-api.azurewebsites.net/api/v1/Guests/search` | `https://propertymaster-api.azurewebsites.net/api/v1/Guests/{guestId}` |
 
 ### Architecture Pattern
 
@@ -146,7 +146,7 @@ flowchart TD
 | **Interceptor** | `propertyContextInterceptor` | `app/src/app/core/interceptors/property-context.interceptor.ts` | Adds property context headers |
 | **Interceptor** | `activityMessageInterceptor` | `app/src/app/core/interceptors/activity-message.interceptor.ts` | Activity tracking |
 | **Env (Dev)** | `apiUrl` | `app/src/app/environments/environment.ts` | `https://localhost:44346/api/v1` |
-| **Env (Prod)** | `apiUrl` | `app/src/app/environments/environment.prod.ts` | `https://propertymaster-api-de09-...azurewebsites.net/api/v1` |
+| **Env (Prod)** | `apiUrl` | `app/src/app/environments/environment.prod.ts` | `https://propertymaster-api.azurewebsites.net/api/v1` |
 
 ### Angular Dependency Graph
 
@@ -470,7 +470,7 @@ db.guests.findOne({ guestId: <guestId> })  // BsonValue.Create(long) — matches
 | NoSQL injection | ✅ Protected | BSON filter builders — no string interpolation |
 | PII | ⚠️ Unmasked | `email` and `phoneNumber` returned in full — no redaction |
 | Rate limiting | ❌ None | Not configured |
-| CORS | ✅ Configured | `localhost:4200`, Vercel URLs, Azure URL — see `appsettings.json:CorsSettings` |
+| CORS | ✅ Configured | `localhost:4200` in `appsettings.json:CorsSettings`; the live Static Web App origin is added by Terraform (`CorsSettings__AllowedOrigins__20`) |
 | Token expiry | ✅ 24 h | Angular interceptor auto signs-out on 401 |
 
 ### Logging

@@ -15,7 +15,7 @@ stdoutLogFile tells IIS where to direct console output logs on the Azure file sy
 
 2) 24.06.13.00 ----------------  why this section is needed
 The `CorsSettings:AllowedOrigins` section is strictly required because modern web browsers enforce the **Same-Origin Policy (SOP)** by default, 
-which blocks a frontend application hosted on one domain (such as your Vercel client) from reading API responses from a backend hosted on a 
+which blocks a frontend application hosted on one domain (such as your Angular client) from reading API responses from a backend hosted on a 
 different domain (like Azure App Service). When your web client or Swagger interface attempts to make a request, the browser first sends an 
 automated preflight `OPTIONS` request to verify whether the backend explicitly allows interactions from that external origin. 
 Without `CorsSettings:AllowedOrigins` properly populated in your configuration, your API will not send the required `Access-Control-Allow-Origin` 

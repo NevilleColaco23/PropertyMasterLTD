@@ -13,7 +13,7 @@ namespace EmailWorker.Tests
             var username = "testuser";
             var userId = 123;
             var token = "abc123xyz789";
-            var activationLink = $"https://property-master-silk.vercel.app/activate?userId={userId}&token={token}";
+            var activationLink = $"https://app.example.com/activate?userId={userId}&token={token}";
             
             var htmlBody = $@"<!DOCTYPE html>
 <html>

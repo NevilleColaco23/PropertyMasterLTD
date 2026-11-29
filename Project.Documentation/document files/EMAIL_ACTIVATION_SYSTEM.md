@@ -124,7 +124,7 @@ graph TB
 - RabbitMQ (CloudAMQP)
 - MongoDB (Railway)
 - Resend API
-- Vercel (Frontend hosting)
+- Azure Static Web Apps (Frontend hosting)
 - Railway (Backend hosting)
 ```
 
@@ -932,7 +932,7 @@ export class ActivateAccountComponent implements OnInit {
   "CorsSettings": {
     "AllowedOrigins": [ 
       "http://localhost:4200",
-      "https://property-master-silk.vercel.app"
+      "https://mango-hill-0174c7e10.4.azurestaticapps.net"
     ]
   },
   "RabbitMq": {
@@ -1344,7 +1344,7 @@ this.cdr.detectChanges(); // Force update
 ```json
 "CorsSettings": {
   "AllowedOrigins": [ 
-    "https://your-frontend.vercel.app"
+    "https://your-frontend.azurestaticapps.net"
   ]
 }
 ```
