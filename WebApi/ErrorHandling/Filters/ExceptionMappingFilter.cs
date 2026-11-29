@@ -12,7 +12,14 @@ namespace MyWarehouse.Infrastructure.ErrorHandling;
 public class ExceptionMappingFilter : IExceptionFilter
 {
     public void OnException(ExceptionContext context)
-    { 
+    {
+        // Unexpected exceptions become a generic 500 below; log the real one so it can be diagnosed.
+        if (context.Exception is not (InputValidationException or EntityNotFoundException or ExternalAuthenticationPreventedException))
+        {
+            context.HttpContext.RequestServices.GetService<ILogger<ExceptionMappingFilter>>()?
+                .LogError(context.Exception, "Unhandled exception in {Path}", context.HttpContext.Request.Path);
+        }
+
         context.Result = GetExceptionResult(context.Exception);
         context.ExceptionHandled = true;
     }
