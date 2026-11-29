@@ -14,6 +14,8 @@ namespace MyWarehouse.Application.Bookings.Commands
                 throw new InvalidOperationException("A cancelled booking can't be checked in");
             if (string.Equals(status, BookingStatuses.CheckedIn, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("This booking is already checked in");
+            if (string.Equals(status, BookingStatuses.CheckedOut, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("This booking is already checked out");
 
             // Timing: the stay must not be over; before the arrival date needs staff to confirm
             if (today.Date >= checkOutDate.Date)

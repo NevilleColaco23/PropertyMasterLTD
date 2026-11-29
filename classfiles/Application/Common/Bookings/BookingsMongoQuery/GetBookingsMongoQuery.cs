@@ -19,6 +19,7 @@ namespace MyWarehouse.Application.Common.Bookings.BookingsQuery
         private readonly bool _onlyUnconfirmed;
         private readonly bool _onlyCancelled;
         private readonly bool _onlyCheckedIn;
+        private readonly bool _onlyCheckedOut;
 
         public GetBookingsMongoQuery(string bookingId, string filterString, int pageIndex, int pageSize, string orderBy, int sortDirection
             , List<int> propertyIds = null, bool getAllProperties = false, DateTime? startDate = null, DateTime? endDate = null, string? confirmation = null)
@@ -36,6 +37,7 @@ namespace MyWarehouse.Application.Common.Bookings.BookingsQuery
             _onlyUnconfirmed = string.Equals(confirmation, "unconfirmed", StringComparison.OrdinalIgnoreCase);
             _onlyCancelled = string.Equals(confirmation, "cancelled", StringComparison.OrdinalIgnoreCase);
             _onlyCheckedIn = string.Equals(confirmation, "checkedin", StringComparison.OrdinalIgnoreCase);
+            _onlyCheckedOut = string.Equals(confirmation, "checkedout", StringComparison.OrdinalIgnoreCase);
         }
 
         public BsonArray? BsonPipeline => GetBookingsPipeline();
@@ -117,6 +119,12 @@ namespace MyWarehouse.Application.Common.Bookings.BookingsQuery
             if (_onlyCheckedIn)
             {
                 matchDoc.Add("status", "checkedin");
+            }
+
+            // Guests who have been checked out
+            if (_onlyCheckedOut)
+            {
+                matchDoc.Add("status", "checkedout");
             }
 
             // Only add $match if we actually have something to match on

@@ -20,6 +20,7 @@ namespace APIUnitProject.Tests.ApplicationTests
 
         [Theory]
         [InlineData("checkedin", "checkedin")]
+        [InlineData("checkedout", "checkedout")]
         [InlineData("CheckedIn", "checkedin")]   // case-insensitive
         [InlineData("cancelled", "cancelled")]
         public void StatusFilter_MatchesOnlyThatStatus(string confirmation, string expectedStatus)

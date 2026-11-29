@@ -9,6 +9,15 @@ namespace MyWarehouse.Domain.Bookings
         public const string Confirmed = "confirmed";
         public const string Cancelled = "cancelled";
         public const string CheckedIn = "checkedin";
+        public const string CheckedOut = "checkedout";
+
+        /// <summary>
+        /// Seeded data uses "checkin" for a guest who is in the house. Treated as checked in when checking out.
+        /// </summary>
+        public const string LegacyCheckIn = "checkin";
+
+        /// <summary>Master-data id of the "Paid" payment status.</summary>
+        public const long PaidPaymentStatusId = 50000000000000013;
     }
 
     public class Bookings : IEntity<long>
@@ -85,7 +94,27 @@ namespace MyWarehouse.Domain.Bookings
         [BsonIgnoreIfNull]
         public int? CheckedInBy { get; set; }
 
-        // Optional payment taken at check-in
+        // Set when the guest checks out (status becomes "checkedout")
+        [BsonElement("checkedOutAt")]
+        [BsonDateTimeOptions(Kind = DateTimeKind.Utc)]
+        [BsonIgnoreIfNull]
+        public DateTime? CheckedOutAt { get; set; }
+
+        [BsonElement("checkedOutBy")]
+        [BsonIgnoreIfNull]
+        public int? CheckedOutBy { get; set; }
+
+        [BsonElement("checkOutNotes")]
+        [BsonIgnoreIfNull]
+        public string? CheckOutNotes { get; set; }
+
+        // When a guest leaves early the stay is shortened; this keeps the originally booked check-out date
+        [BsonElement("scheduledCheckOutDate")]
+        [BsonDateTimeOptions(Kind = DateTimeKind.Utc)]
+        [BsonIgnoreIfNull]
+        public DateTime? ScheduledCheckOutDate { get; set; }
+
+        // Optional payment taken at check-in (and any more taken at check-out)
         [BsonElement("amountPaid")]
         [BsonIgnoreIfNull]
         public double? AmountPaid { get; set; }

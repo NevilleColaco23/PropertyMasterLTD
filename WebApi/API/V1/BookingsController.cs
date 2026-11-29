@@ -184,6 +184,26 @@ namespace MyWarehouse.WebApi.API.V1
         }
 
         /// <summary>
+        /// Check a guest out: records any payment, sets status "checkedout", and shortens the stay if they leave early.
+        /// </summary>
+        [HttpPut("{bookingId}/checkout")]
+        [LogUpdate("Bookings", "CheckOut")]
+        public async Task<ActionResult> CheckOutBooking(
+            [FromRoute] string bookingId,
+            [FromBody] CheckOutBookingRequest request)
+        {
+            try
+            {
+                await _mediator.Send(new CheckOutBookingCommand(bookingId, request));
+                return Ok(new { success = true, message = "Guest checked out" });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+        }
+
+        /// <summary>
         /// Cancel a booking
         /// </summary>
         /// <param name="bookingId">The booking ID to cancel</param>

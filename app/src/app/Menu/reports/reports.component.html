@@ -41,6 +41,7 @@
           @if (unconfirmedCount > 0) { <span class="chip-count">{{ unconfirmedCount }}</span> }
         </button>
         <button type="button" class="chip" [class.active]="confirmationFilter === 'checkedin'" (click)="setConfirmationFilter('checkedin')">Checked in</button>
+        <button type="button" class="chip" [class.active]="confirmationFilter === 'checkedout'" (click)="setConfirmationFilter('checkedout')">Checked out</button>
         <button type="button" class="chip" [class.active]="confirmationFilter === 'cancelled'" (click)="setConfirmationFilter('cancelled')">Cancelled</button>
       </div>
       <label class="search-box">
@@ -92,6 +93,8 @@
               <span class="status status--cancelled" [matTooltip]="booking.cancellationReason || ''">Cancelled</span>
             } @else if (booking.status === 'checkedin') {
               <span class="status status--checkedin">Checked in</span>
+            } @else if (booking.status === 'checkedout') {
+              <span class="status status--checkedout">Checked out</span>
             } @else {
               <span class="status" [class.status--confirmed]="booking.isConfirmed" [class.status--pending]="!booking.isConfirmed">
                 {{ booking.isConfirmed ? 'Confirmed' : 'Unconfirmed' }}
@@ -107,6 +110,11 @@
               <button mat-icon-button class="action-view" (click)="viewBooking(booking)" matTooltip="View details" aria-label="View details">
                 <mat-icon>visibility</mat-icon>
               </button>
+              @if (canCheckOut(booking)) {
+                <button mat-icon-button class="action-checkout" (click)="checkOutBooking(booking)" matTooltip="Check out" aria-label="Check out">
+                  <mat-icon>logout</mat-icon>
+                </button>
+              }
               @if (canCheckIn(booking)) {
                 <button mat-icon-button class="action-checkin" (click)="checkInBooking(booking)" matTooltip="Check in" aria-label="Check in">
                   <mat-icon>login</mat-icon>

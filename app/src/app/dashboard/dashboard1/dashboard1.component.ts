@@ -29,11 +29,13 @@ import { CalendarWidgetComponent, CalendarWidgetData, CalendarEvent } from '../.
 import { ActivityStreamWidgetComponent } from '../../widgets/activity-stream-widget/activity-stream-widget.component';
 import { NeedsConfirmationWidgetComponent } from '../../widgets/needs-confirmation-widget/needs-confirmation-widget.component';
 import { ArrivalsTodayWidgetComponent } from '../../widgets/arrivals-today-widget/arrivals-today-widget.component';
+import { DeparturesTodayWidgetComponent } from '../../widgets/departures-today-widget/departures-today-widget.component';
 import { TeamFeedWidgetComponent } from '../../widgets/team-feed-widget/team-feed-widget.component';
 import { WidgetPickerDialogComponent } from '../../widgets/widget-picker-dialog/widget-picker-dialog.component';
 import { SaveDashboardDialogComponent, SaveDashboardDialogData } from '../../dialogs/save-dashboard-dialog/save-dashboard-dialog.component';
 import { BookingDetailsDialogComponent, BookingDetailsData } from '../booking-details-dialog/booking-details-dialog.component';
 import { BookingContextMenuComponent, BookingContextMenuData, BookingContextMenuResult } from './booking-context-menu/booking-context-menu.component';
+import { CheckOutDialogComponent, CheckOutDialogData } from '../../bookings/check-out-dialog/check-out-dialog.component';
 import { CheckInDialogComponent, CheckInDialogData } from '../../bookings/check-in-dialog/check-in-dialog.component';
 import { CancelBookingDialogComponent, CancelBookingDialogData } from '../cancel-booking-dialog/cancel-booking-dialog.component';
 import { QuickBookingDialogComponent, QuickBookingData } from '../quick-booking-dialog/quick-booking-dialog.component';
@@ -116,6 +118,7 @@ export interface BookingBar {
     ActivityStreamWidgetComponent,
     NeedsConfirmationWidgetComponent,
     ArrivalsTodayWidgetComponent,
+    DeparturesTodayWidgetComponent,
     TeamFeedWidgetComponent
   ],
   templateUrl: './dashboard1.component.html',
@@ -493,6 +496,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         break;
       case 'needs-confirmation':
       case 'arrivals-today':
+      case 'departures-today':
         // Load their own data from the Dashboard API
         item.data = true;
         break;
@@ -2088,11 +2092,27 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       this.router.navigate(['/propertyLanding/bookingsReport/edit', result.bookingId]);
     } else if (result.action === 'checkin' && result.bookingId) {
       this.openCheckIn(result.bookingId);
+    } else if (result.action === 'checkout' && result.bookingId) {
+      this.openCheckOut(result.bookingId);
     } else if (result.action === 'blockChanged') {
       // A maintenance block was added or removed in the dialog
       if (result.message) this.notificationService.success(result.message);
       this.loadRoomPlannerData();
     }
+  }
+
+  /** Check a guest out (bill, optional payment); the planner reloads so the bar turns amber. */
+  private openCheckOut(bookingId: string): void {
+    this.dialog.open(CheckOutDialogComponent, {
+      width: '640px',
+      maxWidth: '96vw',
+      data: { bookingId } as CheckOutDialogData
+    }).afterClosed().subscribe(res => {
+      if (res?.checkedOut) {
+        this.notificationService.success('Guest checked out');
+        this.loadRoomPlannerData();
+      }
+    });
   }
 
   /** Check a guest in (collects ID and details); the planner reloads so the bar turns blue. */
@@ -2938,6 +2958,10 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     switch (result.action) {
       case 'check-in':
         this.openCheckIn(result.bookingId);
+        break;
+
+      case 'check-out':
+        this.openCheckOut(result.bookingId);
         break;
 
       case 'view-details':

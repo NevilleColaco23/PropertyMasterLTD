@@ -242,6 +242,10 @@ export interface BookingDetailsData {
         <mat-icon>add</mat-icon>
         Create Booking
       </button>
+      <button mat-stroked-button *ngIf="canCheckOut" (click)="checkOut()">
+        <mat-icon>logout</mat-icon>
+        Check out
+      </button>
       <button mat-stroked-button *ngIf="canCheckIn" (click)="checkIn()">
         <mat-icon>login</mat-icon>
         Check in
@@ -459,11 +463,20 @@ export class BookingDetailsDialogComponent {
   /** A booking that is not yet checked in (maintenance blocks aren't bookings) */
   get canCheckIn(): boolean {
     const t = this.data.booking?.type;
-    return !!this.data.booking && t !== 'maintenance' && t !== 'checkin';
+    return !!this.data.booking && t !== 'maintenance' && t !== 'checkin' && t !== 'checkout';
+  }
+
+  /** In the house (the planner's blue "Check-in" style) */
+  get canCheckOut(): boolean {
+    return this.data.booking?.type === 'checkin';
   }
 
   checkIn(): void {
     this.dialogRef.close({ action: 'checkin', bookingId: this.data.booking?.bookingId });
+  }
+
+  checkOut(): void {
+    this.dialogRef.close({ action: 'checkout', bookingId: this.data.booking?.bookingId });
   }
 
   /** Blocking needs to know the property and the user */

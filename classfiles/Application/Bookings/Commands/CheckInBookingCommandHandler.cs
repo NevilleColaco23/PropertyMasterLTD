@@ -60,7 +60,7 @@ namespace MyWarehouse.Application.Bookings.Commands
             // Only if nobody checked in or cancelled it since we read it
             var result = await bookings.UpdateOneAsync(
                 f.And(f.Eq("bookingId", request.BookingId),
-                      f.Nin("status", new[] { BookingStatuses.CheckedIn, BookingStatuses.Cancelled })),
+                      f.Nin("status", new[] { BookingStatuses.CheckedIn, BookingStatuses.CheckedOut, BookingStatuses.Cancelled })),
                 update, cancellationToken: cancellationToken);
             if (result.MatchedCount == 0)
                 throw new InvalidOperationException("The booking was just changed (checked in or cancelled). Refresh and try again");

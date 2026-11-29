@@ -20,6 +20,7 @@
   import { LOG_DELETE_BOOKING, LOG_EDIT_GRID, LOG_EDIT_VIEW } from '../../common/Constants/Constants';
   import { PropertySelectionComponent } from '../../property/property-selection/property-selection.component';
   import { MatDialog } from '@angular/material/dialog';
+  import { CheckOutDialogComponent, CheckOutDialogData } from '../../bookings/check-out-dialog/check-out-dialog.component';
   import { CheckInDialogComponent, CheckInDialogData } from '../../bookings/check-in-dialog/check-in-dialog.component';
   import { NotificationService } from '../../services/notification.service';
 
@@ -79,7 +80,7 @@
     filterMode: 'today' | 'recent' | 'trends' | 'calendar' | null = null;
 
     // "Needs confirmation" filter (same definition as the dashboard widget)
-    confirmationFilter: 'all' | 'unconfirmed' | 'checkedin' | 'cancelled' = 'all';
+    confirmationFilter: 'all' | 'unconfirmed' | 'checkedin' | 'checkedout' | 'cancelled' = 'all';
     unconfirmedCount = 0;
     startDate: string | null = null;
     endDate: string | null = null;
@@ -117,6 +118,7 @@
       this.route.queryParams.subscribe(params => {
         this.confirmationFilter = params['confirmation'] === 'unconfirmed' ? 'unconfirmed'
           : params['confirmation'] === 'checkedin' ? 'checkedin'
+          : params['confirmation'] === 'checkedout' ? 'checkedout'
           : params['confirmation'] === 'cancelled' ? 'cancelled' : 'all';
 
         if (params['filter']) {
@@ -268,7 +270,7 @@
         });
     }
 
-    setConfirmationFilter(mode: 'all' | 'unconfirmed' | 'checkedin' | 'cancelled'): void {
+    setConfirmationFilter(mode: 'all' | 'unconfirmed' | 'checkedin' | 'checkedout' | 'cancelled'): void {
       if (mode === this.confirmationFilter) return;
       this.confirmationFilter = mode;
       this.paginator.pageIndex = 0;
@@ -307,7 +309,25 @@
 
     /** Cancelled and already-checked-in bookings can't be checked in. */
     canCheckIn(booking: Booking): boolean {
-      return booking.status !== 'cancelled' && booking.status !== 'checkedin';
+      return booking.status !== 'cancelled' && booking.status !== 'checkedin' && booking.status !== 'checkedout';
+    }
+
+    /** Only a guest who is in the house can be checked out. */
+    canCheckOut(booking: Booking): boolean {
+      return booking.status === 'checkedin';
+    }
+
+    checkOutBooking(booking: Booking): void {
+      this.dialog.open(CheckOutDialogComponent, {
+        width: '640px',
+        maxWidth: '96vw',
+        data: { bookingId: booking.bookingId } as CheckOutDialogData
+      }).afterClosed().subscribe(res => {
+        if (res?.checkedOut) {
+          this.notifications.success('Guest checked out');
+          this.getBookings();
+        }
+      });
     }
 
     checkInBooking(booking: Booking): void {

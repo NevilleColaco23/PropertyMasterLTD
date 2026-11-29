@@ -229,6 +229,9 @@
               }
 
               <!-- Needs Confirmation Widget -->
+              @if (item.widgetType === 'departures-today') {
+                <app-departures-today-widget [settings]="item.settings" style="display: block; height: 100%; width: 100%;"></app-departures-today-widget>
+              }
               @if (item.widgetType === 'arrivals-today') {
                 <app-arrivals-today-widget [settings]="item.settings" style="display: block; height: 100%; width: 100%;"></app-arrivals-today-widget>
               }

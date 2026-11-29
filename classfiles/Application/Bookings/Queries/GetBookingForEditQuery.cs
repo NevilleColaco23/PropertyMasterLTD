@@ -34,8 +34,11 @@ namespace MyWarehouse.Application.Bookings.Queries
         public string BookingSourceId { get; set; } = string.Empty;
         public string SpecialRequests { get; set; } = string.Empty;
         public bool IsConfirmed { get; set; }
-        /// <summary>"confirmed", "checkedin" or "cancelled" (older bookings have none and read as confirmed).</summary>
+        /// <summary>"confirmed", "checkedin", "checkedout" or "cancelled" (older bookings have none and read as confirmed).</summary>
         public string Status { get; set; } = "confirmed";
+        /// <summary>Money received so far (taken at check-in or check-out).</summary>
+        public double AmountPaid { get; set; }
+        public string PaymentMethod { get; set; } = string.Empty;
         public BookingEditGuest Guest { get; set; } = new();
     }
 
@@ -76,7 +79,9 @@ namespace MyWarehouse.Application.Bookings.Queries
                     : string.Empty,
                 // Documents without the flag (older data) count as confirmed
                 IsConfirmed = !b.TryGetValue("isConfirmed", out var ic) || !ic.IsBoolean || ic.AsBoolean,
-                Status = b.TryGetValue("status", out var st) && st.IsString && st.AsString.Length > 0 ? st.AsString : "confirmed"
+                Status = b.TryGetValue("status", out var st) && st.IsString && st.AsString.Length > 0 ? st.AsString : "confirmed",
+                AmountPaid = b.TryGetValue("amountPaid", out var paid) && paid.IsNumeric ? paid.ToDouble() : 0,
+                PaymentMethod = b.TryGetValue("paymentMethod", out var pm) && pm.IsString ? pm.AsString : string.Empty
             };
 
             var guestId = Num(b, "guestId");

@@ -283,6 +283,11 @@ tr.mat-mdc-row:hover {
   color: #1e40af;
 }
 
+.status--checkedout {
+  background: #f2f4f7;
+  color: #475467;
+}
+
 .status--cancelled {
   background: #fef3f2;
   color: #b42318;
@@ -315,7 +320,8 @@ tr.mat-mdc-row:hover {
 
 .row-actions .action-view:hover,
 .row-actions .action-edit:hover,
-.row-actions .action-checkin:hover {
+.row-actions .action-checkin:hover,
+.row-actions .action-checkout:hover {
   background: #eff4ff;
   color: #1d4ed8;
 }
