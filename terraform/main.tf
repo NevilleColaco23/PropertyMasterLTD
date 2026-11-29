@@ -62,7 +62,10 @@ resource "azurerm_linux_web_app" "api" {
     # The Static Web App hostname is not in appsettings.json's CORS list (localhost only). Index 20 appends
     # to it without overwriting the existing entries.
     "CorsSettings__AllowedOrigins__20" = "https://${azurerm_static_web_app.web.default_host_name}"
-    "ASPNETCORE_ENVIRONMENT"           = "Production"
+    # Our app's generated subdomain ("mango-hill-0174c7e10" from "mango-hill-0174c7e10.4.azurestaticapps.net").
+    # When non-empty the API also accepts https://<prefix>-<PR number>.<region>[.<n>].azurestaticapps.net.
+    "CorsSettings__StaticWebAppPreviewPrefix" = var.allow_preview_origins ? split(".", azurerm_static_web_app.web.default_host_name)[0] : ""
+    "ASPNETCORE_ENVIRONMENT"                  = "Production"
   }
 }
 
