@@ -16,9 +16,10 @@ namespace MyWarehouse.Application.Common.Bookings.BookingsQuery
         private readonly List<int> _propertyIds;
         private readonly DateTime? _startDate;
         private readonly DateTime? _endDate;
+        private readonly bool _onlyUnconfirmed;
 
         public GetBookingsMongoQuery(string bookingId, string filterString, int pageIndex, int pageSize, string orderBy, int sortDirection
-            , List<int> propertyIds = null, bool getAllProperties = false, DateTime? startDate = null, DateTime? endDate = null)
+            , List<int> propertyIds = null, bool getAllProperties = false, DateTime? startDate = null, DateTime? endDate = null, string? confirmation = null)
         {
             _bookingId = bookingId;
             _filterString = filterString;
@@ -30,6 +31,7 @@ namespace MyWarehouse.Application.Common.Bookings.BookingsQuery
             _getAllProperties = getAllProperties;
             _startDate = startDate;
             _endDate = endDate;
+            _onlyUnconfirmed = string.Equals(confirmation, "unconfirmed", StringComparison.OrdinalIgnoreCase);
         }
 
         public BsonArray? BsonPipeline => GetBookingsPipeline();
@@ -87,7 +89,18 @@ namespace MyWarehouse.Application.Common.Bookings.BookingsQuery
                     dateFilter.Add("$lte", new BsonDateTime(endOfDayUtc));
                 }
 
-                matchDoc.Add("CreatedAt", dateFilter);
+                matchDoc.Add("bookingDate", dateFilter);
+            }
+
+            // "Needs confirmation": same definition as the dashboard widget, so the counts agree.
+            // Not confirmed, not cancelled, and the stay hasn't ended yet.
+            if (_onlyUnconfirmed)
+            {
+                var cancelled = new BsonArray { "cancelled", "Cancelled", "canceled", "Canceled" };
+                matchDoc.Add("isConfirmed", false);
+                matchDoc.Add("checkOutDate", new BsonDocument("$gte", new BsonDateTime(DateTime.UtcNow.Date)));
+                matchDoc.Add("status", new BsonDocument("$nin", cancelled));
+                matchDoc.Add("Status", new BsonDocument("$nin", cancelled));
             }
 
             // Only add $match if we actually have something to match on

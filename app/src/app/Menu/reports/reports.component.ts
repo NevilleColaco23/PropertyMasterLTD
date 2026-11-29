@@ -70,6 +70,10 @@
 
     // Filter parameters from dashboard
     filterMode: 'today' | 'recent' | 'trends' | 'calendar' | null = null;
+
+    // "Needs confirmation" filter (same definition as the dashboard widget)
+    confirmationFilter: 'all' | 'unconfirmed' = 'all';
+    unconfirmedCount = 0;
     startDate: string | null = null;
     endDate: string | null = null;
     daysBack: number | null = null;
@@ -104,6 +108,8 @@
 
       // Check for query parameters from dashboard navigation
       this.route.queryParams.subscribe(params => {
+        this.confirmationFilter = params['confirmation'] === 'unconfirmed' ? 'unconfirmed' : 'all';
+
         if (params['filter']) {
           this.filterMode = params['filter'];
         }
@@ -130,6 +136,7 @@
         }
       });
 
+      this.loadUnconfirmedCount();
       this.getBookings();
     }
 
@@ -204,6 +211,9 @@
 
       params = params.set('ActiveFilter', '10');
       params = params.set('SearchItem', this.filterString);
+      if (this.confirmationFilter === 'unconfirmed') {
+        params = params.set('Confirmation', 'unconfirmed');
+      }
       params = params.set('ActiveSortDirection', this.sortOrder == 'asc' ? 1 : -1);
 
       // Add date range filters if present
@@ -247,6 +257,30 @@
             this.isLoading = false;
           }
         });
+    }
+
+    setConfirmationFilter(mode: 'all' | 'unconfirmed'): void {
+      if (mode === this.confirmationFilter) return;
+      this.confirmationFilter = mode;
+      this.paginator.pageIndex = 0;
+      this.pageIndex = 0;
+      // Keep the URL in sync so the view can be bookmarked or linked to (e.g. from the dashboard widget)
+      this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { confirmation: mode === 'unconfirmed' ? 'unconfirmed' : null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true
+      });
+      this.getBookings();
+    }
+
+    /** Badge on the filter chip: how many bookings are waiting to be confirmed. */
+    private loadUnconfirmedCount(): void {
+      let params = new HttpParams().set('limit', '1');
+      this.selectedPropertyIds.forEach(id => { params = params.append('propertyIds', id.toString()); });
+      this.http.get<{ total: number }>(this.pathAPI + '/Dashboard/bookings/unconfirmed', { params })
+        .pipe(catchError(() => of({ total: 0 })))
+        .subscribe(res => { this.unconfirmedCount = res?.total ?? 0; });
     }
 
     applyFilter(event: Event): void {

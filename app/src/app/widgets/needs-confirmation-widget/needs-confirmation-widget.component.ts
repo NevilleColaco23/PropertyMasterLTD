@@ -65,9 +65,10 @@ import { UnconfirmedBookingItem } from '../../models/dashboard.models';
               </li>
             }
           </ul>
-          @if (total > items.length) {
-            <p class="nc-more">+{{ total - items.length }} more</p>
-          }
+          <button type="button" class="nc-viewall" (click)="viewAll()">
+            {{ total > items.length ? 'View all ' + total : 'View in report' }}
+            <mat-icon>arrow_forward</mat-icon>
+          </button>
         }
       </div>
     </div>
@@ -114,7 +115,12 @@ import { UnconfirmedBookingItem } from '../../models/dashboard.models';
     .nc-when.overdue { color: #b42318; background: #fef3f2; }
     .nc-go { color: #98a2b3; font-size: 20px; width: 20px; height: 20px; flex-shrink: 0; }
 
-    .nc-more { margin: 6px 8px 0; font-size: 12px; color: #667085; }
+    .nc-viewall {
+      display: inline-flex; align-items: center; gap: 4px; margin: 6px 8px 0; padding: 4px 0;
+      border: none; background: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; color: #1d4ed8;
+    }
+    .nc-viewall:hover { text-decoration: underline; }
+    .nc-viewall mat-icon { font-size: 16px; width: 16px; height: 16px; }
 
     .nc-empty {
       height: 100%; min-height: 120px; display: flex; flex-direction: column;
@@ -161,6 +167,10 @@ export class NeedsConfirmationWidgetComponent implements OnInit {
         this.cdr.detectChanges();
       }
     });
+  }
+
+  viewAll(): void {
+    this.router.navigate(['/propertyLanding/bookingsReport'], { queryParams: { confirmation: 'unconfirmed' } });
   }
 
   open(b: UnconfirmedBookingItem): void {
