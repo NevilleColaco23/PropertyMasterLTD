@@ -57,6 +57,11 @@ resource "azurerm_static_web_app" "web" {
   sku_tier            = "Free"
   sku_size            = "Free"
   tags                = var.tags
+
+  # The GitHub Action link (repo/branch) is set by Azure when the workflow first deploys; do not let Terraform unlink it.
+  lifecycle {
+    ignore_changes = [repository_url, repository_branch]
+  }
 }
 
 # ---------------- Cost guardrail ----------------
@@ -66,6 +71,30 @@ resource "azurerm_consumption_budget_resource_group" "budget" {
   resource_group_id = azurerm_resource_group.rg.id
   amount            = var.budget_amount
   time_grain        = "Monthly"
+
+  time_period {
+    start_date = var.start_date
+  }
+
+  dynamic "notification" {
+    for_each = [50, 80, 100]
+    content {
+      enabled        = true
+      threshold      = notification.value
+      operator       = "GreaterThanOrEqualTo"
+      threshold_type = "Actual"
+      contact_emails = var.budget_alert_emails
+    }
+  }
+}
+
+# Safety net for the whole subscription (catches anything created outside this Terraform).
+# Alerts only; it does not stop spending.
+resource "azurerm_consumption_budget_subscription" "budget" {
+  name            = "budget-subscription-${var.name_prefix}"
+  subscription_id = "/subscriptions/${var.subscription_id}"
+  amount          = var.subscription_budget_amount
+  time_grain      = "Monthly"
 
   time_period {
     start_date = var.start_date

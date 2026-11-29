@@ -92,3 +92,9 @@ variable "app_location" {
   type        = string
   default     = "belgiumcentral"
 }
+
+variable "subscription_budget_amount" {
+  description = "Monthly budget in USD for the whole subscription. Alerts only, it does not stop spending."
+  type        = number
+  default     = 10
+}
