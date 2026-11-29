@@ -1,81 +1,85 @@
-/* Container = input + attached button */
+/* Search field for the dark top bar: translucent input with the magnifier inside it */
 .ib-search {
+  --ib-icon: rgba(255, 255, 255, 0.75);
   position: relative;
-  display: grid;
-  grid-template-columns: 1fr 46px; /* input | button */
-  height: 40px;
-
+  display: block;
+  height: 38px;
   width: 100%;
-  max-width: 560px; /* fits the header nicely */
+  max-width: 560px;
 }
 
-/* Input (rectangular, not pill) */
 .ib-search__input {
-  height: 40px;
+  height: 38px;
   width: 100%;
-  padding: 0 12px;
+  padding: 0 14px 0 40px;
   font-size: 14px;
+  box-sizing: border-box;
 
-  border: 1px solid rgba(0, 0, 0, 0.22);
-  border-right: 0;
-  border-radius: 2px 0 0 2px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
   outline: none;
 
-  background: #fff;
-  color: #111827;
-  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .ib-search__input::placeholder {
-  color: rgba(17, 24, 39, 0.55);
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.ib-search__input:hover {
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .ib-search__input:focus {
-  border-color: #2b6cff;
-  box-shadow: 0 0 0 2px rgba(43, 108, 255, 0.16);
+  background: #ffffff;
+  color: #101828;
+  border-color: #84a9ff;
+  box-shadow: 0 0 0 3px rgba(132, 169, 255, 0.35);
 }
 
-/* Attached blue search button */
+.ib-search__input:focus::placeholder {
+  color: #98a2b3;
+}
+
+/* the magnifier button sits over the left edge of the input */
 .ib-search__button {
-  height: 40px;
-  width: 46px;
-
-  border: 1px solid #2b6cff;
-  border-radius: 0 2px 2px 0;
-  background: #2b6cff;
-
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 38px;
+  width: 40px;
+  border: 0;
+  background: transparent;
   cursor: pointer;
   display: grid;
   place-items: center;
   padding: 0;
 }
 
-.ib-search__button:hover {
-  background: #1f57d6;
-  border-color: #1f57d6;
-}
-
-.ib-search__button:active {
-  transform: translateY(1px);
+.ib-search__input:focus ~ .ib-search__button {
+  --ib-icon: #667085;
 }
 
 /* CSS-only magnifier icon (no MatIcon needed) */
 .ib-search__icon {
-  width: 16px;
-  height: 16px;
-  border: 2px solid #fff;
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--ib-icon, rgba(255, 255, 255, 0.75));
   border-radius: 50%;
   position: relative;
   display: inline-block;
+  margin: -2px 0 0 -2px;
 }
 
 .ib-search__icon::after {
   content: "";
   position: absolute;
-  width: 9px;
+  width: 7px;
   height: 2px;
-  background: #fff;
-  right: -8px;
+  background: var(--ib-icon, rgba(255, 255, 255, 0.75));
+  right: -7px;
   bottom: -4px;
   transform: rotate(45deg);
   border-radius: 1px;
@@ -91,7 +95,7 @@
   background: #fff;
   border: 1px solid rgba(0, 0, 0, 0.10);
   box-shadow: 0 12px 26px rgba(0, 0, 0, 0.14);
-  border-radius: 6px;
+  border-radius: 10px;
 
   z-index: 4000;
   overflow: hidden;

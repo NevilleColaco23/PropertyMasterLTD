@@ -3,14 +3,15 @@
     #searchInput
     type="text"
     class="ib-search__input"
-    placeholder="Search from millions of products"
+    placeholder="Search pages and reports"
+    aria-label="Search pages and reports"
     [(ngModel)]="searchQuery"
     (ngModelChange)="onSearchQueryChanged($event)"
     (focus)="onSearchFocus()"
     (keydown)="onKeyDown($event)"
   />
 
-  <!-- Attached blue button (Infibeam style) -->
+  <!-- Magnifier button, drawn inside the left edge of the input -->
   <button
     type="button"
     class="ib-search__button"

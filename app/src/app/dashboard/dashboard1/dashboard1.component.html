@@ -1,6 +1,6 @@
 <div class="dashboard-container">
   <!-- Tab Navigation -->
-  <mat-tab-group class="dashboard-tabs" [(selectedIndex)]="selectedTabIndex" (selectedTabChange)="onTabChange($event)">
+  <mat-tab-group class="dashboard-tabs" [mat-stretch-tabs]="false" [(selectedIndex)]="selectedTabIndex" (selectedTabChange)="onTabChange($event)">
 
     <!-- Tab 1: Dashboard -->
     <mat-tab label="Dashboard">
@@ -13,10 +13,8 @@
         <!-- Dashboard Header -->
         <div class="dashboard-header">
           <div class="header-left">
-            <h1>
-              <mat-icon>dashboard</mat-icon>
-              Dashboard
-            </h1>
+            <h1>Overview</h1>
+            <p class="dashboard-subtitle">{{ todayLabel }}</p>
           </div>
 
           <div class="header-right">
@@ -69,7 +67,7 @@
             }
 
             <!-- Dashboard Selector -->
-            <mat-form-field appearance="outline" class="dashboard-selector">
+            <mat-form-field appearance="outline" class="dashboard-selector" subscriptSizing="dynamic">
               <mat-label>Dashboard</mat-label>
               <mat-select 
                 [(value)]="selectedDashboard" 
@@ -94,7 +92,7 @@
 
             <!-- Set as Default Button -->
             @if (selectedDashboard && !isCurrentDashboardDefault() && !editMode) {
-              <button mat-icon-button 
+              <button mat-icon-button class="icon-action"
                       (click)="setAsDefaultDashboard()"
                       [disabled]="loading"
                       matTooltip="Set as Default Dashboard"
@@ -105,7 +103,7 @@
 
             <!-- Save As Button (non-edit mode) -->
             @if (!editMode && selectedDashboard) {
-              <button mat-raised-button 
+              <button mat-raised-button class="secondary-action"
                       (click)="saveDashboardAs()"
                       [disabled]="loading"
                       matTooltip="Save As New Dashboard">
@@ -116,7 +114,7 @@
 
             <!-- Delete Dashboard Button -->
             @if (selectedDashboard && !editMode && userDashboards.length > 1) {
-              <button mat-icon-button 
+              <button mat-icon-button class="icon-action icon-action--danger"
                       (click)="deleteDashboard()"
                       [disabled]="loading"
                       matTooltip="Delete Dashboard"
@@ -126,7 +124,7 @@
             }
 
             <!-- Edit Mode Toggle -->
-            <button mat-raised-button 
+            <button mat-raised-button class="primary-action" [class.exit-edit]="editMode"
                     [color]="editMode ? 'warn' : 'primary'"
                     (click)="toggleEditMode()"
                     matTooltip="{{ editMode ? 'Exit Edit Mode' : 'Customize Dashboard' }}">
@@ -148,7 +146,7 @@
 
           <!-- Gridster Dashboard -->
           @if (!loading) {
-            <gridster [options]="options">
+            <gridster [options]="options" [style.--grid-height]="gridHeight + 'px'">
       @for (item of dashboardItems; track item.widgetId) {
         <gridster-item [item]="item" (itemChange)="itemChange($event, item)">
           <mat-card class="widget-card">

@@ -135,6 +135,21 @@ export class Dashboard1Component implements OnInit {
   options: GridsterConfig;
   dashboardItems: DashboardGridsterItem[] = [];
 
+  /** Today's date shown under the dashboard title, for example "Saturday, 29 November 2026". */
+  readonly todayLabel = new Date().toLocaleDateString(undefined, {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+  });
+
+  /**
+   * Height of the widget grid in pixels. With the fixed grid type the library does not size the grid
+   * to its items, which made the dashboard scroll inside its own box. Sizing it here lets the page scroll.
+   */
+  get gridHeight(): number {
+    const rowHeight = (this.options?.fixedRowHeight ?? 120) + (this.options?.margin ?? 8);
+    const lastRow = this.dashboardItems.reduce((max, item) => Math.max(max, (item.y ?? 0) + (item.rows ?? 1)), 0);
+    return lastRow * rowHeight + (this.options?.margin ?? 8);
+  }
+
   // ===== Tab Management =====
   selectedTabIndex = 0;
   unseenFeedCount = 0;

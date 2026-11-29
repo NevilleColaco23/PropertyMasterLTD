@@ -46,54 +46,56 @@
   padding: 0;  /* Remove padding */
 }
 
-/* Tab styling - modern pill tabs */
+/* Tab styling - underline tabs on a white bar */
 .dashboard-tabs ::ng-deep .mat-mdc-tab-labels {
   background-color: #ffffff;
-  border-bottom: 1px solid #e8eaf0;
-  padding: 8px 20px;
-  gap: 6px;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  border: 1px solid #e4e7ec;
+  border-radius: 12px 12px 0 0;
+  padding: 0 12px;
+  gap: 4px;
 }
 
 .dashboard-tabs ::ng-deep .mat-mdc-tab {
   min-width: 150px;
   padding: 0 20px;
-  height: 46px;
-  border-radius: 999px;
+  height: 52px;
+  border-radius: 0;
+}
+
+.dashboard-tabs ::ng-deep .mat-mdc-tab:hover {
+  background-color: #f5f7fa;
 }
 
 .dashboard-tabs ::ng-deep .mat-mdc-tab.mdc-tab--active {
-  background-color: rgba(25, 118, 210, 0.08);
-}
-
-.dashboard-tabs ::ng-deep .mdc-tab-indicator__content--underline {
-  display: none; /* pill background replaces the underline indicator */
+  background-color: transparent;
 }
 
 .dashboard-tabs ::ng-deep .mat-mdc-tab-label-content {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
-  color: #5f6368;
+  color: #667085;
   text-transform: none;
+  letter-spacing: 0.1px;
 }
 
 .dashboard-tabs ::ng-deep .mat-mdc-tab.mdc-tab--active .mat-mdc-tab-label-content {
-  color: #1976d2;
+  color: #0b2342;
   font-weight: 600;
 }
 
 .dashboard-tabs ::ng-deep .mat-mdc-tab-label-content mat-icon {
-  font-size: 22px;
-  width: 22px;
-  height: 22px;
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
 }
 
 .dashboard-tabs ::ng-deep .mdc-tab-indicator__content--underline {
-  border-color: #1976d2;
+  border-color: #1d4ed8;
   border-width: 3px;
+  border-radius: 3px 3px 0 0;
 }
 
 .tab-icon {
@@ -128,6 +130,8 @@
 
 .header-left {
   flex: 0 0 auto;
+  text-align: left;
+  padding-left: 8px; /* lines the title up with the widget cards below */
 }
 
 .header-right {
@@ -139,52 +143,43 @@
   justify-content: flex-end;
 }
 
-/* Title styling with icon - compact like Property Master */
+/* Title with the date underneath */
 .dashboard-header h1 {
-  display: flex;
-  align-items: center;
-  gap: 12px;
   margin: 0;
-  font-size: 28px;
+  font-size: 24px;
   font-weight: 600;
-  color: #212529;
+  letter-spacing: -0.2px;
+  color: #101828;
   white-space: nowrap;
 }
 
-.dashboard-header h1 mat-icon {
-  font-size: 32px;
-  width: 32px;
-  height: 32px;
-  color: #1976d2;
-}
-
 .dashboard-subtitle {
-  margin: 0;
-  color: #666;
+  margin: 2px 0 0;
+  color: #667085;
   font-size: 14px;
 }
 
 /* ============================================
    2. HEADER ACTION BUTTONS
-   - SAVE AS, Delete, CUSTOMIZE buttons
+   - Customize (primary), Save As (secondary), small icon actions
    ============================================ */
 
 .header-right button {
-  font-weight: 600;
+  font-weight: 500;
   text-transform: none;
-  font-size: 13px;
-  letter-spacing: 0.2px;
-  padding: 0 20px;
+  font-size: 14px;
+  letter-spacing: 0.1px;
+  padding: 0 18px;
   height: 40px;
-  border-radius: 999px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   gap: 6px;
-  transition: all 0.2s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
   white-space: nowrap;
-  border: none;
+  border: 1px solid transparent;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  box-shadow: none;
 }
 
 .header-right button mat-icon {
@@ -193,55 +188,80 @@
   height: 20px;
 }
 
-/* SAVE AS button - Blue filled */
-.header-right button[color="primary"]:not(:disabled) {
-  background-color: #1976d2;
-  color: white;
+/* Primary action: Customize */
+.header-right button.primary-action:not(:disabled) {
+  background-color: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
 }
 
-.header-right button[color="primary"]:not(:disabled):hover {
-  background-color: #1565c0;
-  box-shadow: 0 4px 8px rgba(25, 118, 210, 0.35);
+.header-right button.primary-action:not(:disabled):hover {
+  background-color: #1e40af;
+  border-color: #1e40af;
+  box-shadow: 0 2px 6px rgba(29, 78, 216, 0.3);
 }
 
-/* Delete/Trash button - Pink/Red filled */
-.header-right button[color="warn"]:not(:disabled),
-.header-right button.delete-btn,
-.header-right button mat-icon-button[color="warn"] {
-  background-color: #ff5370;
-  color: white;
-  min-width: 42px;
-  padding: 0 16px;
+/* While editing, the same button becomes a quiet "exit" action */
+.header-right button.primary-action.exit-edit:not(:disabled) {
+  background-color: #ffffff;
+  border-color: #d0d5dd;
+  color: #344054;
 }
 
-.header-right button[color="warn"]:not(:disabled):hover,
-.header-right button.delete-btn:hover {
-  background-color: #ff1744;
-  box-shadow: 0 4px 8px rgba(255, 83, 112, 0.35);
+.header-right button.primary-action.exit-edit:not(:disabled):hover {
+  background-color: #f9fafb;
+  box-shadow: none;
 }
 
-/* CUSTOMIZE button - Blue outlined */
-.header-right button[color="accent"]:not(:disabled),
-.header-right button.customize-btn {
-  background-color: white;
-  color: #1976d2;
-  border: 2px solid #1976d2 !important;
+/* Secondary action: Save As */
+.header-right button.secondary-action:not(:disabled) {
+  background-color: #ffffff;
+  border-color: #d0d5dd;
+  color: #344054;
 }
 
-.header-right button[color="accent"]:not(:disabled):hover,
-.header-right button.customize-btn:hover {
-  background-color: rgba(25, 118, 210, 0.05);
-  border-color: #1565c0 !important;
-  box-shadow: 0 4px 8px rgba(25, 118, 210, 0.25);
+.header-right button.secondary-action:not(:disabled):hover {
+  background-color: #f9fafb;
+  border-color: #98a2b3;
 }
 
-/* Icon-only buttons */
-.header-right button[mat-icon-button] {
-  width: 42px;
-  min-width: 42px;
-  height: 42px;
+/* Edit-mode buttons keep their Material colours, just squarer and flatter */
+.header-right button[color="primary"]:not(:disabled):not(.primary-action) {
+  background-color: #1d4ed8;
+  color: #ffffff;
+}
+
+.header-right button[color="warn"]:not(:disabled):not(.icon-action):not(.primary-action) {
+  background-color: #d92d20;
+  color: #ffffff;
+}
+
+.header-right button[color="accent"]:not(:disabled) {
+  background-color: #ffffff;
+  border-color: #1d4ed8;
+  color: #1d4ed8;
+}
+
+/* Icon-only actions: quiet grey, red tint only on hover (no red circle) */
+.header-right button.icon-action {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
   padding: 0;
-  border-radius: 50%;
+  border-radius: 10px;
+  justify-content: center;
+  background: transparent;
+  color: #667085;
+}
+
+.header-right button.icon-action:not(:disabled):hover {
+  background: #f2f4f7;
+  color: #344054;
+}
+
+.header-right button.icon-action--danger:not(:disabled):hover {
+  background: #fef3f2;
+  color: #b42318;
 }
 
 /* ============================================
@@ -250,9 +270,9 @@
    ============================================ */
 
 .dashboard-selector {
-  min-width: 280px;
+  min-width: 260px;
   max-width: 320px;
-  background-color: white;
+  background-color: transparent;
 }
 
 .dashboard-selector ::ng-deep .mat-mdc-form-field-subscript-wrapper {
@@ -414,6 +434,10 @@
 gridster {
   background: transparent !important;
   min-height: 600px !important;
+  /* Size the grid to its widgets (set from the component) so the page scrolls, not a box inside it.
+     !important because the grid library writes its own inline height. */
+  height: var(--grid-height, 100%) !important;
+  overflow: visible !important;
 }
 
 gridster .gridster-column,
@@ -453,16 +477,18 @@ gridster-item.gridster-item-resizing .widget-card {
   display: flex;
   flex-direction: column;
   position: relative;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  border-radius: 12px;
   overflow: hidden;
-  background: white;
-  border: 1px solid #eef0f4;
+  /* Material 3 tints cards with the theme colour; this token keeps widgets pure white. */
+  --mat-card-elevated-container-color: #ffffff;
+  background: #ffffff;
+  border: 1px solid #e4e7ec;
 }
 
 .widget-card:hover {
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+  box-shadow: 0 6px 18px rgba(16, 24, 40, 0.10);
   transform: translateY(-3px);
 }
 

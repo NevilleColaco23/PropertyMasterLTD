@@ -29,7 +29,7 @@ export class GridsterConfigService {
       defaultItemCols: 3,
       defaultItemRows: 2,
       fixedColWidth: 105,
-      fixedRowHeight: 150,  // Increased from 105 to 150 for better visibility
+      fixedRowHeight: 120,  // 150 made KPI cards and widgets oversized; 120 keeps them readable and compact
       keepFixedHeightInMobile: false,
       keepFixedWidthInMobile: false,
       scrollSensitivity: 10,

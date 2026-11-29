@@ -20,28 +20,33 @@ export interface KpiCardData {
   standalone: true,
   imports: [CommonModule, MatCardModule, MatIconModule, MatButtonModule, MatTooltipModule],
   template: `
-    <mat-card class="kpi-card" [style.border-left-color]="data.color || '#1976d2'">
+    <mat-card class="kpi-card">
       <mat-card-content>
         <div class="kpi-header">
           <span class="kpi-icon-badge" [style.background]="(data.color || '#1976d2') + '1a'">
             <mat-icon [style.color]="data.color || '#1976d2'">{{ data.icon }}</mat-icon>
           </span>
           <span class="kpi-title">{{ data.title }}</span>
-          <button mat-icon-button (click)="onRefresh()" class="refresh-button" matTooltip="Refresh">
-            <mat-icon>refresh</mat-icon>
-          </button>
-          <button mat-icon-button (click)="onMoreDetails()" class="more-details-button" matTooltip="More Details">
-            <mat-icon>open_in_new</mat-icon>
-          </button>
+          <span class="kpi-actions">
+            <button mat-icon-button (click)="onRefresh()" class="kpi-action" matTooltip="Refresh">
+              <mat-icon>refresh</mat-icon>
+            </button>
+            <button mat-icon-button (click)="onMoreDetails()" class="kpi-action" matTooltip="More Details">
+              <mat-icon>open_in_new</mat-icon>
+            </button>
+          </span>
         </div>
-        <div class="kpi-value">{{ data.value }}</div>
-        <div class="kpi-trend" *ngIf="data.showTrend && data.trendValue !== undefined">
-          <mat-icon 
-            [class.trend-up]="data.trendDirection === 'up'" 
-            [class.trend-down]="data.trendDirection === 'down'">
-            {{ data.trendDirection === 'up' ? 'trending_up' : 'trending_down' }}
-          </mat-icon>
-          <span>{{ data.trendValue }}%</span>
+
+        <div class="kpi-body">
+          <div class="kpi-value">{{ data.value }}</div>
+          @if (data.showTrend && data.trendValue !== undefined) {
+            <span class="kpi-trend"
+                  [class.trend-up]="data.trendDirection === 'up'"
+                  [class.trend-down]="data.trendDirection === 'down'">
+              <mat-icon>{{ data.trendDirection === 'up' ? 'trending_up' : 'trending_down' }}</mat-icon>
+              {{ data.trendValue }}%
+            </span>
+          }
         </div>
       </mat-card-content>
     </mat-card>
@@ -53,31 +58,28 @@ export interface KpiCardData {
       width: 100%;
     }
 
+    /* The dashboard wraps every widget in its own white card, so this one stays flat and transparent. */
     .kpi-card {
       height: 100%;
-      border-left: none;
-      border-radius: 14px;
-      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      background: transparent;
+      border-radius: 0;
       box-shadow: none !important;
     }
 
-    .kpi-card:hover {
-      transform: translateY(-2px);
-    }
-
+    /* Header at the top, value at the bottom: cards line up whether or not they show a trend. */
     mat-card-content {
-      padding: 16px 20px !important;
+      padding: 18px 20px !important;
       display: flex;
       flex-direction: column;
-      justify-content: center;
+      justify-content: space-between;
       height: 100%;
+      box-sizing: border-box;
     }
 
     .kpi-header {
       display: flex;
       align-items: center;
-      gap: 10px;
-      margin-bottom: 14px;
+      gap: 12px;
     }
 
     .kpi-icon-badge {
@@ -86,91 +88,97 @@ export interface KpiCardData {
       justify-content: center;
       width: 40px;
       height: 40px;
-      border-radius: 12px;
+      border-radius: 10px;
       flex-shrink: 0;
     }
 
-    .kpi-header mat-icon {
+    .kpi-icon-badge mat-icon {
       font-size: 22px;
       width: 22px;
       height: 22px;
     }
 
     .kpi-title {
-      font-size: 13px;
-      font-weight: 600;
-      color: #666;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
       flex: 1;
+      min-width: 0;
+      font-size: 12px;
+      font-weight: 600;
+      color: #667085;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
-    .refresh-button {
+    .kpi-actions {
+      display: inline-flex;
+      opacity: 0.55;
+      transition: opacity 0.15s ease;
+    }
+
+    .kpi-card:hover .kpi-actions,
+    .kpi-actions:focus-within {
+      opacity: 1;
+    }
+
+    .kpi-action {
       width: 32px;
       height: 32px;
-      line-height: 32px;
+      padding: 4px;
     }
 
-    .refresh-button mat-icon {
+    .kpi-action mat-icon {
       font-size: 18px;
       width: 18px;
       height: 18px;
-      color: #999;
-      transition: transform 0.3s ease;
+      color: #667085;
     }
 
-    .refresh-button:hover mat-icon {
-      transform: rotate(180deg);
-      color: #666;
+    .kpi-action:hover mat-icon {
+      color: #101828;
     }
 
-    .more-details-button {
-      width: 32px;
-      height: 32px;
-      line-height: 32px;
-    }
-
-    .more-details-button mat-icon {
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
-      color: #999;
-      transition: all 0.2s ease;
-    }
-
-    .more-details-button:hover mat-icon {
-      transform: scale(1.1);
-      color: #666;
+    .kpi-body {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
     }
 
     .kpi-value {
       font-size: 34px;
       font-weight: 700;
       color: #101828;
-      margin-bottom: 6px;
-      line-height: 1.1;
+      line-height: 1.05;
       letter-spacing: -0.5px;
     }
 
     .kpi-trend {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 4px;
-      font-size: 14px;
+      padding: 3px 10px 3px 6px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
     }
 
     .kpi-trend mat-icon {
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
     }
 
     .trend-up {
-      color: #4caf50;
+      color: #067647;
+      background: #ecfdf3;
     }
 
     .trend-down {
-      color: #f44336;
+      color: #b42318;
+      background: #fef3f2;
     }
   `]
 })
