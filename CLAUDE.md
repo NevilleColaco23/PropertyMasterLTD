@@ -64,7 +64,7 @@ Project dependency chain (everything is in `classfiles/` except `WebApi/`, `Mess
 
 ## Deployment
 
-All GitHub Actions workflows (`.github/workflows/`) trigger on pushes to the **`Azure_web_App_Deployment`** branch, not `master`. They deploy the API to Azure App Service (`dotnet publish WebApi -f net6.0`), the Angular app to Azure Static Web Apps, and ActivityLogFunction to Azure Functions, and they build/push the Docker image. There are also Railway configs (`WebApi/railway.json`, root `Dockerfile`) and Vercel configs (`vercel.json`).
+All GitHub Actions workflows (`.github/workflows/`) trigger on pushes to the **`Azure_web_App_Deployment`** branch, not `master`. They deploy the API to Azure App Service (`dotnet publish WebApi -f net6.0`) and the Angular app to Azure Static Web Apps. The Azure infrastructure is defined in `terraform/` (see its README). Railway was used for hosting earlier and is no longer used; its config and guides were removed. There are also Vercel configs (`vercel.json`).
 
 
 ## Working rules

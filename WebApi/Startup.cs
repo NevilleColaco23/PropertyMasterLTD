@@ -108,7 +108,8 @@ public class Startup
             app.UseMyRequestLogging();
         }
 
-        // Only use HTTPS redirection in Development - Railway handles HTTPS at proxy level
+        // Only use HTTPS redirection in Development - the hosting proxy terminates HTTPS.
+        // History: Railway used to be the host; it is no longer used. Azure App Service now does this.
         if (Environment.IsDevelopment())
         {
             app.UseHttpsRedirection();

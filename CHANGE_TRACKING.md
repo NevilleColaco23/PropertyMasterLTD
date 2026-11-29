@@ -119,8 +119,9 @@ setup, and Service Bus dropped (see "Decisions").
 
 ### Security note
 The removed MongoDB password (Railway host) and Resend key remain in git history, so they must be **rotated**.
-The same Railway MongoDB password is still present in `DEPLOYMENT_CHECKLIST.md`, `RAILWAY_DEPLOYMENT.md`,
-`RAILWAY_DEPLOYMENT_GUIDE.md` and `WORKER_RAILWAY_DEPLOYMENT.md`; not yet cleaned.
+The same Railway MongoDB password was also in `DEPLOYMENT_CHECKLIST.md`, `RAILWAY_DEPLOYMENT.md`,
+`RAILWAY_DEPLOYMENT_GUIDE.md` and `WORKER_RAILWAY_DEPLOYMENT.md`; those files have since been deleted
+(it remains in git history, so rotation is still required).
 
 ### Status / not done yet
 - Nothing has been created in Azure: `terraform init -backend=false` and `terraform validate` only; no `plan` or `apply`.

@@ -21,7 +21,9 @@ public static class Program
             Console.WriteLine("Starting application...");
             var builder = WebApplication.CreateBuilder(args);
 
-            // Configure Railway port binding
+            // Bind to the port given in the PORT environment variable (default 5000).
+            // History: this was added for Railway, which hosted the API before. Railway is no longer used;
+            // the API now runs on Azure App Service (see /terraform), which also supplies PORT.
             var port = Environment.GetEnvironmentVariable("PORT") ?? "5000";
             builder.WebHost.ConfigureKestrel(options =>
             {

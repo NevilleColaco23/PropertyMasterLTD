@@ -35,14 +35,15 @@ COPY --from=build /app/publish .
 COPY testAngularAPI.Server/entrypoint.sh /app/entrypoint.sh
 RUN chmod +x /app/entrypoint.sh
 
-# Railway provides PORT environment variable - we'll use it at runtime
+# The hosting platform provides the PORT environment variable - we use it at runtime.
+# History: this image was built for Railway, which is no longer used (the API now runs on Azure App Service).
 ENV ASPNETCORE_ENVIRONMENT=Production
 ENV Logging__Console__FormatterName=Simple
 ENV Logging__LogLevel__Default=Information
 ENV Logging__LogLevel__Microsoft=Information
 ENV Logging__LogLevel__Microsoft.Hosting.Lifetime=Information
 
-# Expose the port Railway will route to (Railway sets $PORT dynamically)
+# Expose the port the platform routes to (the platform sets $PORT dynamically)
 EXPOSE 8080
 
 # Start the API using entrypoint script
