@@ -110,20 +110,19 @@ namespace APIUnitProject.Tests.ApplicationTests
                 BookingChanges.Describe(BookingChanges.Values(booking, after.Keys), after));
         }
 
-        // ---- guest details: names only, never the values ----
+        // ---- guest details: old and new values ----
 
         [Fact]
-        public void GuestChanged_NamesTheChangedDetails_ButNotTheirValues()
+        public void GuestChanged_ShowsOldAndNewForEachChangedDetail()
         {
-            var before = new BsonDocument { { "firstName", "Lucas" }, { "phoneNumber", "+91-111" }, { "idNumber", "A1234567" } };
-            var after = new Dictionary<string, string?> { ["firstName"] = "Lucas", ["phoneNumber"] = "+91-222", ["idNumber"] = "B7654321" };
+            var before = new BsonDocument { { "firstName", "Lucas" }, { "phoneNumber", "+91-111" }, { "idNumber", "A1234567" }, { "email", "l@x.com" } };
+            var after = new Dictionary<string, string?>
+            {
+                ["firstName"] = "Luke", ["phoneNumber"] = "+91-222", ["idNumber"] = "B7654321", ["email"] = "l@x.com"
+            };
 
-            var text = BookingChanges.GuestChanged(before, after);
-
-            Assert.Equal("Guest details changed: phone, ID number", text);
-            Assert.DoesNotContain("A1234567", text);
-            Assert.DoesNotContain("B7654321", text);
-            Assert.DoesNotContain("+91", text);
+            Assert.Equal("Guest first name: Lucas → Luke; Guest phone: +91-111 → +91-222; Guest ID number: A1234567 → B7654321",
+                BookingChanges.GuestChanged(before, after));
         }
 
         [Fact]
@@ -134,20 +133,33 @@ namespace APIUnitProject.Tests.ApplicationTests
         }
 
         [Fact]
-        public void GuestChanged_ADetailThatWasEmptyAndIsNowFilled_Counts()
+        public void GuestChanged_ADetailThatWasEmptyAndIsNowFilled_ReadsFromNone()
         {
             var before = new BsonDocument { { "firstName", "Lucas" } };
-            Assert.Equal("Guest details changed: nationality",
+            Assert.Equal("Guest nationality: (none) → France",
                 BookingChanges.GuestChanged(before, new Dictionary<string, string?> { ["firstName"] = "Lucas", ["nationality"] = "France" }));
         }
 
         [Fact]
-        public void GuestChanged_DateOfBirthIsComparedAsADay()
+        public void GuestChanged_ADetailThatIsClearedReadsToNone()
+        {
+            var before = new BsonDocument { { "address", "12 Rue X" } };
+            Assert.Equal("Guest address: 12 Rue X → (none)",
+                BookingChanges.GuestChanged(before, new Dictionary<string, string?> { ["address"] = "" }));
+        }
+
+        [Fact]
+        public void GuestChanged_DateOfBirthIsComparedAndShownAsADay()
         {
             var before = new BsonDocument { { "dateOfBirth", new DateTime(1988, 4, 12, 0, 0, 0, DateTimeKind.Utc) } };
             Assert.Equal("", BookingChanges.GuestChanged(before, new Dictionary<string, string?> { ["dateOfBirth"] = "1988-04-12" }));
-            Assert.Equal("Guest details changed: date of birth", BookingChanges.GuestChanged(before, new Dictionary<string, string?> { ["dateOfBirth"] = "1990-01-01" }));
+            Assert.Equal("Guest date of birth: 12 Apr 1988 → 1 Jan 1990",
+                BookingChanges.GuestChanged(before, new Dictionary<string, string?> { ["dateOfBirth"] = "1990-01-01" }));
         }
+
+        [Fact]
+        public void GuestChanged_IgnoresFieldsItDoesNotKnow()
+            => Assert.Equal("", BookingChanges.GuestChanged(new BsonDocument(), new Dictionary<string, string?> { ["needsDetails"] = "false" }));
 
         [Fact]
         public void GuestChanged_WithNoGuestOnRecord_SaysNothing()

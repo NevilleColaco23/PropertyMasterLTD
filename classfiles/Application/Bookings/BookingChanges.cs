@@ -71,32 +71,39 @@ namespace MyWarehouse.Application.Bookings
         }
 
         /// <summary>
-        /// Which of the guest's details changed, by name only. The values are left out of the log on purpose: they
-        /// include ID and passport numbers, which shouldn't be copied into a history anyone can open.
+        /// The guest's details that changed, one "Guest phone: old → new" per detail, joined with "; ".
+        /// A detail that was empty reads "(none)". Nothing is listed when the guest has no record yet.
         /// </summary>
         public static string GuestChanged(BsonDocument? before, IReadOnlyDictionary<string, string?> after)
         {
             if (before == null) return string.Empty;
 
-            var names = new Dictionary<string, string>
+            var labels = new Dictionary<string, string>
             {
-                ["firstName"] = "first name", ["lastName"] = "last name", ["email"] = "email", ["phoneNumber"] = "phone",
-                ["nationality"] = "nationality", ["idType"] = "ID type", ["idNumber"] = "ID number",
-                ["address"] = "address", ["dateOfBirth"] = "date of birth"
+                ["firstName"] = "Guest first name", ["lastName"] = "Guest last name", ["email"] = "Guest email",
+                ["phoneNumber"] = "Guest phone", ["nationality"] = "Guest nationality", ["idType"] = "Guest ID type",
+                ["idNumber"] = "Guest ID number", ["address"] = "Guest address", ["dateOfBirth"] = "Guest date of birth"
             };
 
-            var changed = new List<string>();
+            var changes = new List<string>();
             foreach (var (field, newValue) in after)
             {
-                if (!names.TryGetValue(field, out var label)) continue;
-                var oldValue = before.TryGetValue(field, out var v) && !v.IsBsonNull
-                    ? (v.IsValidDateTime ? v.ToUniversalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : v.ToString())
+                if (!labels.TryGetValue(field, out var label)) continue;
+
+                var oldText = before.TryGetValue(field, out var v) && !v.IsBsonNull
+                    ? (v.IsValidDateTime ? DayText(v.ToUniversalTime()) : (v.ToString() ?? string.Empty).Trim())
                     : string.Empty;
-                if (!string.Equals((oldValue ?? string.Empty).Trim(), (newValue ?? string.Empty).Trim(), StringComparison.Ordinal))
-                    changed.Add(label);
+                var newText = field == "dateOfBirth" && DateTime.TryParse(newValue, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var day)
+                    ? DayText(day)
+                    : (newValue ?? string.Empty).Trim();
+
+                if (!string.Equals(oldText, newText, StringComparison.Ordinal))
+                    changes.Add($"{label}: {(oldText.Length == 0 ? None : oldText)} → {(newText.Length == 0 ? None : newText)}");
             }
-            return changed.Count == 0 ? string.Empty : $"Guest details changed: {string.Join(", ", changed)}";
+            return string.Join("; ", changes);
         }
+
+        private static string DayText(DateTime d) => d.ToUniversalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture);
 
         public static string Format(string field, object? value)
         {
