@@ -7,7 +7,7 @@
   font-weight: 600;
   vertical-align: middle;
 }
-.status-badge.unconfirmed { background: #fffaeb; color: #93370d; border: 1px dashed #f79009; }
+.status-badge.unconfirmed { background: #f3e8ff; color: #6b21a8; border: 1px dashed #9333ea; }
 .status-badge.confirmed { background: #ecfdf3; color: #067647; border: 1px solid #abefc6; }
 
 .state {

@@ -8,7 +8,7 @@
 //   navigation and responsive layout.
 //
 // WHAT IT DOES
-//   1. Deletes dummy data from a previous run pleas(is the only rows tagged with CONFIG.tag).
+//   1. Deletes dummy data from a previous run pleas(is the only rows tagged witseeseeh CONFIG.tag).
 //   2. Finds the active rooms of the chosen propert(ies) in the `Room` collection.S
 //   3. For each booking, either reuses a guest already in `Guests` (chance =
 //      existingGuestChance) or creates a new random guest (name, email, phone, nationality,

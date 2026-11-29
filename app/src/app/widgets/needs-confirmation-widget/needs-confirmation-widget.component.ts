@@ -83,9 +83,9 @@ import { UnconfirmedBookingItem } from '../../models/dashboard.models';
     .nc-badge {
       display: inline-flex; align-items: center; justify-content: center;
       width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0;
-      background: #fffaeb;
+      background: #f3e8ff;
     }
-    .nc-badge mat-icon { color: #f79009; font-size: 22px; width: 22px; height: 22px; }
+    .nc-badge mat-icon { color: #9333ea; font-size: 22px; width: 22px; height: 22px; }
     .nc-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     .nc-name { font-size: 15px; font-weight: 700; color: #101828; line-height: 1.3; }
     .nc-sub { font-size: 12px; font-weight: 500; color: #667085; margin-top: 2px; }

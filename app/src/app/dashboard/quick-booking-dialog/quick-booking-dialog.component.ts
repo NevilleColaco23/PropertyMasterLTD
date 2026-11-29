@@ -108,7 +108,7 @@ const SOURCE_WALK_IN_ID = BOOKING_SOURCES[0].id;
     .row mat-form-field { flex: 1; min-width: 0; }
     .row mat-form-field.narrow { flex: 0 0 96px; }
     .note { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; padding: 10px 12px;
-            background: #fffaeb; border: 1px solid #fedf89; border-radius: 8px; color: #93370d; font-size: 13px; }
+            background: #f3e8ff; border: 1px solid #d8b4fe; border-radius: 8px; color: #6b21a8; font-size: 13px; }
     .note mat-icon { font-size: 18px; width: 18px; height: 18px; }
     .opt-sub { margin-left: 8px; color: #667085; font-size: 13px; }
     .nights { margin: 0; color: #667085; font-size: 13px; }

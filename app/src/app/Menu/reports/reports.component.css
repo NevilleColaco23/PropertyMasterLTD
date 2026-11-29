@@ -279,8 +279,8 @@ tr.mat-mdc-row:hover {
 }
 
 .status--pending {
-  background: #fffaeb;
-  color: #b54708;
+  background: #f3e8ff;
+  color: #6b21a8;
 }
 
 /* Row actions: quiet by default, tinted on hover */
@@ -412,16 +412,16 @@ mat-paginator {
 }
 
 .chip--attention.active {
-  background: #fffaeb;
-  border-color: #f79009;
-  color: #93370d;
+  background: #f3e8ff;
+  border-color: #9333ea;
+  color: #6b21a8;
 }
 
 .chip-count {
   min-width: 20px;
   padding: 0 6px;
   border-radius: 999px;
-  background: #f79009;
+  background: #9333ea;
   color: #ffffff;
   font-size: 12px;
   font-weight: 700;
