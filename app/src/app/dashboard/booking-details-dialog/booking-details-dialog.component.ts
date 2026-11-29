@@ -234,6 +234,10 @@ export interface BookingDetailsData {
       <ng-container *ngIf="!blockMode && data.booking?.type !== 'maintenance'">
         <button mat-button (click)="close()">Close</button>
       </ng-container>
+      <button mat-stroked-button *ngIf="!data.booking && !blockMode && canBlock" (click)="startBlock()">
+        <mat-icon>build</mat-icon>
+        Block room
+      </button>
       <button mat-flat-button color="primary" *ngIf="!data.booking && !blockMode" (click)="createBooking()">
         <mat-icon>add</mat-icon>
         Create Booking
