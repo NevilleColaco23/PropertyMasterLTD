@@ -24,6 +24,20 @@ namespace MyWarehouse.WebApi.API.V1
             => Ok(await _mediator.Send(query));
 
         /// <summary>
+        /// Download every booking that matches the report's filters (not just the current page) as a CSV file,
+        /// with the chosen columns in the chosen order.
+        /// </summary>
+        [HttpGet("ExportBookings")]
+        [LogExport("Bookings")]
+        public async Task<IActionResult> ExportBookings([FromQuery] ExportBookingsQuery query)
+        {
+            var csv = await _mediator.Send(query);
+            // The byte-order mark makes Excel read accented names correctly
+            var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv)).ToArray();
+            return File(bytes, "text/csv; charset=utf-8", $"bookings_{DateTime.UtcNow:yyyyMMdd_HHmm}.csv");
+        }
+
+        /// <summary>
         /// Create a new booking
         /// </summary>
         /// <param name="request">Booking details</param>

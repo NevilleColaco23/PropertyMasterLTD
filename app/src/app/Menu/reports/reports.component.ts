@@ -48,8 +48,21 @@
 
   export class ReportsComponent implements OnInit, AfterViewInit {
 
-    // Corrected: Updated column names to match the matColumnDef IDs in the HTML.
-    displayedColumns: string[] = ['srNo', 'bookingId', 'guestId', 'roomNumber', 'bookingDate', 'totalPrice', 'isConfirmed', 'actions'];
+    /** The data columns the user can show, hide or reorder (keys match the matColumnDef ids). The actions column is always last. */
+    readonly allColumns: { key: string; label: string }[] = [
+      { key: 'srNo', label: '#' },
+      { key: 'bookingId', label: 'Booking ID' },
+      { key: 'guestId', label: 'Guest ID' },
+      { key: 'roomNumber', label: 'Room' },
+      { key: 'bookingDate', label: 'Booking date' },
+      { key: 'totalPrice', label: 'Rate' },
+      { key: 'isConfirmed', label: 'Status' },
+    ];
+    displayedColumns: string[] = [...this.allColumns.map(c => c.key), 'actions'];
+    columnOrder: string[] = this.allColumns.map(c => c.key);
+    hiddenColumns: string[] = [];
+    showColumnPicker = false;
+    isExporting = false;
     dataSource = new MatTableDataSource<Booking>();
 
     @ViewChild(MatPaginator) paginator!: MatPaginator;
@@ -101,6 +114,7 @@
 
     ngOnInit(): void {
       this.loadSelectedProperty();
+      this.loadColumnPrefs();
 
       this.searchTerms$
         .pipe(
@@ -206,36 +220,12 @@
     getBookings(): void {
       this.isLoading = true;
 
-      let params = new HttpParams();
+      let params = this.filterParams();
       params = params.set('PageIndex', (this.pageIndex + 1).toString());
       params = params.set('PageSize', this.pageSize.toString());
       params = params.set('BookingId', '66');
-
-      // Add PropertyIds parameter for multiple property selection
-      if (this.selectedPropertyIds && this.selectedPropertyIds.length > 0) {
-        this.selectedPropertyIds.forEach(id => {
-          params = params.append('PropertyIds', id.toString());
-        });
-      }
-
-      // Added dynamic sort parameters to the request
-      params = params.set('OrderBy', this.orderBy);
       params = params.set('ActiveOrderBy', this.sortOrder);
-
       params = params.set('ActiveFilter', '10');
-      params = params.set('SearchItem', this.filterString);
-      if (this.confirmationFilter !== 'all') {
-        params = params.set('Confirmation', this.confirmationFilter);
-      }
-      params = params.set('ActiveSortDirection', this.sortOrder == 'asc' ? 1 : -1);
-
-      // Add date range filters if present
-      if (this.startDate) {
-        params = params.set('StartDate', this.startDate);
-      }
-      if (this.endDate) {
-        params = params.set('EndDate', this.endDate);
-      }
 
 
       this.http.get<any>(this.pathAPI + '/Bookings/GetBookings', { params: params })
@@ -270,6 +260,160 @@
             this.isLoading = false;
           }
         });
+    }
+
+    /** The filters and sort the list and the CSV export share, so an export always matches what is on screen. */
+    private filterParams(): HttpParams {
+      let params = new HttpParams();
+
+      // Add PropertyIds parameter for multiple property selection
+      this.selectedPropertyIds.forEach(id => { params = params.append('PropertyIds', id.toString()); });
+
+      params = params.set('OrderBy', this.orderBy);
+      params = params.set('ActiveSortDirection', this.sortOrder == 'asc' ? 1 : -1);
+      params = params.set('SearchItem', this.filterString);
+      if (this.confirmationFilter !== 'all') {
+        params = params.set('Confirmation', this.confirmationFilter);
+      }
+      if (this.startDate) {
+        params = params.set('StartDate', this.startDate);
+      }
+      if (this.endDate) {
+        params = params.set('EndDate', this.endDate);
+      }
+      return params;
+    }
+
+    // ---------- booking date range ----------
+
+    /** A date as yyyy-MM-dd for the date input (the dashboard may pass a full timestamp). */
+    dateInputValue(value: string | null): string {
+      return value ? value.slice(0, 10) : '';
+    }
+
+    onDateChange(which: 'start' | 'end', event: Event): void {
+      const value = (event.target as HTMLInputElement).value || null;
+      if (which === 'start') this.startDate = value; else this.endDate = value;
+      this.applyDateRange();
+    }
+
+    clearDates(): void {
+      this.startDate = null;
+      this.endDate = null;
+      this.applyDateRange();
+    }
+
+    private applyDateRange(): void {
+      // A hand-picked range replaces whatever the dashboard link had set, so the "Today's bookings" style label goes
+      this.filterMode = null;
+      this.daysBack = null;
+      this.groupBy = null;
+      this.paginator.pageIndex = 0;
+      this.pageIndex = 0;
+      // Keep the URL in step so the confirmation chips (which re-read it) don't bring the old dates back
+      this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { bookingDate: null, filter: null, daysBack: null, groupBy: null, startDate: this.startDate, endDate: this.endDate },
+        queryParamsHandling: 'merge',
+        replaceUrl: true
+      });
+      this.getBookings();
+    }
+
+    // ---------- column chooser ----------
+
+    private static readonly COLUMN_PREFS_KEY = 'bookingsReportColumns';
+
+    private loadColumnPrefs(): void {
+      try {
+        const raw = JSON.parse(localStorage.getItem(ReportsComponent.COLUMN_PREFS_KEY) ?? 'null');
+        if (raw && Array.isArray(raw.order) && Array.isArray(raw.hidden)) {
+          const known = this.allColumns.map(c => c.key);
+          this.columnOrder = [...raw.order.filter((k: string) => known.includes(k)), ...known.filter(k => !raw.order.includes(k))];
+          this.hiddenColumns = raw.hidden.filter((k: string) => known.includes(k));
+          if (this.hiddenColumns.length >= known.length) this.hiddenColumns = [];
+        }
+      } catch { /* storage unavailable or corrupt: use the defaults */ }
+      this.updateDisplayedColumns();
+    }
+
+    private saveColumnPrefs(): void {
+      this.updateDisplayedColumns();
+      try {
+        localStorage.setItem(ReportsComponent.COLUMN_PREFS_KEY, JSON.stringify({ order: this.columnOrder, hidden: this.hiddenColumns }));
+      } catch { /* not remembered */ }
+    }
+
+    private updateDisplayedColumns(): void {
+      this.displayedColumns = [...this.columnOrder.filter(k => !this.hiddenColumns.includes(k)), 'actions'];
+    }
+
+    /** Columns in the user's order, for the chooser. */
+    get orderedColumns(): { key: string; label: string }[] {
+      return this.columnOrder.map(k => this.allColumns.find(c => c.key === k)!);
+    }
+
+    get hasCustomColumns(): boolean {
+      return this.hiddenColumns.length > 0 || this.columnOrder.some((k, i) => k !== this.allColumns[i].key);
+    }
+
+    isColumnHidden(key: string): boolean { return this.hiddenColumns.includes(key); }
+
+    toggleColumn(key: string): void {
+      if (this.isColumnHidden(key)) {
+        this.hiddenColumns = this.hiddenColumns.filter(k => k !== key);
+      } else {
+        // Keep at least one column on screen
+        if (this.columnOrder.length - this.hiddenColumns.length <= 1) return;
+        this.hiddenColumns = [...this.hiddenColumns, key];
+      }
+      this.saveColumnPrefs();
+    }
+
+    moveColumn(key: string, delta: -1 | 1): void {
+      const order = [...this.columnOrder];
+      const i = order.indexOf(key);
+      const j = i + delta;
+      if (j < 0 || j >= order.length) return;
+      [order[i], order[j]] = [order[j], order[i]];
+      this.columnOrder = order;
+      this.saveColumnPrefs();
+    }
+
+    resetColumns(): void {
+      this.columnOrder = this.allColumns.map(c => c.key);
+      this.hiddenColumns = [];
+      this.saveColumnPrefs();
+    }
+
+    // ---------- CSV export ----------
+
+    /**
+     * Downloads every booking that matches the current filters, search and sort (not just this page),
+     * with the columns you have on screen, in your order.
+     */
+    exportCsv(): void {
+      if (this.isExporting) return;
+      this.isExporting = true;
+
+      let params = this.filterParams();
+      this.displayedColumns.filter(k => k !== 'actions').forEach(k => { params = params.append('Columns', k); });
+
+      this.http.get(this.pathAPI + '/Bookings/ExportBookings', { params, responseType: 'blob' }).subscribe({
+        next: blob => {
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `bookings_${new Date().toISOString().slice(0, 10)}.csv`;
+          link.click();
+          URL.revokeObjectURL(url);
+          this.isExporting = false;
+        },
+        error: () => {
+          this.isExporting = false;
+          this.notifications.error('Could not export the bookings', 'Close');
+        }
+      });
     }
 
     setConfirmationFilter(mode: 'all' | 'unconfirmed' | 'checkedin' | 'checkedout' | 'cancelled'): void {
