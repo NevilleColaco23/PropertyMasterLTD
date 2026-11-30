@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace MyWarehouse.WebApi.API
 {
     [Route("api/[controller]")]
+    [AllowAnonymous]
     [ApiController]
     public class HealthController : ControllerBase
     {

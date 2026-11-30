@@ -49,6 +49,7 @@ public class Startup
 
         services.AddMyApi();
         services.AddMyApiAuthDeps();
+        services.AddMyLoginRequiredByDefault();
         services.AddMyErrorHandling();
         services.AddMySwagger(Configuration);
         services.AddMyVersioning();

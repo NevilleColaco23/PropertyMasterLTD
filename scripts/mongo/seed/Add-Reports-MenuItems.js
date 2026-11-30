@@ -15,7 +15,7 @@
 //      earlier version of this script added them there.
 //
 // Usage (mongosh):
-//   mongosh "<connection string>" PropertyMaster Add-Reports-MenuItems.js
+//   mongosh "<connection string>" ListingDB Add-Reports-MenuItems.js
 //
 // Safe to run more than once.
 
