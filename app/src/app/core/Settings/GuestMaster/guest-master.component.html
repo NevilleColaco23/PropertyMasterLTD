@@ -1,0 +1,176 @@
+<div class="page">
+  <header class="page-header">
+    <div class="page-title">
+      <span class="badge"><mat-icon>badge</mat-icon></span>
+      <div>
+        <h1>Guest Master</h1>
+        <p class="muted">Guest details, photos and documents for your properties.</p>
+      </div>
+    </div>
+    @if (canEdit()) {
+      <button mat-flat-button type="button" class="primary" (click)="newGuest()"><mat-icon>person_add</mat-icon> New Guest</button>
+    }
+  </header>
+
+  <div class="columns" [class.has-details]="selectedId() !== null || mode() === 'new'">
+    <section class="card list" aria-label="Guests">
+      <label class="search">
+        <mat-icon>search</mat-icon>
+        <input type="search" placeholder="Search name, email, phone or nationality" aria-label="Search guests" (input)="onSearch($event)" />
+      </label>
+      @if (loading()) { <mat-progress-bar mode="indeterminate" /> }
+
+      <ul>
+        @for (g of guests(); track g.guestId) {
+          <li>
+            <button type="button" class="row" [class.active]="g.guestId === selectedId()" (click)="open(g.guestId)">
+              <span class="avatar">
+                @if (g.photoId && photos()[g.photoId]; as url) { <img [src]="url" alt="" /> } @else { {{ initials(g) }} }
+              </span>
+              <span class="who">
+                <strong>{{ name(g) }}</strong>
+                <span class="muted">{{ g.email || g.phoneNumber || 'No contact details' }}</span>
+              </span>
+              @if (g.needsDetails) { <span class="pill">Needs details</span> }
+              <span class="muted nationality">{{ g.nationality }}</span>
+            </button>
+          </li>
+        } @empty {
+          @if (!loading()) { <li class="empty">{{ loadError() || 'No guests found.' }}</li> }
+        }
+      </ul>
+
+      <footer class="pager">
+        <span class="muted">{{ total() }} {{ total() === 1 ? 'guest' : 'guests' }} · page {{ page() + 1 }} of {{ pageCount() }}</span>
+        <button mat-icon-button type="button" aria-label="Previous page" [disabled]="page() === 0" (click)="goTo(page() - 1)"><mat-icon>chevron_left</mat-icon></button>
+        <button mat-icon-button type="button" aria-label="Next page" [disabled]="page() + 1 >= pageCount()" (click)="goTo(page() + 1)"><mat-icon>chevron_right</mat-icon></button>
+      </footer>
+    </section>
+
+    @if (mode() !== 'view') {
+      <section class="card details" aria-label="Guest form">
+        <form [formGroup]="form" (ngSubmit)="save()">
+          <h2>{{ mode() === 'new' ? 'New guest' : 'Edit guest' }}</h2>
+          @if (mode() === 'new') { <p class="muted">You can add a photo and documents once the guest is saved.</p> }
+          <div class="fields">
+            <label>First name *
+              <input formControlName="firstName" autocomplete="off" />
+              @if (form.controls.firstName.touched && form.controls.firstName.invalid) { <span class="error">First name is required</span> }
+            </label>
+            <label>Last name <input formControlName="lastName" autocomplete="off" /></label>
+            <label>Email
+              <input type="email" formControlName="email" autocomplete="off" />
+              @if (form.controls.email.touched && form.controls.email.invalid) { <span class="error">Enter a valid email address</span> }
+            </label>
+            <label>Phone <input formControlName="phoneNumber" autocomplete="off" /></label>
+            <label>Nationality <input formControlName="nationality" autocomplete="off" /></label>
+            <label>Date of birth <input type="date" formControlName="dateOfBirth" /></label>
+            <label>Place of birth <input formControlName="placeOfBirth" autocomplete="off" /></label>
+            <label>ID type
+              <select formControlName="idType">
+                <option value="">Not set</option>
+                @for (t of idTypes; track t) { <option [value]="t">{{ t }}</option> }
+              </select>
+            </label>
+            <label>ID number <input formControlName="idNumber" autocomplete="off" /></label>
+            <label class="wide">Address <textarea rows="3" formControlName="address"></textarea></label>
+          </div>
+          <div class="actions">
+            <button mat-button type="button" (click)="cancelForm()">Cancel</button>
+            <button mat-flat-button type="submit" class="primary" [disabled]="busy()">Save guest</button>
+          </div>
+        </form>
+      </section>
+    } @else if (selected(); as g) {
+      <section class="card details" aria-label="Guest details">
+        @if (busy()) { <mat-progress-bar class="top-bar" mode="indeterminate" /> }
+        <div class="profile">
+          <div class="photo">
+            @if (g.photoId && photos()[g.photoId]; as url) { <img [src]="url" [alt]="'Photo of ' + name(g)" /> } @else { <span>{{ initials(g) }}</span> }
+          </div>
+          <div class="who">
+            <h2>{{ name(g) }}</h2>
+            <span class="muted">Guest {{ g.guestId }}</span>
+            @if (g.canEdit) {
+              <div class="photo-actions">
+                <label class="link" [class.disabled]="busy()">{{ g.photoId ? 'Change photo' : 'Add photo' }}
+                  <input class="file" type="file" accept="image/jpeg,image/png,image/webp" [disabled]="busy()" (change)="onPhotoPicked($event)" />
+                </label>
+                @if (g.photoId) { <button type="button" class="link" [disabled]="busy()" (click)="removePhoto()">Remove photo</button> }
+              </div>
+            }
+          </div>
+          @if (g.canEdit) { <button mat-icon-button type="button" matTooltip="Edit details" aria-label="Edit details" (click)="edit()"><mat-icon>edit</mat-icon></button> }
+          <button mat-icon-button type="button" aria-label="Close details" (click)="close()"><mat-icon>close</mat-icon></button>
+        </div>
+
+        <h3>Details</h3>
+        <dl>
+          <div><dt>Email</dt><dd>{{ g.email || '—' }}</dd></div>
+          <div><dt>Phone</dt><dd>{{ g.phoneNumber || '—' }}</dd></div>
+          <div><dt>Nationality</dt><dd>{{ g.nationality || '—' }}</dd></div>
+          <div><dt>Date of birth</dt><dd>{{ g.dateOfBirth ? (g.dateOfBirth | date:'mediumDate') : '—' }}</dd></div>
+          <div><dt>Place of birth</dt><dd>{{ g.placeOfBirth || '—' }}</dd></div>
+          <div><dt>{{ g.idType || 'ID' }}</dt><dd>{{ g.idNumber || '—' }}</dd></div>
+          <div class="wide"><dt>Address</dt><dd>{{ g.address || '—' }}</dd></div>
+        </dl>
+
+        <h3>Documents</h3>
+        @if (g.canEdit) {
+          <div class="upload">
+            <select #docType aria-label="Document type">
+              @for (t of documentTypes; track t) { <option [value]="t">{{ t }}</option> }
+            </select>
+            <label class="link" [class.disabled]="busy()"><mat-icon>upload_file</mat-icon> Upload
+              <input class="file" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" [disabled]="busy()" (change)="onDocumentsPicked($event, docType.value)" />
+            </label>
+            <span class="muted">PDF or image, up to 5 MB each</span>
+          </div>
+        }
+        <ul class="docs">
+          @for (d of g.documents; track d.id) {
+            <li>
+              <mat-icon>{{ d.contentType === 'application/pdf' ? 'picture_as_pdf' : 'image' }}</mat-icon>
+              <span class="who">
+                <strong>{{ d.type }}</strong>
+                <span class="muted">{{ d.fileName }} · {{ size(d.size) }} · {{ d.uploadedAt | date:'mediumDate' }}</span>
+              </span>
+              <button mat-button type="button" [disabled]="busy()" (click)="view(d)">View</button>
+              @if (g.canEdit) {
+                <button mat-icon-button type="button" [attr.aria-label]="'Delete ' + d.fileName" [disabled]="busy()" (click)="removeDocument(d)"><mat-icon>delete</mat-icon></button>
+              }
+            </li>
+          } @empty { <li class="muted">No documents uploaded.</li> }
+        </ul>
+
+        <h3>Recent stays</h3>
+        <ul class="docs">
+          @for (s of g.stays; track s.bookingId) {
+            <li>
+              <mat-icon>hotel</mat-icon>
+              <span class="who">
+                <strong>Room {{ s.roomNumber }}</strong>
+                <span class="muted">{{ s.checkIn | date:'mediumDate':'UTC' }} – {{ s.checkOut | date:'mediumDate':'UTC' }} · {{ s.bookingId }} · {{ s.status }}</span>
+              </span>
+            </li>
+          } @empty { <li class="muted">No stays at your properties.</li> }
+        </ul>
+      </section>
+    } @else if (selectedId() !== null) {
+      <section class="card details" aria-label="Loading guest"><mat-progress-bar mode="indeterminate" /></section>
+    }
+  </div>
+</div>
+
+@if (preview(); as p) {
+  <div class="backdrop" role="dialog" aria-modal="true" [attr.aria-label]="p.doc.fileName" (click)="closePreview()" (document:keydown.escape)="closePreview()">
+    <div class="viewer" (click)="$event.stopPropagation()">
+      <header>
+        <strong>{{ p.doc.type }} · {{ p.doc.fileName }}</strong>
+        <a mat-button [href]="p.url" [download]="p.doc.fileName">Download</a>
+        <button mat-icon-button type="button" aria-label="Close document" (click)="closePreview()"><mat-icon>close</mat-icon></button>
+      </header>
+      @if (p.pdf) { <iframe [src]="p.pdf" [title]="p.doc.fileName"></iframe> } @else { <img [src]="p.url" [alt]="p.doc.fileName" /> }
+    </div>
+  </div>
+}

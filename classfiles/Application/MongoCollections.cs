@@ -18,6 +18,8 @@ public static class MongoCollections
     public const string PropertyAuditCollection = "PropertyAudit";
     public const string RoomAuditCollection = "RoomAudit";
     public const string RoomBlocksCollection = "RoomBlocks";
+    public const string GuestsCollection = "Guests";
+    public const string GuestFilesCollection = "GuestFiles";   // guest photos and documents (private, served only through the API)
 
     // Dashboard collections
     public const string DashboardConfigurationsCollection = "DashboardConfigurations";

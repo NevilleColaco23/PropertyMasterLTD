@@ -54,6 +54,13 @@ export const PROPERTY_LANDING_ROUTES: Routes = [
       // Group Master Management — write operations, block guests
       { path: 'group-master', component: GroupMasterComponent, canActivate: [noGuestGuard] },
 
+      // Guest Master — guest details, photo and identity documents; block guests (the API also checks menu and property access)
+      {
+        path: 'guest-master',
+        loadComponent: () => import('../../core/Settings/GuestMaster/guest-master.component').then(m => m.GuestMasterComponent),
+        canActivate: [noGuestGuard],
+      },
+
       // My Profile — current signed-in user's info
       { path: 'profile', component: ProfileComponent },
     ],
