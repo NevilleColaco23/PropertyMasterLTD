@@ -144,7 +144,7 @@ button.export-btn:not(:disabled) {
 
 /* ---------- Table ---------- */
 .data-card {
-  overflow: hidden;
+  overflow: visible; /* lets the column chooser hang over the table */
   background: #ffffff;
   border: 1px solid #e4e7ec;
   border-radius: 12px;
@@ -205,9 +205,218 @@ tbody tr:hover {
   height: 40px;
 }
 
-.table-foot {
-  padding: 10px 16px;
+
+/* ---------- Change vs previous period ---------- */
+.metric-change {
+  font-size: 12px;
+  font-weight: 500;
+  color: #667085;
+}
+
+.metric-change.good { color: #067647; }
+.metric-change.bad { color: #b42318; }
+
+.metric-change .vs {
+  font-weight: 400;
+  color: #98a2b3;
+}
+
+/* ---------- Table toolbar: search, columns ---------- */
+.table-toolbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #eaecf0;
+}
+
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 260px;
+  max-width: 360px;
+  height: 38px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid #d0d5dd;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #667085;
+}
+
+.search-box input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  color: #101828;
+}
+
+.search-box:focus-within {
+  border-color: #84a9ff;
+  box-shadow: 0 0 0 3px #eff4ff;
+}
+
+.result-count {
+  margin-left: auto;
   font-size: 13px;
   color: #667085;
+}
+
+.column-picker {
+  position: relative;
+}
+
+button.columns-btn:not(:disabled) {
+  height: 38px;
+  border-radius: 10px;
+  color: #344054;
+  border-color: #d0d5dd;
+}
+
+.columns-btn .dot {
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #1d4ed8;
+}
+
+.picker-panel {
+  position: absolute;
+  top: 44px;
+  left: 0;
+  z-index: 20;
+  width: 280px;
+  max-height: 380px;
+  overflow-y: auto;
+  padding: 8px 0;
+  background: #ffffff;
+  border: 1px solid #e4e7ec;
+  border-radius: 12px;
+  box-shadow: 0 12px 24px rgba(16, 24, 40, 0.14);
+}
+
+.picker-head,
+.picker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 12px;
+}
+
+.picker-head {
+  padding-bottom: 6px;
+  border-bottom: 1px solid #f2f4f7;
+  color: #101828;
+}
+
+.picker-row label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  padding: 6px 0;
+  font-size: 14px;
+  color: #344054;
+  cursor: pointer;
+}
+
+.picker-row .move button {
+  width: 30px;
+  height: 30px;
+  padding: 3px;
+  color: #667085;
+}
+
+.picker-row .move mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+button.link {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  color: #1d4ed8;
+  cursor: pointer;
+}
+
+button.link:disabled {
+  color: #98a2b3;
+  cursor: default;
+}
+
+/* ---------- Sortable headers, totals, pager ---------- */
+th .sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+th.num .sort-btn {
+  flex-direction: row-reverse;
+}
+
+.sort-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  color: #98a2b3;
+}
+
+.sort-icon.active {
+  color: #1d4ed8;
+}
+
+tfoot td {
+  position: sticky;
+  bottom: 0;
+  background: #f9fafb;
+  border-top: 2px solid #eaecf0;
+  border-bottom: 0;
+  font-weight: 600;
+  color: #101828;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 6px 16px;
   border-top: 1px solid #eaecf0;
+  font-size: 13px;
+  color: #667085;
+}
+
+.pager label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pager select {
+  height: 30px;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  background: #ffffff;
+  font: inherit;
 }

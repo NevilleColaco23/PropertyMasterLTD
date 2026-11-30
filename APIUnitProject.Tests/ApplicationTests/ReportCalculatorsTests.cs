@@ -122,6 +122,29 @@ namespace APIUnitProject.Tests.ApplicationTests
         }
 
         [Fact]
+        public void PreviousPeriod_IsTheSameLengthEndingTheDayBefore()
+        {
+            var (from, to) = ReportCalculators.PreviousPeriod(new DateTime(2026, 5, 1), new DateTime(2026, 5, 31));
+            // May 1-31 is 31 days, so the period before is Mar 31 - Apr 30
+            Assert.Equal(new DateTime(2026, 3, 31), from);
+            Assert.Equal(new DateTime(2026, 4, 30), to);
+        }
+
+        [Fact]
+        public void AttachPrevious_MatchesByLabel_AndKeepsTheBetterDirection()
+        {
+            var current = Run("outstanding-payments", new[] { B("a", "2026-05-02", "2026-05-03", 300) }, "2026-05-01", "2026-05-31");
+            var before = Run("outstanding-payments", new[] { B("b", "2026-04-02", "2026-04-03", 100) }, "2026-04-01", "2026-04-30");
+
+            ReportCalculators.AttachPrevious(current, before);
+
+            var owed = current.Summary.Single(m => m.Label == "Total owed");
+            Assert.Equal(300.0, owed.Value);
+            Assert.Equal(100.0, owed.Previous);
+            Assert.Equal("lower", owed.Better);
+        }
+
+        [Fact]
         public void UnknownReport_Throws() =>
             Assert.Throws<ArgumentException>(() => Run("nope", Array.Empty<ReportBooking>(), "2026-05-01", "2026-05-02"));
 

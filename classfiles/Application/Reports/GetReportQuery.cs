@@ -35,13 +35,16 @@ namespace MyWarehouse.Application.Reports
 
             var f = Builders<BsonDocument>.Filter;
 
-            // Anything that overlaps the period, or was cancelled during it, is enough to cover every report
+            // Load from the start of the previous period of the same length, so the figures can be compared with it.
+            // Anything that overlaps that span, or was cancelled in it, covers every report
+            var previous = ReportCalculators.PreviousPeriod(from, to);
+            var loadFrom = previous.From;
             var filters = new List<FilterDefinition<BsonDocument>>
             {
                 f.Or(
-                    f.And(f.Lt("checkInDate", to.AddDays(1)), f.Gte("checkOutDate", from)),
-                    f.And(f.Gte("cancelledAt", from), f.Lt("cancelledAt", to.AddDays(1))),
-                    f.And(f.Gte("lastModified", from), f.Lt("lastModified", to.AddDays(1)), f.Eq("status", "cancelled")))
+                    f.And(f.Lt("checkInDate", to.AddDays(1)), f.Gte("checkOutDate", loadFrom)),
+                    f.And(f.Gte("cancelledAt", loadFrom), f.Lt("cancelledAt", to.AddDays(1))),
+                    f.And(f.Gte("lastModified", loadFrom), f.Lt("lastModified", to.AddDays(1)), f.Eq("status", "cancelled")))
             };
             if (request.PropertyIds.Count > 0) filters.Add(f.In("propertyId", request.PropertyIds));
 
@@ -52,7 +55,10 @@ namespace MyWarehouse.Application.Reports
             var guestNames = await LoadGuestNames(bookings.Select(b => b.GuestId).Distinct().ToList(), cancellationToken);
             var roomCount = request.ReportKey == "occupancy" ? await CountRooms(request.PropertyIds, cancellationToken) : 0;
 
-            return ReportCalculators.Build(request.ReportKey, from, to, request.GroupBy, bookings, roomCount, guestNames);
+            var result = ReportCalculators.Build(request.ReportKey, from, to, request.GroupBy, bookings, roomCount, guestNames);
+            var before = ReportCalculators.Build(request.ReportKey, previous.From, previous.To, request.GroupBy, bookings, roomCount, guestNames);
+            ReportCalculators.AttachPrevious(result, before);
+            return result;
         }
 
         private async Task<Dictionary<long, string>> LoadGuestNames(List<long> guestIds, CancellationToken ct)

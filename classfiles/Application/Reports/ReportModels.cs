@@ -3,11 +3,15 @@ using MyWarehouse.Domain.Bookings;
 
 namespace MyWarehouse.Application.Reports
 {
-    /// <summary>One headline number above a report's table. Format: number | currency | percent | text.</summary>
-    public sealed record ReportMetric(string Label, object? Value, string Format = "number");
+    /// <summary>
+    /// One headline number above a report's table. Format: number | currency | percent | text.
+    /// Previous is the same figure for the period just before (same length); Better says which direction is good news
+    /// ("higher" or "lower"), so the screen can colour the change.
+    /// </summary>
+    public sealed record ReportMetric(string Label, object? Value, string Format = "number", object? Previous = null, string Better = "higher");
 
-    /// <summary>One table column. Format: text | number | currency | percent | date. Row values are looked up by Key.</summary>
-    public sealed record ReportColumn(string Key, string Label, string Format = "text");
+    /// <summary>One table column. Format: text | number | currency | percent | date. Row values are looked up by Key. Total: show a sum in the footer.</summary>
+    public sealed record ReportColumn(string Key, string Label, string Format = "text", bool Total = false);
 
     /// <summary>Every report returns this shape, so one screen can show any of them.</summary>
     public sealed class ReportResult

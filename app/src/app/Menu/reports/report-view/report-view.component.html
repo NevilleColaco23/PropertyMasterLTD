@@ -10,7 +10,8 @@
       </div>
     </div>
 
-    <button mat-stroked-button class="export-btn" (click)="exportCsv()" [disabled]="!report()?.rows?.length">
+    <button mat-stroked-button class="export-btn" (click)="exportCsv()" [disabled]="!rows().length"
+            matTooltip="Exports the columns and rows you are looking at">
       <mat-icon>download</mat-icon>
       Export CSV
     </button>
@@ -47,39 +48,119 @@
         <div class="metric">
           <span class="metric-label">{{ m.label }}</span>
           <span class="metric-value">{{ formatMetric(m) }}</span>
+          @if (change(m); as c) {
+            <span class="metric-change" [class.good]="c.tone === 'good'" [class.bad]="c.tone === 'bad'" [matTooltip]="c.title">
+              {{ c.text }} <span class="vs">vs previous period</span>
+            </span>
+          }
         </div>
       }
     </section>
 
     <section class="data-card">
+      <div class="table-toolbar">
+        <label class="search-box">
+          <mat-icon>search</mat-icon>
+          <input type="search" [value]="search()" (input)="onSearch($event)" placeholder="Search this report" aria-label="Search this report" />
+        </label>
+
+        <div class="column-picker">
+          <button type="button" mat-stroked-button class="columns-btn" (click)="showColumnPicker.set(!showColumnPicker())"
+                  [attr.aria-expanded]="showColumnPicker()">
+            <mat-icon>view_column</mat-icon>
+            Columns
+            @if (hasCustomColumns()) { <span class="dot" aria-label="customised"></span> }
+          </button>
+
+          @if (showColumnPicker()) {
+            <div class="picker-panel" role="dialog" aria-label="Choose columns">
+              <div class="picker-head">
+                <strong>Columns</strong>
+                <button type="button" class="link" (click)="resetColumns()" [disabled]="!hasCustomColumns()">Reset</button>
+              </div>
+              @for (c of orderedColumns(); track c.key; let i = $index; let last = $last) {
+                <div class="picker-row">
+                  <label>
+                    <input type="checkbox" [checked]="!isHidden(c)" (change)="toggleColumn(c)" />
+                    {{ c.label }}
+                  </label>
+                  <span class="move">
+                    <button type="button" mat-icon-button [disabled]="i === 0" (click)="moveColumn(c, -1)" [attr.aria-label]="'Move ' + c.label + ' left'">
+                      <mat-icon>arrow_upward</mat-icon>
+                    </button>
+                    <button type="button" mat-icon-button [disabled]="last" (click)="moveColumn(c, 1)" [attr.aria-label]="'Move ' + c.label + ' right'">
+                      <mat-icon>arrow_downward</mat-icon>
+                    </button>
+                  </span>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <span class="result-count">
+          {{ rows().length }} of {{ r.rows.length }} {{ r.rows.length === 1 ? 'row' : 'rows' }}
+        </span>
+      </div>
+
       <div class="table-container">
         <table>
           <thead>
             <tr>
-              @for (c of r.columns; track c.key) {
-                <th [class.num]="isNumeric(c)">{{ c.label }}</th>
+              @for (c of visibleColumns(); track c.key) {
+                <th [class.num]="isNumeric(c)" [attr.aria-sort]="ariaSort(c)">
+                  <button type="button" class="sort-btn" (click)="sortBy(c)" [matTooltip]="'Sort by ' + c.label">
+                    {{ c.label }}
+                    <mat-icon class="sort-icon" [class.active]="sortKey() === c.key">
+                      {{ sortKey() === c.key ? (sortDir() === 'asc' ? 'arrow_upward' : 'arrow_downward') : 'unfold_more' }}
+                    </mat-icon>
+                  </button>
+                </th>
               }
             </tr>
           </thead>
           <tbody>
-            @for (row of r.rows; track $index) {
+            @for (row of pageRows(); track $index) {
               <tr>
-                @for (c of r.columns; track c.key) {
+                @for (c of visibleColumns(); track c.key) {
                   <td [class.num]="isNumeric(c)">{{ formatCell(row, c) }}</td>
                 }
               </tr>
             } @empty {
               <tr>
-                <td class="empty-state" [attr.colspan]="r.columns.length">
+                <td class="empty-state" [attr.colspan]="visibleColumns().length">
                   <mat-icon>inbox</mat-icon>
-                  <p>Nothing to show for this period.</p>
+                  <p>{{ search() ? 'No rows match "' + search() + '".' : 'Nothing to show for this period.' }}</p>
                 </td>
               </tr>
             }
           </tbody>
+          @if (showTotals()) {
+            <tfoot>
+              <tr>
+                @for (c of visibleColumns(); track c.key; let first = $first) {
+                  <td [class.num]="isNumeric(c)">{{ canTotal(c) ? formatTotal(c) : (first ? 'Total' : '') }}</td>
+                }
+              </tr>
+            </tfoot>
+          }
         </table>
       </div>
-      <div class="table-foot">{{ r.rows.length }} {{ r.rows.length === 1 ? 'row' : 'rows' }}</div>
+
+      <div class="pager">
+        <label>Rows per page
+          <select [value]="pageSize()" (change)="setPageSize($event)">
+            @for (n of pageSizes; track n) { <option [value]="n" [selected]="n === pageSize()">{{ n }}</option> }
+          </select>
+        </label>
+        <span>Page {{ pageIndex() + 1 }} of {{ pageCount() }}</span>
+        <button mat-icon-button (click)="goToPage(pageIndex() - 1)" [disabled]="pageIndex() === 0" aria-label="Previous page">
+          <mat-icon>chevron_left</mat-icon>
+        </button>
+        <button mat-icon-button (click)="goToPage(pageIndex() + 1)" [disabled]="pageIndex() >= pageCount() - 1" aria-label="Next page">
+          <mat-icon>chevron_right</mat-icon>
+        </button>
+      </div>
     </section>
   }
 </div>

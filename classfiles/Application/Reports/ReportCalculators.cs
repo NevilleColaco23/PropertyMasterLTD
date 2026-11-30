@@ -42,6 +42,27 @@ namespace MyWarehouse.Application.Reports
             };
         }
 
+        /// <summary>The period of the same length that ends the day before <paramref name="from"/>.</summary>
+        public static (DateTime From, DateTime To) PreviousPeriod(DateTime from, DateTime to)
+        {
+            from = from.Date;
+            to = to.Date;
+            if (to < from) (from, to) = (to, from);
+            var days = (to - from).Days + 1;
+            return (from.AddDays(-days), from.AddDays(-1));
+        }
+
+        /// <summary>Puts each figure of the previous period next to the matching figure of the current one (matched by label).</summary>
+        public static void AttachPrevious(ReportResult current, ReportResult previous)
+        {
+            for (var i = 0; i < current.Summary.Count; i++)
+            {
+                var before = previous.Summary.FirstOrDefault(m => m.Label == current.Summary[i].Label);
+                if (before != null && current.Summary[i].Format != "text")
+                    current.Summary[i] = current.Summary[i] with { Previous = before.Value };
+            }
+        }
+
         // ---------- Revenue ----------
 
         public static ReportResult Revenue(IReadOnlyList<ReportBooking> bookings, DateTime from, DateTime to, string? groupBy)
@@ -71,15 +92,15 @@ namespace MyWarehouse.Application.Reports
                     new("Revenue", Money(inRange.Sum(b => b.Total)), MoneyFormat(currency)),
                     new("Tax", Money(inRange.Sum(b => b.Tax)), MoneyFormat(currency)),
                     new("Received", Money(inRange.Sum(b => b.Paid)), MoneyFormat(currency)),
-                    new("Outstanding", Money(inRange.Sum(b => b.Balance)), MoneyFormat(currency)),
+                    new("Outstanding", Money(inRange.Sum(b => b.Balance)), MoneyFormat(currency), Better: "lower"),
                     new("Bookings", inRange.Count),
                 },
                 new List<ReportColumn>
                 {
                     new("period", mode == "month" ? "Month" : mode == "week" ? "Week starting" : "Date"),
-                    new("bookings", "Bookings", "number"), new("nights", "Nights", "number"),
-                    new("revenue", "Revenue", "currency"), new("tax", "Tax", "currency"),
-                    new("paid", "Received", "currency"), new("outstanding", "Outstanding", "currency"),
+                    new("bookings", "Bookings", "number", true), new("nights", "Nights", "number", true),
+                    new("revenue", "Revenue", "currency", true), new("tax", "Tax", "currency", true),
+                    new("paid", "Received", "currency", true), new("outstanding", "Outstanding", "currency", true),
                 },
                 rows);
         }
@@ -127,7 +148,7 @@ namespace MyWarehouse.Application.Reports
                 new List<ReportColumn>
                 {
                     new("date", "Date", "date"), new("roomsOccupied", "Occupied", "number"), new("roomsTotal", "Rooms", "number"),
-                    new("occupancy", "Occupancy", "percent"), new("adr", "Avg daily rate", "currency"), new("revenue", "Room revenue", "currency"),
+                    new("occupancy", "Occupancy", "percent"), new("adr", "Avg daily rate", "currency"), new("revenue", "Room revenue", "currency", true),
                 },
                 rows);
         }
@@ -167,7 +188,7 @@ namespace MyWarehouse.Application.Reports
                 new List<ReportColumn>
                 {
                     new("date", "Date", "date"), new("type", "Type"), new("bookingId", "Booking"), new("guest", "Guest"),
-                    new("room", "Room"), new("guests", "Guests", "number"), new("status", "Status"), new("balance", "Balance due", "currency"),
+                    new("room", "Room"), new("guests", "Guests", "number"), new("status", "Status"), new("balance", "Balance due", "currency", true),
                 },
                 rows);
         }
@@ -198,15 +219,15 @@ namespace MyWarehouse.Application.Reports
             return Result("outstanding-payments", currency,
                 new List<ReportMetric>
                 {
-                    new("Total owed", Money(due.Sum(b => b.Balance)), MoneyFormat(currency)),
-                    new("Bookings with a balance", due.Count),
-                    new("Largest balance", due.Count == 0 ? 0 : Money(due.Max(b => b.Balance)), MoneyFormat(currency)),
+                    new("Total owed", Money(due.Sum(b => b.Balance)), MoneyFormat(currency), Better: "lower"),
+                    new("Bookings with a balance", due.Count, Better: "lower"),
+                    new("Largest balance", due.Count == 0 ? 0 : Money(due.Max(b => b.Balance)), MoneyFormat(currency), Better: "lower"),
                 },
                 new List<ReportColumn>
                 {
                     new("bookingId", "Booking"), new("guest", "Guest"), new("room", "Room"),
                     new("checkIn", "Check-in", "date"), new("checkOut", "Check-out", "date"), new("status", "Status"),
-                    new("total", "Total", "currency"), new("paid", "Paid", "currency"), new("balance", "Balance due", "currency"),
+                    new("total", "Total", "currency", true), new("paid", "Paid", "currency", true), new("balance", "Balance due", "currency", true),
                 },
                 rows);
         }
@@ -239,14 +260,14 @@ namespace MyWarehouse.Application.Reports
             return Result("cancellations", currency,
                 new List<ReportMetric>
                 {
-                    new("Cancellations", cancelled.Count),
-                    new("Value lost", Money(cancelled.Sum(b => b.Total)), MoneyFormat(currency)),
-                    new("Nights freed", cancelled.Sum(b => b.Nights)),
+                    new("Cancellations", cancelled.Count, Better: "lower"),
+                    new("Value lost", Money(cancelled.Sum(b => b.Total)), MoneyFormat(currency), Better: "lower"),
+                    new("Nights freed", cancelled.Sum(b => b.Nights), Better: "lower"),
                 },
                 new List<ReportColumn>
                 {
                     new("cancelledOn", "Cancelled on", "date"), new("bookingId", "Booking"), new("guest", "Guest"), new("room", "Room"),
-                    new("checkIn", "Check-in", "date"), new("checkOut", "Check-out", "date"), new("reason", "Reason"), new("value", "Value lost", "currency"),
+                    new("checkIn", "Check-in", "date"), new("checkOut", "Check-out", "date"), new("reason", "Reason"), new("value", "Value lost", "currency", true),
                 },
                 rows);
         }
