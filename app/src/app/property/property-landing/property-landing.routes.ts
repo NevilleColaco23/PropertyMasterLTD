@@ -6,6 +6,7 @@ import { PropertyMasterComponent } from '../property-master/property-master.comp
 import { GroupMasterComponent } from '../../core/Settings/GroupMaster/group-master/group-master.component';
 import { Dashboard1Component } from '../../dashboard/dashboard1/dashboard1.component';
 import { noGuestGuard } from '../../core/auth/guards/no-guest.guard';
+import { reportAccessGuard } from '../../core/auth/guards/report-access.guard';
 import { ProfileComponent } from '../../profile/profile.component';
 
 export const PROPERTY_LANDING_ROUTES: Routes = [
@@ -22,9 +23,11 @@ export const PROPERTY_LANDING_ROUTES: Routes = [
       // Report screen shown when user clicks the "Bookings report" menu item (guests can view)
       { path: 'bookingsReport', component: ReportsComponent },
 
-      // Revenue, occupancy, arrivals & departures, outstanding payments, cancellations (one screen, keyed by report)
+      // Revenue, occupancy, arrivals & departures, outstanding payments, cancellations (one screen, keyed by report).
+      // Each report is its own menu, so it opens only for users who have that menu in their Menu Access Mapping.
       {
         path: 'reports/:reportKey',
+        canActivate: [reportAccessGuard],
         loadComponent: () => import('../../Menu/reports/report-view/report-view.component').then(m => m.ReportViewComponent),
       },
 

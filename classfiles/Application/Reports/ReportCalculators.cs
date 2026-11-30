@@ -20,6 +20,9 @@ namespace MyWarehouse.Application.Reports
                 ["cancellations"] = ("Cancellations", "Bookings cancelled during the period, with the reason and the value lost."),
             };
 
+        /// <summary>The path of the report's own navigation menu (see scripts/mongo/seed/Add-Reports-MenuItems.js).</summary>
+        public static string MenuPath(string reportKey) => "/propertyLanding/reports/" + reportKey;
+
         public static ReportResult Build(string key, DateTime from, DateTime to, string? groupBy,
             IReadOnlyList<ReportBooking> bookings, int roomCount,
             IReadOnlyDictionary<long, string> guestNames)
