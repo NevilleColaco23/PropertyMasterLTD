@@ -59,9 +59,12 @@ namespace MyWarehouse.Application.Bookings.Commands
         [StringLength(3, MinimumLength = 3, ErrorMessage = "Currency must be a 3-letter code")]
         public string? Currency { get; set; }
 
-        /// <summary>Contact and profile details for the guest. Details missing on the guest record are filled from this.</summary>
-        [Required(ErrorMessage = "Guest details are required")]
-        public BookingGuestDetails Guest { get; set; } = new();
+        /// <summary>
+        /// Contact and profile details for the guest; blank details never erase what the guest record has. Optional:
+        /// a quick booking (room planner) is saved unconfirmed with just a name, and staff add the details later.
+        /// The New Booking form asks for them itself.
+        /// </summary>
+        public BookingGuestDetails? Guest { get; set; }
 
         public bool IsConfirmed { get; set; } = true;
 
@@ -74,9 +77,9 @@ namespace MyWarehouse.Application.Bookings.Commands
     /// <summary>Guest profile details captured while booking.</summary>
     public class BookingGuestDetails
     {
-        [Required(ErrorMessage = "Guest email is required")]
+        /// <summary>Optional; checked to be a valid address when given.</summary>
         [EmailAddress(ErrorMessage = "Enter a valid email address")]
-        public string Email { get; set; } = string.Empty;
+        public string? Email { get; set; }
 
         public string? PhoneNumber { get; set; }
         public string? Nationality { get; set; }
