@@ -156,7 +156,7 @@
           <div class="profile-head">
             <div class="photo">
               @if (g.photoId && photos()[g.photoId]; as url) { <img [src]="url" [alt]="'Photo of ' + name(g)" /> } @else { <span>{{ initials(g) }}</span> }
-              @if (g.canEdit && canChangeFiles) {
+              @if (g.canEdit) {
                 <div class="photo-tools">
                   <label class="photo-btn" [class.disabled]="busy()" [matTooltip]="g.photoId ? 'Change photo' : 'Add photo'">
                     <mat-icon>photo_camera</mat-icon>
@@ -216,7 +216,7 @@
             <mat-tab>
               <ng-template mat-tab-label>Documents <span class="tab-count">{{ g.documents.length }}</span></ng-template>
               <div class="tab-body">
-                @if (g.canEdit && canChangeFiles) {
+                @if (g.canEdit) {
                   <div class="dropzone" [class.over]="dragging()" [class.disabled]="busy()"
                        (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
                     <mat-icon>cloud_upload</mat-icon>
@@ -255,7 +255,7 @@
                           <span class="doc-name" [title]="d.fileName">{{ d.fileName }}</span>
                           <span class="muted">{{ size(d.size) }} · {{ d.uploadedAt | date:'d MMM y' }}</span>
                         </div>
-                        @if (g.canEdit && canChangeFiles) {
+                        @if (g.canEdit) {
                           <button mat-icon-button type="button" class="doc-delete" matTooltip="Delete" [attr.aria-label]="'Delete ' + d.fileName"
                                   [disabled]="busy()" (click)="removeDocument(d, $event)"><mat-icon>delete_outline</mat-icon></button>
                         }

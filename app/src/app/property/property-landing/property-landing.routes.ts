@@ -54,7 +54,7 @@ export const PROPERTY_LANDING_ROUTES: Routes = [
       // Group Master Management — write operations, block guests
       { path: 'group-master', component: GroupMasterComponent, canActivate: [noGuestGuard] },
 
-      // Guest Master — guest details, photo and identity documents. Open to the guest demo: the API limits it to the demo property's guests and refuses file changes
+      // Guest Master — guest details, photo and identity documents. Open to the guest demo: the API limits it to the demo property's guests
       {
         path: 'guest-master',
         loadComponent: () => import('../../core/Settings/GuestMaster/guest-master.component').then(m => m.GuestMasterComponent),

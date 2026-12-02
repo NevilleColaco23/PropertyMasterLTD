@@ -6,8 +6,8 @@ namespace MyWarehouse.WebApi.API.V1
 {
     /// <summary>
     /// Guest Master: guest details with photo and documents. Needs the Guest Master menu in the user's Menu Access
-    /// Mapping ("write" to change anything) and only covers the user's own properties. The demo guest login sees and
-    /// edits only the guests of the demo property, and can't upload or delete photos and documents (that login is public).
+    /// Mapping ("write" to change anything) and only covers the user's own properties. The demo guest login sees and changes
+    /// only the guests of the demo property, photos and documents included.
     /// </summary>
     [Authorize]
     [ApiController]
@@ -114,7 +114,7 @@ namespace MyWarehouse.WebApi.API.V1
         private async Task<IActionResult> Upload(long guestId, string kind, string type, IFormFile file, CancellationToken ct)
         {
             var access = await Access(ct);
-            if (!access.CanEdit || User.IsDemoGuest()) return Denied();
+            if (!access.CanEdit) return Denied();
             using var buffer = new MemoryStream();
             await file.CopyToAsync(buffer, ct);
             return Ok(new { id = await _mediator.Send(new AddGuestFileCommand(access, UserId, guestId, kind, type, file.FileName, buffer.ToArray()), ct) });
@@ -125,7 +125,7 @@ namespace MyWarehouse.WebApi.API.V1
         public async Task<IActionResult> DeleteFile(long guestId, string fileId, CancellationToken ct)
         {
             var access = await Access(ct);
-            if (!access.CanEdit || User.IsDemoGuest()) return Denied();
+            if (!access.CanEdit) return Denied();
             await _mediator.Send(new DeleteGuestFileCommand(access, UserId, guestId, fileId), ct);
             return NoContent();
         }

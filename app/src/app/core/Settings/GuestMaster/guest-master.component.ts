@@ -14,7 +14,6 @@ import { MatSelectModule } from '@angular/material/select';
 import { Observable, Subject, catchError, concatMap, debounceTime, distinctUntilChanged, finalize, from, map, of, toArray } from 'rxjs';
 
 import { NotificationService } from '../../../services/notification.service';
-import { AuthService } from '../../auth/services/auth.service';
 import { PropertySelectionComponent } from '../../../property/property-selection/property-selection.component';
 import { GuestCounts, GuestDetails, GuestDocument, GuestFields, GuestFilter, GuestListItem, GuestMasterService } from './guest-master.service';
 
@@ -41,8 +40,6 @@ export class GuestMasterComponent implements OnInit, OnDestroy {
   private notify = inject(NotificationService);
   private sanitizer = inject(DomSanitizer);
   private destroyRef = inject(DestroyRef);
-  /** The demo guest login is public, so it can't upload or delete photos and documents (the API refuses too). */
-  readonly canChangeFiles = !inject(AuthService).isGuestUser();
 
   readonly documentTypes = ['Passport', 'National ID', 'Driving licence', 'Visa', 'Booking voucher', 'Payment proof', 'Other'];
   readonly idTypes = ['Passport', 'National ID', 'Driving licence', 'Voter ID', 'Other'];
