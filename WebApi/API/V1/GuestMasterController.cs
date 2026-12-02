@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using MyWarehouse.Application.Guests;
 using MyWarehouse.Application.UserActivity.Attributes;
@@ -7,7 +6,8 @@ namespace MyWarehouse.WebApi.API.V1
 {
     /// <summary>
     /// Guest Master: guest details with photo and documents. Needs the Guest Master menu in the user's Menu Access
-    /// Mapping ("write" to change anything), only covers the user's own properties, and is closed to the demo guest login.
+    /// Mapping ("write" to change anything) and only covers the user's own properties. The demo guest login sees and
+    /// edits only the guests of the demo property, and can't upload or delete photos and documents (that login is public).
     /// </summary>
     [Authorize]
     [ApiController]
@@ -20,19 +20,21 @@ namespace MyWarehouse.WebApi.API.V1
 
         private readonly IMediator _mediator;
         private readonly IGuestMasterAccess _access;
+        private readonly int _demoPropertyId;
 
-        public GuestMasterController(IMediator mediator, IGuestMasterAccess access)
+        public GuestMasterController(IMediator mediator, IGuestMasterAccess access, IConfiguration configuration)
         {
             _mediator = mediator;
             _access = access;
+            _demoPropertyId = DemoGuest.DemoPropertyId(configuration);
         }
 
         private int UserId => this.ActingUserId(0);
 
         private async Task<GuestAccess> Access(CancellationToken ct)
         {
-            var demoGuest = User.Claims.Any(c => (c.Type == "role" || c.Type == ClaimTypes.Role) && c.Value == "Guest");
-            return demoGuest ? GuestAccess.None : await _access.ForUser(UserId, ct);
+            // The demo guest is granted every menu automatically, so its permissions can't be trusted: it gets the demo property only
+            return User.IsDemoGuest() ? new GuestAccess(true, true, new[] { _demoPropertyId }) : await _access.ForUser(UserId, ct);
         }
 
         private ObjectResult Denied() =>
@@ -112,7 +114,7 @@ namespace MyWarehouse.WebApi.API.V1
         private async Task<IActionResult> Upload(long guestId, string kind, string type, IFormFile file, CancellationToken ct)
         {
             var access = await Access(ct);
-            if (!access.CanEdit) return Denied();
+            if (!access.CanEdit || User.IsDemoGuest()) return Denied();
             using var buffer = new MemoryStream();
             await file.CopyToAsync(buffer, ct);
             return Ok(new { id = await _mediator.Send(new AddGuestFileCommand(access, UserId, guestId, kind, type, file.FileName, buffer.ToArray()), ct) });
@@ -123,7 +125,7 @@ namespace MyWarehouse.WebApi.API.V1
         public async Task<IActionResult> DeleteFile(long guestId, string fileId, CancellationToken ct)
         {
             var access = await Access(ct);
-            if (!access.CanEdit) return Denied();
+            if (!access.CanEdit || User.IsDemoGuest()) return Denied();
             await _mediator.Send(new DeleteGuestFileCommand(access, UserId, guestId, fileId), ct);
             return NoContent();
         }

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using MediatR;
+using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using MongoDB.Bson;
@@ -263,7 +264,9 @@ namespace APIUnitProject.Tests.ApplicationTests
             var service = new Mock<IGuestMasterAccess>();
             service.Setup(s => s.ForUser(7, It.IsAny<CancellationToken>())).ReturnsAsync(access);
             var identity = new ClaimsIdentity(extra.Append(new Claim("sub", "7")), "test");
-            return new GuestMasterController(mediator.Object, service.Object)
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["GuestSettings:DemoPropertyId"] = "-1" }).Build();
+            return new GuestMasterController(mediator.Object, service.Object, config)
             {
                 ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(identity) } }
             };
@@ -299,11 +302,29 @@ namespace APIUnitProject.Tests.ApplicationTests
         }
 
         [Fact]
-        public async Task DemoGuestLogin_IsRefused_EvenWithAMenuPermission()
+        public async Task DemoGuestLogin_SeesOnlyTheDemoProperty_WhateverItsPermissions()
         {
-            // Guest login is granted every visible menu automatically, so the permission alone can't be trusted
+            // Guest login is granted every visible menu automatically, so its own permissions are never used
             var mediator = new Mock<IMediator>();
-            await AllRefused(Controller(new GuestAccess(true, true, new[] { 1 }), mediator, new Claim("role", "Guest")), writesOnly: false);
+            GetGuestsQuery? sent = null;
+            mediator.Setup(m => m.Send(It.IsAny<GetGuestsQuery>(), It.IsAny<CancellationToken>()))
+                .Callback<IRequest<GuestList>, CancellationToken>((q, _) => sent = (GetGuestsQuery)q);
+            var c = Controller(new GuestAccess(true, true, new[] { 1, 2 }), mediator, new Claim("role", "Guest"));
+
+            await c.List(null, null, 0, propertyIds: new List<int> { 1, -1 });
+
+            Assert.NotNull(sent);
+            Assert.Equal(new[] { -1 }, sent!.Access.PropertyIds);
+            Assert.True(sent.Access.CanEdit);
+        }
+
+        [Fact]
+        public async Task DemoGuestLogin_CannotUploadOrDeleteFiles()
+        {
+            var mediator = new Mock<IMediator>();
+            var c = Controller(GuestAccess.None, mediator, new Claim("role", "Guest"));
+            foreach (var call in new[] { c.SetPhoto(5, Upload(), default), c.AddDocument(5, Upload(), "Passport", default), c.DeleteFile(5, "x", default) })
+                Assert.Equal(403, Assert.IsType<ObjectResult>(await call).StatusCode);
             Assert.Empty(mediator.Invocations);
         }
 
