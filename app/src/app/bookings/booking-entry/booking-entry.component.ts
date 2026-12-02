@@ -24,6 +24,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatTabsModule } from '@angular/material/tabs';
 import { BookingReceipt, downloadBookingPdf } from './booking-pdf';
 import { AuthService } from '../../core/auth/services/auth.service';
+import { RoomChartComponent } from './room-chart/room-chart.component';
 
 export interface BookingDocument {
   file: File;
@@ -65,7 +66,7 @@ function dateRangeValidator(group: AbstractControl) {
 @Component({
   selector: 'app-booking-entry',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatDatepickerModule, MatNativeDateModule, MatCheckboxModule, MatAutocompleteModule, MatProgressSpinnerModule, MatTooltipModule, MatTabsModule],
+  imports: [CommonModule, ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatDatepickerModule, MatNativeDateModule, MatCheckboxModule, MatAutocompleteModule, MatProgressSpinnerModule, MatTooltipModule, MatTabsModule, RoomChartComponent],
   templateUrl: './booking-entry.component.html',
   styleUrls: ['./booking-entry.component.css']
 })
@@ -87,9 +88,8 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
   guestOptions: GuestSummary[] = [];
   guestLoading = false;
 
-  roomSearch = new FormControl('');
-  allRoomOptions: RoomSummary[] = [];   // keep master copy for filtering
-  roomOptions: RoomSummary[] = [];
+  /** Active rooms of the property, shown as the room chart. */
+  allRoomOptions: RoomSummary[] = [];
 
   private subs = new Subscription();
 
@@ -184,14 +184,6 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
       this.guestLoading = false;
     });
 
-    // Room filter: filter from master list so filtering is non-destructive
-    const roomSub = this.roomSearch.valueChanges.pipe(debounceTime(150)).subscribe((v: string | null) => {
-      const term = (v || '').trim().toLowerCase();
-      this.roomOptions = term
-        ? this.allRoomOptions.filter(r => `${r.roomCode} ${r.roomName}`.toLowerCase().includes(term))
-        : [...this.allRoomOptions];
-    });
-
     // Keep total = rate x nights until the user overrides it
     const recalc = () => this.applySuggestedTotal(false);
     this.subs.add(this.ratePerNight.valueChanges.subscribe(recalc));
@@ -202,7 +194,6 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
     }));
 
     this.subs.add(guestSub);
-    this.subs.add(roomSub);
   }
 
   ngOnDestroy(): void {
@@ -212,7 +203,6 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
   private loadRoomsForProperty(propertyId: number) {
     this.roomsService.getRoomsByProperty(propertyId).subscribe(list => {
       this.allRoomOptions = (list || []).filter(r => r.active !== false);
-      this.roomOptions = [...this.allRoomOptions];
     });
   }
 
@@ -234,8 +224,16 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
       this.totalEdited = false;
       this.ratePerNight.setValue(room.pricePerNight);
     }
-    // Use emitEvent: false so valueChanges doesn't re-filter
-    this.roomSearch.setValue(`${room.roomCode} - ${room.roomName}`, { emitEvent: false });
+  }
+
+  /** The room chart reloaded for new dates: drop the picked room if it's no longer free. */
+  onUnavailableRooms(codes: Set<string>) {
+    const code = this.f['roomNumber'].value;
+    if (!code || !codes.has(code)) return;
+    this.selectedRoom = null;
+    this.bookingForm.patchValue({ roomNumber: '' });
+    this.f['roomNumber'].markAsTouched();
+    this.notifications.error(`Room ${code} isn't free for these dates. Pick another room.`);
   }
 
   get f() { return this.bookingForm.controls; }

@@ -194,6 +194,11 @@ mat-form-field mat-icon[matPrefix] {
 .summary-card dd.warn { color: #b42318; }
 
 /* Documents */
+.room-picked {
+  margin-left: auto; font-size: 13px; font-weight: 500; color: #1d4ed8;
+  background: #eef4ff; border-radius: 999px; padding: 3px 10px;
+}
+.field-error { margin: 10px 0 0; font-size: 12px; color: #b42318; }
 .hint-text { margin: -8px 0 14px; font-size: 13px; color: #667085; }
 .doc-type { width: 280px; max-width: 100%; }
 .drop-zone {

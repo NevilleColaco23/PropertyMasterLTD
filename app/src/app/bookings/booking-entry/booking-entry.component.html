@@ -63,7 +63,7 @@
 
         <!-- Guest & room -->
         <section class="section-card">
-          <h2><mat-icon>person</mat-icon> Guest &amp; room</h2>
+          <h2><mat-icon>person</mat-icon> Guest</h2>
           <div class="row">
             <!-- Property id is intentionally hidden from the form UI; property context is applied automatically -->
             <mat-form-field appearance="outline">
@@ -82,21 +82,27 @@
               </mat-autocomplete>
               <mat-error *ngIf="f['guestId'].touched && f['guestId'].invalid">Select a guest from the list</mat-error>
             </mat-form-field>
-
-            <mat-form-field appearance="outline">
-              <mat-label>Room</mat-label>
-              <mat-icon matPrefix>meeting_room</mat-icon>
-              <input matInput [formControl]="roomSearch" [matAutocomplete]="roomAuto" placeholder="Room code or name">
-              <mat-autocomplete #roomAuto="matAutocomplete" (optionSelected)="onRoomSelected($event.option.value)">
-                <mat-option *ngFor="let r of roomOptions" [value]="r">
-                  <span class="opt-main">{{r.roomCode}}</span>
-                  <span class="opt-sub">{{r.roomName}}<ng-container *ngIf="r.roomType"> · {{r.roomType}}</ng-container></span>
-                  <span class="chip rate" *ngIf="r.pricePerNight">{{r.pricePerNight | number:'1.0-2'}}/night</span>
-                </mat-option>
-              </mat-autocomplete>
-              <mat-error *ngIf="f['roomNumber'].touched && f['roomNumber'].invalid">Select a room from the list</mat-error>
-            </mat-form-field>
           </div>
+        </section>
+
+        <!-- Room chart: click a free room to pick it; hover shows the room's status -->
+        <section class="section-card">
+          <h2><mat-icon>meeting_room</mat-icon> Room
+            <span class="room-picked" *ngIf="selectedRoom">
+              {{ selectedRoom.roomCode }} · {{ selectedRoom.roomName }}<ng-container *ngIf="selectedRoom.pricePerNight"> · {{ selectedRoom.pricePerNight | number:'1.0-2' }}/night</ng-container>
+            </span>
+          </h2>
+          <app-room-chart
+            [rooms]="allRoomOptions"
+            [propertyId]="selectedPropertyId"
+            [checkIn]="f['checkInDate'].value"
+            [checkOut]="f['checkOutDate'].value"
+            [selectedCode]="f['roomNumber'].value"
+            [invalid]="f['roomNumber'].touched && f['roomNumber'].invalid"
+            (roomSelected)="onRoomSelected($event)"
+            (unavailableRooms)="onUnavailableRooms($event)">
+          </app-room-chart>
+          <p class="field-error" *ngIf="f['roomNumber'].touched && f['roomNumber'].invalid">Click a free room to select it</p>
         </section>
 
         <!-- Guest details: prefilled from the guest record; blank ones are filled in here and saved back to the guest -->
