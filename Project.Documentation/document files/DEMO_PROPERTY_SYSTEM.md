@@ -68,7 +68,7 @@ The Demo Property System automatically creates and assigns a **shared demonstrat
 
 ### 1. Demo Property
 
-**Collection:** `Properties`  
+**Collection:** `Property`  
 **ID:** `-1` (Special negative ID to distinguish from user-created properties)
 
 ```javascript
@@ -78,54 +78,53 @@ The Demo Property System automatically creates and assigns a **shared demonstrat
   "Active": true,
   "PropertyCode": "DEMO0001",
   "CompanyLogoURL": "https://placehold.co/200x200/4CAF50/white?text=DEMO",
-  "Rooms": [
-    {
-      "_id": "room-101",
-      "RoomCode": "101",
-      "RoomName": "Deluxe King Room",
-      "Active": true,
-      "CompanyLogoURL": "https://placehold.co/400x300/2196F3/white?text=Room+101"
-    },
-    {
-      "_id": "room-102",
-      "RoomCode": "102",
-      "RoomName": "Deluxe Queen Room",
-      "Active": true,
-      "CompanyLogoURL": "https://placehold.co/400x300/2196F3/white?text=Room+102"
-    },
-    {
-      "_id": "room-201",
-      "RoomCode": "201",
-      "RoomName": "Executive Suite",
-      "Active": true,
-      "CompanyLogoURL": "https://placehold.co/400x300/9C27B0/white?text=Suite+201"
-    },
-    {
-      "_id": "room-202",
-      "RoomCode": "202",
-      "RoomName": "Presidential Suite",
-      "Active": true,
-      "CompanyLogoURL": "https://placehold.co/400x300/9C27B0/white?text=Suite+202"
-    },
-    {
-      "_id": "room-301",
-      "RoomCode": "301",
-      "RoomName": "Family Room",
-      "Active": true,
-      "CompanyLogoURL": "https://placehold.co/400x300/FF9800/white?text=Family+301"
-    },
-    {
-      "_id": "room-302",
-      "RoomCode": "302",
-      "RoomName": "Ocean View Room",
-      "Active": true,
-      "CompanyLogoURL": "https://placehold.co/400x300/00BCD4/white?text=Ocean+302"
-    }
-  ],
   "CreatedAt": "2024-03-10T00:00:00Z",
   "IsDemo": true  // Flag to identify demo property
 }
 ```
+
+The property document has **no rooms array**. Like every property, its rooms are stored only in the
+`Room` collection, linked by `PropertyId`.
+
+### 1b. Demo Rooms
+
+**Collection:** `Room`  
+**PropertyId:** `-1`  
+**IDs:** negative (`-1`, `-2`, …, below any id already in the collection), like the demo property and demo
+bookings, so they never collide with ids the app hands out from the `KeyCounter` "Room" sequence.
+
+```javascript
+[
+  {
+    "_id": -1,
+    "PropertyId": -1,
+    "RoomCode": "101",
+    "RoomName": "Deluxe King Room",
+    "Active": true,
+    "CompanyLogoURL": "https://placehold.co/400x300/2196F3/white?text=Room+101",
+    "IsDemo": true,
+    "IsDeleted": false,
+    "CreatedAt": "2024-03-10T00:00:00Z",
+    "CreatedBy": 0
+  },
+  { "_id": -2, "PropertyId": -1, "RoomCode": "102", "RoomName": "Deluxe Queen Room",  /* ... */ },
+  { "_id": -3, "PropertyId": -1, "RoomCode": "201", "RoomName": "Executive Suite",    /* ... */ },
+  { "_id": -4, "PropertyId": -1, "RoomCode": "202", "RoomName": "Presidential Suite", /* ... */ },
+  { "_id": -5, "PropertyId": -1, "RoomCode": "301", "RoomName": "Family Room",        /* ... */ },
+  { "_id": -6, "PropertyId": -1, "RoomCode": "302", "RoomName": "Ocean View Room",    /* ... */ }
+]
+```
+
+Two code paths can create the demo property and its rooms, and each only adds rooms when the demo property
+has none in the `Room` collection yet:
+
+- **`DemoPropertySeeder`** creates the rooms above from the `DemoPropertyTemplate` document.
+- **Guest login** (`UserService.EnsureGuestUserAsync` → `EnsureDemoRoomsAsync`) creates six default rooms
+  (`R101` Standard Single, `R102` Standard Double, `R201` Deluxe King, `R202` Deluxe Twin, `R301` Junior Suite,
+  `R401` Presidential Suite) if the demo property has no rooms on the first guest login.
+
+The room planner, booking form, reports, dashboard KPIs and the property list/selector all read rooms from the
+`Room` collection.
 
 ### 2. Demo Bookings
 
@@ -608,16 +607,19 @@ curl -X POST https://localhost:44346/api/v1/account/SignUp \
 
 ```javascript
 // Check demo property exists
-db.Properties.findOne({ _id: -1 })
+db.Property.findOne({ _id: -1 })
 
-// Should return:
+// Should return (no rooms array: rooms are in the Room collection):
 {
   "_id": -1,
   "Name": "The Grand Hotel - Demo",
   "PropertyCode": "DEMO0001",
-  "Rooms": [ /* 6 rooms */ ],
   "IsDemo": true
 }
+
+// Check demo rooms
+db.Room.countDocuments({ PropertyId: -1, IsDeleted: { $ne: true } })
+// Should return: 6
 
 // Check demo bookings
 db.Bookings.find({ PropertyID: -1 }).count()
@@ -970,13 +972,14 @@ _logger.LogError(ex, "Failed to create demo property");
 
 **Check:**
 ```javascript
-db.Properties.find({ _id: { $lt: 0 } })
+db.Property.find({ _id: { $lt: 0 } })
 ```
 
 **Solution:**
 ```javascript
-// Delete duplicates, keep only ID: -1
-db.Properties.deleteMany({ _id: { $lt: -1 } })
+// Delete duplicates and their rooms, keep only ID: -1
+db.Room.deleteMany({ PropertyId: { $lt: -1 } })
+db.Property.deleteMany({ _id: { $lt: -1 } })
 ```
 
 ### Issue: User has multiple demo accesses
@@ -1065,7 +1068,7 @@ await menusCollection.InsertManyAsync(demoMenus);
 | Resource | Count | IDs | Notes |
 |----------|-------|-----|-------|
 | **Property** | 1 | -1 | "The Grand Hotel - Demo" |
-| **Rooms** | 6 | room-101 to room-302 | 2 Deluxe, 2 Suites, 2 Special |
+| **Rooms** | 6 | -1 to -6 (`Room` collection, `PropertyId: -1`) | 2 Deluxe, 2 Suites, 2 Special |
 | **Bookings** | 4 | -1 to -4 | Past, Current, Future x2 |
 | **Menus** | 3 | -1 to -3 | Breakfast, Lunch, Dinner |
 | **Menu Items** | 9 total | N/A | 3 per menu |
