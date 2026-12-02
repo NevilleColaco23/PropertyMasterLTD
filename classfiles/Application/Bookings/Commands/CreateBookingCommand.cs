@@ -20,6 +20,14 @@ namespace MyWarehouse.Application.Bookings.Commands
         public bool IsConfirmed { get; set; }
         public int UserId { get; set; }
 
+        public int Adults { get; set; } = 1;
+        public int Children { get; set; }
+        public string? Remarks { get; set; }
+        public string? RoomPreferences { get; set; }
+        public double TaxAmount { get; set; }
+        public string? Currency { get; set; }
+        public BookingGuestDetails? Guest { get; set; }
+
         public CreateBookingCommand(
             int propertyId,
             long guestId,

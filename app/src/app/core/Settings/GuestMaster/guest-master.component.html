@@ -1,0 +1,327 @@
+<div class="page">
+  <header class="page-header">
+    <div class="title">
+      <span class="title-icon"><mat-icon>badge</mat-icon></span>
+      <div>
+        <h1>Guest Master</h1>
+        <p>Guest profiles, photos and identity documents for your properties.</p>
+      </div>
+    </div>
+    @if (canEdit()) {
+      <button mat-flat-button type="button" class="btn-primary" (click)="newGuest()"><mat-icon>person_add</mat-icon> New guest</button>
+    }
+  </header>
+
+  <div class="layout" [class.detail-open]="selectedId() !== null || mode() === 'new'">
+    <!-- ================= List ================= -->
+    <aside class="panel list-panel" aria-label="Guests">
+      <div class="list-tools">
+        <label class="search">
+          <mat-icon>search</mat-icon>
+          <input type="search" placeholder="Search name, email, phone or nationality" aria-label="Search guests" (input)="onSearch($event)" />
+        </label>
+        <div class="chips" role="group" aria-label="Filter guests">
+          @for (c of chips; track c.id) {
+            <button type="button" class="chip" [class.active]="filter() === c.id" [attr.aria-pressed]="filter() === c.id" (click)="setFilter(c.id)">
+              {{ c.label }}
+              @if (counts(); as n) { <span class="chip-count">{{ n[c.countKey] }}</span> }
+            </button>
+          }
+        </div>
+      </div>
+      <div class="progress">@if (loading() && guests().length) { <mat-progress-bar mode="indeterminate" /> }</div>
+
+      <ul class="guest-list">
+        @if (loading() && !guests().length) {
+          @for (s of skeletonRows; track s) {
+            <li class="row skeleton" aria-hidden="true"><span class="avatar shimmer"></span><span class="lines"><span class="shimmer"></span><span class="shimmer short"></span></span></li>
+          }
+        } @else {
+          @for (g of guests(); track g.guestId) {
+            <li>
+              <button type="button" class="row" [class.active]="g.guestId === selectedId()" (click)="open(g.guestId)">
+                <span class="avatar">
+                  @if (g.photoId && photos()[g.photoId]; as url) { <img [src]="url" alt="" /> } @else { {{ initials(g) }} }
+                </span>
+                <span class="lines">
+                  <strong>{{ name(g) }}</strong>
+                  <span class="sub">{{ g.email || g.phoneNumber || 'No contact details' }}</span>
+                </span>
+                <span class="tags">
+                  @if (g.needsDetails) { <span class="tag tag-warn">Needs details</span> }
+                  @else if (!g.hasIdDocument) { <span class="tag">No ID</span> }
+                  @if (g.nationality) { <span class="country">{{ g.nationality }}</span> }
+                </span>
+              </button>
+            </li>
+          } @empty {
+            <li class="list-empty">
+              <mat-icon>{{ loadError() ? 'lock' : 'person_search' }}</mat-icon>
+              <p>{{ loadError() || 'No guests match.' }}</p>
+            </li>
+          }
+        }
+      </ul>
+
+      @if (total() > pageSize) {
+        <footer class="pager">
+          <span>{{ page() * pageSize + 1 }}–{{ page() * pageSize + guests().length }} of {{ total() }}</span>
+          <button mat-icon-button type="button" aria-label="Previous page" [disabled]="page() === 0" (click)="goTo(page() - 1)"><mat-icon>chevron_left</mat-icon></button>
+          <button mat-icon-button type="button" aria-label="Next page" [disabled]="page() + 1 >= pageCount()" (click)="goTo(page() + 1)"><mat-icon>chevron_right</mat-icon></button>
+        </footer>
+      }
+    </aside>
+
+    <!-- ================= Details ================= -->
+    <main class="panel detail-panel" aria-live="polite">
+      @if (busy()) { <mat-progress-bar class="busy-bar" mode="indeterminate" /> }
+
+      @if (mode() !== 'view') {
+        <form class="guest-form" [formGroup]="form" (ngSubmit)="save()">
+          <div class="form-head">
+            <button mat-icon-button type="button" class="back" aria-label="Back" (click)="cancelForm()"><mat-icon>arrow_back</mat-icon></button>
+            <div>
+              <h2>{{ mode() === 'new' ? 'New guest' : 'Edit guest' }}</h2>
+              <p class="muted">{{ mode() === 'new' ? 'Add the photo and documents once the guest is saved.' : 'Changes are saved to the guest’s profile.' }}</p>
+            </div>
+          </div>
+
+          <h3 class="section">Personal</h3>
+          <div class="grid">
+            <mat-form-field appearance="outline">
+              <mat-label>First name</mat-label>
+              <input matInput formControlName="firstName" autocomplete="off" required />
+              <mat-error>First name is required</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Last name</mat-label>
+              <input matInput formControlName="lastName" autocomplete="off" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Date of birth</mat-label>
+              <input matInput type="date" formControlName="dateOfBirth" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Place of birth</mat-label>
+              <input matInput formControlName="placeOfBirth" autocomplete="off" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Nationality</mat-label>
+              <input matInput formControlName="nationality" autocomplete="off" />
+            </mat-form-field>
+          </div>
+
+          <h3 class="section">Contact</h3>
+          <div class="grid">
+            <mat-form-field appearance="outline">
+              <mat-label>Email</mat-label>
+              <mat-icon matPrefix>mail</mat-icon>
+              <input matInput type="email" formControlName="email" autocomplete="off" />
+              <mat-error>Enter a valid email address</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Phone</mat-label>
+              <mat-icon matPrefix>call</mat-icon>
+              <input matInput formControlName="phoneNumber" autocomplete="off" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="wide">
+              <mat-label>Address</mat-label>
+              <textarea matInput rows="2" formControlName="address"></textarea>
+            </mat-form-field>
+          </div>
+
+          <h3 class="section">Identity</h3>
+          <div class="grid">
+            <mat-form-field appearance="outline">
+              <mat-label>ID type</mat-label>
+              <mat-select formControlName="idType">
+                <mat-option value="">Not set</mat-option>
+                @for (t of idTypes; track t) { <mat-option [value]="t">{{ t }}</mat-option> }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>ID number</mat-label>
+              <input matInput formControlName="idNumber" autocomplete="off" />
+            </mat-form-field>
+          </div>
+
+          <div class="form-actions">
+            <button mat-button type="button" (click)="cancelForm()">Cancel</button>
+            <button mat-flat-button type="submit" class="btn-primary" [disabled]="busy()">{{ mode() === 'new' ? 'Create guest' : 'Save changes' }}</button>
+          </div>
+        </form>
+      } @else if (selected(); as g) {
+        <section class="profile">
+          <div class="banner"></div>
+          <div class="profile-head">
+            <div class="photo">
+              @if (g.photoId && photos()[g.photoId]; as url) { <img [src]="url" [alt]="'Photo of ' + name(g)" /> } @else { <span>{{ initials(g) }}</span> }
+              @if (g.canEdit) {
+                <div class="photo-tools">
+                  <label class="photo-btn" [class.disabled]="busy()" [matTooltip]="g.photoId ? 'Change photo' : 'Add photo'">
+                    <mat-icon>photo_camera</mat-icon>
+                    <input class="file" type="file" accept="image/jpeg,image/png,image/webp" [disabled]="busy()"
+                           [attr.aria-label]="g.photoId ? 'Change photo' : 'Add photo'" (change)="onPhotoPicked($event)" />
+                  </label>
+                  @if (g.photoId) {
+                    <button type="button" class="photo-btn" matTooltip="Remove photo" aria-label="Remove photo" [disabled]="busy()" (click)="removePhoto()"><mat-icon>delete</mat-icon></button>
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="identity">
+              <h2>{{ name(g) }}</h2>
+              <div class="meta">
+                @if (g.nationality) { <span><mat-icon>public</mat-icon>{{ g.nationality }}</span> }
+                <span><mat-icon>tag</mat-icon>Guest {{ g.guestId }}</span>
+                @if (missing().length) { <span class="tag tag-warn">Incomplete profile</span> }
+              </div>
+              <div class="quick">
+                @if (g.email) { <a mat-stroked-button [href]="'mailto:' + g.email"><mat-icon>mail</mat-icon> Email</a> }
+                @if (g.phoneNumber) { <a mat-stroked-button [href]="'tel:' + g.phoneNumber"><mat-icon>call</mat-icon> Call</a> }
+                @if (g.canEdit) { <button mat-flat-button type="button" class="btn-primary" (click)="edit()"><mat-icon>edit</mat-icon> Edit</button> }
+              </div>
+            </div>
+
+          </div>
+          <button mat-icon-button type="button" class="close" aria-label="Close guest" (click)="close()">
+            <mat-icon class="desktop-only">close</mat-icon><mat-icon class="mobile-only">arrow_back</mat-icon>
+          </button>
+
+          <mat-tab-group class="tabs" [selectedIndex]="tab()" (selectedIndexChange)="onTab($event)" animationDuration="150ms" mat-stretch-tabs="false">
+            <!-- Overview -->
+            <mat-tab label="Overview">
+              <div class="tab-body">
+                @if (missing().length) {
+                  <div class="callout">
+                    <mat-icon>info</mat-icon>
+                    <span>Missing: {{ missing().join(', ') }}.</span>
+                    @if (g.canEdit) { <button mat-button type="button" (click)="edit()">Complete profile</button> }
+                  </div>
+                }
+                <div class="facts">
+                  <div class="fact"><mat-icon>mail</mat-icon><div><dt>Email</dt><dd [class.blank]="!g.email">{{ g.email || 'Not recorded' }}</dd></div></div>
+                  <div class="fact"><mat-icon>call</mat-icon><div><dt>Phone</dt><dd [class.blank]="!g.phoneNumber">{{ g.phoneNumber || 'Not recorded' }}</dd></div></div>
+                  <div class="fact"><mat-icon>cake</mat-icon><div><dt>Date of birth</dt><dd [class.blank]="!g.dateOfBirth">{{ g.dateOfBirth ? (g.dateOfBirth | date:'d MMM y') : 'Not recorded' }}</dd></div></div>
+                  <div class="fact"><mat-icon>place</mat-icon><div><dt>Place of birth</dt><dd [class.blank]="!g.placeOfBirth">{{ g.placeOfBirth || 'Not recorded' }}</dd></div></div>
+                  <div class="fact"><mat-icon>badge</mat-icon><div><dt>{{ g.idType || 'ID' }}</dt><dd [class.blank]="!g.idNumber">{{ g.idNumber || 'Not recorded' }}</dd></div></div>
+                  <div class="fact"><mat-icon>public</mat-icon><div><dt>Nationality</dt><dd [class.blank]="!g.nationality">{{ g.nationality || 'Not recorded' }}</dd></div></div>
+                  <div class="fact wide"><mat-icon>home</mat-icon><div><dt>Address</dt><dd [class.blank]="!g.address">{{ g.address || 'Not recorded' }}</dd></div></div>
+                </div>
+              </div>
+            </mat-tab>
+
+            <!-- Documents -->
+            <mat-tab>
+              <ng-template mat-tab-label>Documents <span class="tab-count">{{ g.documents.length }}</span></ng-template>
+              <div class="tab-body">
+                @if (g.canEdit) {
+                  <div class="dropzone" [class.over]="dragging()" [class.disabled]="busy()"
+                       (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
+                    <mat-icon>cloud_upload</mat-icon>
+                    <div class="dz-text">
+                      <strong>Drop files here or
+                        <label class="link">browse
+                          <input class="file" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" [disabled]="busy()" (change)="onDocumentsPicked($event)" />
+                        </label>
+                      </strong>
+                      <span class="muted">PDF, JPEG, PNG or WebP · up to 5 MB each</span>
+                    </div>
+                    <mat-form-field appearance="outline" class="dz-type" subscriptSizing="dynamic">
+                      <mat-label>Save as</mat-label>
+                      <mat-select [value]="uploadType()" (valueChange)="uploadType.set($event)">
+                        @for (t of documentTypes; track t) { <mat-option [value]="t">{{ t }}</mat-option> }
+                      </mat-select>
+                    </mat-form-field>
+                  </div>
+                }
+
+                @if (g.documents.length) {
+                  <div class="doc-grid">
+                    @for (d of g.documents; track d.id) {
+                      <div class="doc">
+                        <button type="button" class="doc-thumb" [attr.aria-label]="'View ' + d.fileName" [disabled]="busy()" (click)="view(d)">
+                          @if (d.contentType === 'application/pdf') {
+                            <span class="doc-icon pdf"><mat-icon>picture_as_pdf</mat-icon><small>PDF</small></span>
+                          } @else if (thumbs()[d.id]; as url) {
+                            <img [src]="url" alt="" />
+                          } @else {
+                            <span class="doc-icon shimmer"><mat-icon>image</mat-icon></span>
+                          }
+                          <span class="doc-type">{{ d.type }}</span>
+                        </button>
+                        <div class="doc-info">
+                          <span class="doc-name" [title]="d.fileName">{{ d.fileName }}</span>
+                          <span class="muted">{{ size(d.size) }} · {{ d.uploadedAt | date:'d MMM y' }}</span>
+                        </div>
+                        @if (g.canEdit) {
+                          <button mat-icon-button type="button" class="doc-delete" matTooltip="Delete" [attr.aria-label]="'Delete ' + d.fileName"
+                                  [disabled]="busy()" (click)="removeDocument(d, $event)"><mat-icon>delete_outline</mat-icon></button>
+                        }
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <div class="tab-empty"><mat-icon>folder_open</mat-icon><p>No documents yet.</p></div>
+                }
+              </div>
+            </mat-tab>
+
+            <!-- Stays -->
+            <mat-tab>
+              <ng-template mat-tab-label>Stays <span class="tab-count">{{ g.stays.length }}</span></ng-template>
+              <div class="tab-body">
+                @if (g.stays.length) {
+                  <ol class="timeline">
+                    @for (s of g.stays; track s.bookingId) {
+                      <li>
+                        <span class="dot" [attr.data-status]="s.status"></span>
+                        <div class="stay">
+                          <div class="stay-top">
+                            <strong>Room {{ s.roomNumber }}</strong>
+                            <span class="status" [attr.data-status]="s.status">{{ statusLabel(s.status) }}</span>
+                          </div>
+                          <span class="muted">{{ s.checkIn | date:'d MMM y':'UTC' }} → {{ s.checkOut | date:'d MMM y':'UTC' }} · {{ s.bookingId }}</span>
+                        </div>
+                      </li>
+                    }
+                  </ol>
+                } @else {
+                  <div class="tab-empty"><mat-icon>hotel</mat-icon><p>No stays at your properties yet.</p></div>
+                }
+              </div>
+            </mat-tab>
+          </mat-tab-group>
+        </section>
+      } @else if (selectedId() !== null) {
+        <section class="profile" aria-label="Loading guest">
+          <div class="banner"></div>
+          <div class="profile-head">
+            <div class="photo shimmer"></div>
+            <div class="identity"><span class="shimmer line-lg"></span><span class="shimmer line-sm"></span></div>
+          </div>
+        </section>
+      } @else {
+        <div class="detail-empty">
+          <span class="empty-art"><mat-icon>person_search</mat-icon></span>
+          <h2>Select a guest</h2>
+          <p class="muted">Pick someone from the list to see their profile, documents and stays.</p>
+        </div>
+      }
+    </main>
+  </div>
+</div>
+
+@if (preview(); as p) {
+  <div class="backdrop" role="dialog" aria-modal="true" [attr.aria-label]="p.doc.fileName" (click)="closePreview()" (document:keydown.escape)="closePreview()">
+    <div class="viewer" (click)="$event.stopPropagation()">
+      <header>
+        <div class="viewer-title"><strong>{{ p.doc.type }}</strong><span class="muted">{{ p.doc.fileName }}</span></div>
+        <a mat-stroked-button [href]="p.url" [download]="p.doc.fileName"><mat-icon>download</mat-icon> Download</a>
+        <button mat-icon-button type="button" aria-label="Close document" (click)="closePreview()"><mat-icon>close</mat-icon></button>
+      </header>
+      @if (p.pdf) { <iframe [src]="p.pdf" [title]="p.doc.fileName"></iframe> } @else { <div class="viewer-img"><img [src]="p.url" [alt]="p.doc.fileName" /></div> }
+    </div>
+  </div>
+}

@@ -41,13 +41,16 @@ For a new menu page, copy `mongo/seed/Add-GroupMaster-MenuItem.js` and `mongo/se
 **Expected Output:**
 ```
 📝 Step 1: Creating Demo Property...
-✅ Demo property created successfully with 6 rooms!
+✅ Demo property created.
+
+📝 Step 2: Creating Demo Rooms...
+✅ Created 6 demo rooms in the Room collection.
 
 ========================================
 ✨ VERIFICATION SUMMARY
 ========================================
 ✅ Demo Property: "The Grand Hotel - Demo" (ID: -1)
-   - Rooms: 6
+   - Rooms (Room collection): 6
    - Property Code: DEMO0001
    - Active: true
 ```
@@ -96,40 +99,57 @@ Properties Access: 1
 
 ### Demo Property Structure
 
-Based on `classfiles/Domain/Property/Property.cs`:
+Based on `classfiles/Domain/Property/Property.cs`. A property has **no rooms array**: its rooms are stored
+only in the `Room` collection (see below).
 
 ```javascript
+// Property collection
 {
   "_id": -1,                    // Property.Id (int)
   "Name": "The Grand Hotel - Demo",  // Property.Name (string)
   "Active": true,               // Property.Active (bool)
   "PropertyCode": "DEMO0001",   // Property.PropertyCode (string)
   "CompanyLogoURL": "https://placehold.co/200x200/4CAF50/white?text=DEMO",
-  "Rooms": [                    // Property.Rooms (List<Room>)
-    {
-      "Id": "room-demo-101",    // Room.Id (string) - BsonId
-      "RoomCode": "101",        // Room.RoomCode (string)
-      "RoomName": "Deluxe King Room",  // Room.RoomName (string)
-      "Active": true,           // Room.Active (bool)
-      "CompanyLogoURL": "..."   // Room.CompanyLogoURL (string)
-    }
-    // ... 5 more rooms
-  ],
   "AccessList": [],             // Empty initially
-  "IsDemo": true                // Custom flag (not in domain model)
+  "IsDemo": true,               // Custom flag (not in domain model)
+  "IsDeleted": false,
+  "CreatedAt": ISODate("..."),
+  "CreatedBy": 0
 }
 ```
 
 ### 6 Demo Rooms
 
-| Room Code | Room Name | Type |
-|-----------|-----------|------|
-| 101 | Deluxe King Room | Standard |
-| 102 | Deluxe Queen Room | Standard |
-| 201 | Executive Suite | Suite |
-| 202 | Presidential Suite | Suite |
-| 301 | Family Room | Family |
-| 302 | Ocean View Room | Premium |
+Based on `classfiles/Domain/Property/Room.cs`. Stored in the `Room` collection with `PropertyId: -1` and
+negative ids (`-1`, `-2`, …, below any id already in the collection), so they never collide with ids the app
+hands out from the `KeyCounter` "Room" sequence.
+
+```javascript
+// Room collection
+{
+  "_id": -1,                    // Room.Id (int)
+  "PropertyId": -1,             // Room.PropertyId (int) = Property._id
+  "RoomCode": "R101",           // Room.RoomCode (string)
+  "RoomName": "Standard Single",  // Room.RoomName (string)
+  "Active": true,               // Room.Active (bool)
+  "CompanyLogoURL": "",         // Room.CompanyLogoURL (string)
+  "IsDemo": true,
+  "IsDeleted": false,
+  "CreatedAt": ISODate("..."),
+  "CreatedBy": 0
+}
+```
+
+| Room Code | Room Name |
+|-----------|-----------|
+| R101 | Standard Single |
+| R102 | Standard Double |
+| R201 | Deluxe King |
+| R202 | Deluxe Twin |
+| R301 | Junior Suite |
+| R401 | Presidential Suite |
+
+These are the same rooms the app creates on the first guest login when the demo property has none.
 
 ---
 
@@ -145,16 +165,9 @@ Your existing property structure vs demo property:
   "Active": true,
   "PropertCode": "123AAAA",  // ⚠️ Typo: "PropertCode" instead of "PropertyCode"
   "CompanyLogoURL": "https://i.postimg.cc/W174BkHS/hotel.jpg",
-  "Rooms": [
-    {
-      "RoomName": "R1",
-      "RoomCode": "xxxco10",
-      "Id": 1,
-      "Active": true
-    }
-  ],
   "AccessList": [1, 100]
 }
+// Its rooms: db.Room.find({ PropertyId: 100 })
 ```
 
 ### Demo Property (ID: -1)
@@ -165,20 +178,15 @@ Your existing property structure vs demo property:
   "Active": true,
   "PropertyCode": "DEMO0001",  // ✅ Correct spelling
   "CompanyLogoURL": "https://placehold.co/200x200/4CAF50/white?text=DEMO",
-  "Rooms": [
-    {
-      "Id": "room-demo-101",
-      "RoomCode": "101",
-      "RoomName": "Deluxe King Room",
-      "Active": true,
-      "CompanyLogoURL": "..."
-    }
-    // ... 5 more rooms
-  ],
   "AccessList": [],
   "IsDemo": true
 }
+// Its rooms: db.Room.find({ PropertyId: -1 })
 ```
+
+Neither property document has a rooms array. If an older property still has one, run
+`scripts/mongo/fixes/Move-Property-Rooms-To-Room-Collection.js` (it copies any room that is only in the array
+into the `Room` collection, then removes the array).
 
 ---
 
@@ -188,15 +196,13 @@ Your existing property structure vs demo property:
 
 **Check:**
 ```javascript
-db.Properties.findOne({ _id: -1 })
+db.Property.findOne({ _id: -1 })
+db.Room.countDocuments({ PropertyId: -1, IsDeleted: { $ne: true } })   // should be 6
 ```
 
-**If null, run:**
+**If the property is null or it has no rooms, run:**
 ```javascript
-// Delete if exists
-db.Properties.deleteOne({ _id: -1 })
-
-// Run seed-demo-property.mongodb.js again
+// Run seed-demo-property.mongodb.js again: it creates whichever of the two is missing
 ```
 
 ---
@@ -236,9 +242,10 @@ Your `PropertyAccessList` schema (from `Domain/Users/Users.cs`):
 
 ## 📊 Verify Everything Works
 
-### 1. Check Demo Property Exists
+### 1. Check Demo Property and Its Rooms Exist
 ```javascript
-db.Properties.find({ _id: -1 })
+db.Property.find({ _id: -1 })
+db.Room.find({ PropertyId: -1 })   // rooms are stored here, not on the property
 ```
 
 ### 2. Check User Has Access
@@ -259,13 +266,13 @@ db.Users.findOne(
 ### 3. Count Properties
 ```javascript
 // Your properties (ID >= 0)
-db.Properties.countDocuments({ _id: { $gte: 0 } })
+db.Property.countDocuments({ _id: { $gte: 0 } })
 
 // Demo property (ID = -1)
-db.Properties.countDocuments({ _id: -1 })
+db.Property.countDocuments({ _id: -1 })
 
 // Total
-db.Properties.countDocuments()
+db.Property.countDocuments()
 ```
 
 ---
@@ -274,8 +281,9 @@ db.Properties.countDocuments()
 
 ### Remove Demo Property
 ```javascript
-db.Properties.deleteOne({ _id: -1 })
-print('✅ Demo property deleted');
+db.Property.deleteOne({ _id: -1 })
+db.Room.deleteMany({ PropertyId: -1 })
+print('✅ Demo property and its rooms deleted');
 ```
 
 ### Remove Demo Access from All Users
@@ -289,8 +297,9 @@ print('✅ Demo access removed from all users');
 
 ### Complete Cleanup
 ```javascript
-// Remove demo property
-db.Properties.deleteOne({ _id: -1 })
+// Remove demo property and its rooms
+db.Property.deleteOne({ _id: -1 })
+db.Room.deleteMany({ PropertyId: -1 })
 
 // Remove demo access from all users
 db.Users.updateMany(
@@ -381,7 +390,7 @@ public string PropertyCode { get; set; }  // ✅ Correct
 
 **Recommendation:** Fix the typo in your existing property:
 ```javascript
-db.Properties.updateOne(
+db.Property.updateOne(
   { _id: 100 },
   {
     $set: { PropertyCode: "123AAAA" },

@@ -2,10 +2,17 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using MyWarehouse.Application.Common.PropertyAccess;
+using MyWarehouse.Application.Guests;
 using System.Text.RegularExpressions;
 
 namespace MyWarehouse.WebApi.API.V1
 {
+    /// <summary>
+    /// Guests for the booking screens. Every guest belongs to one property (its propertyId); the caller says which
+    /// property it is working in, and only gets guests of that property, and only if the user has access to it
+    /// (their PropertyAccessList, read from the database). The guest demo account only has the demo property.
+    /// </summary>
     [Authorize]
     [ApiController]
     [ApiVersion("1.0")]
@@ -19,11 +26,19 @@ namespace MyWarehouse.WebApi.API.V1
 
         public GuestsController(IMongoDatabase db) => _db = db;
 
+        private Task<IReadOnlyList<int>> MyProperties() =>
+            UserPropertyAccess.ForUserAsync(_db, this.ActingUserId(0), HttpContext.RequestAborted);
+
+        private ObjectResult NoAccess() =>
+            StatusCode(StatusCodes.Status403Forbidden, new { success = false, message = "You do not have access to this property" });
+
         public class QuickGuestRequest
         {
             public string FirstName { get; set; } = string.Empty;
             public string? LastName { get; set; }
             public string? PhoneNumber { get; set; }
+            /// <summary>The property the guest belongs to (the one the booking is for)</summary>
+            public int PropertyId { get; set; }
         }
 
         /// <summary>
@@ -35,6 +50,10 @@ namespace MyWarehouse.WebApi.API.V1
         {
             if (request == null || string.IsNullOrWhiteSpace(request.FirstName))
                 return BadRequest(new { success = false, message = "Guest name is required" });
+            if (request.PropertyId == 0)
+                return BadRequest(new { success = false, message = "propertyId is required" });
+            if (!(await MyProperties()).Contains(request.PropertyId))
+                return NoAccess();
 
             var collection = _db.GetCollection<BsonDocument>(GuestsCollection);
 
@@ -56,7 +75,8 @@ namespace MyWarehouse.WebApi.API.V1
                 { "createdDate", now },
                 { "lastModified", now },
                 { "isActive", true },
-                { "needsDetails", true }
+                { "needsDetails", true },
+                { "propertyId", request.PropertyId }
             };
             await collection.InsertOneAsync(doc);
 
@@ -66,18 +86,26 @@ namespace MyWarehouse.WebApi.API.V1
                 firstName = GetString(doc, "firstName"),
                 lastName = GetString(doc, "lastName"),
                 email = string.Empty,
-                phoneNumber = GetString(doc, "phoneNumber")
+                phoneNumber = GetString(doc, "phoneNumber"),
+                nationality = GetString(doc, "nationality"),
+                address     = GetString(doc, "address"),
+                placeOfBirth = GetString(doc, "placeOfBirth"),
+                dateOfBirth = GetDate(doc, "dateOfBirth")
             });
         }
 
         /// <summary>
-        /// Search guests by name, email or phone number (case-insensitive)
+        /// Search the guests of one property by name, email or phone number (case-insensitive)
         /// </summary>
         [HttpGet("search")]
-        public async Task<IActionResult> Search([FromQuery] string q, [FromQuery] int limit = 20)
+        public async Task<IActionResult> Search([FromQuery] string q, [FromQuery] int propertyId, [FromQuery] int limit = 20)
         {
             if (string.IsNullOrWhiteSpace(q) || q.Trim().Length < 2)
                 return Ok(new List<object>());
+            if (propertyId == 0)
+                return BadRequest(new { success = false, message = "propertyId is required" });
+            if (!(await MyProperties()).Contains(propertyId))
+                return NoAccess();
 
             try
             {
@@ -90,6 +118,7 @@ namespace MyWarehouse.WebApi.API.V1
                     Builders<BsonDocument>.Filter.Regex("email", pattern),
                     Builders<BsonDocument>.Filter.Regex("phoneNumber", pattern)
                 );
+                filter = Builders<BsonDocument>.Filter.And(filter, GuestScope.Filter(new[] { propertyId }));
 
                 var docs = await collection.Find(filter).Limit(limit).ToListAsync();
 
@@ -99,7 +128,11 @@ namespace MyWarehouse.WebApi.API.V1
                     firstName   = GetString(d, "firstName"),
                     lastName    = GetString(d, "lastName"),
                     email       = GetString(d, "email"),
-                    phoneNumber = GetString(d, "phoneNumber")
+                    phoneNumber = GetString(d, "phoneNumber"),
+                    nationality = GetString(d, "nationality"),
+                    address     = GetString(d, "address"),
+                    placeOfBirth = GetString(d, "placeOfBirth"),
+                    dateOfBirth = GetDate(d, "dateOfBirth")
                 }).ToList();
 
                 return Ok(results);
@@ -112,15 +145,17 @@ namespace MyWarehouse.WebApi.API.V1
         }
 
         /// <summary>
-        /// Get a single guest by guestId
+        /// Get a single guest of one property by guestId (404 when the guest belongs to another property)
         /// </summary>
         [HttpGet("{guestId}")]
-        public async Task<IActionResult> GetById(long guestId)
+        public async Task<IActionResult> GetById(long guestId, [FromQuery] int propertyId)
         {
-            var collection = _db.GetCollection<BsonDocument>(GuestsCollection);
-            // guestId may be stored as Int32, Int64 or Double - query handles all
-            var filter = Builders<BsonDocument>.Filter.Eq("guestId", BsonValue.Create(guestId));
-            var doc = await collection.Find(filter).FirstOrDefaultAsync();
+            if (propertyId == 0)
+                return BadRequest(new { success = false, message = "propertyId is required" });
+            if (!(await MyProperties()).Contains(propertyId))
+                return NoAccess();
+
+            var doc = await GuestScope.Find(_db, guestId, new[] { propertyId }, HttpContext.RequestAborted);
 
             if (doc == null) return NotFound();
 
@@ -137,6 +172,10 @@ namespace MyWarehouse.WebApi.API.V1
         // --- helpers ---
         private static string GetString(BsonDocument d, string key)
             => d.Contains(key) && !d[key].IsBsonNull ? d[key].AsString : "";
+
+        // Stored as a BSON date; returned as yyyy-MM-dd (null when missing or not a date)
+        private static string? GetDate(BsonDocument d, string key)
+            => d.Contains(key) && d[key].IsValidDateTime ? d[key].ToUniversalTime().ToString("yyyy-MM-dd") : null;
 
         private static long GetLong(BsonDocument d, string key)
         {

@@ -12,16 +12,53 @@ namespace MyWarehouse.WebApi.API.V1
     [ApiController]
     [ApiVersion("1.0")]
     [Route("api/v{v:apiversion}/Bookings")]
+    [DemoGuestChangesDemoPropertyOnly]
     public class BookingsController : ControllerBase
     {
         private readonly IMediator _mediator;
 
         public BookingsController(IMediator mediator) => _mediator = mediator;
 
+        /// <summary>Replaces the requested property ids with those the user may see; false when that leaves none.</summary>
+        private async Task<bool> LimitToAllowedProperties(List<int> propertyIds, IUserPropertyScope scope)
+        {
+            var allowed = await scope.PropertyIdsAsync(User, this.ActingUserId(0), HttpContext.RequestAborted);
+            var ids = PropertyScope.Narrow(allowed, propertyIds);
+            propertyIds.Clear();
+            propertyIds.AddRange(ids);
+            return ids.Count > 0;
+        }
+
+        /// <summary>
+        /// The bookings report. Only bookings of properties the user has access to (the demo property for the guest
+        /// login): the PropertyIds sent by the property selector can narrow that, never widen it.
+        /// </summary>
         [HttpGet("GetBookings")]
         [LogList("Bookings")]
-        public async Task<ActionResult<IListResponseModel<GetBookingsListDTO>>> GetBookings([FromQuery] GetBookingsListQuery query)
-            => Ok(await _mediator.Send(query));
+        public async Task<ActionResult<IListResponseModel<GetBookingsListDTO>>> GetBookings([FromQuery] GetBookingsListQuery query,
+            [FromServices] IUserPropertyScope scope)
+        {
+            // An empty PropertyIds means "every property" to the query, so no accessible property must never reach it
+            if (!await LimitToAllowedProperties(query.PropertyIds, scope))
+                return Ok(new ListResponseModel<GetBookingsListDTO> { PageIndex = query.PageIndex, PageSize = query.PageSize, Results = new List<GetBookingsListDTO>() });
+            return Ok(await _mediator.Send(query));
+        }
+
+        /// <summary>
+        /// Download every booking that matches the report's filters (not just the current page) as a CSV file,
+        /// with the chosen columns in the chosen order. Limited to the user's properties like the report.
+        /// </summary>
+        [HttpGet("ExportBookings")]
+        [LogExport("Bookings")]
+        public async Task<IActionResult> ExportBookings([FromQuery] ExportBookingsQuery query, [FromServices] IUserPropertyScope scope)
+        {
+            if (!await LimitToAllowedProperties(query.PropertyIds, scope))
+                return StatusCode(StatusCodes.Status403Forbidden, new { message = "You do not have access to any of these properties." });
+            var csv = await _mediator.Send(query);
+            // The byte-order mark makes Excel read accented names correctly
+            var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv)).ToArray();
+            return File(bytes, "text/csv; charset=utf-8", $"bookings_{DateTime.UtcNow:yyyyMMdd_HHmm}.csv");
+        }
 
         /// <summary>
         /// Create a new booking
@@ -46,7 +83,16 @@ namespace MyWarehouse.WebApi.API.V1
                     request.BookingSourceId,
                     request.SpecialRequests,
                     request.IsConfirmed,
-                    this.ActingUserId(request.UserId));
+                    this.ActingUserId(request.UserId))
+                {
+                    Adults = request.Adults,
+                    Children = request.Children,
+                    Remarks = request.Remarks,
+                    RoomPreferences = request.RoomPreferences,
+                    TaxAmount = request.TaxAmount,
+                    Currency = request.Currency,
+                    Guest = request.Guest
+                };
 
                 var result = await _mediator.Send(command);
                 return Ok(new { success = true, message = "Booking created successfully", data = result });

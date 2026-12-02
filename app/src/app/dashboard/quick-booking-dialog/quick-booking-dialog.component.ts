@@ -1,4 +1,4 @@
-import { Component, Inject, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, Inject, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -11,7 +11,7 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Subscription, of } from 'rxjs';
-import { catchError, debounceTime, distinctUntilChanged, switchMap } from 'rxjs/operators';
+import { catchError, debounceTime, distinctUntilChanged, switchMap, tap } from 'rxjs/operators';
 import { GuestsService, GuestSummary } from '../../services/guests.service';
 import { BookingsService, PAYMENT_STATUSES, BOOKING_SOURCES } from '../../bookings/services/bookings.service';
 
@@ -126,6 +126,8 @@ export class QuickBookingDialogComponent implements OnInit, OnDestroy {
   errorMessage = '';
 
   private sub = new Subscription();
+  // The app is zoneless: state set in an HTTP callback must mark the view for check
+  private cdr = inject(ChangeDetectorRef);
 
   constructor(
     private dialogRef: MatDialogRef<QuickBookingDialogComponent, { created: boolean } | undefined>,
@@ -154,7 +156,7 @@ export class QuickBookingDialogComponent implements OnInit, OnDestroy {
         const term = v.trim();
         if (term.length < 2) return of([] as GuestSummary[]);
         this.searching = true;
-        return this.guestsService.searchGuests(term).pipe(catchError(() => of([] as GuestSummary[])));
+        return this.guestsService.searchGuests(term, this.data.propertyId).pipe(catchError(() => of([] as GuestSummary[])));
       })
     ).subscribe(list => { this.guestOptions = list; this.searching = false; }));
   }
@@ -202,9 +204,11 @@ export class QuickBookingDialogComponent implements OnInit, OnDestroy {
     this.saving = true;
     const guest$ = this.selectedGuest
       ? of(this.selectedGuest)
-      : this.guestsService.createQuickGuest(...this.splitName(this.guestText), (this.form.value.phone || '').trim());
+      : this.guestsService.createQuickGuest(...this.splitName(this.guestText), (this.form.value.phone || '').trim(), this.data.propertyId);
 
     guest$.pipe(
+      // Keep the new guest picked, so trying again after an error doesn't create the guest a second time
+      tap(g => { this.selectedGuest = g; this.form.get('guest')!.setValue(g, { emitEvent: false }); }),
       switchMap(g => this.bookingsService.createBooking({
         propertyId: this.data.propertyId,
         guestId: g.guestId,
@@ -222,9 +226,19 @@ export class QuickBookingDialogComponent implements OnInit, OnDestroy {
       next: () => this.dialogRef.close({ created: true }),
       error: err => {
         this.saving = false;
-        this.errorMessage = err?.error?.message || 'Could not save the booking. Please try again.';
+        this.errorMessage = QuickBookingDialogComponent.messageOf(err);
+        this.cdr.markForCheck();
       }
     });
+  }
+
+  /** The API's reason: { message } from the controllers, or the first entry of a validation { errors } response */
+  private static messageOf(err: any): string {
+    const body = err?.error;
+    if (typeof body?.message === 'string' && body.message) return body.message;
+    const firstValidation = body?.errors && Object.values(body.errors).flat()[0];
+    if (typeof firstValidation === 'string') return firstValidation;
+    return 'Could not save the booking. Please try again.';
   }
 
   private splitName(full: string): [string, string] {

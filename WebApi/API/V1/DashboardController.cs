@@ -11,7 +11,6 @@ namespace MyWarehouse.WebApi.API.V1
     /// <summary>
     /// Dashboard customization API controller
     /// </summary>
-    // [Authorize] // TODO: Re-enable after Phase 5 testing
     [ApiController]
     [ApiVersion("1.0")]
     [Route("api/v{v:apiVersion}/dashboard")]

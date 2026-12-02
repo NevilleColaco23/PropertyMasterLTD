@@ -417,6 +417,9 @@ public class UserService : IUserService
             // Always check the demo property — runs whether user is new or existing.
             // This handles the case where the property was deleted from MongoDB manually.
             await EnsureDemoPropertyAsync(demoPropertyId);
+
+            // A property's rooms are stored in the Room collection only
+            await EnsureDemoRoomsAsync(demoPropertyId);
         }
         catch (InvalidOperationException)
         {
@@ -503,16 +506,7 @@ public class UserService : IUserService
             { "Active",         true },
             { "PropertyCode",   "DEMO0001" },
             { "CompanyLogoURL", "https://placehold.co/200x200/4CAF50/white?text=DEMO" },
-            { "Rooms", new BsonArray
-                {
-                    new BsonDocument { { "_id", 101 }, { "RoomCode", "R101" }, { "RoomName", "Standard Single" },    { "Active", true }, { "CompanyLogoURL", "" } },
-                    new BsonDocument { { "_id", 102 }, { "RoomCode", "R102" }, { "RoomName", "Standard Double" },    { "Active", true }, { "CompanyLogoURL", "" } },
-                    new BsonDocument { { "_id", 201 }, { "RoomCode", "R201" }, { "RoomName", "Deluxe King" },        { "Active", true }, { "CompanyLogoURL", "" } },
-                    new BsonDocument { { "_id", 202 }, { "RoomCode", "R202" }, { "RoomName", "Deluxe Twin" },        { "Active", true }, { "CompanyLogoURL", "" } },
-                    new BsonDocument { { "_id", 301 }, { "RoomCode", "R301" }, { "RoomName", "Junior Suite" },       { "Active", true }, { "CompanyLogoURL", "" } },
-                    new BsonDocument { { "_id", 401 }, { "RoomCode", "R401" }, { "RoomName", "Presidential Suite" }, { "Active", true }, { "CompanyLogoURL", "" } },
-                }
-            },
+            // Its rooms are created in the Room collection by EnsureDemoRoomsAsync
             { "IsDemo",    true },
             { "IsDeleted", false },
             { "CreatedAt", now },
@@ -521,6 +515,68 @@ public class UserService : IUserService
 
         await propertyCollection.InsertOneAsync(propertyDoc);
         _logger.LogInformation("Demo property {PropertyId} inserted successfully.", demoPropertyId);
+    }
+
+    // Rooms of a newly created demo property (RoomCode, RoomName)
+    private static readonly (string Code, string Name)[] DefaultDemoRooms =
+    {
+        ("R101", "Standard Single"), ("R102", "Standard Double"), ("R201", "Deluxe King"),
+        ("R202", "Deluxe Twin"), ("R301", "Junior Suite"), ("R401", "Presidential Suite")
+    };
+
+    /// <summary>
+    /// A property's rooms are stored only in the Room collection (Room.PropertyId). When the demo property has no
+    /// rooms there, creates the default demo rooms. Rooms get negative ids, like the demo property and demo
+    /// bookings, so they never collide with ids from the Room counter.
+    /// </summary>
+    private async Task EnsureDemoRoomsAsync(int demoPropertyId)
+    {
+        try
+        {
+            var roomCollection = _mongoDatabase.GetCollection<BsonDocument>(MyWarehouse.Application.MongoCollections.RoomCollection);
+            var notDeleted = Builders<BsonDocument>.Filter.Ne("IsDeleted", true);
+            var hasRooms = await roomCollection
+                .Find(Builders<BsonDocument>.Filter.And(Builders<BsonDocument>.Filter.Eq("PropertyId", demoPropertyId), notDeleted))
+                .AnyAsync();
+            if (hasRooms)
+                return;
+
+            // Next free negative id: below the lowest numeric id already in the collection
+            var lowest = await roomCollection
+                .Find(Builders<BsonDocument>.Filter.Type("_id", BsonType.Int32))
+                .Sort(Builders<BsonDocument>.Sort.Ascending("_id"))
+                .Limit(1)
+                .FirstOrDefaultAsync();
+            var nextId = Math.Min(lowest?["_id"].AsInt32 ?? 0, 0) - 1;
+
+            var now = DateTime.UtcNow;
+            var rooms = DefaultDemoRooms
+                .Select(d => new BsonDocument
+                {
+                    { "_id", nextId-- },
+                    { "PropertyId", demoPropertyId },
+                    { "RoomCode", d.Code },
+                    { "RoomName", d.Name },
+                    { "Active", true },
+                    { "CompanyLogoURL", string.Empty },
+                    { "IsDemo", true },
+                    { "IsDeleted", false },
+                    { "CreatedAt", now },
+                    { "CreatedBy", 0 }
+                })
+                .ToList();
+
+            if (rooms.Count > 0)
+            {
+                await roomCollection.InsertManyAsync(rooms);
+                _logger.LogInformation("Created {Count} demo rooms in the Room collection for demo property {PropertyId}.", rooms.Count, demoPropertyId);
+            }
+        }
+        catch (Exception ex)
+        {
+            // Guest login must still work; the guest just sees no rooms until this succeeds
+            _logger.LogError(ex, "Failed to provision demo rooms for demo property {PropertyId}.", demoPropertyId);
+        }
     }
 
     public async Task<(bool success, string message)> ConfirmEmail(int userId, string token)

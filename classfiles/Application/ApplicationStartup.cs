@@ -17,6 +17,9 @@ public static class ApplicationStartup
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ExceptionLoggingBehavior<,>));
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(RequestValidationBehavior<,>));
 
+        services.AddScoped<MyWarehouse.Application.Reports.IReportAccessService, MyWarehouse.Application.Reports.ReportAccessService>();
+        services.AddScoped<MyWarehouse.Application.Guests.IGuestMasterAccess, MyWarehouse.Application.Guests.GuestMasterAccess>();
+
         // Register AutoMapper
         services.AddAutoMapper(typeof(ApplicationStartup));
     }

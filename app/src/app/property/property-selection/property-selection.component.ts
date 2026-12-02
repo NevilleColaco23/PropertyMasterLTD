@@ -9,6 +9,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { ActivityMessageService } from '../../services/activity-message.service';
 import { APP_CONFIG, AppConfig } from '../../configuration/app.config.token';
 import { ActivityMessages } from '../../constants/activity-messages';
+import { AuthService } from '../../core/auth/services/auth.service';
 
 
 @Component({
@@ -27,6 +28,7 @@ export class PropertySelectionComponent implements OnInit {
   private http = inject(HttpClient);
   private activityMessage = inject(ActivityMessageService);
   private config = inject(APP_CONFIG);
+  private authService = inject(AuthService);
   // The app is zoneless, so state set in an HTTP callback must mark the view for check.
   private cdr = inject(ChangeDetectorRef);
 
@@ -167,11 +169,9 @@ export class PropertySelectionComponent implements OnInit {
   }
 
   signOut(): void {
-    // Clear localStorage
+    // Clear the property context and the auth token, then go back to the login page.
     localStorage.removeItem('selectedPropertyIds');
-    console.log('🧹 Cleared selected property context');
-    // Navigate to login page
-    this.router.navigate(['/']);
+    this.authService.signOut().subscribe(() => this.router.navigate(['/']));
   }
 
   // Helper method to get selected property IDs from localStorage (can be used in other components)

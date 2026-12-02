@@ -96,6 +96,36 @@ namespace MyWarehouse.Domain.Bookings
         [BsonElement("specialRequests")]
         public List<string> SpecialRequests { get; set; }
 
+        // Party split (numberOfGuests = adults + children) and stay length, stored so reports don't recompute them
+        [BsonElement("adults")]
+        [BsonIgnoreIfNull]
+        public int? Adults { get; set; }
+
+        [BsonElement("children")]
+        [BsonIgnoreIfNull]
+        public int? Children { get; set; }
+
+        [BsonElement("nights")]
+        [BsonIgnoreIfNull]
+        public int? Nights { get; set; }
+
+        [BsonElement("remarks")]
+        [BsonIgnoreIfNull]
+        public string? Remarks { get; set; }
+
+        [BsonElement("roomPreferences")]
+        [BsonIgnoreIfNull]
+        public string? RoomPreferences { get; set; }
+
+        // Tax is entered by hand for now; to be calculated automatically later
+        [BsonElement("taxAmount")]
+        [BsonIgnoreIfNull]
+        public double? TaxAmount { get; set; }
+
+        [BsonElement("currency")]
+        [BsonIgnoreIfNull]
+        public string? Currency { get; set; }
+
         // Boolean for confirmation status
         [BsonElement("isConfirmed")]
         public bool IsConfirmed { get; set; }

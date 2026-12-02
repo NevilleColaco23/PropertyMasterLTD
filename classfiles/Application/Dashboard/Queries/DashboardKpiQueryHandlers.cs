@@ -4,6 +4,24 @@ using MyWarehouse.Application.Common.Dependencies.DataAccess;
 
 namespace MyWarehouse.Application.Dashboard.Queries
 {
+    /// <summary>Counts the active, not-deleted rooms (Room collection) of the given properties.</summary>
+    internal static class ActiveRoomCount
+    {
+        public static async Task<int> ForPropertiesAsync(IMongoDatabase database, List<BsonValue> propertyIds, CancellationToken cancellationToken)
+        {
+            if (propertyIds.Count == 0)
+                return 0;
+
+            var f = Builders<BsonDocument>.Filter;
+            return (int)await database.GetCollection<BsonDocument>(MongoCollections.RoomCollection).CountDocumentsAsync(
+                f.And(
+                    f.In("PropertyId", propertyIds),
+                    f.Eq("Active", true),
+                    f.Ne("IsDeleted", true)),
+                cancellationToken: cancellationToken);
+        }
+    }
+
     /// <summary>
     /// Handler for GetTotalPropertiesQuery
     /// </summary>
@@ -75,18 +93,13 @@ namespace MyWarehouse.Application.Dashboard.Queries
                 Builders<BsonDocument>.Filter.Eq("Active", true)
             );
 
-            var properties = await collection.Find(filter).ToListAsync(cancellationToken);
+            var propertyIds = (await collection.Find(filter)
+                    .Project(Builders<BsonDocument>.Projection.Include("_id"))
+                    .ToListAsync(cancellationToken))
+                .Select(p => p["_id"]).ToList();
 
-            // Sum up all active rooms across properties
-            var totalRooms = 0;
-            foreach (var property in properties)
-            {
-                if (property.Contains("Rooms") && property["Rooms"].IsBsonArray)
-                {
-                    var rooms = property["Rooms"].AsBsonArray;
-                    totalRooms += rooms.Count(r => r.AsBsonDocument.GetValue("Active", false).AsBoolean);
-                }
-            }
+            // Active rooms of those properties (rooms are stored in the Room collection)
+            var totalRooms = await ActiveRoomCount.ForPropertiesAsync(_database, propertyIds, cancellationToken);
 
             return new KpiValueResponse
             {
@@ -196,20 +209,14 @@ namespace MyWarehouse.Application.Dashboard.Queries
                 propertyFilters.Add(Builders<BsonDocument>.Filter.In("_id", request.PropertyIds));
             }
 
-            var properties = await propertiesCollection
-                .Find(Builders<BsonDocument>.Filter.And(propertyFilters))
-                .ToListAsync(cancellationToken);
+            var propertyIds = (await propertiesCollection
+                    .Find(Builders<BsonDocument>.Filter.And(propertyFilters))
+                    .Project(Builders<BsonDocument>.Projection.Include("_id"))
+                    .ToListAsync(cancellationToken))
+                .Select(p => p["_id"]).ToList();
 
-            // Sum up all active rooms
-            var totalRooms = 0;
-            foreach (var property in properties)
-            {
-                if (property.Contains("Rooms") && property["Rooms"].IsBsonArray)
-                {
-                    var rooms = property["Rooms"].AsBsonArray;
-                    totalRooms += rooms.Count(r => r.AsBsonDocument.GetValue("Active", false).AsBoolean);
-                }
-            }
+            // Active rooms of those properties (rooms are stored in the Room collection)
+            var totalRooms = await ActiveRoomCount.ForPropertiesAsync(_database, propertyIds, cancellationToken);
 
             if (totalRooms == 0)
             {

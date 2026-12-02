@@ -21,6 +21,37 @@ import { GuestsService, GuestSummary } from '../../services/guests.service';
 import { RoomsService, RoomSummary } from '../../services/rooms.service';
 import { NotificationService } from '../../services/notification.service';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatTabsModule } from '@angular/material/tabs';
+import { BookingReceipt, downloadBookingPdf } from './booking-pdf';
+import { AuthService } from '../../core/auth/services/auth.service';
+
+export interface BookingDocument {
+  file: File;
+  type: string;
+}
+
+export const DOCUMENT_TYPES = ['Passport', 'National ID', 'Driving licence', 'Visa', 'Booking voucher', 'Payment proof', 'Other'];
+const MAX_DOC_BYTES = 10 * 1024 * 1024;
+
+export const CURRENCIES = [
+  { code: 'INR', label: 'INR – Indian rupee' },
+  { code: 'USD', label: 'USD – US dollar' },
+  { code: 'EUR', label: 'EUR – Euro' },
+  { code: 'GBP', label: 'GBP – Pound sterling' },
+  { code: 'AED', label: 'AED – UAE dirham' },
+  { code: 'AUD', label: 'AUD – Australian dollar' },
+  { code: 'SGD', label: 'SGD – Singapore dollar' }
+];
+
+/** Guest profile fields that can be missing on the guest record, with their labels. */
+const GUEST_FIELDS: { key: string; label: string }[] = [
+  { key: 'email', label: 'Email' },
+  { key: 'phoneNumber', label: 'Phone number' },
+  { key: 'nationality', label: 'Nationality' },
+  { key: 'dateOfBirth', label: 'Date of birth' },
+  { key: 'placeOfBirth', label: 'Place of birth' },
+  { key: 'address', label: 'Home address' }
+];
 
 function dateRangeValidator(group: AbstractControl) {
   const start = group.get('checkInDate')?.value;
@@ -34,7 +65,7 @@ function dateRangeValidator(group: AbstractControl) {
 @Component({
   selector: 'app-booking-entry',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatDatepickerModule, MatNativeDateModule, MatCheckboxModule, MatAutocompleteModule, MatProgressSpinnerModule, MatTooltipModule],
+  imports: [CommonModule, ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatDatepickerModule, MatNativeDateModule, MatCheckboxModule, MatAutocompleteModule, MatProgressSpinnerModule, MatTooltipModule, MatTabsModule],
   templateUrl: './booking-entry.component.html',
   styleUrls: ['./booking-entry.component.css']
 })
@@ -45,6 +76,8 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
   private guestsService = inject(GuestsService);
   private roomsService = inject(RoomsService);
   private notifications = inject(NotificationService);
+  /** Guest demo account: can make bookings on the demo property, but no emails are sent */
+  readonly isGuest = inject(AuthService).isGuestUser();
 
   saving = false;
 
@@ -62,6 +95,23 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
 
   bookingForm: FormGroup;
 
+  selectedGuest: GuestSummary | null = null;
+  selectedRoom: RoomSummary | null = null;
+
+  /** Once the user types their own total, stop overwriting it with rate x nights. */
+  totalEdited = false;
+  ratePerNight = new FormControl<number | null>(null, [Validators.min(0)]);
+
+  documentTypes = DOCUMENT_TYPES;
+  documentType = new FormControl<string>(DOCUMENT_TYPES[0], { nonNullable: true });
+  documents: BookingDocument[] = [];
+  dragOver = false;
+
+  currencies = CURRENCIES;
+  /** Guest profile fields that were blank on the guest record, so the user knows they will be saved back. */
+  missingGuestFields = new Set<string>();
+  readonly guestFields = GUEST_FIELDS;
+
   paymentStatuses = PAYMENT_STATUSES;
   bookingSources = BOOKING_SOURCES;
 
@@ -74,8 +124,23 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
       roomNumber: ['', [Validators.required, Validators.maxLength(10)]],
       checkInDate: [null, [Validators.required]],
       checkOutDate: [null, [Validators.required]],
-      numberOfGuests: [1, [Validators.required, Validators.min(1), Validators.max(20)]],
+      adults: [1, [Validators.required, Validators.min(1), Validators.max(20)]],
+      children: [0, [Validators.required, Validators.min(0), Validators.max(20)]],
       totalPrice: [0, [Validators.required, Validators.min(0)]],
+      // Tax is typed in for now; it will be calculated automatically later
+      taxAmount: [0, [Validators.required, Validators.min(0)]],
+      currency: [CURRENCIES[0].code, [Validators.required]],
+      roomPreferences: [''],
+      remarks: [''],
+      // Guest profile: prefilled from the guest record, anything missing is entered here and saved back to the guest
+      guest: this.fb.group({
+        email: ['', [Validators.required, Validators.email]],
+        phoneNumber: [''],
+        nationality: [''],
+        dateOfBirth: [null as Date | null],
+        placeOfBirth: [''],
+        address: ['']
+      }),
       paymentStatusId: [this.paymentStatuses[1].id, [Validators.required]],
       bookingSourceId: [this.bookingSources[0].id, [Validators.required]],
       specialRequests: [''],
@@ -107,7 +172,7 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
           return of([]);
         }
         this.guestLoading = true;
-        return this.guestsService.searchGuests(term).pipe(
+        return this.guestsService.searchGuests(term, this.selectedPropertyId!).pipe(
           catchError(err => {
             console.error('Guest search error', err);
             return of([]);
@@ -127,6 +192,15 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
         : [...this.allRoomOptions];
     });
 
+    // Keep total = rate x nights until the user overrides it
+    const recalc = () => this.applySuggestedTotal(false);
+    this.subs.add(this.ratePerNight.valueChanges.subscribe(recalc));
+    this.subs.add(this.bookingForm.get('checkInDate')!.valueChanges.subscribe(recalc));
+    this.subs.add(this.bookingForm.get('checkOutDate')!.valueChanges.subscribe(recalc));
+    this.subs.add(this.bookingForm.get('totalPrice')!.valueChanges.subscribe(v => {
+      if (v !== this.suggestedTotal) this.totalEdited = true;
+    }));
+
     this.subs.add(guestSub);
     this.subs.add(roomSub);
   }
@@ -144,7 +218,9 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
 
   onGuestSelected(guest: GuestSummary) {
     if (!guest) return;
+    this.selectedGuest = guest;
     this.bookingForm.patchValue({ guestId: guest.guestId });
+    this.fillGuestDetails(guest);
     // Use emitEvent: false so valueChanges doesn't fire another search
     this.guestSearch.setValue(`${guest.firstName} ${guest.lastName}`, { emitEvent: false });
     this.guestOptions = [];
@@ -152,12 +228,91 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
 
   onRoomSelected(room: RoomSummary) {
     if (!room) return;
+    this.selectedRoom = room;
     this.bookingForm.patchValue({ roomNumber: room.roomCode });
+    if (room.pricePerNight != null && room.pricePerNight > 0) {
+      this.totalEdited = false;
+      this.ratePerNight.setValue(room.pricePerNight);
+    }
     // Use emitEvent: false so valueChanges doesn't re-filter
     this.roomSearch.setValue(`${room.roomCode} - ${room.roomName}`, { emitEvent: false });
   }
 
   get f() { return this.bookingForm.controls; }
+
+  get gf() { return (this.bookingForm.get('guest') as FormGroup).controls; }
+
+  /** Adults + children, which is what the API stores as the number of guests. */
+  get totalGuests(): number {
+    return (Number(this.f['adults'].value) || 0) + (Number(this.f['children'].value) || 0);
+  }
+
+  /** Copy the guest's stored details into the form and remember which ones were blank. */
+  private fillGuestDetails(g: GuestSummary): void {
+    const dob = g.dateOfBirth ? new Date(g.dateOfBirth + 'T00:00:00') : null;
+    const values: Record<string, any> = {
+      email: g.email || '',
+      phoneNumber: g.phoneNumber || '',
+      nationality: g.nationality || '',
+      dateOfBirth: dob && !isNaN(dob.getTime()) ? dob : null,
+      placeOfBirth: g.placeOfBirth || '',
+      address: g.address || ''
+    };
+    (this.bookingForm.get('guest') as FormGroup).reset(values);
+    this.missingGuestFields = new Set(GUEST_FIELDS.filter(x => !values[x.key]).map(x => x.key));
+  }
+
+  /** rate x nights, or null until both are known. */
+  get suggestedTotal(): number | null {
+    const rate = this.ratePerNight.value;
+    if (!rate || rate <= 0 || this.nights <= 0) return null;
+    return Math.round(rate * this.nights * 100) / 100;
+  }
+
+  /** Fill the total from the suggestion. force=true also overrides a manual edit. */
+  applySuggestedTotal(force = true): void {
+    const s = this.suggestedTotal;
+    if (s == null || (!force && this.totalEdited)) return;
+    this.totalEdited = false;
+    this.bookingForm.patchValue({ totalPrice: s });
+  }
+
+  get overCapacity(): boolean {
+    const cap = this.selectedRoom?.capacity;
+    return !!cap && this.totalGuests > cap;
+  }
+
+  // ---- Documents (tab 2) ----
+  onFilesPicked(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.addFiles(input.files);
+    input.value = '';
+  }
+
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragOver = false;
+    this.addFiles(event.dataTransfer?.files ?? null);
+  }
+
+  private addFiles(files: FileList | null): void {
+    if (!files) return;
+    for (const file of Array.from(files)) {
+      if (file.size > MAX_DOC_BYTES) {
+        this.notifications.error(`${file.name} is larger than 10 MB`);
+        continue;
+      }
+      this.documents.push({ file, type: this.documentType.value });
+    }
+  }
+
+  removeDocument(i: number): void {
+    this.documents.splice(i, 1);
+  }
+
+  formatSize(bytes: number): string {
+    return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
+  }
 
   /** Earliest selectable check-in (today, local). */
   readonly today = new Date(new Date().setHours(0, 0, 0, 0));
@@ -180,6 +335,84 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
     return days > 0 ? days : 0;
   }
 
+  // ---- After saving: download / email the booking ----
+  /** Set once the booking is saved; the page then shows the confirmation instead of the form. */
+  saved: BookingReceipt | null = null;
+  emailTo = new FormControl('', [Validators.required, Validators.email]);
+  emailSending = false;
+  emailSentTo: string | null = null;
+  pdfBusy = false;
+
+  private showSaved(bookingId: string, raw: any): void {
+    const g = raw.guest;
+    this.saved = {
+      bookingId,
+      guestName: this.guestSearch.value || '',
+      email: g.email, phone: g.phoneNumber, nationality: g.nationality,
+      dateOfBirth: g.dateOfBirth, placeOfBirth: g.placeOfBirth, address: g.address,
+      room: raw.roomNumber,
+      checkIn: new Date(raw.checkInDate), checkOut: new Date(raw.checkOutDate),
+      nights: this.nights,
+      adults: Number(raw.adults) || 0, children: Number(raw.children) || 0,
+      currency: raw.currency,
+      price: Number(raw.totalPrice) || 0, tax: Number(raw.taxAmount) || 0,
+      paymentStatus: this.paymentStatuses.find(p => String(p.id) === String(raw.paymentStatusId))?.label ?? '',
+      source: this.bookingSources.find(s => String(s.id) === String(raw.bookingSourceId))?.label ?? '',
+      confirmed: !!raw.isConfirmed,
+      specialRequests: raw.specialRequests || '',
+      roomPreferences: raw.roomPreferences || '',
+      remarks: raw.remarks || ''
+    };
+    this.emailTo.setValue(g.email || '');
+  }
+
+  async downloadPdf(): Promise<void> {
+    if (!this.saved || this.pdfBusy) return;
+    this.pdfBusy = true;
+    try {
+      await downloadBookingPdf(this.saved);
+    } catch (err) {
+      console.error('PDF generation failed', err);
+      this.notifications.error('Could not create the PDF. Please try again.');
+    } finally {
+      this.pdfBusy = false;
+    }
+  }
+
+  sendEmail(): void {
+    if (!this.saved || this.emailSending) return;
+    if (this.emailTo.invalid) { this.emailTo.markAsTouched(); return; }
+    this.emailSending = true;
+    const to = (this.emailTo.value || '').trim();
+    this.bookingsService.emailBooking(this.saved.bookingId, to).subscribe({
+      next: () => {
+        this.emailSending = false;
+        this.emailSentTo = to;
+        this.notifications.success(`Booking details emailed to ${to}`);
+      },
+      error: (err: any) => {
+        console.error('Failed to email booking', err);
+        this.emailSending = false;
+        this.notifications.error('Could not send the email. Please try again.');
+      }
+    });
+  }
+
+  newBooking(): void {
+    // Re-enter the route so the component (and its form) starts fresh
+    const url = this.router.url;
+    this.router.navigateByUrl('/propertySelector', { skipLocationChange: true })
+      .then(() => this.router.navigateByUrl(url));
+  }
+
+  /** yyyy-MM-dd in local time, so a picked date is not shifted by the timezone. */
+  private toDateOnly(d: Date | null): string | null {
+    if (!d) return null;
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${m}-${day}`;
+  }
+
   cancel(): void {
     this.router.navigate(['/propertyLanding/bookingsReport']);
   }
@@ -192,10 +425,17 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
     }
 
     this.saving = true;
-    this.bookingsService.createBooking(this.bookingForm.value).subscribe({
-      next: () => {
+    const raw = this.bookingForm.getRawValue();
+    const payload = {
+      ...raw,
+      numberOfGuests: this.totalGuests,
+      guest: { ...raw.guest, dateOfBirth: this.toDateOnly(raw.guest.dateOfBirth) }
+    };
+    this.bookingsService.createBooking(payload).subscribe({
+      next: (res: any) => {
+        this.saving = false;
         this.notifications.success('Booking created');
-        this.router.navigate(['/propertyLanding/bookingsReport']);
+        this.showSaved(res?.data?.bookingId ?? res?.data?.BookingId ?? '', raw);
       },
       error: (err: any) => {
         console.error('Failed to create booking', err);

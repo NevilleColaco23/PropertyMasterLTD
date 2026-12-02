@@ -70,7 +70,10 @@ public class GetPropertyQueryByUserIdUsingMongoQueryString : INamedQuery
                 { "userAccess.hasAccess", true }
             }),
 
-            // STEP 4: Project fields
+            // STEP 4: The property's rooms, from the Room collection
+            PropertyRoomsLookup.Stage(),
+
+            // STEP 5: Project fields
             new BsonDocument(MongoStages.PROJECT, new BsonDocument
             {
                 { "_id", 1 },
@@ -78,13 +81,7 @@ public class GetPropertyQueryByUserIdUsingMongoQueryString : INamedQuery
                 { "Name", 1 },
                 { "Active", 1 },
                 { "PropertyCode", 1 },
-                { "Rooms", new BsonDocument(MongoStages.FILTER, new BsonDocument
-                    {
-                        { "input", new BsonDocument("$ifNull", new BsonArray { "$Rooms", new BsonArray() }) },
-                        { "as", "room" },
-                        { "cond", new BsonDocument(MongoStages.EQ, new BsonArray { "$$room.Active", true }) }
-                    })
-                },
+                { "Rooms", 1 },
                 { "CompanyLogoURL", 1 },
                 { "CreatedAt", 1 },
                 { "CreatedBy", 1 },

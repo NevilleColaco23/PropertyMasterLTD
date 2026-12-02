@@ -23,7 +23,6 @@ public class PropertyController : ControllerBase
     /// Returns every property in the database for management purposes
     /// </summary>
     [HttpGet]
-    [AllowAnonymous]  // TEMPORARY: Remove this after testing!
     [LogList("Properties")]
     public async Task<ActionResult<IListResponseModel<GetPropertyDto>>> GetList([FromQuery] GetPropertyListQuery query)
     {
@@ -47,7 +46,6 @@ public class PropertyController : ControllerBase
     /// Filters based on User.PropertyAccessList
     /// </summary>
     [HttpGet("accessible")]
-    [AllowAnonymous]  // TEMPORARY: Remove this after testing!
     [LogList("Properties", Description = "User accessed their property list")]
     public async Task<ActionResult<IListResponseModel<GetPropertyDto>>> GetAccessibleProperties([FromQuery] GetUserAccessiblePropertiesQuery query)
     {
@@ -111,7 +109,6 @@ public class PropertyController : ControllerBase
     /// This creates an audit trail of property context switches
     /// </summary>
     [HttpPost("selection/log")]
-    [AllowAnonymous]  // TEMPORARY: Remove after testing
     [LogCreate("Property Selection", Description = "User selected property context")]
     public async Task<ActionResult> LogPropertySelection([FromBody] PropertySelectionLogRequest request)
     {

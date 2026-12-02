@@ -49,6 +49,7 @@ public class Startup
 
         services.AddMyApi();
         services.AddMyApiAuthDeps();
+        services.AddMyLoginRequiredByDefault();
         services.AddMyErrorHandling();
         services.AddMySwagger(Configuration);
         services.AddMyVersioning();
@@ -86,6 +87,10 @@ public class Startup
         // Register Demo Property Services for new user onboarding
         services.AddScoped<DemoPropertySeeder>();
         services.AddScoped<IDemoPropertyService, DemoPropertyService>();
+        // Guest demo: lets [DemoGuestChangesDemoPropertyOnly] find which property a booking / block / guest belongs to
+        services.AddScoped<MyWarehouse.WebApi.API.V1.IDemoWriteTargets, MyWarehouse.WebApi.API.V1.MongoDemoWriteTargets>();
+        // Which properties a user may read (the bookings report and export): from the database, never from the client
+        services.AddScoped<MyWarehouse.WebApi.API.V1.IUserPropertyScope, MyWarehouse.WebApi.API.V1.MongoUserPropertyScope>();
 
         services.AddMyInfrastructureDependencies(Configuration, Environment);
         services.AddMyApplicationDependencies();

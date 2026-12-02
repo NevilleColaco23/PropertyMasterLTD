@@ -51,6 +51,57 @@
       <span class="result-count">Showing {{ dataSource.data.length | number }} of {{ totalCount | number }} bookings</span>
     </div>
 
+    <div class="toolbar toolbar--secondary">
+      <div class="date-range" role="group" aria-label="Booking date range">
+        <label>Booked from <input type="date" [value]="dateInputValue(startDate)" [max]="dateInputValue(endDate)" (change)="onDateChange('start', $event)" /></label>
+        <label>to <input type="date" [value]="dateInputValue(endDate)" [min]="dateInputValue(startDate)" (change)="onDateChange('end', $event)" /></label>
+        @if (startDate || endDate) {
+          <button type="button" class="link" (click)="clearDates()">Clear dates</button>
+        }
+      </div>
+
+      <div class="toolbar-actions">
+        <div class="column-picker">
+          <button type="button" mat-stroked-button class="tool-btn" (click)="showColumnPicker = !showColumnPicker" [attr.aria-expanded]="showColumnPicker">
+            <mat-icon>view_column</mat-icon>
+            Columns
+            @if (hasCustomColumns) { <span class="dot" aria-label="customised"></span> }
+          </button>
+
+          @if (showColumnPicker) {
+            <div class="picker-panel" role="dialog" aria-label="Choose columns">
+              <div class="picker-head">
+                <strong>Columns</strong>
+                <button type="button" class="link" (click)="resetColumns()" [disabled]="!hasCustomColumns">Reset</button>
+              </div>
+              @for (c of orderedColumns; track c.key; let i = $index; let last = $last) {
+                <div class="picker-row">
+                  <label>
+                    <input type="checkbox" [checked]="!isColumnHidden(c.key)" (change)="toggleColumn(c.key)" />
+                    {{ c.label }}
+                  </label>
+                  <span class="move">
+                    <button type="button" mat-icon-button [disabled]="i === 0" (click)="moveColumn(c.key, -1)" [attr.aria-label]="'Move ' + c.label + ' left'">
+                      <mat-icon>arrow_upward</mat-icon>
+                    </button>
+                    <button type="button" mat-icon-button [disabled]="last" (click)="moveColumn(c.key, 1)" [attr.aria-label]="'Move ' + c.label + ' right'">
+                      <mat-icon>arrow_downward</mat-icon>
+                    </button>
+                  </span>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <button type="button" mat-stroked-button class="tool-btn" (click)="exportCsv()" [disabled]="isExporting || !totalCount"
+                matTooltip="Downloads every booking that matches the filters, with the columns you have on screen">
+          <mat-icon>download</mat-icon>
+          {{ isExporting ? 'Exporting...' : 'Export CSV' }}
+        </button>
+      </div>
+    </div>
+
     <div class="table-container">
       <table mat-table [dataSource]="dataSource" matSort>
 
@@ -139,7 +190,7 @@
         <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
 
         <tr class="mat-row" *matNoDataRow>
-          <td class="mat-cell empty-state" colspan="8">
+          <td class="mat-cell empty-state" [attr.colspan]="displayedColumns.length">
             <mat-icon>event_busy</mat-icon>
             @if (input.value) {
               <p>No bookings match "{{ input.value }}".</p>

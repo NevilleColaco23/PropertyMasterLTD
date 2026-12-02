@@ -6,6 +6,7 @@ import { PropertyMasterComponent } from '../property-master/property-master.comp
 import { GroupMasterComponent } from '../../core/Settings/GroupMaster/group-master/group-master.component';
 import { Dashboard1Component } from '../../dashboard/dashboard1/dashboard1.component';
 import { noGuestGuard } from '../../core/auth/guards/no-guest.guard';
+import { reportAccessGuard } from '../../core/auth/guards/report-access.guard';
 import { ProfileComponent } from '../../profile/profile.component';
 
 export const PROPERTY_LANDING_ROUTES: Routes = [
@@ -22,18 +23,26 @@ export const PROPERTY_LANDING_ROUTES: Routes = [
       // Report screen shown when user clicks the "Bookings report" menu item (guests can view)
       { path: 'bookingsReport', component: ReportsComponent },
 
-      // New booking entry form — nested so the persistent top nav is preserved
+      // Revenue, occupancy, arrivals & departures, outstanding payments, cancellations (one screen, keyed by report).
+      // Each report is its own menu, so it opens only for users who have that menu in their Menu Access Mapping.
+      {
+        path: 'reports/:reportKey',
+        canActivate: [reportAccessGuard],
+        loadComponent: () => import('../../Menu/reports/report-view/report-view.component').then(m => m.ReportViewComponent),
+      },
+
+      // New booking entry form — nested so the persistent top nav is preserved.
+      // Open to the guest demo: the API only lets it change the demo property ([DemoGuestChangesDemoPropertyOnly]).
       {
         path: 'bookingsReport/new',
         loadComponent: () => import('../../bookings/booking-entry/booking-entry.component').then(m => m.BookingEntryComponent),
-        canActivate: [noGuestGuard],
       },
 
-      // Edit & confirm a booking (e.g. complete a quick booking) — nested to keep the nav shell
+      // Edit & confirm a booking (e.g. complete a quick booking) — nested to keep the nav shell.
+      // Open to the guest demo, limited by the API to the demo property.
       {
         path: 'bookingsReport/edit/:bookingId',
         loadComponent: () => import('../../bookings/booking-edit/booking-edit.component').then(m => m.BookingEditComponent),
-        canActivate: [noGuestGuard],
       },
 
       // Menu access matrix — admin only, block guests
@@ -44,6 +53,12 @@ export const PROPERTY_LANDING_ROUTES: Routes = [
 
       // Group Master Management — write operations, block guests
       { path: 'group-master', component: GroupMasterComponent, canActivate: [noGuestGuard] },
+
+      // Guest Master — guest details, photo and identity documents. Open to the guest demo: the API limits it to the demo property's guests
+      {
+        path: 'guest-master',
+        loadComponent: () => import('../../core/Settings/GuestMaster/guest-master.component').then(m => m.GuestMasterComponent),
+      },
 
       // My Profile — current signed-in user's info
       { path: 'profile', component: ProfileComponent },

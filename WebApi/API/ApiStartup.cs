@@ -34,13 +34,13 @@ internal static class ApiStartup
         app.UseEndpoints(endpoints =>
         {
             endpoints.MapControllers();
-            endpoints.MapHealthChecks("/health");
+            endpoints.MapHealthChecks("/health").AllowAnonymous(); // polled by the deploy workflow
 
             // Deployed version, stamped by the deploy workflow ("dev" locally). Shown on the login page.
             // Newer SDKs append "+<commit>", which is dropped here.
             var version = typeof(ApiStartup).Assembly
                 .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "dev";
-            endpoints.MapGet("/api/v1/version", () => Results.Json(new { version }));
+            endpoints.MapGet("/api/v1/version", () => Results.Json(new { version })).AllowAnonymous();
         });
     }
 }

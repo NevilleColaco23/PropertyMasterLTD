@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using MyWarehouse.Application.Bookings.Commands;
@@ -28,11 +29,71 @@ namespace APIUnitProject.Tests.ControllersTest
             _mockMediator.Setup(m => m.Send(query, default)).ReturnsAsync(expected);
 
             // Act
-            var result = await _controller.GetBookings(query);
+            var result = await WithUser().GetBookings(query, Scope(1));
 
             // Assert
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
             Assert.Equal(expected, okResult.Value);
+        }
+
+        private static IUserPropertyScope Scope(params int[] allowed)
+        {
+            var scope = new Mock<IUserPropertyScope>();
+            scope.Setup(s => s.PropertyIdsAsync(It.IsAny<System.Security.Claims.ClaimsPrincipal>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(allowed);
+            return scope.Object;
+        }
+
+        private BookingsController WithUser()
+        {
+            _controller.ControllerContext = new ControllerContext { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() };
+            return _controller;
+        }
+
+        [Fact]
+        public async Task GetBookings_OnlyAsksForTheUsersProperties_WhateverTheClientSends()
+        {
+            var query = new GetBookingsListQuery { PropertyIds = new List<int> { 1, 2, 99 } };
+            await WithUser().GetBookings(query, Scope(1, 2, 3));
+            Assert.Equal(new[] { 1, 2 }, query.PropertyIds);
+        }
+
+        [Fact]
+        public async Task GetBookings_WithNoPropertySelected_UsesAllTheUsersProperties()
+        {
+            var query = new GetBookingsListQuery();
+            await WithUser().GetBookings(query, Scope(1, 3));
+            Assert.Equal(new[] { 1, 3 }, query.PropertyIds);
+        }
+
+        [Fact]
+        public async Task GetBookings_WithNoAccessibleProperty_ReturnsNothing_InsteadOfEveryProperty()
+        {
+            // An empty PropertyIds means "all properties" to the query, so it must never be sent
+            var result = await WithUser().GetBookings(new GetBookingsListQuery { PropertyIds = new List<int> { 99 } }, Scope(1));
+            var list = Assert.IsAssignableFrom<IListResponseModel<GetBookingsListDTO>>(Assert.IsType<OkObjectResult>(result.Result).Value);
+            Assert.Empty(list.Results);
+            _mockMediator.Verify(m => m.Send(It.IsAny<GetBookingsListQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task ExportBookings_WithNoAccessibleProperty_IsRefused()
+        {
+            var result = await WithUser().ExportBookings(new ExportBookingsQuery { PropertyIds = new List<int> { 99 } }, Scope(1));
+            Assert.Equal(403, Assert.IsType<ObjectResult>(result).StatusCode);
+            _mockMediator.Verify(m => m.Send(It.IsAny<ExportBookingsQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task DemoGuestLogin_IsLimitedToTheDemoProperty()
+        {
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["GuestSettings:DemoPropertyId"] = "-1" }).Build();
+            var scope = new MongoUserPropertyScope(new Mock<MongoDB.Driver.IMongoDatabase>().Object, config);
+            var guest = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                new[] { new System.Security.Claims.Claim("role", "Guest") }, "test"));
+
+            Assert.Equal(new[] { -1 }, await scope.PropertyIdsAsync(guest, 5, default));
         }
 
         [Fact]

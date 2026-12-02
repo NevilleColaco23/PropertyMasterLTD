@@ -58,7 +58,8 @@ namespace MyWarehouse.Application.Common.Menus.MenuQueries
             { "userId", "$UserId" },  // ✅ Map MongoDB PascalCase to DTO camelCase
             { "isActive", "$IsActive" },  // ✅ Map MongoDB PascalCase to DTO camelCase
             { "accessLevel", "$AccessLevel" },  // ✅ Map MongoDB PascalCase to DTO camelCase
-            { "menuId", "$MenuID" }, // ✅ Map MongoDB PascalCase to DTO camelCase
+            { "MenuID", "$MenuID" }, // Same name as the DTO property, so it is filled in (MenuNesting matches on it)
+            { "parentMenuId", "$parentMenuId" }, // From the menu document: show this menu inside its parent's dropdown
 
             // Fields from the 'menu' document (now at the root level, prioritized by mergeObjects)
             { "label", "$label" },
@@ -73,6 +74,27 @@ namespace MyWarehouse.Application.Common.Menus.MenuQueries
 
         // 6. Filter only visible menus (using the isVisible from the menu document)
         new BsonDocument(MongoStages.MATCH, new BsonDocument("isVisible", true)),
+
+        // 6b. Label and order of the parent menu (if any), so a child can be grouped under its parent
+        //     even when the user has no permission on the parent itself (see MenuNesting)
+        new BsonDocument(MongoStages.LOOKUP, new BsonDocument
+        {
+            { "from", "Menus" },
+            { "localField", "parentMenuId" },
+            { "foreignField", "_id" },
+            { "as", "parentMenu" }
+        }),
+        new BsonDocument(MongoStages.ADDFIELDS, new BsonDocument
+        {
+            { "parentLabel", new BsonDocument("$arrayElemAt", new BsonArray { "$parentMenu.label", 0 }) },
+            { "parentOrder", new BsonDocument("$ifNull", new BsonArray
+                {
+                    new BsonDocument("$arrayElemAt", new BsonArray { "$parentMenu.Priority", 0 }),
+                    new BsonDocument("$arrayElemAt", new BsonArray { "$parentMenu.order", 0 })
+                })
+            }
+        }),
+        new BsonDocument(MongoStages.PROJECT, new BsonDocument("parentMenu", 0)),
 
         // 7. Lookup Property documents whose AccessList contains this userId
         //    and that are Active.
@@ -97,7 +119,6 @@ namespace MyWarehouse.Application.Common.Menus.MenuQueries
                     {
                         { "_id", 1 },
                         { "Name", 1 },
-                        { "Rooms", 1 },
                         { "CompanyLogoURL", 1 },
                         { "AccessList", 1 },
                         { "Active", 1 }
@@ -184,7 +205,7 @@ namespace MyWarehouse.Application.Common.Menus.MenuQueries
 //      "pipeline": [
 //        { "$match": { "$expr": { "$in": ["$$uid", "$AccessList"] } } },
 //        { "$match": { "Active": true } }, 
-//        { "$project": { "_id": 1, "Name": 1, "Rooms": 1, "CompanyLogoURL": 1, "AccessList": 1, "Active": 1 } }
+//        { "$project": { "_id": 1, "Name": 1, "CompanyLogoURL": 1, "AccessList": 1, "Active": 1 } }
 //      ],
 //      "as": "property"
 //    }

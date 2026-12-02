@@ -56,19 +56,10 @@ public class CreatePropertyCommandHandler : IRequestHandler<CreatePropertyComman
             throw new InvalidOperationException("Rooms repository is not available in UnitOfWork.");
         }
 
-        // First, create a temporary property to get the property ID
-        var tempRooms = request.Rooms.Select(r => new Domain.Property.Property.Room(
-            roomCode: r.RoomCode,
-            roomName: r.RoomName,
-            isActive: r.Active,
-            id: 0, // Temporary ID, will be updated
-            companyLogoURL: r.CompanyLogoURL ?? string.Empty // Handle nullable
-        )).ToList();
-
+        // Create the property first to get its ID; its rooms go to the Room collection
         var property = new Domain.Property.Property(
             name: request.Name.Trim(),
-            isActive: request.IsActive,
-            rooms: tempRooms
+            isActive: request.IsActive
         )
         {
             CompanyLogoURL = request.CompanyLogoURL ?? string.Empty,
@@ -79,8 +70,7 @@ public class CreatePropertyCommandHandler : IRequestHandler<CreatePropertyComman
         await _unitOfWork.Properties.Add(property, cancellationToken);
         await _unitOfWork.SaveChanges();
 
-        // Now save rooms to separate collection and get their IDs
-        var savedRooms = new List<Domain.Property.Room>();
+        // Now save the rooms to the Room collection
         foreach (var roomDto in request.Rooms)
         {
             var room = new Domain.Property.Room(
@@ -101,42 +91,15 @@ public class CreatePropertyCommandHandler : IRequestHandler<CreatePropertyComman
             {
                 throw new InvalidOperationException($"Failed to add room '{roomDto.RoomName}' to collection.");
             }
-
-            savedRooms.Add(addedRoom);
         }
 
-        await _unitOfWork.SaveChanges();
-
-        // Update property with correct room IDs from the separate collection
-        var roomsWithCorrectIds = savedRooms.Select(r => new Domain.Property.Property.Room(
-            roomCode: r.RoomCode,
-            roomName: r.RoomName,
-            isActive: r.Active,
-            id: r.Id, // Use the ID from the separate Room collection
-            companyLogoURL: r.CompanyLogoURL
-        )).ToList();
-
-        var updatedProperty = new Domain.Property.Property(
-            name: property.Name,
-            isActive: property.Active,
-            rooms: roomsWithCorrectIds
-        )
-        {
-            Id = property.Id,
-            CompanyLogoURL = property.CompanyLogoURL,
-            PropertyCode = property.PropertyCode,
-            CreatedAt = property.CreatedAt,
-            CreatedBy = property.CreatedBy
-        };
-
-        await _unitOfWork.Properties.Update(updatedProperty, cancellationToken);
         await _unitOfWork.SaveChanges();
 
         // Log the create operation to audit trail
         await _auditService.LogCreate(
             "Properties",
             property.Id,
-            updatedProperty,
+            property,
             currentUserId
         );
 

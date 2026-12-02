@@ -33,9 +33,8 @@ public class GetPropertyDto : IMapFrom<Domain.Property.Property>
             .ForMember(dest => dest.IsDeleted, opt => opt.MapFrom(src => src.IsDeleted))
             .ForMember(dest => dest.DeletedAt, opt => opt.MapFrom(src => src.DeletedAt))
             .ForMember(dest => dest.DeletedBy, opt => opt.MapFrom(src => src.DeletedBy))
-            .ForMember(dest => dest.Rooms, opt => opt.MapFrom(src => src.Rooms));
-
-        profile.CreateMap<Domain.Property.Property.Room, RoomDto>();
+            // Rooms live in the Room collection; the property queries fill them with a $lookup (PropertyRoomsLookup)
+            .ForMember(dest => dest.Rooms, opt => opt.Ignore());
     }
 }
 

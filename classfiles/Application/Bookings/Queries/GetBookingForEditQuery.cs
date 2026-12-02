@@ -18,6 +18,7 @@ namespace MyWarehouse.Application.Bookings.Queries
         public string IdNumber { get; set; } = string.Empty;
         public DateTime? DateOfBirth { get; set; }
         public string Address { get; set; } = string.Empty;
+        public string PlaceOfBirth { get; set; } = string.Empty;
     }
 
     /// <summary>A booking plus its guest, shaped for the Edit &amp; confirm screen.</summary>
@@ -34,6 +35,13 @@ namespace MyWarehouse.Application.Bookings.Queries
         public string PaymentStatusId { get; set; } = string.Empty;
         public string BookingSourceId { get; set; } = string.Empty;
         public string SpecialRequests { get; set; } = string.Empty;
+        public int Adults { get; set; }
+        public int Children { get; set; }
+        public int Nights { get; set; }
+        public double TaxAmount { get; set; }
+        public string Currency { get; set; } = string.Empty;
+        public string Remarks { get; set; } = string.Empty;
+        public string RoomPreferences { get; set; } = string.Empty;
         public bool IsConfirmed { get; set; }
         /// <summary>"confirmed", "checkedin", "checkedout" or "cancelled" (older bookings have none and read as confirmed).</summary>
         public string Status { get; set; } = "confirmed";
@@ -80,6 +88,13 @@ namespace MyWarehouse.Application.Bookings.Queries
                 SpecialRequests = b.TryGetValue("specialRequests", out var sr) && sr.IsBsonArray
                     ? string.Join("; ", sr.AsBsonArray.Select(x => x.ToString()))
                     : string.Empty,
+                Adults = (int)Num(b, "adults"),
+                Children = (int)Num(b, "children"),
+                Nights = (int)Num(b, "nights"),
+                TaxAmount = b.TryGetValue("taxAmount", out var tax) && tax.IsNumeric ? tax.ToDouble() : 0,
+                Currency = Str(b, "currency"),
+                Remarks = Str(b, "remarks"),
+                RoomPreferences = Str(b, "roomPreferences"),
                 // Documents without the flag (older data) count as confirmed
                 IsConfirmed = !b.TryGetValue("isConfirmed", out var ic) || !ic.IsBoolean || ic.AsBoolean,
                 Status = b.TryGetValue("status", out var st) && st.IsString && st.AsString.Length > 0 ? st.AsString : "confirmed",
@@ -105,7 +120,8 @@ namespace MyWarehouse.Application.Bookings.Queries
                 IdType = g == null ? string.Empty : Str(g, "idType"),
                 IdNumber = g == null ? string.Empty : Str(g, "idNumber"),
                 DateOfBirth = g != null && g.TryGetValue("dateOfBirth", out var dob) && dob.IsValidDateTime ? dob.ToUniversalTime() : null,
-                Address = g == null ? string.Empty : Str(g, "address")
+                Address = g == null ? string.Empty : Str(g, "address"),
+                PlaceOfBirth = g == null ? string.Empty : Str(g, "placeOfBirth")
             };
 
             return response;

@@ -13,8 +13,7 @@ namespace MyWarehouse.Domain.Property
         public string Name { get; protected set; }
         public bool Active { get; protected set; }
 
-        [BsonElement("Rooms")]
-        public List<Room> Rooms { get; set; }
+        // A property's rooms are stored in the Room collection (Room.PropertyId), not on the property
         public string CompanyLogoURL { get; set; }
         public string PropertyCode { get; set; }
 
@@ -29,31 +28,11 @@ namespace MyWarehouse.Domain.Property
         public DateTime? DeletedAt { get; set; }
         public int? DeletedBy { get; set; }
 
-        public Property(string name,bool isActive, List<Room> rooms)
+        public Property(string name, bool isActive)
         {
             Name = name;
             Active = isActive;
-            Rooms = rooms;
             PropertyCode = Helper.Generate8CharCode();
-        }
-
-        public class Room 
-        {
-            [BsonId]
-            public int Id { get; set; }
-            public string CompanyLogoURL { get; }
-            public string RoomCode { get; protected set; }
-            public string RoomName { get; protected set; }
-            public bool Active { get; protected set; }
-
-            public Room(string roomCode, string roomName, bool isActive, int id, string companyLogoURL)
-            {
-                RoomCode = roomCode;
-                RoomName = roomName;
-                Active = isActive;
-                Id = id;
-                CompanyLogoURL = companyLogoURL;
-            }
         }
     }
 }
