@@ -1535,7 +1535,55 @@ export class Dashboard1Component implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.teardownPlannerScroll();
+    this.headerObserver?.disconnect();
+    window.removeEventListener('scroll', this.checkQuickActionsStuck);
   }
+
+  // ========================================
+  // STICKY QUICK ACTIONS
+  // ========================================
+
+  /** True once the quick-actions bar has scrolled up to the header and is pinned there (adds a shadow). */
+  quickActionsStuck = false;
+  private headerObserver?: ResizeObserver;
+  private quickActionsEl?: HTMLElement;
+
+  /**
+   * The bar sticks just under the fixed site header. The header's height changes (the guest demo banner,
+   * the mobile layout), so it is measured and handed to the CSS as --site-header-height.
+   */
+  @ViewChild('quickActions') set quickActionsRef(ref: ElementRef<HTMLElement> | undefined) {
+    this.quickActionsEl = ref?.nativeElement;
+    if (!ref) {
+      window.removeEventListener('scroll', this.checkQuickActionsStuck);
+      return;
+    }
+
+    if (!this.headerObserver && typeof ResizeObserver !== 'undefined') {
+      const header = document.querySelector<HTMLElement>('.site-header');
+      if (header) {
+        const apply = () => document.documentElement.style.setProperty('--site-header-height', `${header.offsetHeight}px`);
+        apply();
+        this.headerObserver = new ResizeObserver(apply);
+        this.headerObserver.observe(header);
+      }
+    }
+
+    window.addEventListener('scroll', this.checkQuickActionsStuck, { passive: true });
+    setTimeout(this.checkQuickActionsStuck);   // not during this change-detection pass
+  }
+
+  /** Pinned = scrolled away from the top and sitting at its sticky offset under the header. */
+  private checkQuickActionsStuck = (): void => {
+    const bar = this.quickActionsEl;
+    if (!bar) return;
+    const offset = parseFloat(getComputedStyle(bar).top) || 0;
+    const stuck = window.scrollY > 0 && bar.getBoundingClientRect().top <= offset + 1;
+    if (stuck !== this.quickActionsStuck) {
+      this.quickActionsStuck = stuck;
+      this.cdr.detectChanges();
+    }
+  };
 
   /**
    * Generate days for the current planner month

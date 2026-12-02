@@ -18,7 +18,7 @@ export const ROOM_PLANNER_HELP_SECTIONS: HelpSection[] = [
       'is a day. Bookings and maintenance blocks show as coloured bars across the days they cover, so you can see at a glance ' +
       'which rooms are taken, which are free, and who is arriving or leaving.',
     bullets: [
-      'It is the Room Planner tab, next to Dashboard and Team Feed. Quick actions on the Dashboard tab also open it.',
+      'It is the Room Planner tab, next to Dashboard and Team Feed. Quick actions above the tabs also open it.',
       'Today is highlighted, and weekends are shaded.',
       'The four boxes under the calendar show Total Rooms, Occupied Today, Available Today and the Occupancy Rate for today.'
     ]
@@ -64,7 +64,7 @@ export const ROOM_PLANNER_HELP_SECTIONS: HelpSection[] = [
       'Press Create Booking. The quick booking form opens with that room and day filled in.',
       'Fill in the guest and the dates, and save. The booking appears on the calendar.'
     ],
-    note: 'You can also use New Booking in Quick actions on the Dashboard tab, which does not need a room to be picked first.'
+    note: 'You can also use New Booking in Quick actions above the tabs, which does not need a room to be picked first.'
   },
   {
     id: 'open-booking',

@@ -66,7 +66,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     bullets: [
       'Widgets show data for the properties you have selected in the property selection.',
       'The Dashboard tab sits next to Room Planner and Team Feed at the top of the page.',
-      'Quick actions under the heading take you straight to New Booking, the Room Planner, the Bookings Report and the Team Feed.',
+      'Quick actions above the tabs stay at the top of the screen as you scroll, and take you straight to New Booking, the Room Planner, the Bookings Report and the Team Feed.',
       'Nothing changes on the dashboard until you press Customize, so you cannot move or remove a widget by accident.'
     ]
   },
