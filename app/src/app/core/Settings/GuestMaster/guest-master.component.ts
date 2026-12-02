@@ -7,19 +7,31 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatTabsModule } from '@angular/material/tabs';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { Observable, Subject, catchError, concatMap, debounceTime, distinctUntilChanged, finalize, from, map, of, toArray } from 'rxjs';
 
 import { NotificationService } from '../../../services/notification.service';
 import { PropertySelectionComponent } from '../../../property/property-selection/property-selection.component';
-import { GuestDetails, GuestDocument, GuestFields, GuestListItem, GuestMasterService } from './guest-master.service';
+import { GuestCounts, GuestDetails, GuestDocument, GuestFields, GuestFilter, GuestListItem, GuestMasterService } from './guest-master.service';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const PHOTO_SIZE = 512;
+const TABS = ['overview', 'documents', 'stays'] as const;
+
+/** The guest fields worth chasing when they are blank, with their labels. */
+const KEY_FIELDS: { key: keyof GuestFields; label: string }[] = [
+  { key: 'email', label: 'email' }, { key: 'phoneNumber', label: 'phone' }, { key: 'nationality', label: 'nationality' },
+  { key: 'dateOfBirth', label: 'date of birth' }, { key: 'idNumber', label: 'ID number' }, { key: 'address', label: 'address' },
+];
 
 @Component({
   selector: 'app-guest-master',
   standalone: true,
-  imports: [DatePipe, ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
+  imports: [DatePipe, ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule,
+    MatTabsModule, MatFormFieldModule, MatInputModule, MatSelectModule],
   templateUrl: './guest-master.component.html',
   styleUrl: './guest-master.component.css'
 })
@@ -31,10 +43,18 @@ export class GuestMasterComponent implements OnInit, OnDestroy {
 
   readonly documentTypes = ['Passport', 'National ID', 'Driving licence', 'Visa', 'Booking voucher', 'Payment proof', 'Other'];
   readonly idTypes = ['Passport', 'National ID', 'Driving licence', 'Voter ID', 'Other'];
+  readonly chips: { id: GuestFilter; label: string; countKey: keyof GuestCounts }[] = [
+    { id: 'all', label: 'All guests', countKey: 'all' },
+    { id: 'needsDetails', label: 'Needs details', countKey: 'needsDetails' },
+    { id: 'noIdDocument', label: 'No ID document', countKey: 'noIdDocument' },
+  ];
+  readonly skeletonRows = [1, 2, 3, 4, 5, 6];
   readonly pageSize = 25;
 
   readonly guests = signal<GuestListItem[]>([]);
   readonly total = signal(0);
+  readonly counts = signal<GuestCounts | null>(null);
+  readonly filter = signal<GuestFilter>('all');
   readonly page = signal(0);
   readonly canEdit = signal(false);
   readonly loading = signal(false);
@@ -42,10 +62,18 @@ export class GuestMasterComponent implements OnInit, OnDestroy {
   readonly selected = signal<GuestDetails | null>(null);
   readonly selectedId = signal<number | null>(null);
   readonly mode = signal<'view' | 'edit' | 'new'>('view');
+  readonly tab = signal(0);
   readonly busy = signal(false);
+  readonly dragging = signal(false);
+  readonly uploadType = signal('Passport');
   readonly photos = signal<Record<string, string>>({});
+  readonly thumbs = signal<Record<string, string>>({});
   readonly preview = signal<{ doc: GuestDocument; url: string; pdf: SafeResourceUrl | null } | null>(null);
   readonly pageCount = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize)));
+  readonly missing = computed(() => {
+    const g = this.selected();
+    return g ? KEY_FIELDS.filter(f => !(g[f.key] ?? '').toString().trim()).map(f => f.label) : [];
+  });
 
   private search = '';
   private readonly search$ = new Subject<string>();
@@ -79,12 +107,19 @@ export class GuestMasterComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.destroyed = true;
     Object.values(this.photos()).forEach(url => URL.revokeObjectURL(url));
+    this.clearThumbs();
     this.closePreview();
   }
 
   // ---------- list ----------
 
   onSearch(event: Event): void { this.search$.next((event.target as HTMLInputElement).value.trim()); }
+
+  setFilter(filter: GuestFilter): void {
+    if (filter === this.filter()) return;
+    this.filter.set(filter);
+    this.goTo(0);
+  }
 
   goTo(page: number): void {
     this.page.set(page);
@@ -95,12 +130,13 @@ export class GuestMasterComponent implements OnInit, OnDestroy {
     const request = ++this.listRequest;
     this.loading.set(true);
     this.loadError.set('');
-    this.service.list(this.search, this.page(), this.pageSize).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.service.list(this.search, this.filter(), this.page(), this.pageSize).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         if (request !== this.listRequest) return; // a newer search has been sent
         this.loading.set(false);
         this.guests.set(res.items);
         this.total.set(res.total);
+        this.counts.set(res.counts);
         this.canEdit.set(res.canEdit);
         res.items.forEach(g => this.loadPhoto(g.guestId, g.photoId));
       },
@@ -135,19 +171,24 @@ export class GuestMasterComponent implements OnInit, OnDestroy {
 
   // ---------- details ----------
 
-  open(guestId: number): void { this.leaveForm(() => this.loadDetails(guestId)); }
+  open(guestId: number): void { this.leaveForm(() => this.loadDetails(guestId, true)); }
 
-  private loadDetails(guestId: number): void {
+  private loadDetails(guestId: number, fresh = false): void {
     const request = ++this.detailsRequest;
     this.closePreview();
     this.mode.set('view');
     this.selectedId.set(guestId);
-    if (this.selected()?.guestId !== guestId) this.selected.set(null);
+    if (this.selected()?.guestId !== guestId) {
+      this.selected.set(null);
+      this.clearThumbs();
+    }
+    if (fresh) this.tab.set(0);
     this.service.details(guestId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: g => {
         if (request !== this.detailsRequest) return;
         this.selected.set(g);
         this.loadPhoto(g.guestId, g.photoId);
+        if (TABS[this.tab()] === 'documents') this.loadThumbs();
       },
       error: () => {
         if (request !== this.detailsRequest) return;
@@ -158,10 +199,16 @@ export class GuestMasterComponent implements OnInit, OnDestroy {
     });
   }
 
+  onTab(index: number): void {
+    this.tab.set(index);
+    if (TABS[index] === 'documents') this.loadThumbs();
+  }
+
   close(): void {
     this.leaveForm(() => {
       this.detailsRequest++;
       this.closePreview();
+      this.clearThumbs();
       this.mode.set('view');
       this.selectedId.set(null);
       this.selected.set(null);
@@ -172,6 +219,7 @@ export class GuestMasterComponent implements OnInit, OnDestroy {
     this.leaveForm(() => {
       this.detailsRequest++;
       this.closePreview();
+      this.clearThumbs();
       this.form.reset();
       this.selected.set(null);
       this.selectedId.set(null);
@@ -187,7 +235,12 @@ export class GuestMasterComponent implements OnInit, OnDestroy {
     this.mode.set('edit');
   }
 
-  cancelForm(): void { this.leaveForm(() => this.mode.set('view')); }
+  cancelForm(): void {
+    this.leaveForm(() => {
+      if (this.mode() === 'new') this.selectedId.set(null);
+      this.mode.set('view');
+    });
+  }
 
   /** Runs the action, first asking about unsaved changes if the form is open and edited. */
   private leaveForm(action: () => void): void {
@@ -214,7 +267,7 @@ export class GuestMasterComponent implements OnInit, OnDestroy {
       this.form.markAsPristine();
       this.notify.success('Guest saved');
       this.loadList();
-      this.loadDetails(id);
+      this.loadDetails(id, true);
     }, 'Could not save the guest');
   }
 
@@ -260,9 +313,23 @@ export class GuestMasterComponent implements OnInit, OnDestroy {
 
   // ---------- documents ----------
 
-  onDocumentsPicked(event: Event, type: string): void {
+  onDocumentsPicked(event: Event): void { this.upload(this.takeFiles(event)); }
+
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragging.set(false);
+    if (!this.busy()) this.upload(Array.from(event.dataTransfer?.files ?? []));
+  }
+
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    this.dragging.set(true);
+  }
+
+  private upload(picked: File[]): void {
     const guest = this.selected();
-    const files = this.takeFiles(event).filter(f => {
+    const type = this.uploadType();
+    const files = picked.filter(f => {
       if (f.size <= MAX_FILE_BYTES) return true;
       this.notify.error(`${f.name} is larger than 5 MB`);
       return false;
@@ -276,17 +343,42 @@ export class GuestMasterComponent implements OnInit, OnDestroy {
       toArray());
     this.run(uploads, results => {
       const errors = results.filter(Boolean);
-      this.refresh(guest.guestId, errors.length ? '' : 'Documents uploaded');
+      const saved = results.length - errors.length;
+      this.refresh(guest.guestId, saved ? `${saved} ${saved === 1 ? 'document' : 'documents'} uploaded` : '');
       if (errors.length) this.notify.error(errors.join('. '));
     }, 'Could not upload the documents');
   }
 
-  removeDocument(doc: GuestDocument): void {
+  removeDocument(doc: GuestDocument, event?: Event): void {
+    event?.stopPropagation();
     const g = this.selected();
     if (!g) return;
     this.notify.confirmDelete(doc.fileName).subscribe(ok => {
       if (ok) this.run(this.service.deleteFile(g.guestId, doc.id), () => this.refresh(g.guestId, 'Document deleted'), 'Could not delete the document');
     });
+  }
+
+  /** Small previews of the image documents, fetched when the Documents tab is opened. */
+  private loadThumbs(): void {
+    const g = this.selected();
+    if (!g) return;
+    for (const d of g.documents) {
+      if (!d.contentType.startsWith('image/') || this.thumbs()[d.id]) continue;
+      this.thumbs.update(t => ({ ...t, [d.id]: '' })); // asked; stops a second request
+      this.service.document(g.guestId, d.id).subscribe({
+        next: blob => {
+          if (this.destroyed || this.selected()?.guestId !== g.guestId) return;
+          const url = URL.createObjectURL(new Blob([blob], { type: d.contentType }));
+          this.thumbs.update(t => ({ ...t, [d.id]: url }));
+        },
+        error: () => this.thumbs.update(t => { const { [d.id]: _, ...rest } = t; return rest; })
+      });
+    }
+  }
+
+  private clearThumbs(): void {
+    Object.values(this.thumbs()).forEach(url => url && URL.revokeObjectURL(url));
+    this.thumbs.set({});
   }
 
   view(doc: GuestDocument): void {
@@ -312,6 +404,10 @@ export class GuestMasterComponent implements OnInit, OnDestroy {
 
   size(bytes: number): string {
     return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  }
+
+  statusLabel(status: string): string {
+    return ({ checkedin: 'Checked in', checkedout: 'Checked out', cancelled: 'Cancelled' } as Record<string, string>)[status] ?? 'Confirmed';
   }
 
   // ---------- helpers ----------

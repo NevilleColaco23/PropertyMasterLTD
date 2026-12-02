@@ -36,6 +36,9 @@ namespace MyWarehouse.Application.Guests
 
         public static readonly string[] DocumentTypes = { "Passport", "National ID", "Driving licence", "Visa", "Booking voucher", "Payment proof", "Other" };
 
+        /// <summary>The document types that prove who the guest is (the "No ID document" filter looks for these).</summary>
+        public static readonly string[] IdDocumentTypes = { "Passport", "National ID", "Driving licence" };
+
         public static string? DetectContentType(byte[] b)
         {
             bool At(int offset, params byte[] sig) => b.Length >= offset + sig.Length && b.AsSpan(offset, sig.Length).SequenceEqual(sig);

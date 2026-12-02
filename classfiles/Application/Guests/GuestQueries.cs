@@ -6,9 +6,41 @@ using MyWarehouse.Application.Common.Exceptions;
 namespace MyWarehouse.Application.Guests
 {
     public sealed record GuestListItem(long GuestId, string FirstName, string LastName, string Email, string PhoneNumber,
-        string Nationality, bool NeedsDetails, string? PhotoId);
+        string Nationality, bool NeedsDetails, string? PhotoId, bool HasIdDocument);
 
-    public sealed record GuestList(List<GuestListItem> Items, long Total, bool CanEdit);
+    /// <summary>How many of the user's guests fall under each filter chip (search not applied).</summary>
+    public sealed record GuestCounts(long All, long NeedsDetails, long NoIdDocument);
+
+    public sealed record GuestList(List<GuestListItem> Items, long Total, bool CanEdit, GuestCounts Counts);
+
+    /// <summary>The list's filter chips and search box, as a Mongo filter. Kept apart from the database so it can be tested.</summary>
+    public static class GuestListFilter
+    {
+        public const string NeedsDetails = "needsDetails";
+        public const string NoIdDocument = "noIdDocument";
+
+        public static FilterDefinition<BsonDocument> Chip(string? chip, IEnumerable<BsonValue> guestsWithIdDocument)
+        {
+            var f = Builders<BsonDocument>.Filter;
+            return chip switch
+            {
+                NeedsDetails => f.Eq("needsDetails", true),
+                NoIdDocument => f.Nin("guestId", guestsWithIdDocument),
+                _ => f.Empty,
+            };
+        }
+
+        /// <summary>Each word must match somewhere, so "jane doe" finds first name Jane + last name Doe. Typed text is never a pattern.</summary>
+        public static FilterDefinition<BsonDocument> Search(string? search)
+        {
+            var f = Builders<BsonDocument>.Filter;
+            var words = (search ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(5)
+                .Select(w => new BsonRegularExpression(Regex.Escape(w), "i"))
+                .Select(p => f.Or(new[] { "firstName", "lastName", "email", "phoneNumber", "nationality" }.Select(name => f.Regex(name, p))))
+                .ToList();
+            return words.Count == 0 ? f.Empty : f.And(words);
+        }
+    }
 
     public sealed record GuestFileInfo(string Id, string Type, string FileName, string ContentType, long Size, DateTime UploadedAt);
 
@@ -35,7 +67,7 @@ namespace MyWarehouse.Application.Guests
 
     public sealed record GuestFileContent(byte[] Data, string ContentType, string FileName);
 
-    public sealed record GetGuestsQuery(GuestAccess Access, string? Search, int Page, int PageSize) : IRequest<GuestList>;
+    public sealed record GetGuestsQuery(GuestAccess Access, string? Search, string? Filter, int Page, int PageSize) : IRequest<GuestList>;
     public sealed record GetGuestDetailsQuery(GuestAccess Access, long GuestId) : IRequest<GuestDetails>;
     public sealed record GetGuestFileQuery(GuestAccess Access, long GuestId, string FileId, string Kind) : IRequest<GuestFileContent>;
 
@@ -51,17 +83,21 @@ namespace MyWarehouse.Application.Guests
         public async Task<GuestList> Handle(GetGuestsQuery r, CancellationToken ct)
         {
             var f = Builders<BsonDocument>.Filter;
-            var filter = await GuestScope.Filter(_db, r.Access.PropertyIds, ct);
+            var scope = await GuestScope.Filter(_db, r.Access.PropertyIds, ct);
 
-            // Each word must match somewhere, so "jane doe" finds first name Jane + last name Doe
-            foreach (var word in (r.Search ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(5))
-            {
-                var pattern = new BsonRegularExpression(Regex.Escape(word), "i");
-                filter = f.And(filter, f.Or(new[] { "firstName", "lastName", "email", "phoneNumber", "nationality" }
-                    .Select(name => f.Regex(name, pattern))));
-            }
+            // Guests that have an identity document uploaded (passport, national ID, driving licence)
+            var withId = await (await _db.GetCollection<BsonDocument>(MongoCollections.GuestFilesCollection)
+                .DistinctAsync<BsonValue>("guestId", f.And(f.Eq("kind", GuestFileRules.Document), f.In("type", GuestFileRules.IdDocumentTypes)),
+                    cancellationToken: ct)).ToListAsync(ct);
+            var withIdSet = withId.Where(v => v.IsNumeric).Select(v => v.ToInt64()).ToHashSet();
 
             var guests = _db.GetCollection<BsonDocument>(MongoCollections.GuestsCollection);
+            var counts = new GuestCounts(
+                await guests.CountDocumentsAsync(scope, cancellationToken: ct),
+                await guests.CountDocumentsAsync(f.And(scope, GuestListFilter.Chip(GuestListFilter.NeedsDetails, withId)), cancellationToken: ct),
+                await guests.CountDocumentsAsync(f.And(scope, GuestListFilter.Chip(GuestListFilter.NoIdDocument, withId)), cancellationToken: ct));
+
+            var filter = f.And(scope, GuestListFilter.Chip(r.Filter, withId), GuestListFilter.Search(r.Search));
             var size = Math.Clamp(r.PageSize, 1, 100);
             var total = await guests.CountDocumentsAsync(filter, cancellationToken: ct);
             var docs = await guests.Find(filter)
@@ -71,7 +107,8 @@ namespace MyWarehouse.Application.Guests
             return new GuestList(docs.Select(d => new GuestListItem(
                 GuestDoc.Long(d, "guestId"), GuestDoc.Text(d, "firstName"), GuestDoc.Text(d, "lastName"), GuestDoc.Text(d, "email"),
                 GuestDoc.Text(d, "phoneNumber"), GuestDoc.Text(d, "nationality"),
-                d.TryGetValue("needsDetails", out var n) && n.IsBoolean && n.AsBoolean, GuestDoc.PhotoId(d))).ToList(), total, r.Access.CanEdit);
+                d.TryGetValue("needsDetails", out var n) && n.IsBoolean && n.AsBoolean, GuestDoc.PhotoId(d),
+                withIdSet.Contains(GuestDoc.Long(d, "guestId")))).ToList(), total, r.Access.CanEdit, counts);
         }
 
         public async Task<GuestDetails> Handle(GetGuestDetailsQuery r, CancellationToken ct)

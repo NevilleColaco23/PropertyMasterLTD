@@ -6,9 +6,11 @@ import { silentLoadingContext } from '../../interceptors/loading.interceptor';
 
 export interface GuestListItem {
   guestId: number; firstName: string; lastName: string; email: string; phoneNumber: string;
-  nationality: string; needsDetails: boolean; photoId: string | null;
+  nationality: string; needsDetails: boolean; photoId: string | null; hasIdDocument: boolean;
 }
-export interface GuestList { items: GuestListItem[]; total: number; canEdit: boolean; }
+export type GuestFilter = 'all' | 'needsDetails' | 'noIdDocument';
+export interface GuestCounts { all: number; needsDetails: number; noIdDocument: number; }
+export interface GuestList { items: GuestListItem[]; total: number; canEdit: boolean; counts: GuestCounts; }
 export interface GuestDocument { id: string; type: string; fileName: string; contentType: string; size: number; uploadedAt: string; }
 export interface GuestStay { bookingId: string; roomNumber: string; checkIn: string | null; checkOut: string | null; status: string; }
 export interface GuestFields {
@@ -27,8 +29,9 @@ export class GuestMasterService {
   // The page shows its own progress, so the full-screen loader stays out of the way
   private get quiet() { return { context: silentLoadingContext() }; }
 
-  list(search: string, page: number, pageSize: number): Observable<GuestList> {
-    const params = new HttpParams().set('search', search).set('page', page).set('pageSize', pageSize);
+  list(search: string, filter: GuestFilter, page: number, pageSize: number): Observable<GuestList> {
+    const params = new HttpParams().set('search', search).set('filter', filter === 'all' ? '' : filter)
+      .set('page', page).set('pageSize', pageSize);
     return this.http.get<GuestList>(this.url, { params, ...this.quiet });
   }
 

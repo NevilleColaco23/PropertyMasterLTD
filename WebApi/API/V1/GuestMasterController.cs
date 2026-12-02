@@ -40,10 +40,12 @@ namespace MyWarehouse.WebApi.API.V1
 
         [HttpGet]
         [LogList("Guests")]
-        public async Task<IActionResult> List([FromQuery] string? search, [FromQuery] int page, [FromQuery] int pageSize = 25, CancellationToken ct = default)
+        /// <param name="filter">needsDetails, noIdDocument, or empty for all</param>
+        public async Task<IActionResult> List([FromQuery] string? search, [FromQuery] string? filter, [FromQuery] int page,
+            [FromQuery] int pageSize = 25, CancellationToken ct = default)
         {
             var access = await Access(ct);
-            return access.CanView ? Ok(await _mediator.Send(new GetGuestsQuery(access, search, page, pageSize), ct)) : Denied();
+            return access.CanView ? Ok(await _mediator.Send(new GetGuestsQuery(access, search, filter, page, pageSize), ct)) : Denied();
         }
 
         [HttpGet("{guestId:long}")]

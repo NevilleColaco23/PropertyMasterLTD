@@ -42,6 +42,15 @@ namespace APIUnitProject.Tests.ApplicationTests
         }
 
         [Fact]
+        public void PermissionOnTheGuestMenu_HoldingGuestMaster_GivesAccess()
+        {
+            var guestMenu = BsonDocument.Parse($"{{ _id: 60, label: 'Guest', path: '/propertyLanding/guest', hasDropdown: true, subItems: [ {{ subLabel: 'Guest Master', subPath: '{GuestMasterAccess.MenuPath}' }} ] }}");
+            var a = GuestMasterAccess.Decide(new[] { guestMenu },
+                new[] { new BsonDocument { ["MenuID"] = 60, ["AccessLevel"] = "write", ["isActive"] = true } }, User);
+            Assert.True(a.CanEdit);
+        }
+
+        [Fact]
         public void UserWithNoProperties_SeesNoProperties() => Assert.Empty(Decide("write", user: new BsonDocument("_id", 7)).PropertyIds);
     }
 
@@ -87,6 +96,36 @@ namespace APIUnitProject.Tests.ApplicationTests
         [InlineData("..\\..\\etc/pass\"port\r\n.pdf", "passport.pdf")]
         [InlineData("", "file")]
         public void FileName_LosesPathsAndControlCharacters(string name, string expected) => Assert.Equal(expected, GuestFileRules.SafeName(name));
+    }
+
+    public class GuestListFilterTests
+    {
+        private static BsonDocument Render(FilterDefinition<BsonDocument> f) =>
+            f.Render(MongoDB.Bson.Serialization.BsonSerializer.LookupSerializer<BsonDocument>(), MongoDB.Bson.Serialization.BsonSerializer.SerializerRegistry);
+
+        private static readonly BsonValue[] WithId = { 5L, 6L };
+
+        [Fact]
+        public void Chips()
+        {
+            Assert.Equal(BsonDocument.Parse("{ needsDetails: true }"), Render(GuestListFilter.Chip("needsDetails", WithId)));
+            Assert.Equal(new BsonDocument("guestId", new BsonDocument("$nin", new BsonArray(WithId))), Render(GuestListFilter.Chip("noIdDocument", WithId)));
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("$where")]
+        public void UnknownChip_FiltersNothing(string? chip) => Assert.Empty(Render(GuestListFilter.Chip(chip, WithId)));
+
+        [Fact]
+        public void Search_EveryWordMustMatch_AndIsNeverAPattern()
+        {
+            var rendered = Render(GuestListFilter.Search("jane .*")).ToString();
+            Assert.Contains("/jane/i", rendered);
+            Assert.Contains(@"/\.\*/i", rendered);   // escaped, so ".*" can't match everything or slow the database down
+            Assert.Empty(Render(GuestListFilter.Search("   ")));
+        }
     }
 
     /// <summary>The handlers must not touch a guest of a property the user has no access to.</summary>
@@ -219,7 +258,7 @@ namespace APIUnitProject.Tests.ApplicationTests
                 c.Create(new SaveGuestRequest(), default), c.Update(5, new SaveGuestRequest(), default), c.SetPhoto(5, Upload(), default),
                 c.AddDocument(5, Upload(), "Passport", default), c.DeleteFile(5, "x", default),
             };
-            if (!writesOnly) calls.AddRange(new[] { c.List(null, 0), c.Details(5, default), c.Photo(5, "x", default), c.Document(5, "x", default) });
+            if (!writesOnly) calls.AddRange(new[] { c.List(null, null, 0), c.Details(5, default), c.Photo(5, "x", default), c.Document(5, "x", default) });
             foreach (var call in calls) Assert.Equal(403, Assert.IsType<ObjectResult>(await call).StatusCode);
         }
 

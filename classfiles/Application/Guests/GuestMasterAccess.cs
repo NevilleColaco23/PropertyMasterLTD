@@ -15,8 +15,10 @@ namespace MyWarehouse.Application.Guests
     }
 
     /// <summary>
-    /// Access comes from the Menu Access Mapping for the Guest Master menu ("read" or "write") and the user's
-    /// PropertyAccessList. Both are read from the database on each call, never from what the client sends.
+    /// Access comes from the Menu Access Mapping for the menu that holds Guest Master ("read" or "write") and the
+    /// user's PropertyAccessList. Both are read from the database on each call, never from what the client sends.
+    /// Guest Master is a sub-item of the "Guest" menu (sub-items follow their parent's permission); a top-level
+    /// Guest Master menu from before that move still counts.
     /// </summary>
     public class GuestMasterAccess : IGuestMasterAccess
     {
@@ -32,7 +34,7 @@ namespace MyWarehouse.Application.Guests
             var f = Builders<BsonDocument>.Filter;
 
             var menus = await _database.GetCollection<BsonDocument>(MongoCollections.MenuCollection)
-                .Find(f.Eq("path", MenuPath)).ToListAsync(cancellationToken);
+                .Find(f.Or(f.Eq("path", MenuPath), f.Eq("subItems.subPath", MenuPath))).ToListAsync(cancellationToken);
             var permissions = await _database.GetCollection<BsonDocument>(MongoCollections.MenuPermissionsCollection)
                 .Find(f.Eq("UserId", userId)).ToListAsync(cancellationToken);
             var user = await _database.GetCollection<BsonDocument>(MongoCollections.UsersCollection)
