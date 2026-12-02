@@ -1,5 +1,6 @@
 import { Component, DestroyRef, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -40,6 +41,7 @@ export class GuestMasterComponent implements OnInit, OnDestroy {
   private notify = inject(NotificationService);
   private sanitizer = inject(DomSanitizer);
   private destroyRef = inject(DestroyRef);
+  private route = inject(ActivatedRoute);
 
   readonly documentTypes = ['Passport', 'National ID', 'Driving licence', 'Visa', 'Booking voucher', 'Payment proof', 'Other'];
   readonly idTypes = ['Passport', 'National ID', 'Driving licence', 'Voter ID', 'Other'];
@@ -102,6 +104,11 @@ export class GuestMasterComponent implements OnInit, OnDestroy {
       this.goTo(0);
     });
     this.loadList();
+    // ?guestId=123 (e.g. from the room planner's booking popup) opens that guest; also when Guest Master is already open
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const guestId = Number(params.get('guestId'));
+      if (Number.isInteger(guestId) && guestId > 0 && guestId !== this.selectedId()) this.open(guestId);
+    });
   }
 
   ngOnDestroy(): void {

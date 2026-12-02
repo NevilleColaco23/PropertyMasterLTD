@@ -72,7 +72,8 @@ export const ROOM_PLANNER_HELP_SECTIONS: HelpSection[] = [
     icon: 'visibility',
     steps: [
       'Click the booking bar. A window shows the room, the guest and the stay dates.',
-      'From that window you can check the guest in or out, undo that, or press Edit booking to open the whole booking. A booking that is not confirmed yet shows Confirm booking instead.'
+      'From that window you can check the guest in or out, undo that, or press Edit booking to open the whole booking. A booking that is not confirmed yet shows Confirm booking instead.',
+      'Click the guest\'s name at the top of the window to open that guest in Guest Master, with their details already open.'
     ],
     note: 'Hover over a bar to see the guest and dates. Long names are shortened on the bar, but the full name is in the tooltip.'
   },

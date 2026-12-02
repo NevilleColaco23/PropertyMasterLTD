@@ -9,6 +9,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { FormsModule } from '@angular/forms';
 import { DashboardService } from '../../services/dashboard.service';
+import { Router } from '@angular/router';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
 export interface BookingDetailsData {
   room: {
@@ -47,7 +49,7 @@ export interface BookingDetailsData {
 @Component({
   selector: 'app-booking-details-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatDialogModule, MatButtonModule, MatIconModule, MatMenuModule, BookingHistoryComponent, MatFormFieldModule, MatInputModule],
+  imports: [CommonModule, FormsModule, MatDialogModule, MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule, BookingHistoryComponent, MatFormFieldModule, MatInputModule],
   template: `
     <!-- Header: what room/date this is + status at a glance -->
     <header class="dlg-header">
@@ -89,7 +91,9 @@ export interface BookingDetailsData {
         <section class="summary">
           <div class="avatar" [ngClass]="getStatusClass()">{{ getInitials() }}</div>
           <div class="summary-main">
-            <div class="guest-name">{{ data.booking.guestName }}</div>
+            <button type="button" class="guest-name guest-link" *ngIf="guestMasterId; else plainName" (click)="openGuest()"
+                    matTooltip="Open in Guest Master" [attr.aria-label]="'Open ' + data.booking.guestName + ' in Guest Master'">{{ data.booking.guestName }}</button>
+            <ng-template #plainName><div class="guest-name">{{ data.booking.guestName }}</div></ng-template>
             <div class="booking-id">{{ data.booking.bookingId }}</div>
           </div>
         </section>
@@ -344,6 +348,9 @@ export interface BookingDetailsData {
     }
     .summary-main { min-width: 0; }
     .guest-name { font-size: 18px; font-weight: 700; color: #0f172a; }
+    .guest-link { display: block; max-width: 100%; padding: 0; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer;
+                  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .guest-link:hover, .guest-link:focus-visible { color: #1d4ed8; text-decoration: underline; }
     .booking-id {
       display: inline-block;
       margin-top: 2px;
@@ -468,7 +475,8 @@ export class BookingDetailsDialogComponent {
   constructor(
     public dialogRef: MatDialogRef<BookingDetailsDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public data: BookingDetailsData,
-    private dashboardService: DashboardService
+    private dashboardService: DashboardService,
+    private router: Router
   ) {}
 
   /** Maintenance blocks aren't bookings and have no history */
@@ -611,6 +619,20 @@ export class BookingDetailsDialogComponent {
     if (!b?.checkInDate || !b?.checkOutDate) return 0;
     const ms = new Date(b.checkOutDate).getTime() - new Date(b.checkInDate).getTime();
     return Math.max(1, Math.round(ms / 86400000));
+  }
+
+  /** The booking's guest id, when there is one Guest Master can open */
+  get guestMasterId(): number | null {
+    const id = Number(this.data.booking?.guestDetails?.guestId);
+    return Number.isInteger(id) && id > 0 ? id : null;
+  }
+
+  /** Closes the popup and opens the guest in Guest Master */
+  openGuest(): void {
+    const guestId = this.guestMasterId;
+    if (guestId === null) return;
+    this.dialogRef.close();
+    this.router.navigate(['/propertyLanding/guest-master'], { queryParams: { guestId } });
   }
 
   close(): void {

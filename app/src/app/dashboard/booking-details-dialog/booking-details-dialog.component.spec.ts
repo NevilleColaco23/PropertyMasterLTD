@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { of } from 'rxjs';
+import { provideRouter } from '@angular/router';
 import { BookingDetailsDialogComponent, BookingDetailsData } from './booking-details-dialog.component';
 import { BookingsService } from '../../bookings/services/bookings.service';
 import { DashboardService } from '../../services/dashboard.service';
@@ -29,6 +30,7 @@ describe('BookingDetailsDialogComponent history', () => {
       providers: [
         { provide: BookingsService, useValue: { getBookingDetails: (id: string) => { requested.push(id); return of({ log: LOG }); } } },
         { provide: DashboardService, useValue: {} },
+        provideRouter([]),
         { provide: MatDialogRef, useValue: { close: () => {} } },
         { provide: MAT_DIALOG_DATA, useValue: d }
       ]
