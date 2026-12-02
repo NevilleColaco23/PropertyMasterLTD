@@ -87,6 +87,8 @@ public class Startup
         // Register Demo Property Services for new user onboarding
         services.AddScoped<DemoPropertySeeder>();
         services.AddScoped<IDemoPropertyService, DemoPropertyService>();
+        // Guest demo: lets [DemoGuestChangesDemoPropertyOnly] find which property a booking / block / guest belongs to
+        services.AddScoped<MyWarehouse.WebApi.API.V1.IDemoWriteTargets, MyWarehouse.WebApi.API.V1.MongoDemoWriteTargets>();
 
         services.AddMyInfrastructureDependencies(Configuration, Environment);
         services.AddMyApplicationDependencies();

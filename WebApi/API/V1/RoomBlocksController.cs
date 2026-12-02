@@ -9,6 +9,7 @@ namespace MyWarehouse.WebApi.API.V1
     [ApiController]
     [ApiVersion("1.0")]
     [Route("api/v{v:apiversion}/RoomBlocks")]
+    [DemoGuestChangesDemoPropertyOnly]
     public class RoomBlocksController : ControllerBase
     {
         private readonly IMediator _mediator;

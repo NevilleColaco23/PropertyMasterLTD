@@ -1,5 +1,6 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
+using MyWarehouse.Application.Common.PropertyAccess;
 
 namespace MyWarehouse.Application.Guests
 {
@@ -56,42 +57,32 @@ namespace MyWarehouse.Application.Guests
             var canView = canEdit || levels.Contains("read");
             if (!canView || user == null) return GuestAccess.None;
 
-            var properties = user.TryGetValue("PropertyAccessList", out var list) && list.IsBsonArray
-                ? list.AsBsonArray.OfType<BsonDocument>()
-                    .Where(p => p.TryGetValue("IsActive", out var on) && on.IsBoolean && on.AsBoolean
-                                && p.TryGetValue("Id", out var id) && id.IsNumeric)
-                    .Select(p => p["Id"].ToInt32()).Distinct().ToList()
-                : new List<int>();
-
-            return new GuestAccess(true, canEdit, properties);
+            return new GuestAccess(true, canEdit, UserPropertyAccess.PropertyIdsOf(user));
         }
     }
 
     /// <summary>
-    /// A guest belongs to a property through a booking there, or by having been added there on the Guest Master page.
+    /// Every guest belongs to exactly one property: the propertyId on the guest document. A guest is only ever shown
+    /// for, or attached to a booking of, that property.
     /// </summary>
     public static class GuestScope
     {
-        public static async Task<FilterDefinition<BsonDocument>> Filter(IMongoDatabase db, IReadOnlyList<int> propertyIds, CancellationToken ct)
+        /// <summary>Guests of the given properties.</summary>
+        public static FilterDefinition<BsonDocument> Filter(IReadOnlyList<int> propertyIds)
         {
-            var ids = await (await db.GetCollection<BsonDocument>(MongoCollections.BookingsCollection)
-                .DistinctAsync<BsonValue>("guestId", Builders<BsonDocument>.Filter.In("propertyId", propertyIds), cancellationToken: ct)).ToListAsync(ct);
             var f = Builders<BsonDocument>.Filter;
-            return f.And(f.Exists("guestId"), f.Or(f.In("guestId", ids.Where(i => i.IsNumeric)), f.In("propertyId", propertyIds)));
+            return f.And(f.Exists("guestId"), f.In("propertyId", propertyIds));
         }
 
-        /// <summary>The guest, or null when there is none or it belongs only to properties the user can't see.</summary>
+        /// <summary>The guest, or null when there is none or it belongs to a property not in the list.</summary>
         public static async Task<BsonDocument?> Find(IMongoDatabase db, long guestId, IReadOnlyList<int> propertyIds, CancellationToken ct)
         {
-            var f = Builders<BsonDocument>.Filter;
             var guest = await db.GetCollection<BsonDocument>(MongoCollections.GuestsCollection)
-                .Find(f.Eq("guestId", guestId)).FirstOrDefaultAsync(ct);
-            if (guest == null) return null;
-            if (guest.TryGetValue("propertyId", out var p) && p.IsNumeric && propertyIds.Contains(p.ToInt32())) return guest;
-
-            var hasBooking = await db.GetCollection<BsonDocument>(MongoCollections.BookingsCollection)
-                .Find(f.And(f.Eq("guestId", guestId), f.In("propertyId", propertyIds))).AnyAsync(ct);
-            return hasBooking ? guest : null;
+                .Find(Builders<BsonDocument>.Filter.Eq("guestId", guestId)).FirstOrDefaultAsync(ct);
+            return guest != null && BelongsTo(guest, propertyIds) ? guest : null;
         }
+
+        public static bool BelongsTo(BsonDocument guest, IReadOnlyList<int> propertyIds) =>
+            guest.TryGetValue("propertyId", out var p) && p.IsNumeric && propertyIds.Contains(p.ToInt32());
     }
 }

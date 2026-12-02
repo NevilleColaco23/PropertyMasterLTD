@@ -182,13 +182,33 @@ namespace APIUnitProject.Tests.ApplicationTests
             await Refused(db => new GuestCommandHandlers(db).Handle(new DeleteGuestFileCommand(Access, 7, 5, fileId), default));
         }
 
-        [Theory]
-        [InlineData(1, false)]      // added at my property
-        [InlineData(null, true)]    // has a booking at my property
-        public async Task GuestOfMyProperty_IsFound(int? propertyId, bool booking)
+        [Fact]
+        public async Task GuestOfMyProperty_IsFound()
         {
-            var (db, _, _) = Db(Guest(propertyId), booking);
+            var (db, _, _) = Db(Guest(propertyId: 1), bookingAtMyProperty: false);
             Assert.NotNull(await GuestScope.Find(db, 5, new[] { 1 }, default));
+        }
+
+        // Every guest belongs to one property (its propertyId); a booking at my property no longer makes it mine
+        [Theory]
+        [InlineData(null)]
+        [InlineData(2)]
+        public async Task GuestWithoutMyPropertyId_IsNotFound_EvenWithABookingAtMyProperty(int? propertyId)
+        {
+            var (db, _, _) = Db(Guest(propertyId), bookingAtMyProperty: true);
+            Assert.Null(await GuestScope.Find(db, 5, new[] { 1 }, default));
+        }
+
+        [Fact]
+        public void GuestListScope_IsTheGuestsOwnProperty()
+        {
+            var rendered = GuestScope.Filter(new[] { 1, 3 }).Render(
+                MongoDB.Bson.Serialization.BsonSerializer.LookupSerializer<BsonDocument>(), MongoDB.Bson.Serialization.BsonSerializer.SerializerRegistry);
+            Assert.Equal(new BsonDocument
+            {
+                ["guestId"] = new BsonDocument("$exists", true),
+                ["propertyId"] = new BsonDocument("$in", new BsonArray { 1, 3 })
+            }, rendered);
         }
 
         [Fact]

@@ -30,7 +30,8 @@
       </button>
     </div>
 
-    <div class="email-row">
+    <!-- The guest demo never sends email (the API refuses it too) -->
+    <div class="email-row" *ngIf="!isGuest">
       <mat-form-field appearance="outline">
         <mat-label>Email booking to</mat-label>
         <mat-icon matPrefix>mail</mat-icon>

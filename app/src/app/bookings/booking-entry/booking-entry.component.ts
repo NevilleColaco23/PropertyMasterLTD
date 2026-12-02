@@ -23,6 +23,7 @@ import { NotificationService } from '../../services/notification.service';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatTabsModule } from '@angular/material/tabs';
 import { BookingReceipt, downloadBookingPdf } from './booking-pdf';
+import { AuthService } from '../../core/auth/services/auth.service';
 
 export interface BookingDocument {
   file: File;
@@ -75,6 +76,8 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
   private guestsService = inject(GuestsService);
   private roomsService = inject(RoomsService);
   private notifications = inject(NotificationService);
+  /** Guest demo account: can make bookings on the demo property, but no emails are sent */
+  readonly isGuest = inject(AuthService).isGuestUser();
 
   saving = false;
 
@@ -169,7 +172,7 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
           return of([]);
         }
         this.guestLoading = true;
-        return this.guestsService.searchGuests(term).pipe(
+        return this.guestsService.searchGuests(term, this.selectedPropertyId!).pipe(
           catchError(err => {
             console.error('Guest search error', err);
             return of([]);

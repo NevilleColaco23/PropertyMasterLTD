@@ -32,6 +32,10 @@ namespace MyWarehouse.WebApi.API.V1
         [HttpPost("{bookingId}/email")]
         public async Task<ActionResult> EmailBooking([FromRoute] string bookingId, [FromBody] EmailBookingRequest request)
         {
+            // The guest demo is public: it must never send email to addresses typed into it
+            if (User.IsDemoGuest())
+                return StatusCode(StatusCodes.Status403Forbidden, new { success = false, message = "Emails aren't sent from the guest demo." });
+
             var booking = await _mediator.Send(new GetBookingForEditQuery(bookingId));
             if (booking == null)
                 return NotFound(new { success = false, message = $"Booking '{bookingId}' not found" });

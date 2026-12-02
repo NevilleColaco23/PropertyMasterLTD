@@ -50,6 +50,15 @@ namespace MyWarehouse.Application.Bookings.Commands
                     throw new InvalidOperationException($"Room '{request.RoomNumber}' not found");
                 }
 
+                // Every guest belongs to one property: a booking can only be made for a guest of its own property
+                var guest = await _database.GetCollection<MongoDB.Bson.BsonDocument>(MongoCollections.GuestsCollection)
+                    .Find(Builders<MongoDB.Bson.BsonDocument>.Filter.Eq("guestId", MongoDB.Bson.BsonValue.Create(request.GuestId)))
+                    .FirstOrDefaultAsync(cancellationToken);
+                if (guest == null || !MyWarehouse.Application.Guests.GuestScope.BelongsTo(guest, new[] { request.PropertyId }))
+                {
+                    throw new InvalidOperationException("Guest not found for this property");
+                }
+
                 // Check for overlapping bookings on the same room
                 var conflictFilter = Builders<BookingEntity>.Filter.And(
                     Builders<BookingEntity>.Filter.Eq(b => b.RoomNumber, request.RoomNumber),

@@ -83,7 +83,7 @@ namespace MyWarehouse.Application.Guests
         public async Task<GuestList> Handle(GetGuestsQuery r, CancellationToken ct)
         {
             var f = Builders<BsonDocument>.Filter;
-            var scope = await GuestScope.Filter(_db, r.Access.PropertyIds, ct);
+            var scope = GuestScope.Filter(r.Access.PropertyIds);
 
             // Guests that have an identity document uploaded (passport, national ID, driving licence)
             var withId = await (await _db.GetCollection<BsonDocument>(MongoCollections.GuestFilesCollection)

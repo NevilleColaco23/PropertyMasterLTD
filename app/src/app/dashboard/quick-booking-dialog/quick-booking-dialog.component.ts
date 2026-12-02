@@ -154,7 +154,7 @@ export class QuickBookingDialogComponent implements OnInit, OnDestroy {
         const term = v.trim();
         if (term.length < 2) return of([] as GuestSummary[]);
         this.searching = true;
-        return this.guestsService.searchGuests(term).pipe(catchError(() => of([] as GuestSummary[])));
+        return this.guestsService.searchGuests(term, this.data.propertyId).pipe(catchError(() => of([] as GuestSummary[])));
       })
     ).subscribe(list => { this.guestOptions = list; this.searching = false; }));
   }
@@ -202,7 +202,7 @@ export class QuickBookingDialogComponent implements OnInit, OnDestroy {
     this.saving = true;
     const guest$ = this.selectedGuest
       ? of(this.selectedGuest)
-      : this.guestsService.createQuickGuest(...this.splitName(this.guestText), (this.form.value.phone || '').trim());
+      : this.guestsService.createQuickGuest(...this.splitName(this.guestText), (this.form.value.phone || '').trim(), this.data.propertyId);
 
     guest$.pipe(
       switchMap(g => this.bookingsService.createBooking({

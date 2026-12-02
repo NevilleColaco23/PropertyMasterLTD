@@ -29,9 +29,11 @@ export class GuestMasterService {
   // The page shows its own progress, so the full-screen loader stays out of the way
   private get quiet() { return { context: silentLoadingContext() }; }
 
-  list(search: string, filter: GuestFilter, page: number, pageSize: number): Observable<GuestList> {
-    const params = new HttpParams().set('search', search).set('filter', filter === 'all' ? '' : filter)
+  /** Guests of the given properties (the ones selected in the app); the API also limits them to the user's own access */
+  list(search: string, filter: GuestFilter, page: number, pageSize: number, propertyIds: number[]): Observable<GuestList> {
+    let params = new HttpParams().set('search', search).set('filter', filter === 'all' ? '' : filter)
       .set('page', page).set('pageSize', pageSize);
+    propertyIds.forEach(id => params = params.append('propertyIds', id));
     return this.http.get<GuestList>(this.url, { params, ...this.quiet });
   }
 

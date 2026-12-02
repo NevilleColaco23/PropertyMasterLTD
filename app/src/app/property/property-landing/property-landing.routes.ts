@@ -31,18 +31,18 @@ export const PROPERTY_LANDING_ROUTES: Routes = [
         loadComponent: () => import('../../Menu/reports/report-view/report-view.component').then(m => m.ReportViewComponent),
       },
 
-      // New booking entry form — nested so the persistent top nav is preserved
+      // New booking entry form — nested so the persistent top nav is preserved.
+      // Open to the guest demo: the API only lets it change the demo property ([DemoGuestChangesDemoPropertyOnly]).
       {
         path: 'bookingsReport/new',
         loadComponent: () => import('../../bookings/booking-entry/booking-entry.component').then(m => m.BookingEntryComponent),
-        canActivate: [noGuestGuard],
       },
 
-      // Edit & confirm a booking (e.g. complete a quick booking) — nested to keep the nav shell
+      // Edit & confirm a booking (e.g. complete a quick booking) — nested to keep the nav shell.
+      // Open to the guest demo, limited by the API to the demo property.
       {
         path: 'bookingsReport/edit/:bookingId',
         loadComponent: () => import('../../bookings/booking-edit/booking-edit.component').then(m => m.BookingEditComponent),
-        canActivate: [noGuestGuard],
       },
 
       // Menu access matrix — admin only, block guests

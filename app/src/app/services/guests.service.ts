@@ -23,19 +23,22 @@ export class GuestsService {
 
   constructor(private http: HttpClient) {}
 
-  // Simple search endpoint - backend should support a 'q' query param
-  searchGuests(query: string, limit: number = 20): Observable<GuestSummary[]> {
-    let params = new HttpParams().set('q', query).set('limit', limit.toString());
+  // Every guest belongs to one property: all calls say which property they are for, and only get its guests
+
+  // Search the guests of a property by name, email or phone
+  searchGuests(query: string, propertyId: number, limit: number = 20): Observable<GuestSummary[]> {
+    const params = new HttpParams().set('q', query).set('propertyId', propertyId).set('limit', limit.toString());
     return this.http.get<GuestSummary[]>(`${this.apiUrl}/search`, { params });
   }
 
-  // Create a guest with just a name (+ optional phone) for quick bookings
-  createQuickGuest(firstName: string, lastName: string, phoneNumber: string): Observable<GuestSummary> {
-    return this.http.post<GuestSummary>(`${this.apiUrl}/quick`, { firstName, lastName, phoneNumber });
+  // Create a guest of a property with just a name (+ optional phone) for quick bookings
+  createQuickGuest(firstName: string, lastName: string, phoneNumber: string, propertyId: number): Observable<GuestSummary> {
+    return this.http.post<GuestSummary>(`${this.apiUrl}/quick`, { firstName, lastName, phoneNumber, propertyId });
   }
 
-  // Get single guest by id
-  getGuestById(guestId: number): Observable<GuestSummary> {
-    return this.http.get<GuestSummary>(`${this.apiUrl}/${guestId}`);
+  // Get a single guest of a property by id
+  getGuestById(guestId: number, propertyId: number): Observable<GuestSummary> {
+    const params = new HttpParams().set('propertyId', propertyId);
+    return this.http.get<GuestSummary>(`${this.apiUrl}/${guestId}`, { params });
   }
 }

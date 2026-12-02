@@ -41,11 +41,15 @@ namespace MyWarehouse.WebApi.API.V1
         [HttpGet]
         [LogList("Guests")]
         /// <param name="filter">needsDetails, noIdDocument, or empty for all</param>
+        /// <param name="propertyIds">The properties selected in the app; only their guests are listed (and only those the user has access to)</param>
         public async Task<IActionResult> List([FromQuery] string? search, [FromQuery] string? filter, [FromQuery] int page,
-            [FromQuery] int pageSize = 25, CancellationToken ct = default)
+            [FromQuery] int pageSize = 25, [FromQuery] List<int>? propertyIds = null, CancellationToken ct = default)
         {
             var access = await Access(ct);
-            return access.CanView ? Ok(await _mediator.Send(new GetGuestsQuery(access, search, filter, page, pageSize), ct)) : Denied();
+            if (!access.CanView) return Denied();
+            if (propertyIds is { Count: > 0 })
+                access = access with { PropertyIds = access.PropertyIds.Intersect(propertyIds).ToList() };
+            return Ok(await _mediator.Send(new GetGuestsQuery(access, search, filter, page, pageSize), ct));
         }
 
         [HttpGet("{guestId:long}")]

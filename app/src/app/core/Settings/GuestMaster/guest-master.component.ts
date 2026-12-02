@@ -130,7 +130,7 @@ export class GuestMasterComponent implements OnInit, OnDestroy {
     const request = ++this.listRequest;
     this.loading.set(true);
     this.loadError.set('');
-    this.service.list(this.search, this.filter(), this.page(), this.pageSize).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.service.list(this.search, this.filter(), this.page(), this.pageSize, PropertySelectionComponent.getSelectedPropertyIds()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         if (request !== this.listRequest) return; // a newer search has been sent
         this.loading.set(false);
