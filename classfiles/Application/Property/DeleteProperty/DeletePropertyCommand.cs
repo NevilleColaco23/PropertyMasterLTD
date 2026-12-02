@@ -51,7 +51,7 @@ public class DeletePropertyCommandHandler : IRequestHandler<DeletePropertyComman
             DeletedAt = DateTime.UtcNow,
             DeletedBy = currentUserId,
             DeleteReason = "Property deleted by user",
-            Rooms = property.Rooms.Select(r => new Domain.Property.PropertyAudit.PropertyAuditRoom(
+            Rooms = rooms.Select(r => new Domain.Property.PropertyAudit.PropertyAuditRoom(
                 id: r.Id,
                 roomCode: r.RoomCode,
                 roomName: r.RoomName,
@@ -97,8 +97,7 @@ public class DeletePropertyCommandHandler : IRequestHandler<DeletePropertyComman
         // Soft delete the property - mark as deleted and inactive
         var updatedProperty = new Domain.Property.Property(
             name: property.Name,
-            isActive: false, // Set to inactive
-            rooms: property.Rooms
+            isActive: false // Set to inactive
         )
         {
             Id = property.Id,

@@ -16,13 +16,12 @@ namespace APIUnitProject.Tests.ControllersTest
             _controller = new RoomsController(_mockDb.Object);
         }
 
-        [Theory]
-        [InlineData(0)]
-        [InlineData(-1)]
-        public async Task GetByProperty_InvalidPropertyId_ReturnsBadRequest(int propertyId)
+        // Only 0 (not given) is invalid: negative ids are real properties (the guest demo property is -1)
+        [Fact]
+        public async Task GetByProperty_MissingPropertyId_ReturnsBadRequest()
         {
             // Act
-            var result = await _controller.GetByProperty(propertyId);
+            var result = await _controller.GetByProperty(0);
 
             // Assert
             var badRequestResult = Assert.IsType<BadRequestObjectResult>(result);

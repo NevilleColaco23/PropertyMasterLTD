@@ -119,7 +119,6 @@ namespace MyWarehouse.Application.Common.Menus.MenuQueries
                     {
                         { "_id", 1 },
                         { "Name", 1 },
-                        { "Rooms", 1 },
                         { "CompanyLogoURL", 1 },
                         { "AccessList", 1 },
                         { "Active", 1 }
@@ -206,7 +205,7 @@ namespace MyWarehouse.Application.Common.Menus.MenuQueries
 //      "pipeline": [
 //        { "$match": { "$expr": { "$in": ["$$uid", "$AccessList"] } } },
 //        { "$match": { "Active": true } }, 
-//        { "$project": { "_id": 1, "Name": 1, "Rooms": 1, "CompanyLogoURL": 1, "AccessList": 1, "Active": 1 } }
+//        { "$project": { "_id": 1, "Name": 1, "CompanyLogoURL": 1, "AccessList": 1, "Active": 1 } }
 //      ],
 //      "as": "property"
 //    }

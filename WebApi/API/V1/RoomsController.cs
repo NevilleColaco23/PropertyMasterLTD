@@ -21,7 +21,8 @@ namespace MyWarehouse.WebApi.API.V1
         [HttpGet]
         public async Task<IActionResult> GetByProperty([FromQuery] int propertyId)
         {
-            if (propertyId <= 0)
+            // 0 means "not given"; negative ids are valid (the guest demo property is -1)
+            if (propertyId == 0)
                 return BadRequest("propertyId is required");
 
             var collection = _db.GetCollection<BsonDocument>("Room");

@@ -19,6 +19,7 @@ public class GetAllPropertiesMongoQuery : INamedQuery
         {
             // Return ALL properties including deleted ones for Property Master admin page
             // The frontend will handle filtering by status (active/inactive/deleted)
+            PropertyRoomsLookup.Stage(),
             new BsonDocument(MongoStages.PROJECT, new BsonDocument
             {
                 { "_id", 1 },
@@ -26,13 +27,7 @@ public class GetAllPropertiesMongoQuery : INamedQuery
                 { "Name", 1 },
                 { "Active", 1 },
                 { "PropertyCode", 1 },
-                { "Rooms", new BsonDocument(MongoStages.FILTER, new BsonDocument
-                    {
-                        { "input", new BsonDocument("$ifNull", new BsonArray { "$Rooms", new BsonArray() }) },
-                        { "as", "room" },
-                        { "cond", new BsonDocument(MongoStages.EQ, new BsonArray { "$$room.Active", true }) }
-                    })
-                },
+                { "Rooms", 1 },
                 { "CompanyLogoURL", 1 },
                 { "CreatedAt", 1 },
                 { "CreatedBy", 1 },

@@ -69,20 +69,22 @@ namespace APIUnitProject.Tests.ApplicationTests.PropertyHandlers
                 .Callback<PropEntity, CancellationToken>((p, _) => addedProperty = p)
                 .ReturnsAsync((PropEntity p, CancellationToken _) => p);
 
+            RoomEntity? addedRoom = null;
             _mockRoomRepository
                 .Setup(r => r.Add(It.IsAny<RoomEntity>(), default))
+                .Callback<RoomEntity, CancellationToken>((r, _) => addedRoom = r)
                 .ReturnsAsync((RoomEntity r, CancellationToken _) => r);
-
-            _mockPropertyRepository
-                .Setup(r => r.Update(It.IsAny<PropEntity>(), default))
-                .ReturnsAsync((PropEntity p, CancellationToken _) => p);
 
             var result = await _handler.Handle(command, CancellationToken.None);
 
             Assert.NotNull(addedProperty);
             Assert.Equal("Test Property", addedProperty!.Name);
             _mockPropertyRepository.Verify(r => r.Add(It.IsAny<PropEntity>(), default), Times.Once);
+            // Rooms are stored in the Room collection only; the property is not re-saved with a rooms list
             _mockRoomRepository.Verify(r => r.Add(It.IsAny<RoomEntity>(), default), Times.Once);
+            Assert.Equal("R1", addedRoom!.RoomCode);
+            Assert.Equal(addedProperty.Id, addedRoom.PropertyId);
+            _mockPropertyRepository.Verify(r => r.Update(It.IsAny<PropEntity>(), default), Times.Never);
             _mockUnitOfWork.Verify(u => u.SaveChanges(), Times.AtLeastOnce);
         }
     }
@@ -130,7 +132,7 @@ namespace APIUnitProject.Tests.ApplicationTests.PropertyHandlers
         [Fact]
         public async Task Handle_ExistingProperty_SoftDeletesAndSavesChanges()
         {
-            var property = new PropEntity("Test Property", true, new List<PropEntity.Room>())
+            var property = new PropEntity("Test Property", true)
             {
                 Id = 1
             };
@@ -144,6 +146,28 @@ namespace APIUnitProject.Tests.ApplicationTests.PropertyHandlers
             _mockPropertyRepository.Verify(r => r.Update(It.IsAny<PropEntity>(), default), Times.Once);
             _mockPropertyAuditRepository.Verify(r => r.Add(It.IsAny<PropertyAuditEntity>(), default), Times.Once);
             _mockUnitOfWork.Verify(u => u.SaveChanges(), Times.AtLeastOnce);
+        }
+
+        [Fact]
+        public async Task Handle_ExistingProperty_ArchivesTheRoomsFromTheRoomCollection()
+        {
+            _mockPropertyRepository.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(new PropEntity("Test Property", true) { Id = 1 });
+            _mockRoomRepository.Setup(r => r.GetRoomsByPropertyIdAsync(1)).ReturnsAsync(new List<RoomEntity>
+            {
+                new(1, "R1", "Room 1", true, "") { Id = 10 },
+                new(1, "R2", "Room 2", true, "") { Id = 11 }
+            });
+
+            PropertyAuditEntity? audit = null;
+            _mockPropertyAuditRepository
+                .Setup(r => r.Add(It.IsAny<PropertyAuditEntity>(), default))
+                .Callback<PropertyAuditEntity, CancellationToken>((a, _) => audit = a);
+
+            await _handler.Handle(new DeletePropertyCommand { Id = 1 }, CancellationToken.None);
+
+            Assert.NotNull(audit);
+            Assert.Equal(new[] { "R1", "R2" }, audit!.Rooms.Select(r => r.RoomCode));
+            _mockRoomRepository.Verify(r => r.Update(It.Is<RoomEntity>(x => x.IsDeleted && !x.Active), default), Times.Exactly(2));
         }
     }
 
@@ -205,7 +229,7 @@ namespace APIUnitProject.Tests.ApplicationTests.PropertyHandlers
         [Fact]
         public async Task Handle_ValidCommand_UpdatesPropertyAndSavesChanges()
         {
-            var existingProperty = new PropEntity("Old Name", true, new List<PropEntity.Room>())
+            var existingProperty = new PropEntity("Old Name", true)
             {
                 Id = 1
             };

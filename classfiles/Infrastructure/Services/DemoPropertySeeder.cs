@@ -146,16 +146,7 @@ public class DemoPropertySeeder
         var bookingsCollection = _mongoDatabase.GetCollection<MongoDB.Bson.BsonDocument>("Bookings");
         var menusCollection = _mongoDatabase.GetCollection<MongoDB.Bson.BsonDocument>("Menus");
 
-        // Create property
-        var rooms = template["Rooms"].AsBsonArray.Select(r => new MongoDB.Bson.BsonDocument
-        {
-            { "_id", $"room-{r["RoomCode"].AsString}" },
-            { "RoomCode", r["RoomCode"].AsString },
-            { "RoomName", r["RoomName"].AsString },
-            { "Active", true },
-            { "CompanyLogoURL", r["LogoURL"].AsString }
-        }).ToList();
-
+        // Create property (its rooms are stored in the Room collection, below)
         var propertyDoc = new MongoDB.Bson.BsonDocument
         {
             { "_id", DEMO_PROPERTY_ID },
@@ -163,12 +154,46 @@ public class DemoPropertySeeder
             { "Active", true },
             { "PropertyCode", template["PropertyCode"].AsString },
             { "CompanyLogoURL", template["CompanyLogoURL"].AsString },
-            { "Rooms", new MongoDB.Bson.BsonArray(rooms) },
             { "CreatedAt", DateTime.UtcNow },
             { "IsDemo", true }
         };
 
         await propertiesCollection.InsertOneAsync(propertyDoc);
+
+        // Create rooms in the Room collection, unless the demo property already has some there.
+        // Negative ids (below any existing numeric id), like the demo property and bookings, so they never
+        // collide with ids from the Room counter.
+        var roomCollection = _mongoDatabase.GetCollection<MongoDB.Bson.BsonDocument>(MyWarehouse.Application.MongoCollections.RoomCollection);
+        var roomFilter = MongoDB.Driver.Builders<MongoDB.Bson.BsonDocument>.Filter;
+        var hasRooms = await roomCollection
+            .Find(roomFilter.And(roomFilter.Eq("PropertyId", DEMO_PROPERTY_ID), roomFilter.Ne("IsDeleted", true)))
+            .AnyAsync();
+        if (!hasRooms)
+        {
+            var lowest = await roomCollection
+                .Find(roomFilter.Type("_id", MongoDB.Bson.BsonType.Int32))
+                .Sort(MongoDB.Driver.Builders<MongoDB.Bson.BsonDocument>.Sort.Ascending("_id"))
+                .Limit(1)
+                .FirstOrDefaultAsync();
+            var nextRoomId = Math.Min(lowest?["_id"].AsInt32 ?? 0, 0) - 1;
+
+            var rooms = template["Rooms"].AsBsonArray.Select(r => new MongoDB.Bson.BsonDocument
+            {
+                { "_id", nextRoomId-- },
+                { "PropertyId", DEMO_PROPERTY_ID },
+                { "RoomCode", r["RoomCode"].AsString },
+                { "RoomName", r["RoomName"].AsString },
+                { "Active", true },
+                { "CompanyLogoURL", r["LogoURL"].AsString },
+                { "IsDemo", true },
+                { "IsDeleted", false },
+                { "CreatedAt", DateTime.UtcNow },
+                { "CreatedBy", 0 }
+            }).ToList();
+
+            if (rooms.Count > 0)
+                await roomCollection.InsertManyAsync(rooms);
+        }
 
         // Create bookings from template
         var bookings = new List<MongoDB.Bson.BsonDocument>();

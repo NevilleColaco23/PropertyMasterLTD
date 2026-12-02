@@ -53,20 +53,10 @@ public class UpdatePropertyCommandHandler : IRequestHandler<UpdatePropertyComman
             throw new KeyNotFoundException($"Property with ID {request.Id} not found.");
         }
 
-        // Map RoomDto to Domain.Property.Room
-        var rooms = request.Rooms.Select(r => new Domain.Property.Property.Room(
-            roomCode: r.RoomCode,
-            roomName: r.RoomName,
-            isActive: r.Active,
-            id: r.Id,
-            companyLogoURL: r.CompanyLogoURL ?? string.Empty // Handle nullable value
-        )).ToList();
-
-        // Create new property instance with updated values
+        // Create new property instance with updated values (its rooms are saved to the Room collection below)
         var updatedProperty = new Domain.Property.Property(
             name: request.Name.Trim(),
-            isActive: request.IsActive,
-            rooms: rooms
+            isActive: request.IsActive
         )
         {
             Id = request.Id,
