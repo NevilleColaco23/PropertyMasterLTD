@@ -38,7 +38,7 @@ namespace MyWarehouse.Application.Common.Menus
                 ActiveOrderBy = request.OrderBy,
                 FirstRowOnPage = 1,
                 LastRowOnPage = 1,
-                Results = menuList ?? new List<GetMenuPermissionMappingListDTO>()
+                Results = MenuNesting.NestChildMenus(menuList ?? new List<GetMenuPermissionMappingListDTO>())
             };
 
             return await Task.FromResult(response);
