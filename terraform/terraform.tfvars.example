@@ -8,3 +8,6 @@ mongodb_connection_string = "mongodb+srv://<user>:<password>@<cluster>.mongodb.n
 jwt_signing_key_base64    = "<base64 key>"
 resend_api_key            = ""
 guest_password            = ""
+
+# Frontend custom domain. CNAME it to `terraform output frontend_default_hostname` first ("DNS only" in Cloudflare).
+# custom_domain = "www.propertymasterpro.com.de"

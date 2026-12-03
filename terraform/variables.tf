@@ -104,3 +104,9 @@ variable "subscription_budget_amount" {
   type        = number
   default     = 10
 }
+
+variable "custom_domain" {
+  description = "Custom hostname for the frontend, e.g. www.propertymasterpro.com.de. Empty = only the azurestaticapps.net address. Create its CNAME record before applying."
+  type        = string
+  default     = ""
+}

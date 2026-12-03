@@ -1,0 +1,90 @@
+:host { display: block; }
+
+.chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.legend { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 13px; color: #475467; }
+.key { display: inline-flex; align-items: center; gap: 6px; }
+.key i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid; display: inline-block; }
+.key.available i { background: #ecfdf3; border-color: #12b76a; }
+.key.booked i { background: #fef3f2; border-color: #f04438; }
+.key.blocked i { background: #fffaeb; border-color: #f79009; }
+.key.unavailable i { background: #f2f4f7; border-color: #98a2b3; }
+.key.selected i { background: #1d4ed8; border-color: #1d4ed8; }
+
+.filter {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid #d0d5dd; border-radius: 8px; padding: 4px 10px; background: #fff;
+}
+.filter mat-icon { font-size: 18px; width: 18px; height: 18px; color: #98a2b3; }
+.filter input { border: none; outline: none; font: inherit; font-size: 14px; width: 120px; background: transparent; }
+.filter:focus-within { border-color: #1d4ed8; }
+
+.chart-note { margin: 8px 0 12px; font-size: 13px; color: #667085; }
+
+.chart { border-radius: 10px; }
+.chart.invalid { outline: 2px solid #fda29b; outline-offset: 6px; }
+
+.group + .group { margin-top: 14px; }
+.group-name {
+  font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+  color: #667085; margin-bottom: 8px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+}
+
+.tile {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  padding: 10px 12px; min-height: 76px;
+  border-radius: 10px; border: 1.5px solid; cursor: pointer;
+  font: inherit; text-align: left;
+  transition: transform .08s ease, box-shadow .12s ease, background-color .12s ease;
+}
+.tile .code { font-size: 16px; font-weight: 700; color: #101828; }
+.tile .type {
+  font-size: 12px; color: #475467; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tile .state {
+  margin-top: auto; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em;
+  display: inline-flex; align-items: center; gap: 3px;
+}
+.tile .state mat-icon { font-size: 14px; width: 14px; height: 14px; }
+
+.tile.available { background: #ecfdf3; border-color: #6ce9a6; }
+.tile.available .state { color: #067647; }
+.tile.available:hover { background: #d1fadf; border-color: #12b76a; box-shadow: 0 2px 6px rgba(16, 24, 40, .12); transform: translateY(-1px); }
+
+.tile.booked { background: #fef3f2; border-color: #fecdca; cursor: not-allowed; }
+.tile.booked .state { color: #b42318; }
+.tile.blocked { background: #fffaeb; border-color: #fedf89; cursor: not-allowed; }
+.tile.blocked .state { color: #b54708; }
+.tile.unavailable { background: #f2f4f7; border-color: #d0d5dd; cursor: not-allowed; }
+.tile.unavailable .state { color: #475467; }
+.tile.booked .code, .tile.blocked .code, .tile.unavailable .code { color: #667085; }
+
+.tile.selected,
+.tile.selected:hover { background: #1d4ed8; border-color: #1d4ed8; box-shadow: 0 2px 8px rgba(29, 78, 216, .35); }
+.tile.selected .code, .tile.selected .type, .tile.selected .state { color: #fff; }
+
+.tile:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+
+.empty { margin: 8px 0; font-size: 13px; color: #98a2b3; }
+
+/* Tooltip lives in an overlay outside this component, so it can't be scoped */
+::ng-deep .room-chart-tooltip .mdc-tooltip__surface {
+  white-space: pre-line;
+  text-align: left;
+  max-width: 320px;
+  font-size: 12px;
+  line-height: 1.5;
+}

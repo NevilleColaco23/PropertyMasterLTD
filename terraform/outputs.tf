@@ -8,7 +8,12 @@ output "api_app_name" {
 }
 
 output "frontend_url" {
-  value = "https://${azurerm_static_web_app.web.default_host_name}"
+  value = local.frontend_url
+}
+
+output "frontend_default_hostname" {
+  description = "Target of the custom domain's CNAME record."
+  value       = azurerm_static_web_app.web.default_host_name
 }
 
 output "static_web_app_api_token" {

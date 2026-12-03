@@ -81,6 +81,10 @@ jobs:
   deploy:
     runs-on: windows-latest
     needs: build
+    # Records the deploy under the repo's "Deployments" (shown on the GitHub home page)
+    environment:
+      name: production
+      url: ${{ steps.deploy-to-webapp.outputs.webapp-url }}
     permissions:
       contents: read
     outputs:

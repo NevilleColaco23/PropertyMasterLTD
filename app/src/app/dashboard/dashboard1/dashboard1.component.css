@@ -133,7 +133,17 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-  margin: 0 8px 16px;
+  margin: 0 8px 12px;
+  /* Stays in view while scrolling, just under the fixed site header (its height is measured, see dashboard1.component.ts) */
+  position: sticky;
+  top: var(--site-header-height, 120px);
+  z-index: 900;              /* above widgets and the planner's sticky rows, below the site header (1000) */
+  padding: 10px 0;
+  background: #f4f6fb;      /* matches the top of the page background, so content scrolls under it cleanly */
+}
+
+.quick-actions.is-stuck {
+  box-shadow: 0 6px 8px -6px rgba(16, 24, 40, 0.18);
 }
 
 .quick-actions-label {

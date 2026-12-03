@@ -1535,7 +1535,55 @@ export class Dashboard1Component implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.teardownPlannerScroll();
+    this.headerObserver?.disconnect();
+    window.removeEventListener('scroll', this.checkQuickActionsStuck);
   }
+
+  // ========================================
+  // STICKY QUICK ACTIONS
+  // ========================================
+
+  /** True once the quick-actions bar has scrolled up to the header and is pinned there (adds a shadow). */
+  quickActionsStuck = false;
+  private headerObserver?: ResizeObserver;
+  private quickActionsEl?: HTMLElement;
+
+  /**
+   * The bar sticks just under the fixed site header. The header's height changes (the guest demo banner,
+   * the mobile layout), so it is measured and handed to the CSS as --site-header-height.
+   */
+  @ViewChild('quickActions') set quickActionsRef(ref: ElementRef<HTMLElement> | undefined) {
+    this.quickActionsEl = ref?.nativeElement;
+    if (!ref) {
+      window.removeEventListener('scroll', this.checkQuickActionsStuck);
+      return;
+    }
+
+    if (!this.headerObserver && typeof ResizeObserver !== 'undefined') {
+      const header = document.querySelector<HTMLElement>('.site-header');
+      if (header) {
+        const apply = () => document.documentElement.style.setProperty('--site-header-height', `${header.offsetHeight}px`);
+        apply();
+        this.headerObserver = new ResizeObserver(apply);
+        this.headerObserver.observe(header);
+      }
+    }
+
+    window.addEventListener('scroll', this.checkQuickActionsStuck, { passive: true });
+    setTimeout(this.checkQuickActionsStuck);   // not during this change-detection pass
+  }
+
+  /** Pinned = scrolled away from the top and sitting at its sticky offset under the header. */
+  private checkQuickActionsStuck = (): void => {
+    const bar = this.quickActionsEl;
+    if (!bar) return;
+    const offset = parseFloat(getComputedStyle(bar).top) || 0;
+    const stuck = window.scrollY > 0 && bar.getBoundingClientRect().top <= offset + 1;
+    if (stuck !== this.quickActionsStuck) {
+      this.quickActionsStuck = stuck;
+      this.cdr.detectChanges();
+    }
+  };
 
   /**
    * Generate days for the current planner month
@@ -1979,15 +2027,30 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    this.occupiedRoomsToday = 0;
+    // Use the booking bars (local dates, same as the grid). The per-day roomBookings keys are
+    // UTC dates, which point at yesterday for timezones east of UTC and made every count 0.
+    const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const todayMs = today.getTime();
+    const coversToday = (bar: BookingBar) => {
+      const start = dayStart(new Date(bar.startDate));
+      const end = dayStart(new Date(bar.endDate));
+      // The checkout day frees the room; a same-day booking still occupies it
+      return start <= todayMs && (todayMs < end || start === end);
+    };
+
+    let occupied = 0;
+    let maintenance = 0;
     this.rooms.forEach(room => {
-      const status = this.getRoomStatus(room.id, today);
-      if (status === 'occupied' || status === 'checkin') {
-        this.occupiedRoomsToday++;
+      const todays = (this.roomBookingBars.get(room.id) || []).filter(coversToday);
+      if (todays.some(b => b.type !== 'maintenance')) {
+        occupied++;
+      } else if (todays.some(b => b.type === 'maintenance')) {
+        maintenance++;
       }
     });
 
-    this.availableRoomsToday = this.totalRooms - this.occupiedRoomsToday;
+    this.occupiedRoomsToday = occupied;
+    this.availableRoomsToday = this.totalRooms - occupied - maintenance;
     this.occupancyRateToday = this.totalRooms > 0 
       ? Math.round((this.occupiedRoomsToday / this.totalRooms) * 100) 
       : 0;

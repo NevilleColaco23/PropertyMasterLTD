@@ -37,6 +37,11 @@ jobs:
     needs: test
     if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.action != 'closed')
     runs-on: ubuntu-latest
+    # Records the deploy under the repo's "Deployments" (shown on the GitHub home page).
+    # PRs go to a Static Web Apps preview site, so they are recorded as Preview.
+    environment:
+      name: ${{ github.event_name == 'pull_request' && 'Preview' || 'production' }}
+      url: ${{ steps.swa-deploy.outputs.static_web_app_url }}
 
     steps:
       - name: Checkout repository
@@ -49,6 +54,7 @@ jobs:
         run: node scripts/stamp-version.mjs
 
       - name: Build and Deploy to Azure Static Web Apps
+        id: swa-deploy
         uses: Azure/static-web-apps-deploy@v1
         with:
           azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}

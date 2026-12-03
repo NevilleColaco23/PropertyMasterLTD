@@ -1,0 +1,43 @@
+<div class="chart-head">
+  <div class="legend">
+    <span class="key available"><i></i>Free {{ counts.available }}</span>
+    <span class="key booked"><i></i>Booked {{ counts.booked }}</span>
+    <span class="key blocked" *ngIf="counts.blocked"><i></i>Blocked {{ counts.blocked }}</span>
+    <span class="key unavailable" *ngIf="counts.unavailable"><i></i>Out of service {{ counts.unavailable }}</span>
+    <span class="key selected"><i></i>Selected</span>
+    <mat-spinner *ngIf="loading" diameter="16"></mat-spinner>
+  </div>
+  <label class="filter">
+    <mat-icon>search</mat-icon>
+    <input type="text" placeholder="Find room" [(ngModel)]="filter" (ngModelChange)="onFilter()" />
+  </label>
+</div>
+
+<p class="chart-note">
+  <ng-container *ngIf="hasDates">Showing availability for the stay dates. Hover a room to see its status.</ng-container>
+  <ng-container *ngIf="!hasDates">Showing tonight's status. Pick check-in and check-out to see availability for the stay.</ng-container>
+</p>
+
+<div class="chart" [class.invalid]="invalid">
+  <div class="group" *ngFor="let g of groups">
+    <div class="group-name" *ngIf="groups.length > 1">{{ g.name }}</div>
+    <div class="tiles">
+      <button type="button" *ngFor="let t of g.tiles; trackBy: trackTile"
+              class="tile {{ t.state }}" [class.selected]="t.room.roomCode === selectedCode"
+              [attr.aria-disabled]="t.state !== 'available'"
+              [attr.aria-pressed]="t.room.roomCode === selectedCode"
+              [matTooltip]="t.tooltip" matTooltipClass="room-chart-tooltip" matTooltipShowDelay="150"
+              (click)="select(t)">
+        <span class="code">{{ t.room.roomCode }}</span>
+        <span class="type">{{ t.room.roomType || t.room.roomName }}</span>
+        <span class="state">
+          <mat-icon *ngIf="t.room.roomCode === selectedCode">check_circle</mat-icon>
+          {{ t.room.roomCode === selectedCode ? 'Selected' : t.label }}
+        </span>
+      </button>
+    </div>
+  </div>
+
+  <p class="empty" *ngIf="!groups.length && rooms.length">No rooms match "{{ filter }}".</p>
+  <p class="empty" *ngIf="!rooms.length">No active rooms found for this property.</p>
+</div>

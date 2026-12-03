@@ -1,4 +1,23 @@
 <div class="dashboard-container">
+  <!-- Quick Actions: above the tabs, so they're there on every tab (hidden while customizing the dashboard) -->
+  @if (!editMode) {
+    <div class="quick-actions" #quickActions [class.is-stuck]="quickActionsStuck">
+      <span class="quick-actions-label">Quick actions</span>
+      <button type="button" class="quick-action quick-action--primary" (click)="newBooking()">
+        <mat-icon>add_circle</mat-icon> New Booking
+      </button>
+      <button type="button" class="quick-action" (click)="openTab(1)">
+        <mat-icon>calendar_month</mat-icon> Room Planner
+      </button>
+      <button type="button" class="quick-action" (click)="viewBookingsReport()">
+        <mat-icon>list_alt</mat-icon> Bookings Report
+      </button>
+      <button type="button" class="quick-action" (click)="openTab(2)">
+        <mat-icon>forum</mat-icon> Team Feed
+      </button>
+    </div>
+  }
+
   <!-- Tab Navigation -->
   <mat-tab-group class="dashboard-tabs" [mat-stretch-tabs]="false" [(selectedIndex)]="selectedTabIndex" (selectedTabChange)="onTabChange($event)">
 
@@ -142,25 +161,6 @@
             </button>
           </div>
         </div>
-
-        <!-- Quick Actions -->
-        @if (!editMode) {
-          <div class="quick-actions">
-            <span class="quick-actions-label">Quick actions</span>
-            <button type="button" class="quick-action quick-action--primary" (click)="newBooking()">
-              <mat-icon>add_circle</mat-icon> New Booking
-            </button>
-            <button type="button" class="quick-action" (click)="openTab(1)">
-              <mat-icon>calendar_month</mat-icon> Room Planner
-            </button>
-            <button type="button" class="quick-action" (click)="viewBookingsReport()">
-              <mat-icon>list_alt</mat-icon> Bookings Report
-            </button>
-            <button type="button" class="quick-action" (click)="openTab(2)">
-              <mat-icon>forum</mat-icon> Team Feed
-            </button>
-          </div>
-        }
 
         <!-- Dashboard Content Wrapper -->
         <div class="dashboard-content-wrapper">

@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, OnDestroy } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, HostListener } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, AbstractControl, FormControl } from '@angular/forms';
 import { BookingsService, PAYMENT_STATUSES, BOOKING_SOURCES } from '../services/bookings.service';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -13,7 +13,7 @@ import { MatNativeDateModule } from '@angular/material/core';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
-import { Subject, Subscription } from 'rxjs';
+import { Subscription, merge } from 'rxjs';
 import { debounceTime, distinctUntilChanged, switchMap, catchError } from 'rxjs/operators';
 import { of } from 'rxjs';
 import { PropertySelectionComponent } from '../../property/property-selection/property-selection.component';
@@ -21,9 +21,33 @@ import { GuestsService, GuestSummary } from '../../services/guests.service';
 import { RoomsService, RoomSummary } from '../../services/rooms.service';
 import { NotificationService } from '../../services/notification.service';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatTabsModule } from '@angular/material/tabs';
+import { MatStepperModule } from '@angular/material/stepper';
+import { STEPPER_GLOBAL_OPTIONS } from '@angular/cdk/stepper';
 import { BookingReceipt, downloadBookingPdf } from './booking-pdf';
 import { AuthService } from '../../core/auth/services/auth.service';
+import { getCurrentUserId } from '../../core/auth/current-user';
+import { RoomChartComponent } from './room-chart/room-chart.component';
+
+/** The booking form's steps, in order. */
+const STEP_LABELS = ['Stay', 'Room', 'Guest', 'Payment', 'Documents'];
+
+/** An unfinished booking kept in the browser, so staff can pick it up again after a crash or closing the page. */
+interface BookingDraft {
+  v: 1;
+  savedAt: string;
+  step: number;
+  attempted: number[];
+  form: any;
+  guestLabel: string;
+  selectedGuest: GuestSummary | null;
+  selectedRoom: RoomSummary | null;
+  ratePerNight: number | null;
+  totalEdited: boolean;
+  missingGuestFields: string[];
+}
+
+/** Drafts older than this are dropped instead of offered. */
+const DRAFT_MAX_AGE_MS = 14 * 24 * 3600 * 1000;
 
 export interface BookingDocument {
   file: File;
@@ -65,7 +89,8 @@ function dateRangeValidator(group: AbstractControl) {
 @Component({
   selector: 'app-booking-entry',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatDatepickerModule, MatNativeDateModule, MatCheckboxModule, MatAutocompleteModule, MatProgressSpinnerModule, MatTooltipModule, MatTabsModule],
+  imports: [CommonModule, ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatDatepickerModule, MatNativeDateModule, MatCheckboxModule, MatAutocompleteModule, MatProgressSpinnerModule, MatTooltipModule, MatStepperModule, RoomChartComponent],
+  providers: [{ provide: STEPPER_GLOBAL_OPTIONS, useValue: { showError: true, displayDefaultIndicatorType: false } }],
   templateUrl: './booking-entry.component.html',
   styleUrls: ['./booking-entry.component.css']
 })
@@ -87,9 +112,8 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
   guestOptions: GuestSummary[] = [];
   guestLoading = false;
 
-  roomSearch = new FormControl('');
-  allRoomOptions: RoomSummary[] = [];   // keep master copy for filtering
-  roomOptions: RoomSummary[] = [];
+  /** Active rooms of the property, shown as the room chart. */
+  allRoomOptions: RoomSummary[] = [];
 
   private subs = new Subscription();
 
@@ -184,14 +208,6 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
       this.guestLoading = false;
     });
 
-    // Room filter: filter from master list so filtering is non-destructive
-    const roomSub = this.roomSearch.valueChanges.pipe(debounceTime(150)).subscribe((v: string | null) => {
-      const term = (v || '').trim().toLowerCase();
-      this.roomOptions = term
-        ? this.allRoomOptions.filter(r => `${r.roomCode} ${r.roomName}`.toLowerCase().includes(term))
-        : [...this.allRoomOptions];
-    });
-
     // Keep total = rate x nights until the user overrides it
     const recalc = () => this.applySuggestedTotal(false);
     this.subs.add(this.ratePerNight.valueChanges.subscribe(recalc));
@@ -202,17 +218,199 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
     }));
 
     this.subs.add(guestSub);
-    this.subs.add(roomSub);
+
+    // Drafts: offer an unfinished booking, then keep saving this one as it's filled in
+    this.pendingDraft = this.readDraft();
+    this.subs.add(merge(this.bookingForm.valueChanges, this.ratePerNight.valueChanges)
+      .pipe(debounceTime(800))
+      .subscribe(() => this.saveDraft()));
   }
 
   ngOnDestroy(): void {
+    this.saveDraft();   // leaving the page (Close, menu, back button) keeps the draft
     this.subs.unsubscribe();
+  }
+
+  // ---- Steps ----
+  readonly stepLabels = STEP_LABELS;
+  readonly stepCount = STEP_LABELS.length;
+  readonly quickNights = [1, 2, 3, 7];
+  stepIndex = 0;
+  /** Steps the user has tried to leave or submit; only these show errors in the step header. */
+  attempted = new Set<number>();
+
+  private stepControls(i: number): AbstractControl[] {
+    const c = this.f;
+    switch (i) {
+      case 0: return [c['checkInDate'], c['checkOutDate'], c['adults'], c['children']];
+      case 1: return [c['roomNumber']];
+      case 2: return [c['guestId'], c['guest']];
+      case 3: return [c['totalPrice'], c['taxAmount'], c['currency'], c['paymentStatusId'], c['bookingSourceId'], this.ratePerNight];
+      default: return [];
+    }
+  }
+
+  stepValid(i: number): boolean {
+    if (i === 0 && this.bookingForm.errors?.['dateRange']) return false;
+    return this.stepControls(i).every(c => c.valid);
+  }
+
+  stepDone(i: number): boolean { return this.attempted.has(i) && this.stepValid(i); }
+
+  stepHasError(i: number): boolean { return this.attempted.has(i) && !this.stepValid(i); }
+
+  goTo(i: number): void {
+    this.stepIndex = Math.max(0, Math.min(this.stepCount - 1, i));
+  }
+
+  /** Next: show what's missing on this step, or move on. */
+  next(i: number): void {
+    this.attempted.add(i);
+    this.stepControls(i).forEach(c => c.markAllAsTouched());
+    if (this.stepValid(i)) this.goTo(i + 1);
+  }
+
+  onStepChange(i: number): void {
+    // Leaving a step the user worked on counts as an attempt, so its header shows a tick or what's missing
+    const prev = this.stepIndex;
+    if (prev !== i && this.stepControls(prev).some(c => c.touched || c.dirty)) this.attempted.add(prev);
+    this.stepIndex = i;
+    this.saveDraft();
+  }
+
+  /** Quick length of stay: set check-out to check-in + n nights. */
+  setNights(n: number): void {
+    const start = this.f['checkInDate'].value;
+    if (!start) return;
+    const s = new Date(start);
+    this.bookingForm.patchValue({ checkOutDate: new Date(s.getFullYear(), s.getMonth(), s.getDate() + n) });
+    this.f['checkOutDate'].markAsTouched();
+  }
+
+  bump(name: 'adults' | 'children', delta: number): void {
+    const min = name === 'adults' ? 1 : 0;
+    const v = Math.max(min, Math.min(20, (Number(this.f[name].value) || 0) + delta));
+    this.f[name].setValue(v);
+  }
+
+  // ---- Draft (kept in this browser until the booking is saved or discarded) ----
+  pendingDraft: BookingDraft | null = null;
+  draftSavedAt: Date | null = null;
+  /** Set when the form is being thrown away on purpose, so leaving the page doesn't save it again. */
+  private skipDraftSave = false;
+
+  private get draftKey(): string {
+    return `bookingDraft:${getCurrentUserId()}:${this.selectedPropertyId}`;
+  }
+
+  /** Anything worth keeping: dates, a room or a guest. */
+  get hasContent(): boolean {
+    const v = this.bookingForm.getRawValue();
+    return !!(v.guestId || v.roomNumber || v.checkInDate || v.checkOutDate);
+  }
+
+  private readDraft(): BookingDraft | null {
+    try {
+      const raw = localStorage.getItem(this.draftKey);
+      if (!raw) return null;
+      const d = JSON.parse(raw) as BookingDraft;
+      if (d?.v !== 1 || Date.now() - new Date(d.savedAt).getTime() > DRAFT_MAX_AGE_MS) {
+        localStorage.removeItem(this.draftKey);
+        return null;
+      }
+      return d;
+    } catch {
+      return null;
+    }
+  }
+
+  @HostListener('window:pagehide')
+  saveDraft(): void {
+    // Wait while an older draft is on offer, so typing doesn't overwrite it before staff choose
+    if (this.saved || this.pendingDraft || this.skipDraftSave || !this.selectedPropertyId) return;
+    try {
+      if (!this.hasContent) {
+        localStorage.removeItem(this.draftKey);
+        this.draftSavedAt = null;
+        return;
+      }
+      const draft: BookingDraft = {
+        v: 1,
+        savedAt: new Date().toISOString(),
+        step: this.stepIndex,
+        attempted: [...this.attempted],
+        form: this.bookingForm.getRawValue(),
+        guestLabel: this.guestSearch.value || '',
+        selectedGuest: this.selectedGuest,
+        selectedRoom: this.selectedRoom,
+        ratePerNight: this.ratePerNight.value,
+        totalEdited: this.totalEdited,
+        missingGuestFields: [...this.missingGuestFields]
+      };
+      localStorage.setItem(this.draftKey, JSON.stringify(draft));
+      this.draftSavedAt = new Date(draft.savedAt);
+    } catch (err) {
+      console.warn('Could not save the booking draft', err);
+    }
+  }
+
+  /** One line describing a draft: dates, room and guest. */
+  draftSummary(d: BookingDraft): string {
+    const fmt = (x: any) => x ? new Date(x).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : null;
+    const parts: string[] = [];
+    const ci = fmt(d.form?.checkInDate), co = fmt(d.form?.checkOutDate);
+    if (ci) parts.push(co ? `${ci} → ${co}` : `from ${ci}`);
+    if (d.form?.roomNumber) parts.push(`Room ${d.form.roomNumber}`);
+    if (d.form?.guestId && d.guestLabel) parts.push(d.guestLabel);
+    return parts.join(' · ');
+  }
+
+  resumeDraft(): void {
+    const d = this.pendingDraft;
+    if (!d) return;
+    const toDate = (x: any) => x ? new Date(x) : null;
+    const form = {
+      ...d.form,
+      propertyId: this.selectedPropertyId,
+      checkInDate: toDate(d.form.checkInDate),
+      checkOutDate: toDate(d.form.checkOutDate),
+      guest: { ...d.form.guest, dateOfBirth: toDate(d.form.guest?.dateOfBirth) }
+    };
+
+    this.selectedGuest = d.selectedGuest;
+    this.selectedRoom = d.selectedRoom;
+    this.guestSearch.setValue(d.guestLabel, { emitEvent: false });
+    this.ratePerNight.setValue(d.ratePerNight, { emitEvent: false });
+    this.missingGuestFields = new Set(d.missingGuestFields || []);
+    this.bookingForm.patchValue(form);
+    // The date and price listeners above recalculated the total while patching: put back what was saved
+    this.f['totalPrice'].setValue(d.form.totalPrice, { emitEvent: false });
+    this.totalEdited = d.totalEdited;
+
+    this.attempted = new Set(d.attempted || []);
+    this.attempted.forEach(i => this.stepControls(i).forEach(c => c.markAllAsTouched()));
+    this.pendingDraft = null;
+    this.goTo(d.step || 0);
+    this.saveDraft();
+  }
+
+  discardDraft(): void {
+    localStorage.removeItem(this.draftKey);
+    this.pendingDraft = null;
+    this.saveDraft();   // keeps whatever was already typed into the new booking
+  }
+
+  /** Clear the form and delete its draft. */
+  startOver(): void {
+    if (!confirm('Clear this booking and delete its draft?')) return;
+    localStorage.removeItem(this.draftKey);
+    this.skipDraftSave = true;
+    this.newBooking();
   }
 
   private loadRoomsForProperty(propertyId: number) {
     this.roomsService.getRoomsByProperty(propertyId).subscribe(list => {
       this.allRoomOptions = (list || []).filter(r => r.active !== false);
-      this.roomOptions = [...this.allRoomOptions];
     });
   }
 
@@ -234,8 +432,16 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
       this.totalEdited = false;
       this.ratePerNight.setValue(room.pricePerNight);
     }
-    // Use emitEvent: false so valueChanges doesn't re-filter
-    this.roomSearch.setValue(`${room.roomCode} - ${room.roomName}`, { emitEvent: false });
+  }
+
+  /** The room chart reloaded for new dates: drop the picked room if it's no longer free. */
+  onUnavailableRooms(codes: Set<string>) {
+    const code = this.f['roomNumber'].value;
+    if (!code || !codes.has(code)) return;
+    this.selectedRoom = null;
+    this.bookingForm.patchValue({ roomNumber: '' });
+    this.f['roomNumber'].markAsTouched();
+    this.notifications.error(`Room ${code} isn't free for these dates. Pick another room.`);
   }
 
   get f() { return this.bookingForm.controls; }
@@ -419,8 +625,13 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
 
   submit(): void {
     if (this.saving) return;
-    if (this.bookingForm.invalid) {
+    if (this.bookingForm.invalid || this.ratePerNight.invalid) {
       this.bookingForm.markAllAsTouched();
+      // Flag every step and open the first one that still needs something
+      for (let i = 0; i < this.stepCount; i++) this.attempted.add(i);
+      const firstBad = [0, 1, 2, 3].find(i => !this.stepValid(i));
+      if (firstBad !== undefined) this.goTo(firstBad);
+      this.notifications.error(`Some details are missing on the ${STEP_LABELS[firstBad ?? 0]} step.`);
       return;
     }
 
@@ -435,6 +646,9 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
       next: (res: any) => {
         this.saving = false;
         this.notifications.success('Booking created');
+        // This booking's draft is done with (an older one still on offer is kept)
+        if (!this.pendingDraft) localStorage.removeItem(this.draftKey);
+        this.draftSavedAt = null;
         this.showSaved(res?.data?.bookingId ?? res?.data?.BookingId ?? '', raw);
       },
       error: (err: any) => {
