@@ -11,7 +11,7 @@ Property Master is a property and hotel management system: bookings and a room p
 
 **Live**
 
-- App: [https://mango-hill-0174c7e10.4.azurestaticapps.net](https://www.propertymasterpro.com.de/)
+- App: https://www.propertymasterpro.com.de (the original address, https://mango-hill-0174c7e10.4.azurestaticapps.net, still works)
 - API: https://propertymaster-api.azurewebsites.net (Swagger at `/swagger`, health at `/health`, version at `/api/v1/version`)
 
 > Both run on free Azure tiers, so the first request after a quiet period can take a few seconds while the API wakes up.
@@ -256,7 +256,7 @@ Settings follow the .NET convention: nested keys use `:` in JSON and user secret
 | `AppSettings:MongoDbDatabaseName` | Database name (default `ListingDB`) |
 | `AuthenticationSettings:JwtSigningKeyBase64` | JWT signing key (also `JwtIssuer`, `JwtAudience`, `TokenExpirationSeconds`) |
 | `ExternalAuthenticationSettings:GoogleClientId` | Google sign-in client ID |
-| `CorsSettings:AllowedOrigins` | Allowed browser origins. `appsettings.json` lists only localhost; Terraform adds the live Static Web App origin. |
+| `CorsSettings:AllowedOrigins` | Allowed browser origins. `appsettings.json` lists only localhost; Terraform adds the live Static Web App origin and, when `custom_domain` is set, the custom domain. |
 | `FrontendSettings:BaseUrl` | Base URL used in activation-email links. Empty in the repo; set by Terraform in Azure and by `appsettings.Development.json` locally. |
 | `GuestSettings:Username` / `Password` / `DemoPropertyId` | Guest login. The endpoint answers 503 until the username and password are set. |
 | `Resend:ApiKey`, `Email:From` | Email delivery. Without an API key, queued emails are not sent. |
@@ -310,7 +310,7 @@ More detail: [EMAIL_ACTIVATION_SYSTEM.md](<Project.Documentation/document files/
 
 ### Infrastructure (Terraform)
 
-`terraform/` creates the resource group, an App Service plan with a Linux web app for the API, a free Static Web App for the frontend, and monthly budget alerts. It also sets the API's app settings, including the MongoDB connection string, JWT key, Resend key, `FrontendSettings__BaseUrl` and the CORS origin for the Static Web App. MongoDB stays on Atlas and is not managed by Terraform. Terraform does not create Service Bus or the Functions. First-time setup is in [terraform/README.md](terraform/README.md).
+`terraform/` creates the resource group, an App Service plan with a Linux web app for the API, a free Static Web App for the frontend, and monthly budget alerts. It also sets the API's app settings, including the MongoDB connection string, JWT key, Resend key, `FrontendSettings__BaseUrl` and the CORS origins for the Static Web App. When `custom_domain` is set (e.g. `www.propertymasterpro.com.de`), it attaches that domain to the Static Web App, points `FrontendSettings__BaseUrl` (the links in emails) at it and adds it to CORS. MongoDB stays on Atlas and is not managed by Terraform. Terraform does not create Service Bus or the Functions. First-time setup is in [terraform/README.md](terraform/README.md).
 
 Terraform state is stored remotely in a private Azure Storage blob (versioning and soft delete on, Azure AD sign-in, no access keys). The storage account is created once by `terraform/bootstrap/create-state-storage.ps1`, outside the Terraform configuration, and each machine points at it with a gitignored `terraform/backend.hcl` (template: `backend.hcl.example`) using `terraform init -backend-config=backend.hcl`. See [Remote state](terraform/README.md#remote-state), including how to migrate an existing local state.
 
