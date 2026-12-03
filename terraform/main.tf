@@ -52,13 +52,14 @@ resource "azurerm_linux_web_app" "api" {
 
   # Same keys the deploy-API workflow sets today. Service Bus is intentionally NOT configured:
   # with no ServiceBus__ConnectionString the API writes activity logs directly to MongoDB.
-  app_settings = {
+  app_settings = merge({
     "ConnectionStrings__MongoDb"                  = var.mongodb_connection_string
     "AuthenticationSettings__JwtSigningKeyBase64" = var.jwt_signing_key_base64
     "Resend__ApiKey"                              = var.resend_api_key
     "GuestSettings__Password"                     = var.guest_password
     "Email__From"                                 = var.email_from
-    "FrontendSettings__BaseUrl"                   = "https://${azurerm_static_web_app.web.default_host_name}"
+    # Links in emails (account activation etc.) point here: the custom domain when one is set.
+    "FrontendSettings__BaseUrl" = local.frontend_url
     # The Static Web App hostname is not in appsettings.json's CORS list (localhost only). Index 20 appends
     # to it without overwriting the existing entries.
     "CorsSettings__AllowedOrigins__20" = "https://${azurerm_static_web_app.web.default_host_name}"
@@ -66,7 +67,10 @@ resource "azurerm_linux_web_app" "api" {
     # When non-empty the API also accepts https://<prefix>-<PR number>.<region>[.<n>].azurestaticapps.net.
     "CorsSettings__StaticWebAppPreviewPrefix" = var.allow_preview_origins ? split(".", azurerm_static_web_app.web.default_host_name)[0] : ""
     "ASPNETCORE_ENVIRONMENT"                  = "Production"
-  }
+    }, var.custom_domain == "" ? {} : {
+    # The custom domain is a second origin; the azurestaticapps.net address (index 20) keeps working.
+    "CorsSettings__AllowedOrigins__21" = "https://${var.custom_domain}"
+  })
 }
 
 # ---------------- Frontend (Angular SPA) ----------------
@@ -83,6 +87,20 @@ resource "azurerm_static_web_app" "web" {
   lifecycle {
     ignore_changes = [repository_url, repository_branch]
   }
+}
+
+# Custom domain (e.g. www.propertymasterpro.com.de). Free on the Free SWA tier, with a free managed certificate.
+# The DNS CNAME (custom_domain -> the SWA default hostname) must exist BEFORE `terraform apply`: Azure validates it
+# during create. With Cloudflare DNS the record must be "DNS only" (grey cloud), or validation and the certificate fail.
+resource "azurerm_static_web_app_custom_domain" "web" {
+  count             = var.custom_domain == "" ? 0 : 1
+  static_web_app_id = azurerm_static_web_app.web.id
+  domain_name       = var.custom_domain
+  validation_type   = "cname-delegation"
+}
+
+locals {
+  frontend_url = var.custom_domain == "" ? "https://${azurerm_static_web_app.web.default_host_name}" : "https://${var.custom_domain}"
 }
 
 # ---------------- Cost guardrail ----------------
