@@ -18,4 +18,12 @@ public class GroupRepositoryMongo : RepositoryBaseMongo<Group, int>, IGroupRepos
     {
         return await Collection.Find(FilterDefinition<Group>.Empty).ToListAsync();
     }
+
+    public async Task<List<Group>> GetByPropertyAsync(int propertyId)
+    {
+        return await Collection
+            .Find(Builders<Group>.Filter.Eq(g => g.PropertyId, propertyId))
+            .SortBy(g => g.Name)
+            .ToListAsync();
+    }
 }

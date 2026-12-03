@@ -1,5 +1,5 @@
+using System.Text.Json.Serialization;
 using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Common.Exceptions;
 using MyWarehouse.Application.Dependencies.Services;
 using MyWarehouse.Domain.Posts;
 
@@ -7,8 +7,11 @@ namespace MyWarehouse.Application.Posts.AcknowledgePost;
 
 public class AcknowledgePostCommand : IRequest<Unit>
 {
+    /// <summary>The property selected in the app (set by the controller from the X-Selected-Property header).</summary>
+    [JsonIgnore]
+    public int? PropertyId { get; set; }
+
     public int PostId { get; init; }
-    public string UserName { get; init; } = null!;
 }
 
 public class AcknowledgePostCommandHandler : IRequestHandler<AcknowledgePostCommand, Unit>
@@ -24,20 +27,15 @@ public class AcknowledgePostCommandHandler : IRequestHandler<AcknowledgePostComm
 
     public async Task<Unit> Handle(AcknowledgePostCommand request, CancellationToken cancellationToken)
     {
-        var post = await _unitOfWork.Posts!.GetByIdAsync(request.PostId);
-        if (post == null)
-        {
-            throw new EntityNotFoundException(nameof(Post), request.PostId);
-        }
+        var viewer = await TeamFeedAccess.ResolveViewerAsync(_unitOfWork, _currentUserService, request.PropertyId);
+        var post = await TeamFeedAccess.RequireVisiblePostAsync(_unitOfWork, viewer, request.PostId);
 
-        var currentUserId = int.TryParse(_currentUserService.UserId, out var userId) ? userId : 0;
-
-        if (!post.Acknowledgements.Any(a => a.UserId == currentUserId))
+        if (!post.Acknowledgements.Any(a => a.UserId == viewer.UserId))
         {
             post.Acknowledgements.Add(new Acknowledgement
             {
-                UserId = currentUserId,
-                UserName = request.UserName.Trim(),
+                UserId = viewer.UserId,
+                UserName = viewer.UserName,
                 AcknowledgedAt = DateTime.UtcNow
             });
 

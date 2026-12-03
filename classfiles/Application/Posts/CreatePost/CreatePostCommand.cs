@@ -1,5 +1,6 @@
-using System.Text.RegularExpressions;
+using System.Text.Json.Serialization;
 using MyWarehouse.Application.Common.Dependencies.DataAccess;
+using MyWarehouse.Application.Common.Exceptions;
 using MyWarehouse.Application.Dependencies.Services;
 using MyWarehouse.Domain.Posts;
 
@@ -7,81 +8,91 @@ namespace MyWarehouse.Application.Posts.CreatePost;
 
 public class CreatePostCommand : IRequest<int>
 {
-    public string AuthorName { get; init; } = null!;
-    public string Text { get; init; } = null!;
-    public PostType PostType { get; init; } = PostType.General;
-    public int? TargetGroupId { get; init; }
-    public List<AttachmentDto> Attachments { get; init; } = new();
+    /// <summary>The property selected in the app (from the X-Selected-Property header, set by the controller, never by the body).</summary>
+    [JsonIgnore]
+    public int? PropertyId { get; set; }
 
-    public record AttachmentDto
-    {
-        public string Url { get; init; } = null!;
-        public string FileName { get; init; } = string.Empty;
-        public string ContentType { get; init; } = string.Empty;
-    }
+    public string Text { get; init; } = string.Empty;
+    public PostType PostType { get; init; } = PostType.General;
+
+    /// <summary>Null: everyone in the property. Otherwise one of the author's own groups in this property.</summary>
+    public int? TargetGroupId { get; init; }
+
+    /// <summary>Ids returned by the upload endpoint (POST posts/files), in the order they should be shown.</summary>
+    public List<string> AttachmentFileIds { get; init; } = new();
 }
 
 public class CreatePostCommandValidator : AbstractValidator<CreatePostCommand>
 {
-    public const int TextMaxLength = 280;
+    public const int TextMaxLength = 1000;
 
     public CreatePostCommandValidator()
     {
-        RuleFor(x => x.AuthorName)
-            .NotEmpty();
-
+        // A post needs some text, unless it is only photos or files
         RuleFor(x => x.Text)
             .NotEmpty()
+            .When(x => x.AttachmentFileIds.Count == 0)
+            .WithMessage("Write something or attach a file.");
+
+        RuleFor(x => x.Text)
             .MaximumLength(TextMaxLength);
+
+        RuleFor(x => x.AttachmentFileIds)
+            .Must(ids => ids.Distinct().Count() <= PostFileRules.MaxFilesPerPost)
+            .WithMessage($"A post can have at most {PostFileRules.MaxFilesPerPost} attachments.");
     }
 }
 
 public class CreatePostCommandHandler : IRequestHandler<CreatePostCommand, int>
 {
-    private static readonly Regex MentionRegex = new(@"@(\w+)", RegexOptions.Compiled);
-
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IPostFileStore _files;
 
-    public CreatePostCommandHandler(IUnitOfWork unitOfWork, ICurrentUserService currentUserService)
+    public CreatePostCommandHandler(IUnitOfWork unitOfWork, ICurrentUserService currentUserService, IPostFileStore files)
     {
         _unitOfWork = unitOfWork;
         _currentUserService = currentUserService;
+        _files = files;
     }
 
     public async Task<int> Handle(CreatePostCommand request, CancellationToken cancellationToken)
     {
-        var currentUserId = int.TryParse(_currentUserService.UserId, out var userId) ? userId : 0;
-        var currentUser = await _unitOfWork.Users!.GetByIdAsync(currentUserId);
+        var viewer = await TeamFeedAccess.ResolveViewerAsync(_unitOfWork, _currentUserService, request.PropertyId);
 
-        var trimmedText = request.Text.Trim();
+        if (request.TargetGroupId is int groupId)
+            await TeamFeedAccess.RequireOwnGroupAsync(_unitOfWork, viewer, groupId);
 
-        var post = new Post(
-            userId: currentUserId,
-            authorName: request.AuthorName.Trim(),
-            text: trimmedText)
+        var fileIds = request.AttachmentFileIds.Distinct().ToList();
+        var files = fileIds.Count == 0
+            ? new List<PostFileInfo>()
+            : await _files.FindUnattachedAsync(fileIds, viewer.PropertyId, viewer.UserId, cancellationToken);
+        if (files.Count != fileIds.Count)
+            throw new InputValidationException(("AttachmentFileIds", "An attachment is missing or was already used. Attach it again."));
+
+        var trimmedText = (request.Text ?? string.Empty).Trim();
+        var audience = await TeamFeedAccess.AudienceAsync(_unitOfWork, viewer.PropertyId, request.TargetGroupId);
+
+        var post = new Post(viewer.UserId, viewer.UserName, trimmedText)
         {
-            AuthorAlias = currentUser?.Alias,
+            AuthorAlias = viewer.Alias,
             PostType = request.PostType,
+            PropertyId = viewer.PropertyId,
             TargetGroupId = request.TargetGroupId,
-            Mentions = ExtractMentions(trimmedText),
-            Attachments = request.Attachments
-                .Select(a => new PostAttachment { Url = a.Url, FileName = a.FileName, ContentType = a.ContentType })
+            Mentions = TeamFeedAccess.ResolveMentions(trimmedText, audience),
+            Attachments = fileIds
+                .Select(id => files.First(f => f.Id == id))
+                .Select(f => new PostAttachment { FileId = f.Id, FileName = f.FileName, ContentType = f.ContentType, Size = f.Size })
                 .ToList(),
-            PosterPropertyIds = currentUser?.PropertyAccessList?
-                .Where(p => p.IsActive)
-                .Select(p => p.Id)
-                .Distinct()
-                .ToList() ?? new List<int>(),
             CreatedAt = DateTime.UtcNow,
-            CreatedBy = currentUserId
+            CreatedBy = viewer.UserId
         };
 
         var added = await _unitOfWork.Posts!.Add(post, cancellationToken);
 
+        if (fileIds.Count > 0)
+            await _files.AttachAsync(fileIds, added.Id, cancellationToken);
+
         return added.Id;
     }
-
-    private static List<string> ExtractMentions(string text)
-        => MentionRegex.Matches(text).Select(m => m.Groups[1].Value).Distinct().ToList();
 }

@@ -8,6 +8,7 @@ import { map,catchError } from 'rxjs/operators';
 export interface PropertyModel {
   id: number;
   name: string;
+  propertyCode?: string;
   rooms?: any[];
 }
 
@@ -47,6 +48,7 @@ export class UserPropertyAccessService {
             const mapped = response.results.map((property: any) => ({
               id: property.Id || property.id || property._id,
               name: property.Name || property.name,
+              propertyCode: property.PropertyCode || property.propertyCode || '',
               rooms: property.Rooms || property.rooms || []
             }));
 

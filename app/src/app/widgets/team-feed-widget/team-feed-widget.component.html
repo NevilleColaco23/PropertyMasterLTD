@@ -5,14 +5,14 @@
       <span>Team Feed</span>
     </div>
 
-    <!-- Help: how to post, comment, acknowledge and mention colleagues -->
+    <!-- Help: how to post, choose who sees it, attach photos, comment, acknowledge and mention colleagues -->
     <button mat-stroked-button type="button" class="feed-help-btn" (click)="openHelp()"
             matTooltip="How to use the Team Feed" aria-label="Team Feed help">
       <mat-icon>help_outline</mat-icon>
       Help
     </button>
 
-    <button mat-icon-button matTooltip="Feed settings" type="button" [matMenuTriggerFor]="feedMenu">
+    <button mat-icon-button matTooltip="Feed settings" type="button" aria-label="Feed settings" [matMenuTriggerFor]="feedMenu">
       <mat-icon>more_vert</mat-icon>
     </button>
     <mat-menu #feedMenu="matMenu">
@@ -40,6 +40,7 @@
     </mat-menu>
   </div>
 
+  <!-- ===== Composer ===== -->
   <div class="feed-card composer-card">
     <div class="feed-composer">
       <div class="composer-avatar" [ngStyle]="avatarColors(currentUsername)">{{ (currentUsername ?? '?') | slice:0:1 | uppercase }}</div>
@@ -47,60 +48,197 @@
         <textarea
           class="composer-input"
           aria-label="Share an update with the team"
-          rows="1"
-          placeholder="Share an update with the team..."
+          rows="2"
+          [placeholder]="composerGroupId === null ? 'Share an update with everyone at this property...' : 'Share an update with ' + composerGroupName + '...'"
           [(ngModel)]="composerText"
           (input)="onComposerInput($event)"
           (blur)="composerMention.active = false"
-          maxlength="280"
+          [maxlength]="postMaxLength"
         ></textarea>
 
         @if (composerMention.active) {
           <div class="mention-suggestions">
             @for (user of composerMention.suggestions; track user.id) {
               <button type="button" class="mention-suggestion-item" (mousedown)="$event.preventDefault(); selectComposerMention(user)">
-                <span class="mention-avatar">{{ user.username | slice:0:1 | uppercase }}</span>
-                <span class="mention-name">{{ user.username }}</span>
-                <span class="mention-email">{{ user.email }}</span>
+                <span class="mention-avatar" [ngStyle]="avatarColors(user.userName)">{{ user.userName | slice:0:1 | uppercase }}</span>
+                <span class="mention-name">{{ user.userName }}</span>
+                @if (user.alias) {
+                  <span class="mention-email">&#64;{{ user.alias }}</span>
+                }
               </button>
             }
           </div>
         }
       </div>
-      <button
-        mat-flat-button
-        class="composer-post-btn"
-        type="button"
-        [disabled]="!composerText.trim()"
-        (click)="submitPost()"
-      >
-        Post
+    </div>
+
+    @if (pendingAttachments.length) {
+      <div class="composer-attachments">
+        @for (pending of pendingAttachments; track pending.key) {
+          <div class="pending-attachment" [class.has-error]="pending.error" [matTooltip]="pending.error ?? pending.fileName">
+            @if (pending.previewUrl) {
+              <img [src]="pending.previewUrl" [alt]="pending.fileName" />
+            } @else {
+              <div class="pending-file">
+                <mat-icon>picture_as_pdf</mat-icon>
+                <span>{{ pending.fileName }}</span>
+              </div>
+            }
+            @if (!pending.fileId && !pending.error) {
+              <div class="pending-overlay"><mat-progress-spinner mode="indeterminate" diameter="22"></mat-progress-spinner></div>
+            }
+            @if (pending.error) {
+              <div class="pending-overlay pending-error"><mat-icon>error_outline</mat-icon></div>
+            }
+            <button type="button" class="pending-remove" aria-label="Remove attachment" (click)="removeAttachment(pending)">
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+        }
+      </div>
+    }
+
+    <div class="composer-toolbar">
+      <!-- Who sees the post: everyone at the property, or one of the user's own groups -->
+      <button type="button" class="composer-chip" [class.is-group]="composerGroupId !== null" [matMenuTriggerFor]="audienceMenu"
+              matTooltip="Who can see this post" aria-label="Choose who can see this post">
+        <mat-icon>{{ composerGroupId === null ? 'apartment' : 'lock' }}</mat-icon>
+        <span>{{ composerGroupId === null ? 'Everyone at this property' : composerGroupName }}</span>
+        <mat-icon class="chip-caret">arrow_drop_down</mat-icon>
+      </button>
+      <mat-menu #audienceMenu="matMenu">
+        <button mat-menu-item type="button" (click)="setAudience(null)">
+          <mat-icon>apartment</mat-icon>
+          <span>Everyone at this property</span>
+        </button>
+        @for (group of myGroups; track group.id) {
+          <button mat-menu-item type="button" (click)="setAudience(group.id)">
+            <mat-icon>lock</mat-icon>
+            <span>{{ group.name }} only ({{ group.members.length }})</span>
+          </button>
+        } @empty {
+          <div class="menu-hint">You are not in a group at this property yet. Groups are set up in Group Master.</div>
+        }
+      </mat-menu>
+
+      <button type="button" class="composer-chip" [matMenuTriggerFor]="typeMenu" matTooltip="Kind of post" aria-label="Choose the kind of post">
+        <mat-icon>{{ composerPostTypeOption.icon }}</mat-icon>
+        <span>{{ composerPostTypeOption.label }}</span>
+        <mat-icon class="chip-caret">arrow_drop_down</mat-icon>
+      </button>
+      <mat-menu #typeMenu="matMenu">
+        @for (type of postTypes; track type.value) {
+          <button mat-menu-item type="button" (click)="composerPostType = type.value">
+            <mat-icon>{{ type.icon }}</mat-icon>
+            <span>{{ type.label }}</span>
+          </button>
+        }
+      </mat-menu>
+
+      <button mat-icon-button type="button" class="composer-attach" matTooltip="Add photos or PDFs (up to 4)" aria-label="Add photos or PDFs"
+              [disabled]="pendingAttachments.length >= maxAttachments" (click)="fileInput.click()">
+        <mat-icon>add_photo_alternate</mat-icon>
+      </button>
+      <input #fileInput type="file" hidden multiple [accept]="acceptedTypes" (change)="onFilesPicked($event)" />
+
+      <span class="composer-spacer"></span>
+
+      @if (composerText.length > postMaxLength - 100) {
+        <span class="composer-count">{{ composerText.length }}/{{ postMaxLength }}</span>
+      }
+      <button mat-flat-button class="composer-post-btn" type="button" [disabled]="!canPost" (click)="submitPost()">
+        {{ posting ? 'Posting...' : isUploading ? 'Uploading...' : 'Post' }}
       </button>
     </div>
+
+    @if (composerError) {
+      <p class="composer-error" role="alert">{{ composerError }}</p>
+    }
   </div>
 
+  <!-- ===== Posts ===== -->
   <div class="feed-widget-list">
     @if (posts$ | async; as posts) {
       @if (posts.length) {
         @for (post of posts; track post.id) {
-          <div class="feed-card post-card" [class.post-card-new]="isNewPost(post.id)">
+          <div class="feed-card post-card" [class.post-card-new]="isNewPost(post.id)"
+               [class.post-card-important]="post.postType === 1" [class.post-card-announcement]="post.postType === 2">
             <div class="feed-post-header">
               <div class="feed-post-avatar" [ngStyle]="avatarColors(post.authorName)">{{ post.authorName | slice:0:1 | uppercase }}</div>
               <div class="feed-post-meta">
                 <span class="feed-post-author">{{ post.authorName }}</span>
-                <span class="feed-post-time" [matTooltip]="post.createdAt | date:'EEEE, MMM d, y, h:mm a'">{{ timeAgo(post.createdAt) }}</span>
+                <span class="feed-post-sub">
+                  <span class="feed-post-time" [matTooltip]="post.createdAt | date:'EEEE, MMM d, y, h:mm a'">{{ timeAgo(post.createdAt) }}</span>
+                  <span class="dot">·</span>
+                  @if (post.targetGroupId != null) {
+                    <span class="feed-audience is-group" matTooltip="Only members of this group can see this post">
+                      <mat-icon>lock</mat-icon>{{ post.targetGroupName }}
+                    </span>
+                  } @else {
+                    <span class="feed-audience" matTooltip="Everyone at this property can see this post">
+                      <mat-icon>apartment</mat-icon>Everyone
+                    </span>
+                  }
+                </span>
               </div>
+              @if (post.postType !== 0 && postTypeOption(post.postType); as type) {
+                <span [class]="'feed-type-badge type-' + post.postType"><mat-icon>{{ type.icon }}</mat-icon>{{ type.label }}</span>
+              }
               @if (isNewPost(post.id)) {
                 <span class="feed-new-badge">New</span>
               }
+              @if (post.isMine) {
+                <button mat-icon-button type="button" class="post-menu-btn" aria-label="Post options" [matMenuTriggerFor]="postMenu">
+                  <mat-icon>more_horiz</mat-icon>
+                </button>
+                <mat-menu #postMenu="matMenu">
+                  <button mat-menu-item type="button" (click)="deletePost(post)">
+                    <mat-icon>delete_outline</mat-icon>
+                    <span>Delete post</span>
+                  </button>
+                </mat-menu>
+              }
             </div>
 
-            <p class="feed-post-text">{{ post.text }}</p>
+            @if (post.text) {
+              <p class="feed-post-text">@for (part of post.text | mentionSegments: post.mentions; track $index) {<span [class.mention]="part.mention">{{ part.text }}</span>}</p>
+            }
+
+            @if (images(post); as photos) {
+              @if (photos.length) {
+                <div [class]="'feed-photos count-' + photos.length">
+                  @for (photo of photos; track photo.fileId) {
+                    @let url = fileUrl(post, photo) | async;
+                    <button type="button" class="feed-photo" [attr.aria-label]="'Open photo ' + photo.fileName" (click)="openImage(url ?? null, photo)">
+                      @if (url) {
+                        <img [src]="url" [alt]="photo.fileName" loading="lazy" />
+                      } @else {
+                        <span class="photo-placeholder"><mat-icon>image</mat-icon></span>
+                      }
+                    </button>
+                  }
+                </div>
+              }
+            }
+
+            @if (documents(post); as docs) {
+              @if (docs.length) {
+                <div class="feed-documents">
+                  @for (doc of docs; track doc.fileId) {
+                    <button type="button" class="feed-document" (click)="openDocument(post, doc)" [matTooltip]="'Open ' + doc.fileName">
+                      <mat-icon>picture_as_pdf</mat-icon>
+                      <span class="doc-name">{{ doc.fileName }}</span>
+                      <span class="doc-size">{{ fileSize(doc.size) }}</span>
+                    </button>
+                  }
+                </div>
+              }
+            }
 
             @if (post.acknowledgements.length || post.comments.length) {
               <div class="feed-post-stats">
                 @if (post.acknowledgements.length) {
-                  <span class="feed-stat-likes">
+                  <span class="feed-stat-likes" [matTooltip]="'Acknowledged by ' + acknowledgedBy(post.acknowledgements)">
                     <span class="feed-stat-icon"><mat-icon>thumb_up</mat-icon></span>
                     {{ post.acknowledgements.length }}
                   </span>
@@ -140,9 +278,20 @@
                 @for (comment of post.comments; track comment.id) {
                   <div class="feed-comment">
                     <div class="feed-comment-avatar" [ngStyle]="avatarColors(comment.authorName)">{{ comment.authorName | slice:0:1 | uppercase }}</div>
-                    <div class="feed-comment-bubble">
-                      <span class="feed-comment-author">{{ comment.authorName }}</span>
-                      <p class="feed-comment-text">{{ comment.text }}</p>
+                    <div class="feed-comment-main">
+                      <div class="feed-comment-bubble">
+                        <div class="feed-comment-meta">
+                          <span class="feed-comment-author">{{ comment.authorName }}</span>
+                          <span class="feed-comment-time" [matTooltip]="comment.createdAt | date:'EEEE, MMM d, y, h:mm a'">{{ timeAgo(comment.createdAt) }}</span>
+                        </div>
+                        <p class="feed-comment-text">@for (part of comment.text | mentionSegments: comment.mentions; track $index) {<span [class.mention]="part.mention">{{ part.text }}</span>}</p>
+                      </div>
+                      <button type="button" class="comment-ack-btn" [class.active]="hasAcknowledged(comment.acknowledgements)"
+                              [matTooltip]="comment.acknowledgements.length ? 'Acknowledged by ' + acknowledgedBy(comment.acknowledgements) : 'Acknowledge this comment'"
+                              (click)="acknowledgeComment(post.id, comment.id)">
+                        <mat-icon>{{ hasAcknowledged(comment.acknowledgements) ? 'thumb_up' : 'thumb_up_off_alt' }}</mat-icon>
+                        {{ comment.acknowledgements.length ? comment.acknowledgements.length : 'Acknowledge' }}
+                      </button>
                     </div>
                   </div>
                 }
@@ -154,20 +303,23 @@
                       type="text"
                       class="comment-input"
                       placeholder="Write a comment..."
+                      aria-label="Write a comment"
                       [(ngModel)]="commentDrafts[post.id]"
-                      (input)="onCommentInput($event, post.id)"
+                      (input)="onCommentInput($event, post)"
                       (blur)="commentMention.active = false"
-                      (keyup.enter)="submitComment(post.id)"
-                      maxlength="280"
+                      (keyup.enter)="submitComment(post)"
+                      [maxlength]="commentMaxLength"
                     />
 
                     @if (commentMention.active && activeCommentPostId === post.id) {
                       <div class="mention-suggestions">
                         @for (user of commentMention.suggestions; track user.id) {
                           <button type="button" class="mention-suggestion-item" (mousedown)="$event.preventDefault(); selectCommentMention(user, post.id)">
-                            <span class="mention-avatar">{{ user.username | slice:0:1 | uppercase }}</span>
-                            <span class="mention-name">{{ user.username }}</span>
-                            <span class="mention-email">{{ user.email }}</span>
+                            <span class="mention-avatar" [ngStyle]="avatarColors(user.userName)">{{ user.userName | slice:0:1 | uppercase }}</span>
+                            <span class="mention-name">{{ user.userName }}</span>
+                            @if (user.alias) {
+                              <span class="mention-email">&#64;{{ user.alias }}</span>
+                            }
                           </button>
                         }
                       </div>
@@ -177,13 +329,17 @@
                     mat-icon-button
                     class="composer-send-btn"
                     matTooltip="Comment"
+                    aria-label="Send comment"
                     type="button"
                     [disabled]="!commentDrafts[post.id]?.trim()"
-                    (click)="submitComment(post.id)"
+                    (click)="submitComment(post)"
                   >
                     <mat-icon>send</mat-icon>
                   </button>
                 </div>
+                @if (commentErrors[post.id]) {
+                  <p class="composer-error" role="alert">{{ commentErrors[post.id] }}</p>
+                }
               </div>
             }
           </div>
@@ -196,4 +352,14 @@
       }
     }
   </div>
+
+  <!-- Full-size photo -->
+  @if (viewer) {
+    <div class="photo-viewer" role="dialog" aria-label="Photo" (click)="closeImage()">
+      <button mat-icon-button type="button" class="photo-viewer-close" aria-label="Close photo" (click)="closeImage()">
+        <mat-icon>close</mat-icon>
+      </button>
+      <img [src]="viewer.url" [alt]="viewer.fileName" (click)="$event.stopPropagation()" />
+    </div>
+  }
 </div>

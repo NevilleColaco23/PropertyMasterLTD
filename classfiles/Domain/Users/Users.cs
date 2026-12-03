@@ -42,8 +42,7 @@ namespace MyWarehouse.Domain.Users
         public string? Alias { get; set; }
 
         /// <summary>
-        /// Id of the Group (see Domain.Groups.Group) this user belongs to, if any.
-        /// Used to determine which targeted-group posts this user can see.
+        /// Legacy and unused: it was never set. Group membership is Group.MemberUserIds (groups are per property).
         /// </summary>
         public int? GroupId { get; set; }
 

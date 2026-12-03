@@ -4,6 +4,7 @@ import { BehaviorSubject, Observable, catchError, map, of, tap } from 'rxjs';
 import { Group } from './post.model';
 import { environment } from '../environments/environment';
 
+/** Team Feed groups of the selected property (the API scopes every call by the X-Selected-Property header). */
 @Injectable({
   providedIn: 'root'
 })
@@ -49,6 +50,19 @@ export class GroupsService {
         tap(() => this.refresh()),
         map(() => true),
         catchError(() => of(false))
+      );
+  }
+
+  /** Replaces the group's members. Everyone must have access to the group's property. */
+  setMembers(groupId: number, userIds: number[]): Observable<boolean> {
+    return this.http.put(`${this.apiUrl}/${groupId}/members`, { groupId, userIds })
+      .pipe(
+        tap(() => this.refresh()),
+        map(() => true),
+        catchError(() => {
+          this.refresh();
+          return of(false);
+        })
       );
   }
 

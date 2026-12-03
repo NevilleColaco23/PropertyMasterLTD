@@ -6,14 +6,19 @@ namespace MyWarehouse.Application.Posts.GetPostsList;
 
 public class GetPostsListQuery : IRequest<List<PostDto>>
 {
+    /// <summary>The property selected in the app (set by the controller from the X-Selected-Property header).</summary>
+    public int? PropertyId { get; init; }
+
     public int Limit { get; init; } = 100;
 }
 
 public class AttachmentDto
 {
-    public string Url { get; init; } = string.Empty;
+    /// <summary>Fetch with GET posts/{postId}/files/{fileId}.</summary>
+    public string FileId { get; init; } = string.Empty;
     public string FileName { get; init; } = string.Empty;
     public string ContentType { get; init; } = string.Empty;
+    public long Size { get; init; }
 }
 
 public class AcknowledgementDto
@@ -31,7 +36,6 @@ public class CommentDto
     public string? AuthorAlias { get; init; }
     public string Text { get; init; } = string.Empty;
     public List<string> Mentions { get; init; } = new();
-    public List<AttachmentDto> Attachments { get; init; } = new();
     public List<AcknowledgementDto> Acknowledgements { get; init; } = new();
     public DateTime CreatedAt { get; init; }
 }
@@ -46,7 +50,14 @@ public class PostDto
     public PostType PostType { get; init; }
     public List<string> Mentions { get; init; } = new();
     public List<AttachmentDto> Attachments { get; init; } = new();
+
+    /// <summary>Null when the post is for the whole property.</summary>
     public int? TargetGroupId { get; init; }
+    public string? TargetGroupName { get; init; }
+
+    /// <summary>True for the signed-in user's own posts (they may delete them).</summary>
+    public bool IsMine { get; init; }
+
     public List<AcknowledgementDto> Acknowledgements { get; init; } = new();
     public List<CommentDto> Comments { get; init; } = new();
     public DateTime CreatedAt { get; init; }
@@ -65,19 +76,13 @@ public class GetPostsListQueryHandler : IRequestHandler<GetPostsListQuery, List<
 
     public async Task<List<PostDto>> Handle(GetPostsListQuery request, CancellationToken cancellationToken)
     {
-        var currentUserId = int.TryParse(_currentUserService.UserId, out var userId) ? userId : 0;
-        var currentUser = await _unitOfWork.Users!.GetByIdAsync(currentUserId);
+        var viewer = await TeamFeedAccess.ResolveViewerAsync(_unitOfWork, _currentUserService, request.PropertyId);
 
-        var currentUserPropertyIds = currentUser?.PropertyAccessList?
-            .Where(p => p.IsActive)
-            .Select(p => p.Id)
-            .ToHashSet() ?? new HashSet<int>();
+        var posts = await _unitOfWork.Posts!.GetFeedAsync(viewer.PropertyId, viewer.UserId, viewer.GroupIds, Math.Clamp(request.Limit, 1, 500));
+        var groupNames = (await _unitOfWork.Groups!.GetByPropertyAsync(viewer.PropertyId)).ToDictionary(g => g.Id, g => g.Name);
 
-        var posts = await _unitOfWork.Posts!.GetRecentAsync(request.Limit);
-
-        var visiblePosts = posts.Where(p => IsVisibleToCurrentUser(p, currentUserId, currentUser?.GroupId, currentUserPropertyIds));
-
-        return visiblePosts.Select(p => new PostDto
+        // The database already filters; this repeats the same rule so a repository change can never leak a post
+        return posts.Where(viewer.CanSee).Select(p => new PostDto
         {
             Id = p.Id,
             UserId = p.UserId,
@@ -86,8 +91,13 @@ public class GetPostsListQueryHandler : IRequestHandler<GetPostsListQuery, List<
             Text = p.Text,
             PostType = p.PostType,
             Mentions = p.Mentions,
-            Attachments = p.Attachments.Select(a => new AttachmentDto { Url = a.Url, FileName = a.FileName, ContentType = a.ContentType }).ToList(),
+            Attachments = p.Attachments
+                .Where(a => !string.IsNullOrEmpty(a.FileId))
+                .Select(a => new AttachmentDto { FileId = a.FileId, FileName = a.FileName, ContentType = a.ContentType, Size = a.Size })
+                .ToList(),
             TargetGroupId = p.TargetGroupId,
+            TargetGroupName = p.TargetGroupId is int gid ? groupNames.GetValueOrDefault(gid, "Deleted group") : null,
+            IsMine = p.UserId == viewer.UserId,
             Acknowledgements = p.Acknowledgements.Select(a => new AcknowledgementDto { UserId = a.UserId, UserName = a.UserName, AcknowledgedAt = a.AcknowledgedAt }).ToList(),
             Comments = p.Comments.Select(c => new CommentDto
             {
@@ -97,30 +107,10 @@ public class GetPostsListQueryHandler : IRequestHandler<GetPostsListQuery, List<
                 AuthorAlias = c.AuthorAlias,
                 Text = c.Text,
                 Mentions = c.Mentions,
-                Attachments = c.Attachments.Select(a => new AttachmentDto { Url = a.Url, FileName = a.FileName, ContentType = a.ContentType }).ToList(),
                 Acknowledgements = c.Acknowledgements.Select(a => new AcknowledgementDto { UserId = a.UserId, UserName = a.UserName, AcknowledgedAt = a.AcknowledgedAt }).ToList(),
                 CreatedAt = c.CreatedAt
             }).ToList(),
             CreatedAt = p.CreatedAt
         }).ToList();
     }
-
-    private static bool IsVisibleToCurrentUser(Post post, int currentUserId, int? currentUserGroupId, HashSet<int> currentUserPropertyIds)
-    {
-        // Authors always see their own posts.
-        if (post.UserId == currentUserId)
-        {
-            return true;
-        }
-
-        // Posts targeted at a specific group are only visible to members of that group.
-        if (post.TargetGroupId.HasValue)
-        {
-            return currentUserGroupId.HasValue && currentUserGroupId.Value == post.TargetGroupId.Value;
-        }
-
-        // Otherwise, visible only to users who share access to at least one of the poster's properties.
-        return post.PosterPropertyIds.Any(currentUserPropertyIds.Contains);
-    }
 }
-

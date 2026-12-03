@@ -4,7 +4,7 @@
       <span class="title-badge"><mat-icon>groups</mat-icon></span>
       <div>
         <h1>Group Master</h1>
-        <p class="page-subtitle">Create and manage the groups used in the team feed.</p>
+        <p class="page-subtitle">Groups of the property you have selected, for Team Feed posts that only the group should see. The same team at another property is set up there separately.</p>
       </div>
     </div>
 
@@ -76,6 +76,10 @@
       <span class="result-count">{{ dataSource.filteredData.length }} {{ dataSource.filteredData.length === 1 ? 'group' : 'groups' }}</span>
     </div>
 
+    @if (membersError) {
+      <p class="members-error" role="alert">{{ membersError }}</p>
+    }
+
     <div class="table-container">
       <table mat-table [dataSource]="dataSource" matSort class="group-table">
         <ng-container matColumnDef="id">
@@ -106,6 +110,31 @@
               <span class="description-text">{{ group.description }}</span>
             } @else {
               <span class="muted">—</span>
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="members">
+          <th mat-header-cell *matHeaderCellDef>Members</th>
+          <td mat-cell *matCellDef="let group">
+            <mat-form-field appearance="outline" class="members-field" subscriptSizing="dynamic">
+              <mat-select multiple [(value)]="memberSelections[group.id]" (closed)="saveMembers(group)"
+                          [attr.aria-label]="'Members of ' + group.name" placeholder="Add people">
+                <mat-select-trigger>
+                  {{ memberSelections[group.id]?.length ?? 0 }} {{ memberSelections[group.id]?.length === 1 ? 'member' : 'members' }}
+                </mat-select-trigger>
+                @for (person of people; track person.id) {
+                  <mat-option [value]="person.id">{{ person.userName }}</mat-option>
+                } @empty {
+                  <mat-option disabled>No one has access to this property</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            @if (savingMembersFor === group.id) {
+              <mat-progress-spinner mode="indeterminate" diameter="18" class="members-saving"></mat-progress-spinner>
+            }
+            @if (group.members.length) {
+              <div class="member-names">{{ memberNames(group) }}</div>
             }
           </td>
         </ng-container>

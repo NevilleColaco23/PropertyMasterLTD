@@ -14,6 +14,15 @@ public class Group : IEntity<int>
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
 
+    /// <summary>
+    /// The property this group belongs to. A group exists in one property only; the same team in another property
+    /// is a separate group there. Groups from before this field existed have 0 and are not listed anywhere.
+    /// </summary>
+    public int PropertyId { get; set; }
+
+    /// <summary>The users in the group. Each must have access to the group's property.</summary>
+    public List<int> MemberUserIds { get; set; } = new();
+
     // Audit fields
     public DateTime CreatedAt { get; set; }
     public int CreatedBy { get; set; }
