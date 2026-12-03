@@ -11,7 +11,7 @@ Property Master is a property and hotel management system: bookings and a room p
 
 **Live**
 
-- App: https://mango-hill-0174c7e10.4.azurestaticapps.net
+- App: [https://mango-hill-0174c7e10.4.azurestaticapps.net](https://www.propertymasterpro.com.de/)
 - API: https://propertymaster-api.azurewebsites.net (Swagger at `/swagger`, health at `/health`, version at `/api/v1/version`)
 
 > Both run on free Azure tiers, so the first request after a quiet period can take a few seconds while the API wakes up.
