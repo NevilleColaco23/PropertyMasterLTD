@@ -35,8 +35,14 @@ public class InputValidationException : Exception
         }
     }
 
+    /// <summary>
+    /// The validation errors, for logs. Only Errors is serialized: serializing the whole exception fails once it has
+    /// been thrown, because TargetSite (a reflection object with an IntPtr) can't be turned into JSON.
+    /// </summary>
     public override string ToString()
     {
-        return nameof(InputValidationException) + ": " + JsonSerializer.Serialize(this, new JsonSerializerOptions() { WriteIndented = true });
+        return $"{nameof(InputValidationException)}: {Message}{Environment.NewLine}"
+            + JsonSerializer.Serialize(Errors, new JsonSerializerOptions { WriteIndented = true })
+            + (StackTrace is null ? string.Empty : Environment.NewLine + StackTrace);
     }
 }
