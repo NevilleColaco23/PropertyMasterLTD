@@ -5,13 +5,15 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Observable } from 'rxjs';
+import { Observable, catchError, of, shareReplay } from 'rxjs';
 import { AuthService } from '../core/auth/services/auth.service';
 import { AuthenticationSuccessData } from '../core/auth/model/login-data';
 import { PostsService } from './posts.service';
 import { Post } from './post.model';
 import { ProfileSettingsDialogComponent, ProfileSettingsData } from './profile-settings-dialog/profile-settings-dialog.component';
 import { TeamFeedWidgetComponent } from '../widgets/team-feed-widget/team-feed-widget.component';
+import { PropertyModel, UserPropertyAccessService } from '../property/services/user-property-access.service';
+import { PropertySelectionComponent } from '../property/property-selection/property-selection.component';
 
 /**
  * The user's profile, with the Team Feed of the selected property beside it. The feed is the same Team Feed widget as
@@ -35,6 +37,10 @@ export class ProfileComponent implements OnInit {
   user$!: Observable<AuthenticationSuccessData | null>;
   isGuest = false;
   posts$!: Observable<Post[]>;
+  /** The properties the user has access to (the same list as the property selector). */
+  properties$!: Observable<PropertyModel[]>;
+  /** The property the app is working in, marked "Current" in the list. */
+  currentPropertyId: number | null = null;
 
   displayUsername: string | null = null;
   displayEmail: string | null = null;
@@ -43,6 +49,7 @@ export class ProfileComponent implements OnInit {
     private authService: AuthService,
     private router: Router,
     private postsService: PostsService,
+    private propertyAccess: UserPropertyAccessService,
     private dialog: MatDialog
   ) {}
 
@@ -50,6 +57,8 @@ export class ProfileComponent implements OnInit {
     this.user$ = this.authService.signInState;
     this.isGuest = this.authService.isGuestUser();
     this.posts$ = this.postsService.posts$;
+    this.properties$ = this.propertyAccess.getDropdownOptions().pipe(catchError(() => of([] as PropertyModel[])), shareReplay(1));
+    this.currentPropertyId = PropertySelectionComponent.getSelectedPropertyIds()?.[0] ?? null;
   }
 
   goBack(): void {

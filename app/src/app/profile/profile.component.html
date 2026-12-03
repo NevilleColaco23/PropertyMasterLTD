@@ -63,6 +63,43 @@
             </div>
           </div>
         </section>
+
+        <!-- Every property the user has access to; the one the app is working in is marked "Current" -->
+        <section class="card properties-card" aria-labelledby="my-properties-title">
+          <div class="properties-header">
+            <span class="stat-icon"><mat-icon>apartment</mat-icon></span>
+            <h3 id="my-properties-title">My properties</h3>
+            @if (properties$ | async; as properties) {
+              <span class="properties-count">{{ properties.length }}</span>
+            }
+          </div>
+
+          @if (properties$ | async; as properties) {
+            <ul class="property-list">
+              @for (property of properties; track property.id) {
+                <li class="property-row" [class.is-current]="property.id === currentPropertyId">
+                  <span class="property-initial">{{ property.name | slice:0:1 | uppercase }}</span>
+                  <div class="property-text">
+                    <span class="property-name">{{ property.name }}</span>
+                    <span class="property-meta">
+                      @if (property.propertyCode) {
+                        {{ property.propertyCode }} ·
+                      }
+                      {{ property.rooms?.length ?? 0 }} {{ property.rooms?.length === 1 ? 'room' : 'rooms' }}
+                    </span>
+                  </div>
+                  @if (property.id === currentPropertyId) {
+                    <span class="current-badge" matTooltip="The property you are working in now">Current</span>
+                  }
+                </li>
+              } @empty {
+                <li class="property-empty">You do not have access to any property yet.</li>
+              }
+            </ul>
+          } @else {
+            <p class="property-empty">Loading your properties...</p>
+          }
+        </section>
       </aside>
 
       <main class="profile-main">

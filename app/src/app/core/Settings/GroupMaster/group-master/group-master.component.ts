@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild, AfterViewInit, ElementRef } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, ViewChild, AfterViewInit, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -64,15 +64,20 @@ export class GroupMasterComponent implements OnInit, AfterViewInit {
   editGroupName = '';
   editGroupDescription = '';
 
-  constructor(private groupsService: GroupsService, private postsService: PostsService) {}
+  // The app is zoneless: state set in HTTP callbacks must mark the view for check to be shown
+  constructor(private groupsService: GroupsService, private postsService: PostsService, private cdr: ChangeDetectorRef) {}
 
   ngOnInit(): void {
     this.groupsService.groups$.subscribe(groups => {
       this.dataSource.data = groups;
       this.memberSelections = Object.fromEntries(groups.map(g => [g.id, g.members.map(m => m.id)]));
+      this.cdr.markForCheck();
     });
     this.groupsService.refresh();
-    this.postsService.getPeople().subscribe(people => (this.people = people));
+    this.postsService.getPeople().subscribe(people => {
+      this.people = people;
+      this.cdr.markForCheck();
+    });
   }
 
   ngAfterViewInit(): void {
@@ -162,6 +167,7 @@ export class GroupMasterComponent implements OnInit, AfterViewInit {
       if (!ok) {
         this.membersError = `The members of "${group.name}" could not be saved.`;
       }
+      this.cdr.markForCheck();
     });
   }
 

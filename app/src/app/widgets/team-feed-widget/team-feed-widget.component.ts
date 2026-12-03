@@ -1,4 +1,4 @@
-import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -114,10 +114,13 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
     private postsService: PostsService,
     private groupsService: GroupsService,
     private feedSettingsService: FeedSettingsService,
-    private dialog: MatDialog
+    private dialog: MatDialog,
+    // The app is zoneless: state set in HTTP, timer or upload callbacks must mark the view for check to be shown
+    private cdr: ChangeDetectorRef
   ) {
     this.subscriptions.add(this.authService.signInState.subscribe(userData => {
       this.currentUsername = userData?.username || null;
+      this.cdr.markForCheck();
     }));
   }
 
@@ -129,20 +132,26 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
       this.limitDraft = settings.maxPostsToShow;
       // Poll continuously so new posts are detected even while the user is on another dashboard tab.
       this.postsService.startPolling(this.maxPostsToShow);
+      this.cdr.markForCheck();
     });
 
-    this.postsService.getPeople().subscribe(people => (this.people = people));
+    this.postsService.getPeople().subscribe(people => {
+      this.people = people;
+      this.cdr.markForCheck();
+    });
 
     this.subscriptions.add(this.groupsService.groups$.subscribe(groups => {
       this.myGroups = groups.filter(g => g.isMember);
       if (this.composerGroupId !== null && !this.myGroups.some(g => g.id === this.composerGroupId)) {
         this.composerGroupId = null;
       }
+      this.cdr.markForCheck();
     }));
     this.groupsService.refresh();
 
     this.subscriptions.add(this.postsService.unseenPostIds$.subscribe(ids => {
       this.unseenPostIds = ids;
+      this.cdr.markForCheck();
     }));
 
     // Let the "New" highlight be visible briefly (like LinkedIn) before marking posts as seen.
@@ -257,6 +266,8 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
       pending.fileId = uploaded.id;
     } catch (error) {
       pending.error = PostsService.errorMessage(error, 'Upload failed');
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 
@@ -288,10 +299,12 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
         this.pendingAttachments.forEach(a => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
         this.pendingAttachments = [];
         // The audience is kept: someone posting to their group usually posts there again
+        this.cdr.markForCheck();
       },
       error: error => {
         this.posting = false;
         this.composerError = PostsService.errorMessage(error, 'The post could not be shared. Please try again.');
+        this.cdr.markForCheck();
       }
     });
   }
@@ -379,8 +392,12 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
       next: () => {
         this.commentDrafts[post.id] = '';
         this.commentMention.active = false;
+        this.cdr.markForCheck();
       },
-      error: error => (this.commentErrors[post.id] = PostsService.errorMessage(error, 'The comment could not be added.'))
+      error: error => {
+        this.commentErrors[post.id] = PostsService.errorMessage(error, 'The comment could not be added.');
+        this.cdr.markForCheck();
+      }
     });
   }
 
@@ -400,6 +417,7 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
       this.maxPostsToShow = value;
       this.editingLimit = false;
       this.postsService.refresh(this.maxPostsToShow);
+      this.cdr.markForCheck();
     });
   }
 

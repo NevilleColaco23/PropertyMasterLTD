@@ -223,6 +223,120 @@
   white-space: nowrap;
 }
 
+/* ---------- My properties ---------- */
+.properties-card {
+  padding: 16px 20px;
+}
+
+.properties-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 8px;
+}
+
+.properties-header h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: #667085;
+}
+
+.properties-count {
+  min-width: 26px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f2f4f7;
+  color: #344054;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.property-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 300px; /* the sidebar is sticky: a long list scrolls instead of running off the screen */
+  overflow-y: auto;
+}
+
+.property-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  border-radius: 10px;
+}
+
+.property-row + .property-row {
+  margin-top: 2px;
+}
+
+.property-row.is-current {
+  background: #f5f8ff;
+}
+
+.property-initial {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f2f4f7;
+  color: #344054;
+  font-weight: 700;
+}
+
+.property-row.is-current .property-initial {
+  background: #1d4ed8;
+  color: #ffffff;
+}
+
+.property-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.property-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #101828;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.property-meta {
+  font-size: 12px;
+  color: #667085;
+}
+
+.current-badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #1d4ed8;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.property-empty {
+  margin: 4px 0;
+  font-size: 13px;
+  color: #667085;
+}
+
 /* ---------- Empty state ---------- */
 .profile-empty-card {
   padding: 32px;
