@@ -1,11 +1,18 @@
+using System.Text.Json.Serialization;
 using MyWarehouse.Application.Common.Dependencies.DataAccess;
 using MyWarehouse.Application.Dependencies.Services;
+using MyWarehouse.Application.Posts;
 using MyWarehouse.Domain.Groups;
 
 namespace MyWarehouse.Application.Groups.CreateGroup;
 
+/// <summary>Creates a group in the selected property. The same team in another property is created there separately.</summary>
 public class CreateGroupCommand : IRequest<int>
 {
+    /// <summary>The property selected in the app (set by the controller from the X-Selected-Property header).</summary>
+    [JsonIgnore]
+    public int? PropertyId { get; set; }
+
     public string Name { get; init; } = null!;
     public string Description { get; init; } = string.Empty;
 }
@@ -15,6 +22,7 @@ public class CreateGroupCommandValidator : AbstractValidator<CreateGroupCommand>
     public CreateGroupCommandValidator()
     {
         RuleFor(x => x.Name).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.Description).MaximumLength(250);
     }
 }
 
@@ -31,12 +39,13 @@ public class CreateGroupCommandHandler : IRequestHandler<CreateGroupCommand, int
 
     public async Task<int> Handle(CreateGroupCommand request, CancellationToken cancellationToken)
     {
-        var currentUserId = int.TryParse(_currentUserService.UserId, out var userId) ? userId : 0;
+        var viewer = await TeamFeedAccess.ResolveViewerAsync(_unitOfWork, _currentUserService, request.PropertyId);
 
-        var group = new Group(request.Name.Trim(), request.Description.Trim())
+        var group = new Group(request.Name.Trim(), (request.Description ?? string.Empty).Trim())
         {
+            PropertyId = viewer.PropertyId,
             CreatedAt = DateTime.UtcNow,
-            CreatedBy = currentUserId
+            CreatedBy = viewer.UserId
         };
 
         var added = await _unitOfWork.Groups!.Add(group, cancellationToken);

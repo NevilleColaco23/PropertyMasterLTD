@@ -14,10 +14,16 @@ public class PostsRepositoryMongo : RepositoryBaseMongo<Post, int>, IPostsReposi
     {
     }
 
-    public async Task<List<Post>> GetRecentAsync(int limit)
+    public async Task<List<Post>> GetFeedAsync(int propertyId, int userId, IReadOnlyCollection<int> groupIds, int limit)
     {
+        var f = Builders<Post>.Filter;
+        var audience = f.Or(
+            f.Eq(p => p.TargetGroupId, null),   // whole property (also matches a missing field)
+            f.Eq(p => p.UserId, userId),        // the user's own posts, whatever group they were for
+            f.In(p => p.TargetGroupId, groupIds.Select(id => (int?)id)));
+
         return await Collection
-            .Find(FilterDefinition<Post>.Empty)
+            .Find(f.And(f.Eq(p => p.PropertyId, propertyId), audience))
             .SortByDescending(p => p.CreatedAt)
             .Limit(limit)
             .ToListAsync();

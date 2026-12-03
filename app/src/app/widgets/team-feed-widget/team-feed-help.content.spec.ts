@@ -1,9 +1,9 @@
 import { TEAM_FEED_HELP, TEAM_FEED_HELP_SECTIONS } from './team-feed-help.content';
 
 describe('Team Feed help content', () => {
-  it('covers the feed: overview, controls, posting, comments, mentions, new posts, settings and problems', () => {
+  it('covers the feed: overview, audience, controls, posting, media, comments, mentions, new posts, settings and problems', () => {
     const ids = TEAM_FEED_HELP_SECTIONS.map(s => s.id);
-    for (const id of ['overview', 'controls', 'post', 'comment', 'mentions', 'new', 'settings', 'tips']) {
+    for (const id of ['overview', 'audience', 'controls', 'post', 'media', 'comment', 'mentions', 'new', 'settings', 'tips']) {
       expect(ids).toContain(id);
     }
   });
@@ -19,7 +19,7 @@ describe('Team Feed help content', () => {
 
   it('explains every control on the feed', () => {
     const text = JSON.stringify(TEAM_FEED_HELP_SECTIONS);
-    for (const word of ['Post', 'Acknowledge', 'Comment', 'Posts shown', 'Help', '@']) {
+    for (const word of ['Post', 'Everyone at this property', 'Photo', 'Acknowledge', 'Comment', 'Delete', 'Posts shown', 'Help', '@']) {
       expect(text).toContain(word);
     }
   });

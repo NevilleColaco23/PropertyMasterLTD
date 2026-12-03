@@ -10,8 +10,10 @@ import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
 import { GroupsService } from '../../../../profile/groups.service';
-import { Group } from '../../../../profile/post.model';
+import { PostsService } from '../../../../profile/posts.service';
+import { FeedPerson, Group } from '../../../../profile/post.model';
 
 @Component({
   selector: 'app-group-master',
@@ -27,7 +29,8 @@ import { Group } from '../../../../profile/post.model';
     MatPaginatorModule,
     MatSortModule,
     MatTooltipModule,
-    MatProgressSpinnerModule
+    MatProgressSpinnerModule,
+    MatSelectModule
   ],
   templateUrl: './group-master.component.html',
   styleUrl: './group-master.component.css'
@@ -41,7 +44,14 @@ export class GroupMasterComponent implements OnInit, AfterViewInit {
     ref?.nativeElement.focus();
   }
 
-  displayedColumns: string[] = ['id', 'name', 'description', 'actions'];
+  displayedColumns: string[] = ['id', 'name', 'description', 'members', 'actions'];
+
+  /** People with access to the selected property: the only people who can be put in its groups. */
+  people: FeedPerson[] = [];
+  /** The ticked members per group, kept as stable arrays so the open list isn't reset on every change detection. */
+  memberSelections: { [groupId: number]: number[] } = {};
+  savingMembersFor: number | null = null;
+  membersError: string | null = null;
   dataSource = new MatTableDataSource<Group>([]);
 
   isLoading = false;
@@ -54,13 +64,15 @@ export class GroupMasterComponent implements OnInit, AfterViewInit {
   editGroupName = '';
   editGroupDescription = '';
 
-  constructor(private groupsService: GroupsService) {}
+  constructor(private groupsService: GroupsService, private postsService: PostsService) {}
 
   ngOnInit(): void {
     this.groupsService.groups$.subscribe(groups => {
       this.dataSource.data = groups;
+      this.memberSelections = Object.fromEntries(groups.map(g => [g.id, g.members.map(m => m.id)]));
     });
     this.groupsService.refresh();
+    this.postsService.getPeople().subscribe(people => (this.people = people));
   }
 
   ngAfterViewInit(): void {
@@ -128,6 +140,28 @@ export class GroupMasterComponent implements OnInit, AfterViewInit {
     this.groupsService.updateGroup(this.editingGroupId, this.editGroupName, this.editGroupDescription).subscribe(() => {
       this.cancelEditGroup();
       this.isLoading = false;
+    });
+  }
+
+  memberNames(group: Group): string {
+    return group.members.map(m => m.userName).join(', ');
+  }
+
+  /** Saves the ticked members when the list closes (one request, not one per tick). */
+  saveMembers(group: Group): void {
+    const userIds = this.memberSelections[group.id] ?? [];
+    const before = group.members.map(m => m.id).sort().join(',');
+    if (before === userIds.slice().sort().join(',')) {
+      return;
+    }
+
+    this.savingMembersFor = group.id;
+    this.membersError = null;
+    this.groupsService.setMembers(group.id, userIds).subscribe(ok => {
+      this.savingMembersFor = null;
+      if (!ok) {
+        this.membersError = `The members of "${group.name}" could not be saved.`;
+      }
     });
   }
 

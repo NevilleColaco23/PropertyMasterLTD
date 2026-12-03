@@ -13,9 +13,15 @@ public enum PostType
 
 public class PostAttachment
 {
+    /// <summary>Id of the file in the PostFiles collection; it is served only through the API, to people who can see the post.</summary>
+    public string FileId { get; set; } = string.Empty;
+
+    /// <summary>Legacy: free-form link from before uploads existed. Never shown.</summary>
     public string Url { get; set; } = string.Empty;
+
     public string FileName { get; set; } = string.Empty;
     public string ContentType { get; set; } = string.Empty;
+    public long Size { get; set; }
 }
 
 public class Acknowledgement
@@ -62,15 +68,20 @@ public class Post : IEntity<int>
     public List<PostAttachment> Attachments { get; set; } = new();
 
     /// <summary>
-    /// If set, this post is only visible to users belonging to this Group (see Domain.Groups.Group).
-    /// If null, visibility falls back to property-access matching (see PosterPropertyIds).
+    /// The property the post was made in (the property selected in the app). Only people with access to this
+    /// property can see the post. Posts from before this field existed have 0 and are shown to nobody.
+    /// </summary>
+    public int PropertyId { get; set; }
+
+    /// <summary>
+    /// If set, the post is only for the members of this Group (a group of the same property, which the author
+    /// belongs to). If null, everyone with access to the property sees it.
     /// </summary>
     public int? TargetGroupId { get; set; }
 
     /// <summary>
-    /// Snapshot, at creation time, of the property IDs the author had access to.
-    /// Used (when TargetGroupId is null) so the post is only visible to users who share
-    /// access to at least one of these properties.
+    /// Legacy: the property IDs the author had access to when posting (the old, too-broad visibility rule).
+    /// No longer written or used; kept so old documents still read and the fix script can use it.
     /// </summary>
     public List<int> PosterPropertyIds { get; set; } = new();
 
