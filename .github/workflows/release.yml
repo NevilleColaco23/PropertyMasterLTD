@@ -1,0 +1,54 @@
+# ==============================================================================
+# Creates a GitHub Release (and tag v1.0.N) after a successful production deploy.
+#
+# Runs when either deploy workflow finishes successfully for a push to master.
+# The version is the same one the deploys stamp into the app (scripts/stamp-version.mjs).
+# If both the API and the frontend deploy for one push, the second run finds the
+# release already there and does nothing.
+# ==============================================================================
+
+name: Create release
+
+on:
+  workflow_run:
+    workflows:
+      - 'Build and deploy ASP.Net Core app to Azure Web App'
+      - '🅰️ Build & Deploy Angular Frontend'
+    types: [completed]
+    branches: [master]
+
+# One at a time, so the API and frontend runs for the same push don't race each other.
+concurrency:
+  group: create-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the tag and the release
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0 # full history: the version is counted from git
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          tag="v$(node scripts/stamp-version.mjs)"
+
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release $tag already exists, nothing to do."
+            exit 0
+          fi
+
+          gh release create "$tag" \
+            --target "$SHA" \
+            --title "$tag" \
+            --generate-notes \
+            --latest
