@@ -4,11 +4,37 @@
             (click)="cancel()">
       <mat-icon>arrow_back</mat-icon>
     </button>
-    <div>
+    <div class="page-title">
       <h1>New Booking</h1>
-      <p class="page-subtitle">Pick a guest and room, set the stay dates, then save.</p>
+      <p class="page-subtitle">Set the stay, pick a room and a guest, then save. Your progress is kept as a draft.</p>
+    </div>
+    <div class="draft-status" *ngIf="!saved && !pendingDraft && draftSavedAt">
+      <mat-icon>cloud_done</mat-icon>
+      <span>Draft saved {{ draftSavedAt | date:'HH:mm' }}</span>
+      <button mat-button type="button" class="discard-btn" (click)="startOver()" matTooltip="Clear the form and delete the draft">
+        Start over
+      </button>
     </div>
   </div>
+
+  <!-- An unfinished booking from earlier (browser closed, app crashed, or staff left the page) -->
+  <section class="resume-card" *ngIf="pendingDraft && !saved">
+    <mat-icon class="resume-icon">history</mat-icon>
+    <div class="resume-text">
+      <h2>Continue your unfinished booking?</h2>
+      <p>
+        Saved {{ pendingDraft.savedAt | date:'EEE, d MMM, HH:mm' }}
+        <ng-container *ngIf="draftSummary(pendingDraft) as s"> · {{ s }}</ng-container>
+      </p>
+      <p class="resume-note">Attached documents aren't kept in a draft, so add them again.</p>
+    </div>
+    <div class="resume-actions">
+      <button mat-flat-button color="primary" type="button" class="save-btn" (click)="resumeDraft()">
+        <mat-icon>play_arrow</mat-icon> Resume
+      </button>
+      <button mat-button type="button" (click)="discardDraft()">Start a new booking</button>
+    </div>
+  </section>
 
   <!-- After saving: confirmation with download / email -->
   <section class="saved-card" *ngIf="saved">
@@ -56,269 +82,312 @@
   <form *ngIf="!saved" [formGroup]="bookingForm" (ngSubmit)="submit()" class="booking-form">
     <div class="layout">
       <div class="main-col">
-       <mat-tab-group animationDuration="0ms" class="entry-tabs">
-        <mat-tab>
-         <ng-template mat-tab-label><mat-icon>edit_calendar</mat-icon>&nbsp;Booking</ng-template>
-         <div class="tab-body">
+        <mat-stepper #stepper class="booking-stepper" labelPosition="bottom" animationDuration="200ms"
+                     [selectedIndex]="stepIndex" (selectionChange)="onStepChange($event.selectedIndex)">
 
-        <!-- Guest & room -->
-        <section class="section-card">
-          <h2><mat-icon>person</mat-icon> Guest</h2>
-          <div class="row">
-            <!-- Property id is intentionally hidden from the form UI; property context is applied automatically -->
-            <mat-form-field appearance="outline">
-              <mat-label>Guest</mat-label>
-              <mat-icon matPrefix>search</mat-icon>
-              <input matInput [formControl]="guestSearch" [matAutocomplete]="guestAuto" placeholder="Search by name, phone or email">
-              <mat-spinner *ngIf="guestLoading" diameter="18" matSuffix></mat-spinner>
-              <mat-hint *ngIf="!f['guestId'].value">Type at least 2 characters</mat-hint>
-              <mat-autocomplete #guestAuto="matAutocomplete" (optionSelected)="onGuestSelected($event.option.value)">
-                <mat-option *ngFor="let g of guestOptions" [value]="g">
-                  <span class="opt-main">{{g.firstName}} {{g.lastName}}</span>
-                  <span class="chip" *ngIf="g.nationality">{{g.nationality}}</span>
-                  <span class="opt-sub">{{g.phoneNumber || g.email}}</span>
-                </mat-option>
-                <mat-option *ngIf="!guestLoading && guestOptions.length === 0 && (guestSearch.value?.length ?? 0) >= 2" disabled>No guests found</mat-option>
-              </mat-autocomplete>
-              <mat-error *ngIf="f['guestId'].touched && f['guestId'].invalid">Select a guest from the list</mat-error>
-            </mat-form-field>
-          </div>
-        </section>
+          <ng-template matStepperIcon="number" let-index="index">{{ index + 1 }}</ng-template>
+          <ng-template matStepperIcon="done"><mat-icon>check</mat-icon></ng-template>
+          <ng-template matStepperIcon="error"><mat-icon>priority_high</mat-icon></ng-template>
 
-        <!-- Room chart: click a free room to pick it; hover shows the room's status -->
-        <section class="section-card">
-          <h2><mat-icon>meeting_room</mat-icon> Room
-            <span class="room-picked" *ngIf="selectedRoom">
-              {{ selectedRoom.roomCode }} · {{ selectedRoom.roomName }}<ng-container *ngIf="selectedRoom.pricePerNight"> · {{ selectedRoom.pricePerNight | number:'1.0-2' }}/night</ng-container>
-            </span>
-          </h2>
-          <app-room-chart
-            [rooms]="allRoomOptions"
-            [propertyId]="selectedPropertyId"
-            [checkIn]="f['checkInDate'].value"
-            [checkOut]="f['checkOutDate'].value"
-            [selectedCode]="f['roomNumber'].value"
-            [invalid]="f['roomNumber'].touched && f['roomNumber'].invalid"
-            (roomSelected)="onRoomSelected($event)"
-            (unavailableRooms)="onUnavailableRooms($event)">
-          </app-room-chart>
-          <p class="field-error" *ngIf="f['roomNumber'].touched && f['roomNumber'].invalid">Click a free room to select it</p>
-        </section>
+          <!-- 1. Stay -->
+          <mat-step [completed]="stepDone(0)" [hasError]="stepHasError(0)" errorMessage="Check the dates">
+            <ng-template matStepLabel>Stay</ng-template>
+            <section class="section-card">
+              <h2><mat-icon>event</mat-icon> When is the stay?</h2>
+              <div class="row">
+                <mat-form-field appearance="outline">
+                  <mat-label>Check-in</mat-label>
+                  <input matInput [matDatepicker]="inPicker" formControlName="checkInDate" [min]="today" />
+                  <mat-datepicker-toggle matSuffix [for]="inPicker"></mat-datepicker-toggle>
+                  <mat-datepicker #inPicker></mat-datepicker>
+                  <mat-error *ngIf="f['checkInDate'].hasError('matDatepickerMin')">Check-in can't be in the past</mat-error>
+                  <mat-error *ngIf="f['checkInDate'].hasError('required')">Check-in date required</mat-error>
+                </mat-form-field>
 
-        <!-- Guest details: prefilled from the guest record; blank ones are filled in here and saved back to the guest -->
-        <section class="section-card" *ngIf="f['guestId'].value" formGroupName="guest">
-          <h2><mat-icon>badge</mat-icon> Guest details</h2>
-          <p class="hint-text" *ngIf="missingGuestFields.size">
-            Highlighted fields are not on the guest's record yet. Whatever you enter is saved to the guest.
-          </p>
+                <mat-form-field appearance="outline">
+                  <mat-label>Check-out</mat-label>
+                  <input matInput [matDatepicker]="outPicker" formControlName="checkOutDate" [min]="minCheckOut" />
+                  <mat-datepicker-toggle matSuffix [for]="outPicker"></mat-datepicker-toggle>
+                  <mat-datepicker #outPicker [startAt]="minCheckOut"></mat-datepicker>
+                  <mat-error *ngIf="bookingForm.errors?.['dateRange']">Check-out must be after check-in</mat-error>
+                  <mat-error *ngIf="!bookingForm.errors?.['dateRange'] && f['checkOutDate'].invalid">Check-out date required</mat-error>
+                </mat-form-field>
+              </div>
 
-          <div class="row">
-            <mat-form-field appearance="outline" [class.missing]="missingGuestFields.has('email')">
-              <mat-label>Email</mat-label>
-              <input matInput type="email" formControlName="email" autocomplete="off" />
-              <mat-hint *ngIf="missingGuestFields.has('email')">Not on file</mat-hint>
-              <mat-error *ngIf="gf['email'].hasError('required')">Email is required</mat-error>
-              <mat-error *ngIf="gf['email'].hasError('email')">Enter a valid email address</mat-error>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline" [class.missing]="missingGuestFields.has('phoneNumber')">
-              <mat-label>Phone number</mat-label>
-              <input matInput type="tel" formControlName="phoneNumber" autocomplete="off" />
-              <mat-hint *ngIf="missingGuestFields.has('phoneNumber')">Not on file</mat-hint>
-            </mat-form-field>
-          </div>
-
-          <div class="row">
-            <mat-form-field appearance="outline" [class.missing]="missingGuestFields.has('nationality')">
-              <mat-label>Nationality</mat-label>
-              <input matInput formControlName="nationality" autocomplete="off" />
-              <mat-hint *ngIf="missingGuestFields.has('nationality')">Not on file</mat-hint>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline" [class.missing]="missingGuestFields.has('dateOfBirth')">
-              <mat-label>Date of birth</mat-label>
-              <input matInput [matDatepicker]="dobPicker" formControlName="dateOfBirth" [max]="today" />
-              <mat-datepicker-toggle matSuffix [for]="dobPicker"></mat-datepicker-toggle>
-              <mat-datepicker #dobPicker startView="multi-year"></mat-datepicker>
-              <mat-hint *ngIf="missingGuestFields.has('dateOfBirth')">Not on file</mat-hint>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline" [class.missing]="missingGuestFields.has('placeOfBirth')">
-              <mat-label>Place of birth</mat-label>
-              <input matInput formControlName="placeOfBirth" autocomplete="off" />
-              <mat-hint *ngIf="missingGuestFields.has('placeOfBirth')">Not on file</mat-hint>
-            </mat-form-field>
-          </div>
-
-          <mat-form-field appearance="outline" class="full-width" [class.missing]="missingGuestFields.has('address')">
-            <mat-label>Home address</mat-label>
-            <textarea matInput rows="2" formControlName="address"></textarea>
-            <mat-hint *ngIf="missingGuestFields.has('address')">Not on file</mat-hint>
-          </mat-form-field>
-        </section>
-
-        <!-- Stay -->
-        <section class="section-card">
-          <h2><mat-icon>event</mat-icon> Stay</h2>
-          <div class="row">
-            <mat-form-field appearance="outline">
-              <mat-label>Check-in</mat-label>
-              <input matInput [matDatepicker]="inPicker" formControlName="checkInDate" [min]="today" />
-              <mat-datepicker-toggle matSuffix [for]="inPicker"></mat-datepicker-toggle>
-              <mat-datepicker #inPicker></mat-datepicker>
-              <mat-error *ngIf="f['checkInDate'].touched && f['checkInDate'].invalid">Check-in date required</mat-error>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline">
-              <mat-label>Check-out</mat-label>
-              <input matInput [matDatepicker]="outPicker" formControlName="checkOutDate" [min]="minCheckOut" />
-              <mat-datepicker-toggle matSuffix [for]="outPicker"></mat-datepicker-toggle>
-              <mat-datepicker #outPicker [startAt]="minCheckOut"></mat-datepicker>
-              <mat-error *ngIf="bookingForm.errors?.['dateRange']">Check-out must be after check-in</mat-error>
-              <mat-error *ngIf="!bookingForm.errors?.['dateRange'] && f['checkOutDate'].touched && f['checkOutDate'].invalid">Check-out date required</mat-error>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline" class="narrow">
-              <mat-label>Nights</mat-label>
-              <input matInput [value]="nights > 0 ? nights : ''" readonly tabindex="-1" />
-              <mat-hint>Calculated</mat-hint>
-            </mat-form-field>
-          </div>
-
-          <div class="row">
-            <mat-form-field appearance="outline">
-              <mat-label>Adults</mat-label>
-              <input matInput type="number" min="1" max="20" formControlName="adults" />
-              <mat-error *ngIf="f['adults'].touched && f['adults'].invalid">1 to 20 adults</mat-error>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline">
-              <mat-label>Children</mat-label>
-              <input matInput type="number" min="0" max="20" formControlName="children" />
-              <mat-error *ngIf="f['children'].touched && f['children'].invalid">0 to 20 children</mat-error>
-            </mat-form-field>
-          </div>
-        </section>
-
-        <!-- Payment -->
-        <section class="section-card">
-          <h2><mat-icon>payments</mat-icon> Payment &amp; source</h2>
-          <div class="row">
-            <mat-form-field appearance="outline">
-              <mat-label>Rate per night</mat-label>
-              <input matInput type="number" min="0" [formControl]="ratePerNight" />
-              <mat-hint *ngIf="selectedRoom?.pricePerNight">Room rate: {{ selectedRoom?.pricePerNight | number:'1.0-2' }}</mat-hint>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline">
-              <mat-label>Total price</mat-label>
-              <input matInput type="number" min="0" formControlName="totalPrice" />
-              <mat-hint *ngIf="suggestedTotal !== null && !totalEdited">{{ ratePerNight.value | number:'1.0-2' }} × {{ nights }} {{ nights === 1 ? 'night' : 'nights' }}</mat-hint>
-              <mat-hint *ngIf="suggestedTotal !== null && totalEdited">Suggested {{ suggestedTotal | number:'1.0-2' }}</mat-hint>
-              <button mat-icon-button matSuffix type="button" *ngIf="suggestedTotal !== null && totalEdited"
-                      matTooltip="Use rate × nights" (click)="applySuggestedTotal()">
-                <mat-icon>auto_fix_high</mat-icon>
-              </button>
-              <mat-error *ngIf="f['totalPrice'].touched && f['totalPrice'].invalid">Valid price required</mat-error>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline">
-              <mat-label>Tax</mat-label>
-              <input matInput type="number" min="0" formControlName="taxAmount" />
-              <mat-hint>Entered manually for now</mat-hint>
-              <mat-error *ngIf="f['taxAmount'].touched && f['taxAmount'].invalid">Valid tax amount required</mat-error>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline" class="narrow">
-              <mat-label>Currency</mat-label>
-              <mat-select formControlName="currency">
-                <mat-option *ngFor="let c of currencies" [value]="c.code">{{ c.label }}</mat-option>
-              </mat-select>
-            </mat-form-field>
-          </div>
-
-          <div class="row">
-            <mat-form-field appearance="outline">
-              <mat-label>Payment status</mat-label>
-              <mat-select formControlName="paymentStatusId">
-                <mat-option *ngFor="let p of paymentStatuses" [value]="p.id">{{p.label}}</mat-option>
-              </mat-select>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline">
-              <mat-label>Booking source</mat-label>
-              <mat-select formControlName="bookingSourceId">
-                <mat-option *ngFor="let s of bookingSources" [value]="s.id">{{s.label}}</mat-option>
-              </mat-select>
-            </mat-form-field>
-          </div>
-        </section>
-
-        <!-- Notes -->
-        <section class="section-card">
-          <h2><mat-icon>notes</mat-icon> Special requests</h2>
-          <mat-form-field appearance="outline" class="full-width">
-            <mat-label>Anything the guest asked for (optional)</mat-label>
-            <textarea matInput rows="3" formControlName="specialRequests"
-                      placeholder="Late check-in, extra bed, dietary needs..."></textarea>
-          </mat-form-field>
-
-          <mat-form-field appearance="outline" class="full-width">
-            <mat-label>Room preferences (optional)</mat-label>
-            <textarea matInput rows="3" formControlName="roomPreferences"
-                      placeholder="Higher floor, sea view, quiet room, twin beds..."></textarea>
-          </mat-form-field>
-
-          <mat-form-field appearance="outline" class="full-width">
-            <mat-label>Remarks (optional, internal)</mat-label>
-            <textarea matInput rows="3" formControlName="remarks"
-                      placeholder="Anything staff should know about this booking..."></textarea>
-          </mat-form-field>
-        </section>
-         </div>
-        </mat-tab>
-
-        <mat-tab>
-         <ng-template mat-tab-label>
-           <mat-icon>folder_open</mat-icon>&nbsp;Documents
-           <span class="tab-count" *ngIf="documents.length">{{ documents.length }}</span>
-         </ng-template>
-         <div class="tab-body">
-          <section class="section-card">
-            <h2><mat-icon>upload_file</mat-icon> Guest documents</h2>
-            <p class="hint-text">Passport, ID, visa, vouchers or payment proof. PDF or image, up to 10 MB each.</p>
-
-            <mat-form-field appearance="outline" class="doc-type">
-              <mat-label>Document type</mat-label>
-              <mat-select [formControl]="documentType">
-                <mat-option *ngFor="let t of documentTypes" [value]="t">{{ t }}</mat-option>
-              </mat-select>
-            </mat-form-field>
-
-            <label class="drop-zone" [class.over]="dragOver"
-                   (dragover)="$event.preventDefault(); dragOver = true" (dragleave)="dragOver = false"
-                   (drop)="onDrop($event)">
-              <mat-icon>cloud_upload</mat-icon>
-              <span><strong>Click to choose</strong> or drag files here</span>
-              <input type="file" multiple accept="image/*,.pdf" (change)="onFilesPicked($event)" hidden />
-            </label>
-
-            <ul class="doc-list" *ngIf="documents.length">
-              <li *ngFor="let d of documents; let i = index">
-                <mat-icon>{{ d.file.type === 'application/pdf' ? 'picture_as_pdf' : 'image' }}</mat-icon>
-                <div class="doc-info">
-                  <span class="doc-name">{{ d.file.name }}</span>
-                  <span class="doc-sub">{{ d.type }} · {{ formatSize(d.file.size) }}</span>
-                </div>
-                <button mat-icon-button type="button" matTooltip="Remove" (click)="removeDocument(i)">
-                  <mat-icon>close</mat-icon>
+              <div class="quick-nights" *ngIf="f['checkInDate'].value">
+                <span>Quick length:</span>
+                <button type="button" class="pill" *ngFor="let n of quickNights"
+                        [class.active]="nights === n" (click)="setNights(n)">
+                  {{ n }} {{ n === 1 ? 'night' : 'nights' }}
                 </button>
-              </li>
-            </ul>
-          </section>
-         </div>
-        </mat-tab>
-       </mat-tab-group>
+              </div>
+
+              <div class="row">
+                <div class="counter">
+                  <span class="counter-label">Adults</span>
+                  <div class="counter-box">
+                    <button mat-icon-button type="button" (click)="bump('adults', -1)" [disabled]="f['adults'].value <= 1" aria-label="Fewer adults"><mat-icon>remove</mat-icon></button>
+                    <input type="number" min="1" max="20" formControlName="adults" aria-label="Adults" />
+                    <button mat-icon-button type="button" (click)="bump('adults', 1)" [disabled]="f['adults'].value >= 20" aria-label="More adults"><mat-icon>add</mat-icon></button>
+                  </div>
+                </div>
+                <div class="counter">
+                  <span class="counter-label">Children</span>
+                  <div class="counter-box">
+                    <button mat-icon-button type="button" (click)="bump('children', -1)" [disabled]="f['children'].value <= 0" aria-label="Fewer children"><mat-icon>remove</mat-icon></button>
+                    <input type="number" min="0" max="20" formControlName="children" aria-label="Children" />
+                    <button mat-icon-button type="button" (click)="bump('children', 1)" [disabled]="f['children'].value >= 20" aria-label="More children"><mat-icon>add</mat-icon></button>
+                  </div>
+                </div>
+                <div class="nights-badge" [class.empty]="nights <= 0">
+                  <mat-icon>nights_stay</mat-icon>
+                  {{ nights > 0 ? nights + (nights === 1 ? ' night' : ' nights') : 'Pick dates' }}
+                </div>
+              </div>
+            </section>
+            <ng-container *ngTemplateOutlet="stepNav; context: { $implicit: 0 }"></ng-container>
+          </mat-step>
+
+          <!-- 2. Room -->
+          <mat-step [completed]="stepDone(1)" [hasError]="stepHasError(1)" errorMessage="Pick a free room">
+            <ng-template matStepLabel>Room</ng-template>
+            <section class="section-card">
+              <h2><mat-icon>meeting_room</mat-icon> Pick a room
+                <span class="room-picked" *ngIf="selectedRoom">
+                  {{ selectedRoom.roomCode }} · {{ selectedRoom.roomName }}<ng-container *ngIf="selectedRoom.pricePerNight"> · {{ selectedRoom.pricePerNight | number:'1.0-2' }}/night</ng-container>
+                </span>
+              </h2>
+              <p class="warn-text" *ngIf="overCapacity">
+                <mat-icon>warning_amber</mat-icon>
+                {{ totalGuests }} guests, but room {{ selectedRoom?.roomCode }} sleeps {{ selectedRoom?.capacity }}.
+              </p>
+              <app-room-chart
+                [rooms]="allRoomOptions"
+                [propertyId]="selectedPropertyId"
+                [checkIn]="f['checkInDate'].value"
+                [checkOut]="f['checkOutDate'].value"
+                [selectedCode]="f['roomNumber'].value"
+                [invalid]="f['roomNumber'].touched && f['roomNumber'].invalid"
+                (roomSelected)="onRoomSelected($event)"
+                (unavailableRooms)="onUnavailableRooms($event)">
+              </app-room-chart>
+              <p class="field-error" *ngIf="f['roomNumber'].touched && f['roomNumber'].invalid">Click a free room to select it</p>
+            </section>
+            <ng-container *ngTemplateOutlet="stepNav; context: { $implicit: 1 }"></ng-container>
+          </mat-step>
+
+          <!-- 3. Guest -->
+          <mat-step [completed]="stepDone(2)" [hasError]="stepHasError(2)" errorMessage="Guest details missing">
+            <ng-template matStepLabel>Guest</ng-template>
+            <section class="section-card">
+              <h2><mat-icon>person</mat-icon> Who is staying?</h2>
+              <!-- Property id is intentionally hidden from the form UI; property context is applied automatically -->
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>Guest</mat-label>
+                <mat-icon matPrefix>search</mat-icon>
+                <input matInput [formControl]="guestSearch" [matAutocomplete]="guestAuto" placeholder="Search by name, phone or email">
+                <mat-spinner *ngIf="guestLoading" diameter="18" matSuffix></mat-spinner>
+                <mat-hint *ngIf="!f['guestId'].value">Type at least 2 characters</mat-hint>
+                <mat-autocomplete #guestAuto="matAutocomplete" (optionSelected)="onGuestSelected($event.option.value)">
+                  <mat-option *ngFor="let g of guestOptions" [value]="g">
+                    <span class="opt-main">{{g.firstName}} {{g.lastName}}</span>
+                    <span class="chip" *ngIf="g.nationality">{{g.nationality}}</span>
+                    <span class="opt-sub">{{g.phoneNumber || g.email}}</span>
+                  </mat-option>
+                  <mat-option *ngIf="!guestLoading && guestOptions.length === 0 && (guestSearch.value?.length ?? 0) >= 2" disabled>No guests found</mat-option>
+                </mat-autocomplete>
+                <mat-error *ngIf="f['guestId'].touched && f['guestId'].invalid">Select a guest from the list</mat-error>
+              </mat-form-field>
+              <p class="field-error" *ngIf="f['guestId'].touched && f['guestId'].invalid && !guestSearch.value">Select a guest from the list</p>
+            </section>
+
+            <!-- Guest details: prefilled from the guest record; blank ones are filled in here and saved back to the guest -->
+            <section class="section-card" *ngIf="f['guestId'].value" formGroupName="guest">
+              <h2><mat-icon>badge</mat-icon> Guest details</h2>
+              <p class="hint-text" *ngIf="missingGuestFields.size">
+                Highlighted fields are not on the guest's record yet. Whatever you enter is saved to the guest.
+              </p>
+
+              <div class="row">
+                <mat-form-field appearance="outline" [class.missing]="missingGuestFields.has('email')">
+                  <mat-label>Email</mat-label>
+                  <input matInput type="email" formControlName="email" autocomplete="off" />
+                  <mat-hint *ngIf="missingGuestFields.has('email')">Not on file</mat-hint>
+                  <mat-error *ngIf="gf['email'].hasError('required')">Email is required</mat-error>
+                  <mat-error *ngIf="gf['email'].hasError('email')">Enter a valid email address</mat-error>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" [class.missing]="missingGuestFields.has('phoneNumber')">
+                  <mat-label>Phone number</mat-label>
+                  <input matInput type="tel" formControlName="phoneNumber" autocomplete="off" />
+                  <mat-hint *ngIf="missingGuestFields.has('phoneNumber')">Not on file</mat-hint>
+                </mat-form-field>
+              </div>
+
+              <div class="row">
+                <mat-form-field appearance="outline" [class.missing]="missingGuestFields.has('nationality')">
+                  <mat-label>Nationality</mat-label>
+                  <input matInput formControlName="nationality" autocomplete="off" />
+                  <mat-hint *ngIf="missingGuestFields.has('nationality')">Not on file</mat-hint>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" [class.missing]="missingGuestFields.has('dateOfBirth')">
+                  <mat-label>Date of birth</mat-label>
+                  <input matInput [matDatepicker]="dobPicker" formControlName="dateOfBirth" [max]="today" />
+                  <mat-datepicker-toggle matSuffix [for]="dobPicker"></mat-datepicker-toggle>
+                  <mat-datepicker #dobPicker startView="multi-year"></mat-datepicker>
+                  <mat-hint *ngIf="missingGuestFields.has('dateOfBirth')">Not on file</mat-hint>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" [class.missing]="missingGuestFields.has('placeOfBirth')">
+                  <mat-label>Place of birth</mat-label>
+                  <input matInput formControlName="placeOfBirth" autocomplete="off" />
+                  <mat-hint *ngIf="missingGuestFields.has('placeOfBirth')">Not on file</mat-hint>
+                </mat-form-field>
+              </div>
+
+              <mat-form-field appearance="outline" class="full-width" [class.missing]="missingGuestFields.has('address')">
+                <mat-label>Home address</mat-label>
+                <textarea matInput rows="2" formControlName="address"></textarea>
+                <mat-hint *ngIf="missingGuestFields.has('address')">Not on file</mat-hint>
+              </mat-form-field>
+            </section>
+            <ng-container *ngTemplateOutlet="stepNav; context: { $implicit: 2 }"></ng-container>
+          </mat-step>
+
+          <!-- 4. Payment & notes -->
+          <mat-step [completed]="stepDone(3)" [hasError]="stepHasError(3)" errorMessage="Check the amounts">
+            <ng-template matStepLabel>Payment</ng-template>
+            <section class="section-card">
+              <h2><mat-icon>payments</mat-icon> Price &amp; payment</h2>
+              <div class="row">
+                <mat-form-field appearance="outline">
+                  <mat-label>Rate per night</mat-label>
+                  <input matInput type="number" min="0" [formControl]="ratePerNight" />
+                  <mat-hint *ngIf="selectedRoom?.pricePerNight">Room rate: {{ selectedRoom?.pricePerNight | number:'1.0-2' }}</mat-hint>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Total price</mat-label>
+                  <input matInput type="number" min="0" formControlName="totalPrice" />
+                  <mat-hint *ngIf="suggestedTotal !== null && !totalEdited">{{ ratePerNight.value | number:'1.0-2' }} × {{ nights }} {{ nights === 1 ? 'night' : 'nights' }}</mat-hint>
+                  <mat-hint *ngIf="suggestedTotal !== null && totalEdited">Suggested {{ suggestedTotal | number:'1.0-2' }}</mat-hint>
+                  <button mat-icon-button matSuffix type="button" *ngIf="suggestedTotal !== null && totalEdited"
+                          matTooltip="Use rate × nights" (click)="applySuggestedTotal()">
+                    <mat-icon>auto_fix_high</mat-icon>
+                  </button>
+                  <mat-error *ngIf="f['totalPrice'].invalid">Valid price required</mat-error>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Tax</mat-label>
+                  <input matInput type="number" min="0" formControlName="taxAmount" />
+                  <mat-hint>Entered manually for now</mat-hint>
+                  <mat-error *ngIf="f['taxAmount'].invalid">Valid tax amount required</mat-error>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" class="narrow">
+                  <mat-label>Currency</mat-label>
+                  <mat-select formControlName="currency">
+                    <mat-option *ngFor="let c of currencies" [value]="c.code">{{ c.label }}</mat-option>
+                  </mat-select>
+                </mat-form-field>
+              </div>
+
+              <div class="row">
+                <mat-form-field appearance="outline">
+                  <mat-label>Payment status</mat-label>
+                  <mat-select formControlName="paymentStatusId">
+                    <mat-option *ngFor="let p of paymentStatuses" [value]="p.id">{{p.label}}</mat-option>
+                  </mat-select>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Booking source</mat-label>
+                  <mat-select formControlName="bookingSourceId">
+                    <mat-option *ngFor="let s of bookingSources" [value]="s.id">{{s.label}}</mat-option>
+                  </mat-select>
+                </mat-form-field>
+              </div>
+            </section>
+
+            <section class="section-card">
+              <h2><mat-icon>notes</mat-icon> Requests &amp; notes <span class="optional">Optional</span></h2>
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>Special requests</mat-label>
+                <textarea matInput rows="2" formControlName="specialRequests"
+                          placeholder="Late check-in, extra bed, dietary needs..."></textarea>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>Room preferences</mat-label>
+                <textarea matInput rows="2" formControlName="roomPreferences"
+                          placeholder="Higher floor, sea view, quiet room, twin beds..."></textarea>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>Remarks (internal)</mat-label>
+                <textarea matInput rows="2" formControlName="remarks"
+                          placeholder="Anything staff should know about this booking..."></textarea>
+              </mat-form-field>
+            </section>
+            <ng-container *ngTemplateOutlet="stepNav; context: { $implicit: 3 }"></ng-container>
+          </mat-step>
+
+          <!-- 5. Documents -->
+          <mat-step [completed]="documents.length > 0" optional>
+            <ng-template matStepLabel>Documents</ng-template>
+            <section class="section-card">
+              <h2><mat-icon>upload_file</mat-icon> Guest documents <span class="optional">Optional</span></h2>
+              <p class="hint-text">Passport, ID, visa, vouchers or payment proof. PDF or image, up to 10 MB each.</p>
+
+              <mat-form-field appearance="outline" class="doc-type">
+                <mat-label>Document type</mat-label>
+                <mat-select [formControl]="documentType">
+                  <mat-option *ngFor="let t of documentTypes" [value]="t">{{ t }}</mat-option>
+                </mat-select>
+              </mat-form-field>
+
+              <label class="drop-zone" [class.over]="dragOver"
+                     (dragover)="$event.preventDefault(); dragOver = true" (dragleave)="dragOver = false"
+                     (drop)="onDrop($event)">
+                <mat-icon>cloud_upload</mat-icon>
+                <span><strong>Click to choose</strong> or drag files here</span>
+                <input type="file" multiple accept="image/*,.pdf" (change)="onFilesPicked($event)" hidden />
+              </label>
+
+              <ul class="doc-list" *ngIf="documents.length">
+                <li *ngFor="let d of documents; let i = index">
+                  <mat-icon>{{ d.file.type === 'application/pdf' ? 'picture_as_pdf' : 'image' }}</mat-icon>
+                  <div class="doc-info">
+                    <span class="doc-name">{{ d.file.name }}</span>
+                    <span class="doc-sub">{{ d.type }} · {{ formatSize(d.file.size) }}</span>
+                  </div>
+                  <button mat-icon-button type="button" matTooltip="Remove" (click)="removeDocument(i)">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </li>
+              </ul>
+            </section>
+            <ng-container *ngTemplateOutlet="stepNav; context: { $implicit: 4 }"></ng-container>
+          </mat-step>
+        </mat-stepper>
+
+        <!-- Back / Next under each step -->
+        <ng-template #stepNav let-i>
+          <div class="step-nav">
+            <button mat-stroked-button type="button" *ngIf="i > 0" (click)="goTo(i - 1)">
+              <mat-icon>arrow_back</mat-icon> Back
+            </button>
+            <span class="step-count">Step {{ i + 1 }} of {{ stepCount }}</span>
+            <button mat-flat-button color="primary" type="button" class="save-btn" *ngIf="i < stepCount - 1" (click)="next(i)">
+              Next: {{ stepLabels[i + 1] }} <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+            </button>
+            <button mat-flat-button color="primary" type="submit" class="save-btn" *ngIf="i === stepCount - 1" [disabled]="saving">
+              <mat-icon>check</mat-icon> Save booking
+            </button>
+          </div>
+        </ng-template>
       </div>
 
       <!-- Summary -->
@@ -327,35 +396,35 @@
           <h2>Booking summary</h2>
 
           <dl>
-            <div>
+            <div class="clickable" (click)="goTo(0)">
+              <dt>Check-in</dt>
+              <dd [class.empty]="!f['checkInDate'].value">{{ f['checkInDate'].value ? (f['checkInDate'].value | date:'EEE, d MMM y') : '—' }}</dd>
+            </div>
+            <div class="clickable" (click)="goTo(0)">
+              <dt>Check-out</dt>
+              <dd [class.empty]="!f['checkOutDate'].value">{{ f['checkOutDate'].value ? (f['checkOutDate'].value | date:'EEE, d MMM y') : '—' }}</dd>
+            </div>
+            <div class="clickable" (click)="goTo(0)">
+              <dt>Length of stay</dt>
+              <dd [class.empty]="nights <= 0">{{ nights > 0 ? nights + (nights === 1 ? ' night' : ' nights') : '—' }}</dd>
+            </div>
+            <div class="clickable" (click)="goTo(0)">
+              <dt>Guests</dt>
+              <dd [class.warn]="overCapacity">
+                {{ f['adults'].value || 0 }} {{ f['adults'].value === 1 ? 'adult' : 'adults' }}<ng-container *ngIf="f['children'].value > 0">, {{ f['children'].value }} {{ f['children'].value === 1 ? 'child' : 'children' }}</ng-container><ng-container *ngIf="overCapacity"> (room sleeps {{ selectedRoom?.capacity }})</ng-container>
+              </dd>
+            </div>
+            <div class="clickable" (click)="goTo(1)">
+              <dt>Room</dt>
+              <dd [class.empty]="!f['roomNumber'].value">{{ f['roomNumber'].value ? (f['roomNumber'].value + (selectedRoom?.roomType ? ' · ' + selectedRoom?.roomType : '')) : 'Not selected' }}</dd>
+            </div>
+            <div class="clickable" (click)="goTo(2)">
               <dt>Guest</dt>
               <dd [class.empty]="!guestSearch.value || !f['guestId'].value">{{ f['guestId'].value ? guestSearch.value : 'Not selected' }}</dd>
             </div>
             <div *ngIf="f['guestId'].value && selectedGuest?.nationality">
               <dt>Nationality</dt>
               <dd>{{ selectedGuest?.nationality }}</dd>
-            </div>
-            <div>
-              <dt>Room</dt>
-              <dd [class.empty]="!f['roomNumber'].value">{{ f['roomNumber'].value || 'Not selected' }}</dd>
-            </div>
-            <div>
-              <dt>Check-in</dt>
-              <dd [class.empty]="!f['checkInDate'].value">{{ f['checkInDate'].value ? (f['checkInDate'].value | date:'EEE, d MMM y') : '—' }}</dd>
-            </div>
-            <div>
-              <dt>Check-out</dt>
-              <dd [class.empty]="!f['checkOutDate'].value">{{ f['checkOutDate'].value ? (f['checkOutDate'].value | date:'EEE, d MMM y') : '—' }}</dd>
-            </div>
-            <div>
-              <dt>Length of stay</dt>
-              <dd [class.empty]="nights <= 0">{{ nights > 0 ? nights + (nights === 1 ? ' night' : ' nights') : '—' }}</dd>
-            </div>
-            <div>
-              <dt>Guests</dt>
-              <dd [class.warn]="overCapacity">
-                {{ f['adults'].value || 0 }} {{ f['adults'].value === 1 ? 'adult' : 'adults' }}<ng-container *ngIf="f['children'].value > 0">, {{ f['children'].value }} {{ f['children'].value === 1 ? 'child' : 'children' }}</ng-container><ng-container *ngIf="overCapacity"> (room sleeps {{ selectedRoom?.capacity }})</ng-container>
-              </dd>
             </div>
           </dl>
 
@@ -381,7 +450,9 @@
               <mat-icon *ngIf="!saving">check</mat-icon>
               {{ saving ? 'Saving...' : 'Save booking' }}
             </button>
-            <button mat-button type="button" (click)="cancel()" [disabled]="saving">Cancel</button>
+            <button mat-button type="button" (click)="cancel()" [disabled]="saving">
+              {{ hasContent ? 'Close (keep draft)' : 'Cancel' }}
+            </button>
           </div>
         </div>
       </aside>

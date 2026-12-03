@@ -194,6 +194,108 @@ mat-form-field mat-icon[matPrefix] {
 .summary-card dd.warn { color: #b42318; }
 
 /* Documents */
+/* ---------- Page header: draft status ---------- */
+.page-title { flex: 1; min-width: 0; }
+.draft-status {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 13px; color: #067647;
+}
+.draft-status mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.draft-status .discard-btn { color: #667085; }
+
+/* ---------- Resume an unfinished booking ---------- */
+.resume-card {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  margin-bottom: 20px; padding: 16px 20px;
+  background: #eef4ff; border: 1px solid #b2ccff; border-radius: 12px;
+}
+.resume-icon { color: #1d4ed8; font-size: 32px; width: 32px; height: 32px; }
+.resume-text { flex: 1; min-width: 220px; }
+.resume-text h2 { margin: 0 0 2px; font-size: 16px; color: #101828; }
+.resume-text p { margin: 0; font-size: 14px; color: #344054; }
+.resume-text .resume-note { margin-top: 2px; font-size: 12px; color: #667085; }
+.resume-actions { display: flex; gap: 8px; align-items: center; }
+
+/* ---------- Stepper ---------- */
+.booking-stepper {
+  background: transparent;
+  --mat-stepper-container-color: transparent;
+  --mat-stepper-header-selected-state-icon-background-color: #1d4ed8;
+  --mat-stepper-header-done-state-icon-background-color: #12b76a;
+  --mat-stepper-header-edit-state-icon-background-color: #1d4ed8;
+  --mat-stepper-header-icon-background-color: #d0d5dd;
+  --mat-stepper-header-error-state-icon-background-color: transparent;
+  --mat-stepper-header-error-state-label-text-color: #b42318;
+  --mat-stepper-header-error-state-icon-foreground-color: #b42318;
+}
+.booking-stepper ::ng-deep .mat-horizontal-stepper-header-container {
+  background: #fff; border: 1px solid #e4e7ec; border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  margin-bottom: 16px; padding: 0 8px;
+}
+.booking-stepper ::ng-deep .mat-horizontal-content-container { padding: 0; }
+.booking-stepper ::ng-deep .mat-horizontal-stepper-content:not(.mat-horizontal-stepper-content-inactive) {
+  display: flex; flex-direction: column; gap: 16px;
+}
+.booking-stepper ::ng-deep .mat-step-label-selected { font-weight: 600; }
+.booking-stepper ::ng-deep .mat-step-icon mat-icon { font-size: 16px; width: 16px; height: 16px; }
+.booking-stepper ::ng-deep .mat-step-icon-state-error { border: 2px solid #b42318; border-radius: 50%; }
+
+.step-nav {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 16px;
+  background: #fff; border: 1px solid #e4e7ec; border-radius: 12px;
+}
+.step-count { flex: 1; text-align: center; font-size: 13px; color: #667085; }
+.step-nav .save-btn { width: auto; }
+
+.optional {
+  margin-left: 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+  color: #667085; background: #f2f4f7; border-radius: 999px; padding: 2px 8px;
+}
+
+/* Stay step: quick lengths, guest counters, nights badge */
+.quick-nights { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -4px 0 16px; font-size: 13px; color: #667085; }
+.pill {
+  height: 30px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid #d0d5dd; background: #fff; color: #344054;
+  font: inherit; font-size: 13px; cursor: pointer;
+}
+.pill:hover { border-color: #1d4ed8; color: #1d4ed8; }
+.pill.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+
+.counter { display: flex; flex-direction: column; gap: 6px; }
+.counter-label { font-size: 13px; color: #475467; font-weight: 500; }
+.counter-box {
+  display: inline-flex; align-items: center;
+  border: 1px solid #d0d5dd; border-radius: 10px; background: #fff;
+}
+.counter-box input {
+  width: 44px; border: none; outline: none; text-align: center;
+  font: inherit; font-size: 16px; font-weight: 600; color: #101828;
+  -moz-appearance: textfield; appearance: textfield;
+}
+.counter-box input::-webkit-outer-spin-button,
+.counter-box input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.nights-badge {
+  margin-left: auto; align-self: flex-end;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 14px; border-radius: 999px;
+  background: #eef4ff; color: #1d4ed8; font-weight: 600; font-size: 14px;
+}
+.nights-badge.empty { background: #f2f4f7; color: #98a2b3; font-weight: 500; }
+.nights-badge mat-icon { font-size: 18px; width: 18px; height: 18px; }
+
+.warn-text {
+  display: flex; align-items: center; gap: 6px;
+  margin: -6px 0 12px; font-size: 13px; color: #b54708;
+}
+.warn-text mat-icon { font-size: 18px; width: 18px; height: 18px; }
+
+/* Summary rows jump to their step */
+.summary-card dl > div.clickable { cursor: pointer; }
+.summary-card dl > div.clickable:hover dt { color: #1d4ed8; }
+
 .room-picked {
   margin-left: auto; font-size: 13px; font-weight: 500; color: #1d4ed8;
   background: #eef4ff; border-radius: 999px; padding: 3px 10px;
