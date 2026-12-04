@@ -38,10 +38,9 @@ public abstract class RepositoryBaseMongo<TDocument, TId> : IRepository<TDocumen
         return await Collection.Find(filter).FirstOrDefaultAsync();
     }
 
-    public Task<IEnumerable<TDocument>> GetFiltered(Expression<Func<TDocument, bool>> filter, bool readOnly = false)
-    {
-        throw new NotImplementedException();
-    }
+    /// <summary>The documents matching the filter. readOnly has no meaning for MongoDB (nothing is tracked).</summary>
+    public async Task<IEnumerable<TDocument>> GetFiltered(Expression<Func<TDocument, bool>> filter, bool readOnly = false)
+        => await Collection.Find(filter).ToListAsync();
 
     public async Task<TDocument> Add(TDocument entity, CancellationToken ct = default)
     {
