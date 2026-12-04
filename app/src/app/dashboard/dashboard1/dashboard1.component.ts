@@ -167,6 +167,8 @@ export class Dashboard1Component implements OnInit, OnDestroy {
   }
 
   // ===== Tab Management =====
+  /** The tabs' names in the URL (?tab=..), in tab order. */
+  static readonly TAB_NAMES = ['dashboard', 'room-planner', 'team-feed'];
   selectedTabIndex = 0;
   unseenFeedCount = 0;
 
@@ -239,17 +241,22 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       this.unseenFeedCount = count;
     });
 
-    // A notification opens ?tab=team-feed&post=..: show the Team Feed tab and that post. Also while already on the
-    // dashboard (only the query changes), so it is a subscription rather than a one-off read.
+    // The open tab is kept in the URL (?tab=room-planner, ?tab=team-feed), so a refresh, Back or a shared link opens
+    // the same tab. A notification opens ?tab=team-feed&post=..[&comment=..]: the Team Feed tab and that post. Also
+    // while already on the dashboard (only the query changes), so it is a subscription rather than a one-off read.
     this.queryParamsSub = this.route.queryParamMap.subscribe(params => {
-      if (params.get('tab') !== 'team-feed') return;
-      this.selectedTabIndex = 2;
-      this.postsService.markAllSeen();
-      const postId = Number(params.get('post'));
-      const commentId = Number(params.get('comment'));
-      this.feedFocus = postId > 0
-        ? { postId, commentId: commentId > 0 ? commentId : null, key: ++this.feedFocusKey }
-        : null;
+      const index = Dashboard1Component.TAB_NAMES.indexOf(params.get('tab') ?? '');
+      if (index < 0) return;
+      this.selectedTabIndex = index;
+
+      if (index === 2) {
+        this.postsService.markAllSeen();
+        const postId = Number(params.get('post'));
+        const commentId = Number(params.get('comment'));
+        this.feedFocus = postId > 0
+          ? { postId, commentId: commentId > 0 ? commentId : null, key: ++this.feedFocusKey }
+          : null;
+      }
       this.cdr.markForCheck();
     });
   }
@@ -1362,6 +1369,18 @@ export class Dashboard1Component implements OnInit, OnDestroy {
   onTabChange(event: MatTabChangeEvent): void {
     console.log(`Tab changed to index: ${event.index}, label: ${event.tab.textLabel}`);
     this.selectedTabIndex = event.index;
+
+    // Remember the tab in the URL (replacing the history entry, so Back leaves the dashboard rather than stepping
+    // through tabs). Only when it differs: a tab opened from the URL, e.g. a notification link, keeps its post and comment.
+    const name = Dashboard1Component.TAB_NAMES[event.index];
+    if (name && this.route.snapshot.queryParamMap.get('tab') !== name) {
+      this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { tab: name, post: null, comment: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true
+      });
+    }
 
     // Room Planner tab selected - data is pre-loaded in background, no auto-refresh
     // User can explicitly click refresh button if needed
