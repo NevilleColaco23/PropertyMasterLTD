@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, Input, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -117,6 +117,21 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
   viewer: { url: string; fileName: string } | null = null;
 
   unseenPostIds = new Set<number>();
+
+  /**
+   * A post (and comment) to bring into view, e.g. from a notification. It is shown once the post has loaded: its
+   * comments are opened when a comment is meant, and it is highlighted for a few seconds. A new key shows it again.
+   */
+  @Input() set focus(value: { postId: number; commentId: number | null; key: number } | null) {
+    this.pendingFocus = value;
+    this.tryFocus();
+  }
+  focusedPostId: number | null = null;
+  focusedCommentId: number | null = null;
+  private pendingFocus: { postId: number; commentId: number | null; key: number } | null = null;
+  private handledFocusKey: number | null = null;
+  private latestPosts: Post[] = [];
+  private focusTimeout: ReturnType<typeof setTimeout> | null = null;
   private markSeenTimeout: ReturnType<typeof setTimeout> | null = null;
   private nextAttachmentKey = 1;
   private subscriptions = new Subscription();
@@ -138,6 +153,12 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.posts$ = this.postsService.posts$;
+
+    // Kept to find the post a notification points at, once it has loaded
+    this.subscriptions.add(this.postsService.posts$.subscribe(posts => {
+      this.latestPosts = posts;
+      this.tryFocus();
+    }));
 
     this.feedSettingsService.get().subscribe(settings => {
       this.maxPostsToShow = settings.maxPostsToShow;
@@ -178,6 +199,9 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
     // polling is stopped centrally by the dashboard/service lifecycle, not on widget destroy.
     if (this.markSeenTimeout) {
       clearTimeout(this.markSeenTimeout);
+    }
+    if (this.focusTimeout) {
+      clearTimeout(this.focusTimeout);
     }
     this.subscriptions.unsubscribe();
     this.pendingAttachments.forEach(a => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
@@ -222,6 +246,36 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
 
   isNewPost(postId: number): boolean {
     return this.unseenPostIds.has(postId);
+  }
+
+  /** Shows the requested post once it is in the loaded feed (it stays pending until then). */
+  private tryFocus(): void {
+    const focus = this.pendingFocus;
+    if (!focus || focus.key === this.handledFocusKey) return;
+    const post = this.latestPosts.find(p => p.id === focus.postId);
+    if (!post) return;
+
+    this.handledFocusKey = focus.key;
+    const commentId = focus.commentId != null && post.comments.some(c => c.id === focus.commentId) ? focus.commentId : null;
+    if (commentId != null) {
+      this.expandedComments[post.id] = true;
+    }
+    this.focusedPostId = post.id;
+    this.focusedCommentId = commentId;
+    this.cdr.markForCheck();
+
+    // After the view has rendered the post (and its comments)
+    setTimeout(() => {
+      const id = commentId != null ? `feed-comment-${post.id}-${commentId}` : `feed-post-${post.id}`;
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+
+    if (this.focusTimeout) clearTimeout(this.focusTimeout);
+    this.focusTimeout = setTimeout(() => {
+      this.focusedPostId = null;
+      this.focusedCommentId = null;
+      this.cdr.markForCheck();
+    }, 4000);
   }
 
   /** Opens the Team Feed help: posting, audience, attachments, comments, acknowledging, mentions and the posts-shown setting. */

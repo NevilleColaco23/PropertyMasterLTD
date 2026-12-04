@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using MyWarehouse.Application.Common.Dependencies.DataAccess;
 using MyWarehouse.Application.Common.Exceptions;
 using MyWarehouse.Application.Dependencies.Services;
+using MyWarehouse.Application.Notifications;
 using MyWarehouse.Domain.Posts;
 
 namespace MyWarehouse.Application.Posts.CreatePost;
@@ -48,12 +49,15 @@ public class CreatePostCommandHandler : IRequestHandler<CreatePostCommand, int>
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUserService _currentUserService;
     private readonly IPostFileStore _files;
+    private readonly INotificationStore? _notifications;
 
-    public CreatePostCommandHandler(IUnitOfWork unitOfWork, ICurrentUserService currentUserService, IPostFileStore files)
+    public CreatePostCommandHandler(IUnitOfWork unitOfWork, ICurrentUserService currentUserService, IPostFileStore files,
+        INotificationStore? notifications = null)
     {
         _unitOfWork = unitOfWork;
         _currentUserService = currentUserService;
         _files = files;
+        _notifications = notifications;
     }
 
     public async Task<int> Handle(CreatePostCommand request, CancellationToken cancellationToken)
@@ -92,6 +96,15 @@ public class CreatePostCommandHandler : IRequestHandler<CreatePostCommand, int>
 
         if (fileIds.Count > 0)
             await _files.AttachAsync(fileIds, added.Id, cancellationToken);
+
+        // Tell the people mentioned (never the author); the store never throws, so the post stands either way
+        if (_notifications != null)
+        {
+            var recipients = TeamFeedAccess.MentionedUserIds(post.Mentions, audience, viewer.UserId);
+            if (recipients.Count > 0)
+                await _notifications.AddMentionsAsync(recipients, viewer.PropertyId, added.Id, null,
+                    viewer.UserId, viewer.UserName, trimmedText, cancellationToken);
+        }
 
         return added.Id;
     }

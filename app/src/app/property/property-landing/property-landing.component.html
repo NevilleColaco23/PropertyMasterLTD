@@ -39,6 +39,9 @@
           </app-search-box-autocomplete>
         </div>
 
+        <!-- Outside topbar-user, which is hidden on small screens: the bell stays in the top bar everywhere -->
+        <app-notification-bell></app-notification-bell>
+
         <div class="topbar-user">
           <button mat-icon-button class="topbar-icon-btn topbar-icon-btn--primary" type="button" (click)="changeProperties()" matTooltip="Change Properties">
             <mat-icon>business</mat-icon>

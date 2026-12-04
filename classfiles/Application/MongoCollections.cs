@@ -37,6 +37,7 @@ public static class MongoCollections
     // Profile Feed
     public const string PostsCollection = "Posts";
     public const string PostFilesCollection = "PostFiles";    // Team Feed photos and PDFs (private, served only through the API)
+    public const string NotificationsCollection = "Notifications";   // in-app notifications (the bell), one per recipient
 
     // Groups (post targeting)
     public const string GroupsCollection = "Groups";

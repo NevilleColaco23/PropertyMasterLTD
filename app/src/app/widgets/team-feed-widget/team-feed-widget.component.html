@@ -161,7 +161,8 @@
     @if (posts$ | async; as posts) {
       @if (posts.length) {
         @for (post of posts; track post.id) {
-          <div class="feed-card post-card" [class.post-card-new]="isNewPost(post.id)"
+          <div class="feed-card post-card" [attr.id]="'feed-post-' + post.id" [class.post-card-new]="isNewPost(post.id)"
+               [class.post-card-focus]="focusedPostId === post.id && focusedCommentId === null"
                [class.post-card-important]="post.postType === 1" [class.post-card-announcement]="post.postType === 2">
             <div class="feed-post-header">
               <div class="feed-post-avatar" [ngStyle]="avatarColors(post.authorName)">{{ displayName(post.authorFullName, post.authorName) | slice:0:1 | uppercase }}</div>
@@ -279,7 +280,8 @@
             @if (expandedComments[post.id]) {
               <div class="feed-comments-section">
                 @for (comment of post.comments; track comment.id) {
-                  <div class="feed-comment">
+                  <div class="feed-comment" [attr.id]="'feed-comment-' + post.id + '-' + comment.id"
+                       [class.feed-comment-focus]="focusedPostId === post.id && focusedCommentId === comment.id">
                     <div class="feed-comment-avatar" [ngStyle]="avatarColors(comment.authorName)">{{ displayName(comment.authorFullName, comment.authorName) | slice:0:1 | uppercase }}</div>
                     <div class="feed-comment-main">
                       <div class="feed-comment-bubble">

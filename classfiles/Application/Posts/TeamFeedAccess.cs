@@ -110,6 +110,13 @@ public static class TeamFeedAccess
     /// not followed by more name characters. Usernames have no fixed format (they may hold spaces or dots), so each
     /// person's names are looked for, rather than guessing where a name ends. Anything else after an @ is ordinary text.
     /// </summary>
+    /// <summary>The user ids of the mentioned people (as ResolveMentions returned them), leaving out the author.</summary>
+    public static List<int> MentionedUserIds(IEnumerable<string> mentions, IEnumerable<FeedMember> audience, int authorId)
+    {
+        var names = new HashSet<string>(mentions, StringComparer.OrdinalIgnoreCase);
+        return audience.Where(m => names.Contains(m.UserName) && m.Id != authorId).Select(m => m.Id).Distinct().ToList();
+    }
+
     public static List<string> ResolveMentions(string text, IEnumerable<FeedMember> audience)
     {
         var result = new List<string>();

@@ -101,7 +101,9 @@ export const TEAM_FEED_HELP_SECTIONS: HelpSection[] = [
     steps: [
       'In a post or a comment, type @ followed by the first letters of their username, or of their first or last name.',
       'A list of up to six people appears, with each person\'s username and position. Click the one you mean.',
-      'Their username is put into your text as @username, and it is highlighted in the post.'
+      'Their username is put into your text as @username, and it is highlighted in the post.',
+      'When you post it, they get a notification: the bell at the top of the page shows a red count. Clicking the ' +
+        'notification opens the Team Feed at your post or comment, switching to its property if they are working in another one.'
     ],
     note: 'Only people who will see the post are suggested: everyone at this property, or, for a group post, the group\'s members.'
   },

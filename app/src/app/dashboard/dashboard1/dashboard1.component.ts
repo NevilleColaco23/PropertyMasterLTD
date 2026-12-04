@@ -12,9 +12,9 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatBadgeModule } from '@angular/material/badge';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatTabsModule, MatTabChangeEvent } from '@angular/material/tabs';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Gridster, GridsterItem, GridsterConfig } from 'angular-gridster2';
-import { forkJoin, of } from 'rxjs';
+import { Subscription, forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { BookingsService } from '../../bookings/services/bookings.service';
 import { getCurrentUserId } from '../../core/auth/current-user';
@@ -170,6 +170,11 @@ export class Dashboard1Component implements OnInit, OnDestroy {
   selectedTabIndex = 0;
   unseenFeedCount = 0;
 
+  /** The Team Feed post (and comment) to show, from a notification link (?tab=team-feed&post=..&comment=..). */
+  feedFocus: { postId: number; commentId: number | null; key: number } | null = null;
+  private feedFocusKey = 0;
+  private queryParamsSub?: Subscription;
+
   // ===== Room Planner Properties =====
   loadingRoomPlanner = false;
   currentPlannerMonth = new Date();
@@ -209,7 +214,8 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     private bookingsService: BookingsService,
     private notificationService: NotificationService,
     private postsService: PostsService,
-    private feedSettingsService: FeedSettingsService
+    private feedSettingsService: FeedSettingsService,
+    private route: ActivatedRoute
   ) {
     // Initialize gridster configuration
     this.options = GridsterConfigService.getDefaultConfig(false);
@@ -231,6 +237,20 @@ export class Dashboard1Component implements OnInit, OnDestroy {
 
     this.postsService.unseenCount$.subscribe(count => {
       this.unseenFeedCount = count;
+    });
+
+    // A notification opens ?tab=team-feed&post=..: show the Team Feed tab and that post. Also while already on the
+    // dashboard (only the query changes), so it is a subscription rather than a one-off read.
+    this.queryParamsSub = this.route.queryParamMap.subscribe(params => {
+      if (params.get('tab') !== 'team-feed') return;
+      this.selectedTabIndex = 2;
+      this.postsService.markAllSeen();
+      const postId = Number(params.get('post'));
+      const commentId = Number(params.get('comment'));
+      this.feedFocus = postId > 0
+        ? { postId, commentId: commentId > 0 ? commentId : null, key: ++this.feedFocusKey }
+        : null;
+      this.cdr.markForCheck();
     });
   }
 
@@ -1534,6 +1554,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.queryParamsSub?.unsubscribe();
     this.teardownPlannerScroll();
     this.headerObserver?.disconnect();
     window.removeEventListener('scroll', this.checkQuickActionsStuck);
