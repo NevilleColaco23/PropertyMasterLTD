@@ -61,7 +61,8 @@
     return Number.isFinite(id) ? id : 0;
   };
 
-  // Same id source as CounterService.GetNextSequenceValue("MenuPermissions"), kept ahead of existing ids.
+  // The legacy "counters" id source, kept ahead of existing ids. The API itself reads KeyCounter "MenusPermissions",
+  // which is synced at the end of this script.
   // The counter is written as NumberInt because the app reads it with AsInt32: a double or NaN there
   // makes every new permission the app creates fail.
   const counterSeq = () => {
@@ -172,6 +173,17 @@
   const nested = menus.updateMany(
     { _id: { $in: Object.values(menuIds) } },
     { $set: { parentMenuId: reportsMenuId, updatedAt: new Date() } }
+  );
+
+  // Keep the API's id counter ahead of the permission ids used above. The API reads KeyCounter
+  // { EntityName: "MenusPermissions" } (Application/Services/CounterService.cs), not the "counters" collection;
+  // if it falls behind, saving a new permission in Menu Access Management fails with a duplicate key.
+  const topPermission = permissions.find({ _id: { $type: "number" } }, { _id: 1 }).sort({ _id: -1 }).limit(1).toArray()[0];
+  const topPermissionId = topPermission && Number.isFinite(Number(topPermission._id)) ? Number(topPermission._id) : 0;
+  db.getCollection("KeyCounter").updateOne(
+    { EntityName: "MenusPermissions" },
+    { $max: { Sequence: NumberInt(topPermissionId) } },
+    { upsert: true }
   );
 
   print(`Done. NaN rows repaired: ${repaired}. Menus created: ${menusCreated}. ` +

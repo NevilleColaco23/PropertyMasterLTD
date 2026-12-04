@@ -83,5 +83,16 @@
     print(`User ${userId} already has a permission for the Staff menu. Left as it is.`);
   }
 
+  // Keep the API's id counter ahead of the permission ids used above. The API reads KeyCounter
+  // { EntityName: "MenusPermissions" } (Application/Services/CounterService.cs), not the "counters" collection;
+  // if it falls behind, saving a new permission in Menu Access Management fails with a duplicate key.
+  const topPermission = permissions.find({ _id: { $type: "number" } }, { _id: 1 }).sort({ _id: -1 }).limit(1).toArray()[0];
+  const topPermissionId = topPermission && Number.isFinite(Number(topPermission._id)) ? Number(topPermission._id) : 0;
+  db.getCollection("KeyCounter").updateOne(
+    { EntityName: "MenusPermissions" },
+    { $max: { Sequence: NumberInt(topPermissionId) } },
+    { upsert: true }
+  );
+
   print("Done. If the nav order looks off, run Reorder-Nav-Menus.js.");
 })();

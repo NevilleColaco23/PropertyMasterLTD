@@ -63,7 +63,8 @@
             <span role="columnheader">Type</span>
             <span role="columnheader" class="num">Sleeps</span>
             <span role="columnheader" class="num">Rate / night</span>
-            <span role="columnheader">Status</span>
+            <span role="columnheader" class="status">Status</span>
+            <span role="columnheader" class="num">Bookings</span>
           </div>
           @for (r of filtered(); track r.id) {
             <button type="button" class="tr" role="row" [class.selected]="editing() === r.id" [class.inactive]="!r.active" (click)="edit(r)">
@@ -74,13 +75,15 @@
               <span role="cell">{{ r.roomType || '—' }}</span>
               <span role="cell" class="num">{{ r.capacity ?? '—' }}</span>
               <span role="cell" class="num">{{ r.pricePerNight != null ? (r.pricePerNight | number:'1.0-2') : '—' }}</span>
-              <span role="cell">
+              <span role="cell" class="status">
                 @if (r.active) { <span class="badge ok">Active</span> } @else { <span class="badge muted">Inactive</span> }
+              </span>
+              <span role="cell" class="num">
                 @if (r.bookingCount) {
                   <span class="bookings" [matTooltip]="r.bookingCount + ' booking' + (r.bookingCount === 1 ? '' : 's')">
                     <mat-icon>event</mat-icon>{{ r.bookingCount }}
                   </span>
-                }
+                } @else { <span class="muted">—</span> }
               </span>
             </button>
           } @empty {
@@ -104,7 +107,7 @@
 
           <form [formGroup]="form" (ngSubmit)="save()">
             <div class="grid">
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Room number / code</mat-label>
                 <input matInput formControlName="roomCode" maxlength="10" placeholder="e.g. 101" />
                 @if (current()?.bookingCount) {
@@ -115,13 +118,13 @@
                 @if (error('roomCode')) { <mat-error>{{ error('roomCode') }}</mat-error> }
               </mat-form-field>
 
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Room name</mat-label>
                 <input matInput formControlName="roomName" maxlength="100" placeholder="e.g. Deluxe King" />
                 @if (error('roomName')) { <mat-error>{{ error('roomName') }}</mat-error> }
               </mat-form-field>
 
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Room type</mat-label>
                 <input matInput formControlName="roomType" maxlength="50" placeholder="e.g. Deluxe, Suite" [matAutocomplete]="types" />
                 <mat-autocomplete #types="matAutocomplete">
@@ -131,13 +134,13 @@
                 @if (error('roomType')) { <mat-error>{{ error('roomType') }}</mat-error> }
               </mat-form-field>
 
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Sleeps</mat-label>
                 <input matInput type="number" formControlName="capacity" min="1" max="50" placeholder="e.g. 2" />
                 @if (error('capacity')) { <mat-error>{{ error('capacity') }}</mat-error> }
               </mat-form-field>
 
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Rate per night</mat-label>
                 <input matInput type="number" formControlName="pricePerNight" min="0" step="0.01" placeholder="e.g. 120" />
                 <mat-hint>Filled in when this room is booked</mat-hint>
