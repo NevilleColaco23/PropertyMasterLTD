@@ -494,16 +494,13 @@ export class MenuAccessMap implements OnInit, AfterViewInit {
       return;
     }
 
-    this.http.delete(`${this.pathAPI}/menupermissions/${row.permissionId}`).pipe(
-      catchError(err => {
-        this.errorHandling.handleError(err);
-        return of(null);
-      })
-    ).subscribe(result => {
-      if (result !== null) {
+    // The API answers 204 No Content, so the body is null on success: use next/error, not the body.
+    this.http.delete(`${this.pathAPI}/menupermissions/${row.permissionId}`).subscribe({
+      next: () => {
         this.errorHandling.handleSuccess('Permission removed successfully');
         this.loadUserPermissions();
-      }
+      },
+      error: err => this.errorHandling.handleError(err)
     });
   }
 }
