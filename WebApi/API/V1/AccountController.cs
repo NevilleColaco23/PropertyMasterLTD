@@ -153,6 +153,8 @@ public class AccountController : ControllerBase
             {
                 UserId = result.data.UserId,
                 Email = result.data.Email,
+                LinkedProperties = result.data.LinkedProperties,
+                UnknownPropertyCodes = result.data.UnknownPropertyCodes,
             }),
             _ => throw new InvalidEnumArgumentException("Sign up failed. Please try again.")
         };

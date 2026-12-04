@@ -13,6 +13,16 @@ export interface SignUpDto {
   email: string;
   password: string;
   phone: string;
+  /** Comma-separated property codes: the user gets access to those properties when the account is created. */
+  propertyCode?: string;
+}
+
+/** The sign-up result: which of the entered property codes were linked to the new account, and which were not found. */
+export interface SignUpResponse {
+  userId: number;
+  email: string;
+  linkedProperties: string[];
+  unknownPropertyCodes: string[];
 }
 
 @Injectable({
@@ -82,19 +92,14 @@ public signUp(data: SignUpDto){
     username: data.username,
     password: data.password,
     email: data.email,
-    Phone: data.phone
+    Phone: data.phone,
+    // Was left out before, so the codes never reached the API and the user was never linked to the property
+    propertyCode: data.propertyCode ?? ''
   };
-  console.log('SignUp model:', signUpmodel);
-  return this._http.post<AuthenticationSuccessData>(`${environment.apiUrl}/account/SignUp`, signUpmodel, { observe: 'response' })
-      .pipe(
-        tap(res => {
-          
-          if (res.body) {
-            this.signIn(res.body);
-          }
-        }),
-        shareReplay()
-      );
+  // The new account must be activated by email before it can sign in, and the API returns no token here: nothing to
+  // sign in with (the password is deliberately not logged either)
+  return this._http.post<SignUpResponse>(`${environment.apiUrl}/account/SignUp`, signUpmodel, { observe: 'response' })
+      .pipe(shareReplay());
 }
 
   private signIn(data: AuthenticationSuccessData) {

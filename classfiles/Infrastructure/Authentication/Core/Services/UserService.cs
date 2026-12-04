@@ -302,6 +302,9 @@ public class UserService : IUserService
 
             // ✅ Assign property access based on comma-separated property codes
             // Blank = no property assigned (user will see empty property selector)
+            // What happened to each code is returned, so the sign-up screen can say so instead of failing silently
+            var linkedProperties = new List<string>();
+            var unknownPropertyCodes = new List<string>();
             try
             {
                 if (string.IsNullOrWhiteSpace(propertyCode))
@@ -325,12 +328,20 @@ public class UserService : IUserService
                         {
                             var granted = await _demoPropertyService.GrantUserAccessToPropertyAsync(user.Id, validPropertyId.Value);
                             if (granted)
+                            {
                                 _logger.LogInformation("Property access granted to user {UserId} for code '{Code}' (ID: {PropertyId})",
                                     user.Id, code, validPropertyId.Value);
+                                linkedProperties.Add(await PropertyNameAsync(validPropertyId.Value) ?? code);
+                            }
+                            else
+                            {
+                                unknownPropertyCodes.Add(code);
+                            }
                         }
                         else
                         {
                             _logger.LogWarning("Property code '{Code}' not found or inactive — skipping for user {UserId}", code, user.Id);
+                            unknownPropertyCodes.Add(code);
                         }
                     }
                 }
@@ -348,6 +359,8 @@ public class UserService : IUserService
                 {
                     UserId = user.Id,
                     Email = user.Email,
+                    LinkedProperties = linkedProperties,
+                    UnknownPropertyCodes = unknownPropertyCodes,
                 }
             );
         }
@@ -736,6 +749,24 @@ public class UserService : IUserService
     /// Find legacy users (created before hybrid approach) directly from MongoDB
     /// These users lack Identity fields like NormalizedEmail, SecurityStamp, etc.
     /// </summary>
+    /// <summary>A property's name, to tell a new user which property they were linked to; null if it can't be read.</summary>
+    private async Task<string?> PropertyNameAsync(int propertyId)
+    {
+        try
+        {
+            var property = await _mongoDatabase.GetCollection<BsonDocument>("Property")
+                .Find(Builders<BsonDocument>.Filter.Eq("_id", propertyId)).FirstOrDefaultAsync();
+            return property != null && property.TryGetValue("Name", out var name) && name.IsString && !string.IsNullOrWhiteSpace(name.AsString)
+                ? name.AsString
+                : null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not read the name of property {PropertyId}", propertyId);
+            return null;
+        }
+    }
+
     private async Task<ApplicationUserIdentity?> FindLegacyUserAsync(string email)
     {
         try

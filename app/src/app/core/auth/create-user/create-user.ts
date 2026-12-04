@@ -85,15 +85,24 @@ private errorHandling = inject(ErrorHandlingService);
 
     this.authService.signUp(signUpPayload).subscribe({
       next: res => {
-        console.log('SignUp success:', res.body);
+        // Say which properties the account was linked to (access is given when the account is created), and which
+        // codes matched no property, so a mistyped code is noticed now rather than after activation
+        const linked = res.body?.linkedProperties ?? [];
+        const unknown = res.body?.unknownPropertyCodes ?? [];
+        const lines = ['✅ Signup successful!', ''];
+        if (linked.length) {
+          lines.push(`Your account is linked to: ${linked.join(', ')}.`);
+        }
+        if (unknown.length) {
+          lines.push(`These property codes were not found, so they were not linked: ${unknown.join(', ')}. ` +
+            'Check the code with your property administrator; they can give you access later.');
+        }
+        if (!linked.length && !unknown.length) {
+          lines.push('No property code was provided — you can be added to a property later by an administrator.');
+        }
+        lines.push('', 'Please check your email inbox for the activation link to activate your account.');
 
-        // Show success popup with property-specific message
-        const hasPropertyCode = this.f.propertyCode.value && this.f.propertyCode.value.trim() !== '';
-        const message = hasPropertyCode
-          ? '✅ Signup successful!\n\nYour account will be linked to the provided property code(s) once activated.\n\nPlease check your email inbox for the activation link.'
-          : '✅ Signup successful!\n\nNo property code was provided — you can be added to a property later by an administrator.\n\nPlease check your email inbox for the activation link to activate your account.';
-
-        alert(message);
+        alert(lines.join('\n'));
 
         // Navigate to login page after user closes the alert
         this.router.navigateByUrl('/', { replaceUrl: true });
