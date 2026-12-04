@@ -70,6 +70,19 @@
         </div>
 
         <div class="actions">
+          <div class="remember">
+            <mat-checkbox color="primary" [checked]="rememberChoice" (change)="rememberChoice = $event.checked">
+              Remember my choice
+            </mat-checkbox>
+            <span class="remember-hint">
+              @if (rememberChoice) {
+                Next time you sign in you will go straight to these properties. To switch, use
+                <strong>Change Properties</strong> (<mat-icon class="inline-icon">business</mat-icon>) in the top bar.
+              } @else {
+                Skip this page when you sign in on this device.
+              }
+            </span>
+          </div>
           <button mat-flat-button color="primary" class="continue-btn"
                   (click)="applySelection()" [disabled]="selectedCount === 0">
             Continue
