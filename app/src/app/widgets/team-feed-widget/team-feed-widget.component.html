@@ -43,7 +43,7 @@
   <!-- ===== Composer ===== -->
   <div class="feed-card composer-card">
     <div class="feed-composer">
-      <div class="composer-avatar" [ngStyle]="avatarColors(currentUsername)">{{ (currentUsername ?? '?') | slice:0:1 | uppercase }}</div>
+      <div class="composer-avatar" [ngStyle]="avatarColors(currentUsername)">{{ currentDisplayName | slice:0:1 | uppercase }}</div>
       <div class="composer-pill">
         <textarea
           class="composer-input"
@@ -60,11 +60,11 @@
           <div class="mention-suggestions">
             @for (user of composerMention.suggestions; track user.id) {
               <button type="button" class="mention-suggestion-item" (mousedown)="$event.preventDefault(); selectComposerMention(user)">
-                <span class="mention-avatar" [ngStyle]="avatarColors(user.userName)">{{ user.userName | slice:0:1 | uppercase }}</span>
-                <span class="mention-name">{{ user.userName }}</span>
-                @if (user.alias) {
-                  <span class="mention-email">&#64;{{ user.alias }}</span>
-                }
+                <span class="mention-avatar" [ngStyle]="avatarColors(user.userName)">{{ displayName(user.fullName, user.userName) | slice:0:1 | uppercase }}</span>
+                <span class="mention-text">
+                  <span class="mention-name">{{ displayName(user.fullName, user.userName) }}</span>
+                  <span class="mention-sub">&#64;{{ user.userName }}@if (user.position) { · {{ user.position }}}</span>
+                </span>
               </button>
             }
           </div>
@@ -164,9 +164,12 @@
           <div class="feed-card post-card" [class.post-card-new]="isNewPost(post.id)"
                [class.post-card-important]="post.postType === 1" [class.post-card-announcement]="post.postType === 2">
             <div class="feed-post-header">
-              <div class="feed-post-avatar" [ngStyle]="avatarColors(post.authorName)">{{ post.authorName | slice:0:1 | uppercase }}</div>
+              <div class="feed-post-avatar" [ngStyle]="avatarColors(post.authorName)">{{ displayName(post.authorFullName, post.authorName) | slice:0:1 | uppercase }}</div>
               <div class="feed-post-meta">
-                <span class="feed-post-author">{{ post.authorName }}</span>
+                <span class="feed-post-author" [matTooltip]="post.authorFullName ? '@' + post.authorName : ''">{{ displayName(post.authorFullName, post.authorName) }}</span>
+                @if (post.authorPosition) {
+                  <span class="feed-post-position">{{ post.authorPosition }}</span>
+                }
                 <span class="feed-post-sub">
                   <span class="feed-post-time" [matTooltip]="post.createdAt | date:'EEEE, MMM d, y, h:mm a'">{{ timeAgo(post.createdAt) }}</span>
                   <span class="dot">·</span>
@@ -277,13 +280,16 @@
               <div class="feed-comments-section">
                 @for (comment of post.comments; track comment.id) {
                   <div class="feed-comment">
-                    <div class="feed-comment-avatar" [ngStyle]="avatarColors(comment.authorName)">{{ comment.authorName | slice:0:1 | uppercase }}</div>
+                    <div class="feed-comment-avatar" [ngStyle]="avatarColors(comment.authorName)">{{ displayName(comment.authorFullName, comment.authorName) | slice:0:1 | uppercase }}</div>
                     <div class="feed-comment-main">
                       <div class="feed-comment-bubble">
                         <div class="feed-comment-meta">
-                          <span class="feed-comment-author">{{ comment.authorName }}</span>
+                          <span class="feed-comment-author" [matTooltip]="comment.authorFullName ? '@' + comment.authorName : ''">{{ displayName(comment.authorFullName, comment.authorName) }}</span>
                           <span class="feed-comment-time" [matTooltip]="comment.createdAt | date:'EEEE, MMM d, y, h:mm a'">{{ timeAgo(comment.createdAt) }}</span>
                         </div>
+                        @if (comment.authorPosition) {
+                          <span class="feed-comment-position">{{ comment.authorPosition }}</span>
+                        }
                         <p class="feed-comment-text">@for (part of comment.text | mentionSegments: comment.mentions; track $index) {<span [class.mention]="part.mention">{{ part.text }}</span>}</p>
                       </div>
                       <button type="button" class="comment-ack-btn" [class.active]="hasAcknowledged(comment.acknowledgements)"
@@ -297,7 +303,7 @@
                 }
 
                 <div class="feed-comment-composer">
-                  <div class="composer-avatar small" [ngStyle]="avatarColors(currentUsername)">{{ (currentUsername ?? '?') | slice:0:1 | uppercase }}</div>
+                  <div class="composer-avatar small" [ngStyle]="avatarColors(currentUsername)">{{ currentDisplayName | slice:0:1 | uppercase }}</div>
                   <div class="composer-pill comment-pill">
                     <input
                       type="text"
@@ -315,11 +321,11 @@
                       <div class="mention-suggestions">
                         @for (user of commentMention.suggestions; track user.id) {
                           <button type="button" class="mention-suggestion-item" (mousedown)="$event.preventDefault(); selectCommentMention(user, post.id)">
-                            <span class="mention-avatar" [ngStyle]="avatarColors(user.userName)">{{ user.userName | slice:0:1 | uppercase }}</span>
-                            <span class="mention-name">{{ user.userName }}</span>
-                            @if (user.alias) {
-                              <span class="mention-email">&#64;{{ user.alias }}</span>
-                            }
+                            <span class="mention-avatar" [ngStyle]="avatarColors(user.userName)">{{ displayName(user.fullName, user.userName) | slice:0:1 | uppercase }}</span>
+                            <span class="mention-text">
+                              <span class="mention-name">{{ displayName(user.fullName, user.userName) }}</span>
+                              <span class="mention-sub">&#64;{{ user.userName }}@if (user.position) { · {{ user.position }}}</span>
+                            </span>
                           </button>
                         }
                       </div>

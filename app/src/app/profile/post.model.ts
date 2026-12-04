@@ -32,6 +32,9 @@ export interface PostComment {
   userId: number;
   authorName: string;
   authorAlias?: string;
+  /** The author's real name and position from their linked staff record (Staff Master), if any. */
+  authorFullName?: string | null;
+  authorPosition?: string | null;
   text: string;
   /** Usernames @mentioned in the text (only people who can see the post). */
   mentions: string[];
@@ -44,6 +47,9 @@ export interface Post {
   userId: number;
   authorName: string;
   authorAlias?: string;
+  /** The author's real name and position from their linked staff record (Staff Master), if any. */
+  authorFullName?: string | null;
+  authorPosition?: string | null;
   text: string;
   postType: PostType;
   mentions: string[];
@@ -78,4 +84,7 @@ export interface FeedPerson {
   id: number;
   userName: string;
   alias?: string | null;
+  /** The real name and position from the person's linked staff record (Staff Master), if any. */
+  fullName?: string | null;
+  position?: string | null;
 }

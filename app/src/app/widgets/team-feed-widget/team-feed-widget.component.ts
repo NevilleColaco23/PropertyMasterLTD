@@ -42,6 +42,17 @@ export const COMMENT_MAX_LENGTH = 500;
 export const MAX_ATTACHMENTS = 4;
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
+/**
+ * Whether a person is offered for "@query": their username, alias or any word of their real name starts with it.
+ * The mention itself is always written as @username, which is what the server resolves.
+ */
+export function matchesMention(person: FeedPerson, query: string): boolean {
+  const q = query.toLowerCase();
+  return person.userName.toLowerCase().startsWith(q)
+    || (person.alias ?? '').toLowerCase().startsWith(q)
+    || (person.fullName ?? '').toLowerCase().split(/\s+/).some(word => word.startsWith(q));
+}
+
 @Component({
   selector: 'app-team-feed-widget',
   standalone: true,
@@ -195,6 +206,17 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
       hash = (hash * 31 + text.charCodeAt(i)) % 360;
     }
     return { background: `hsl(${hash} 80% 93%)`, color: `hsl(${hash} 60% 32%)` };
+  }
+
+  /** The real name from the person's staff record when they are linked to one, otherwise their username. */
+  displayName(fullName: string | null | undefined, userName: string | null | undefined): string {
+    return fullName?.trim() || userName || '?';
+  }
+
+  /** The signed-in user's name as others see it in the feed. */
+  get currentDisplayName(): string {
+    const me = this.people.find(p => p.userName === this.currentUsername);
+    return this.displayName(me?.fullName, this.currentUsername);
   }
 
   isNewPost(postId: number): boolean {
@@ -467,7 +489,7 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
     state.startIndex = upToCursor.length - query.length - 1;
     state.suggestions = audience
       .filter(u => u.userName !== this.currentUsername)
-      .filter(u => u.userName.toLowerCase().startsWith(query) || (u.alias ?? '').toLowerCase().startsWith(query))
+      .filter(u => matchesMention(u, query))
       .slice(0, 6);
     state.active = state.suggestions.length > 0;
   }
