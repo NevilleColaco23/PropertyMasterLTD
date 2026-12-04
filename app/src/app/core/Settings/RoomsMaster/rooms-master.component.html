@@ -1,0 +1,181 @@
+<div class="page">
+  <header class="page-header">
+    <div class="title">
+      <span class="title-icon"><mat-icon>meeting_room</mat-icon></span>
+      <div>
+        <h1>Rooms Master</h1>
+        <p>The rooms of {{ propertyName() || 'your property' }}: room number, name, type, how many it sleeps and the nightly rate used for new bookings.</p>
+      </div>
+    </div>
+    @if (canView()) {
+      <div class="header-actions">
+        @if (properties().length > 1) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="property-picker">
+            <mat-label>Property</mat-label>
+            <mat-select [value]="propertyId()" (selectionChange)="selectProperty($event.value)">
+              @for (p of properties(); track p.id) { <mat-option [value]="p.id">{{ p.name }}</mat-option> }
+            </mat-select>
+          </mat-form-field>
+        }
+        @if (canEdit() && propertyId() !== null) {
+          <button mat-flat-button type="button" class="btn-primary" (click)="newRoom()"><mat-icon>add</mat-icon> New room</button>
+        }
+      </div>
+    }
+  </header>
+
+  @if (canView() === null) {
+    <div class="panel state"><mat-progress-bar mode="indeterminate" /></div>
+  } @else if (!canView()) {
+    <div class="panel state">
+      <mat-icon class="state-icon">lock</mat-icon>
+      <h2>No access</h2>
+      <p>You do not have access to Rooms Master. Ask an administrator to give you the "Rooms Master" menu in Menu Access Mapping.</p>
+    </div>
+  } @else if (!properties().length) {
+    <div class="panel state">
+      <mat-icon class="state-icon">apartment</mat-icon>
+      <h2>No property</h2>
+      <p>None of your properties are available here. Choose a property with "Change Properties" in the top bar.</p>
+    </div>
+  } @else {
+    <div class="layout" [class.detail-open]="editing() !== null">
+      <!-- ================= List ================= -->
+      <section class="panel list-panel" aria-label="Rooms">
+        <div class="list-tools">
+          <label class="search">
+            <mat-icon>search</mat-icon>
+            <input type="search" placeholder="Search room number, name or type" aria-label="Search rooms" (input)="onSearch($event)" />
+          </label>
+          <div class="chips" role="group" aria-label="Filter by status">
+            @for (c of chips; track c.id) {
+              <button type="button" class="chip" [class.active]="status() === c.id" [attr.aria-pressed]="status() === c.id" (click)="status.set(c.id)">
+                {{ c.label }} <span class="chip-count">{{ counts()[c.id] }}</span>
+              </button>
+            }
+          </div>
+        </div>
+        <div class="progress">@if (loading()) { <mat-progress-bar mode="indeterminate" /> }</div>
+
+        <div class="table" role="table" aria-label="Rooms">
+          <div class="tr th" role="row">
+            <span role="columnheader">Room</span>
+            <span role="columnheader">Type</span>
+            <span role="columnheader" class="num">Sleeps</span>
+            <span role="columnheader" class="num">Rate / night</span>
+            <span role="columnheader">Status</span>
+          </div>
+          @for (r of filtered(); track r.id) {
+            <button type="button" class="tr" role="row" [class.selected]="editing() === r.id" [class.inactive]="!r.active" (click)="edit(r)">
+              <span role="cell" class="room">
+                <span class="code">{{ r.roomCode }}</span>
+                <span class="name">{{ r.roomName }}</span>
+              </span>
+              <span role="cell">{{ r.roomType || '—' }}</span>
+              <span role="cell" class="num">{{ r.capacity ?? '—' }}</span>
+              <span role="cell" class="num">{{ r.pricePerNight != null ? (r.pricePerNight | number:'1.0-2') : '—' }}</span>
+              <span role="cell">
+                @if (r.active) { <span class="badge ok">Active</span> } @else { <span class="badge muted">Inactive</span> }
+                @if (r.bookingCount) {
+                  <span class="bookings" [matTooltip]="r.bookingCount + ' booking' + (r.bookingCount === 1 ? '' : 's')">
+                    <mat-icon>event</mat-icon>{{ r.bookingCount }}
+                  </span>
+                }
+              </span>
+            </button>
+          } @empty {
+            @if (!loading()) {
+              <div class="empty">
+                <mat-icon>meeting_room</mat-icon>
+                <p>{{ rooms().length ? 'No rooms match.' : 'This property has no rooms yet.' }}</p>
+              </div>
+            }
+          }
+        </div>
+      </section>
+
+      <!-- ================= Form ================= -->
+      @if (editing() !== null) {
+        <section class="panel form-panel" aria-label="Room details">
+          <div class="form-head">
+            <h2>{{ editing() === 'new' ? 'New room' : 'Room ' + (current()?.roomCode ?? '') }}</h2>
+            <button mat-icon-button type="button" (click)="cancel()" aria-label="Close"><mat-icon>close</mat-icon></button>
+          </div>
+
+          <form [formGroup]="form" (ngSubmit)="save()">
+            <div class="grid">
+              <mat-form-field appearance="outline">
+                <mat-label>Room number / code</mat-label>
+                <input matInput formControlName="roomCode" maxlength="10" placeholder="e.g. 101" />
+                @if (current()?.bookingCount) {
+                  <mat-hint>Fixed: this room has bookings, and bookings use its code</mat-hint>
+                } @else {
+                  <mat-hint>What bookings and the room chart show</mat-hint>
+                }
+                @if (error('roomCode')) { <mat-error>{{ error('roomCode') }}</mat-error> }
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Room name</mat-label>
+                <input matInput formControlName="roomName" maxlength="100" placeholder="e.g. Deluxe King" />
+                @if (error('roomName')) { <mat-error>{{ error('roomName') }}</mat-error> }
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Room type</mat-label>
+                <input matInput formControlName="roomType" maxlength="50" placeholder="e.g. Deluxe, Suite" [matAutocomplete]="types" />
+                <mat-autocomplete #types="matAutocomplete">
+                  @for (t of typeSuggestions(); track t) { <mat-option [value]="t">{{ t }}</mat-option> }
+                </mat-autocomplete>
+                <mat-hint>Groups rooms on the room chart</mat-hint>
+                @if (error('roomType')) { <mat-error>{{ error('roomType') }}</mat-error> }
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Sleeps</mat-label>
+                <input matInput type="number" formControlName="capacity" min="1" max="50" placeholder="e.g. 2" />
+                @if (error('capacity')) { <mat-error>{{ error('capacity') }}</mat-error> }
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Rate per night</mat-label>
+                <input matInput type="number" formControlName="pricePerNight" min="0" step="0.01" placeholder="e.g. 120" />
+                <mat-hint>Filled in when this room is booked</mat-hint>
+                @if (error('pricePerNight')) { <mat-error>{{ error('pricePerNight') }}</mat-error> }
+              </mat-form-field>
+
+              <div class="toggle">
+                <mat-slide-toggle formControlName="active">{{ form.controls.active.value ? 'Active' : 'Inactive' }}</mat-slide-toggle>
+                <span class="muted">Inactive rooms cannot be booked. Existing bookings stay as they are.</span>
+              </div>
+            </div>
+
+            @if (current(); as r) {
+              @if (r.bookingCount) {
+                <p class="info"><mat-icon>info</mat-icon> {{ r.bookingCount }} booking{{ r.bookingCount === 1 ? '' : 's' }} use this room, so it cannot be deleted. Make it inactive to stop new bookings.</p>
+              }
+            }
+
+            @if (canEdit()) {
+              <div class="form-actions">
+                @if (current(); as r) {
+                  <button mat-button type="button" class="danger-btn" (click)="remove(r)" [disabled]="saving() || r.bookingCount > 0"
+                          [matTooltip]="r.bookingCount ? 'Rooms with bookings cannot be deleted' : ''">
+                    <mat-icon>delete_outline</mat-icon> Delete
+                  </button>
+                }
+                <span class="spacer"></span>
+                <button mat-button type="button" (click)="cancel()" [disabled]="saving()">Cancel</button>
+                <button mat-flat-button type="submit" class="btn-primary" [disabled]="saving() || !form.dirty">
+                  <mat-icon>save</mat-icon> {{ editing() === 'new' ? 'Add room' : 'Save' }}
+                </button>
+              </div>
+            } @else {
+              <p class="muted read-only"><mat-icon>visibility</mat-icon> You can view rooms but not change them.</p>
+            }
+          </form>
+        </section>
+      }
+    </div>
+  }
+</div>
