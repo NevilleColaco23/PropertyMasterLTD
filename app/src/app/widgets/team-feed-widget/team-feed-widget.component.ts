@@ -48,7 +48,8 @@ const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pd
  */
 export function matchesMention(person: FeedPerson, query: string): boolean {
   const q = query.toLowerCase();
-  return person.userName.toLowerCase().startsWith(q)
+  // Null-safe: one person without a username must not stop the list from opening for everyone
+  return (person.userName ?? '').toLowerCase().startsWith(q)
     || (person.alias ?? '').toLowerCase().startsWith(q)
     || (person.fullName ?? '').toLowerCase().split(/\s+/).some(word => word.startsWith(q));
 }
@@ -455,14 +456,15 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
   }
 
   onComposerInput(event: Event): void {
+    // The box's own value: it is always what was just typed, whatever order the input listeners run in
     const target = event.target as HTMLTextAreaElement;
-    this.updateMentionState(this.composerText, target.selectionStart ?? this.composerText.length, this.composerMention, this.audienceFor(this.composerGroupId));
+    this.updateMentionState(target.value, target.selectionStart ?? target.value.length, this.composerMention, this.audienceFor(this.composerGroupId));
   }
 
   onCommentInput(event: Event, post: Post): void {
     const target = event.target as HTMLInputElement;
     this.activeCommentPostId = post.id;
-    this.updateMentionState(this.commentDrafts[post.id] || '', target.selectionStart ?? 0, this.commentMention, this.audienceFor(post.targetGroupId));
+    this.updateMentionState(target.value, target.selectionStart ?? target.value.length, this.commentMention, this.audienceFor(post.targetGroupId));
   }
 
   selectComposerMention(user: FeedPerson): void {
@@ -488,7 +490,7 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
     state.query = query;
     state.startIndex = upToCursor.length - query.length - 1;
     state.suggestions = audience
-      .filter(u => u.userName !== this.currentUsername)
+      .filter(u => !!u.userName && u.userName !== this.currentUsername)
       .filter(u => matchesMention(u, query))
       .slice(0, 6);
     state.active = state.suggestions.length > 0;

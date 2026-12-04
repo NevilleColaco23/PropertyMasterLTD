@@ -97,7 +97,11 @@ export class PostsService {
 
   /** The people of the selected property: who can be @mentioned and added to its groups. */
   getPeople(): Observable<FeedPerson[]> {
-    return this.http.get<FeedPerson[]>(`${this.apiUrl}/people`).pipe(catchError(() => of([] as FeedPerson[])));
+    // An empty list keeps the feed working, but the reason is logged: otherwise @mentions just silently offer nobody
+    return this.http.get<FeedPerson[]>(`${this.apiUrl}/people`).pipe(catchError(error => {
+      console.warn('Team Feed: could not load the people of this property, so @mentions offer nobody.', error);
+      return of([] as FeedPerson[]);
+    }));
   }
 
   /** Uploads a photo or PDF for the post being written. Errors carry the API's message (see errorMessage). */
