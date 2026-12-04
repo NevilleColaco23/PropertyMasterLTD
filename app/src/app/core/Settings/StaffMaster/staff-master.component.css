@@ -17,6 +17,8 @@
 .page { padding: 24px; max-width: 1440px; margin: 0 auto; box-sizing: border-box; text-align: left; color: var(--ink); }
 h1, h2, h3, p { margin: 0; }
 .muted { font-size: 13px; color: var(--muted); }
+.login-field { width: 100%; max-width: 420px; margin-top: 8px; }
+.login-email { color: var(--muted); font-size: 13px; }
 
 /* ---------- Header ---------- */
 .page-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }

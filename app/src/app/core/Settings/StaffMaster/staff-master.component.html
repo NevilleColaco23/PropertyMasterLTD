@@ -176,6 +176,26 @@
             <p class="form-error">Choose at least one property.</p>
           }
 
+          <h3 class="section">App login</h3>
+          <p class="muted">The login this person signs in with. When linked, the Team Feed shows their name and position instead of their username. Leave it as "No login" for staff who don't use the app; this does not create a login.</p>
+          <mat-form-field appearance="outline" class="login-field">
+            <mat-label>Login</mat-label>
+            <mat-icon matPrefix>key</mat-icon>
+            <mat-select formControlName="userId">
+              <mat-option [value]="null">No login</mat-option>
+              @for (l of loginChoices(); track l.id) {
+                <mat-option [value]="l.id" [disabled]="linkedElsewhere(l)">
+                  {{ l.userName }}@if (l.email) { <span class="login-email"> · {{ l.email }}</span> }
+                  @if (linkedElsewhere(l)) { <span class="login-email"> · linked to {{ l.linkedStaffName }}</span> }
+                </mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          @if (loginsError()) { <p class="form-error">{{ loginsError() }}</p> }
+          @if (loginWithoutAccess) {
+            <p class="form-error">This login has no access to any property ticked under "Works at". Tick one it can use, or give it access first.</p>
+          }
+
           @if (formError()) { <p class="form-error" role="alert">{{ formError() }}</p> }
 
           <div class="form-actions">
@@ -207,6 +227,7 @@
             <div><dt>Hire date</dt><dd>{{ s.hireDate ? (s.hireDate | date:'d MMM y') : 'Not set' }}</dd></div>
             <div><dt>Email</dt><dd>@if (s.email) { <a [href]="'mailto:' + s.email">{{ s.email }}</a> } @else { Not set }</dd></div>
             <div><dt>Phone</dt><dd>@if (s.phoneNumber) { <a [href]="'tel:' + s.phoneNumber">{{ s.phoneNumber }}</a> } @else { Not set }</dd></div>
+            <div><dt>App login</dt><dd>{{ s.userId != null ? (s.userName || 'User ' + s.userId) : 'No login' }}</dd></div>
           </dl>
 
           <h3 class="section">Works at</h3>

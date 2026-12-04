@@ -18,7 +18,7 @@ import { Observable, Subject, catchError, debounceTime, distinctUntilChanged, of
 import { NotificationService } from '../../../services/notification.service';
 import { PropertySelectionComponent } from '../../../property/property-selection/property-selection.component';
 import { PropertyModel, UserPropertyAccessService } from '../../../property/services/user-property-access.service';
-import { StaffCounts, StaffFields, StaffListEntry, StaffMasterService, StaffMember, StaffOptions, StaffStatus, apiErrorMessage } from './staff-master.service';
+import { LinkableLogin, StaffCounts, StaffFields, StaffListEntry, StaffMasterService, StaffMember, StaffOptions, StaffStatus, apiErrorMessage } from './staff-master.service';
 
 /**
  * Staff Master: the staff of the selected property, with their department, position, shift and the properties they
@@ -65,6 +65,9 @@ export class StaffMasterComponent implements OnInit {
   readonly mode = signal<'view' | 'edit' | 'new'>('view');
   readonly busy = signal(false);
   readonly formError = signal('');
+  /** App logins that can be linked to the person in the form (loaded when the form opens: editors only). */
+  readonly logins = signal<LinkableLogin[]>([]);
+  readonly loginsError = signal('');
 
   readonly pageCount = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize)));
   readonly panelOpen = computed(() => this.selected() !== null || this.mode() === 'new');
@@ -84,6 +87,7 @@ export class StaffMasterComponent implements OnInit {
     shift: ['', Validators.maxLength(40)],
     isActive: [true],
     propertyIds: [[] as number[]],
+    userId: [null as number | null],
   });
 
   ngOnInit(): void {
@@ -192,11 +196,13 @@ export class StaffMasterComponent implements OnInit {
       const current = PropertySelectionComponent.getSelectedPropertyIds()?.[0];
       this.form.reset({
         firstName: '', lastName: '', email: '', phoneNumber: '', hireDate: '', departmentId: null, positionId: null,
-        shift: '', isActive: true, propertyIds: current != null && this.properties().some(p => p.id === current) ? [current] : []
+        shift: '', isActive: true, propertyIds: current != null && this.properties().some(p => p.id === current) ? [current] : [],
+        userId: null
       });
       this.formError.set('');
       this.selected.set(null);
       this.mode.set('new');
+      this.loadLogins();
     });
   }
 
@@ -206,10 +212,52 @@ export class StaffMasterComponent implements OnInit {
     this.form.reset({
       firstName: s.firstName, lastName: s.lastName, email: s.email, phoneNumber: s.phoneNumber,
       hireDate: s.hireDate ? s.hireDate.substring(0, 10) : '', departmentId: s.departmentId, positionId: s.positionId,
-      shift: s.shift, isActive: s.isActive, propertyIds: [...s.propertyIds]
+      shift: s.shift, isActive: s.isActive, propertyIds: [...s.propertyIds], userId: s.userId ?? null
     });
     this.formError.set('');
     this.mode.set('edit');
+    this.loadLogins();
+  }
+
+  // ---------- login link ----------
+
+  /** Reloaded each time the form opens, so "already linked to" is current. */
+  private loadLogins(): void {
+    this.loginsError.set('');
+    this.service.logins().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: list => this.logins.set(list),
+      error: err => this.loginsError.set(apiErrorMessage(err, 'Could not load the logins.'))
+    });
+  }
+
+  /**
+   * Logins offered in the form. The one this person already has is kept even if it is no longer in the list (for example
+   * it lost access to your properties): the API keeps an unchanged link.
+   */
+  loginChoices(): LinkableLogin[] {
+    const list = this.logins();
+    const current = this.mode() === 'edit' ? this.selected() : null;
+    if (current?.userId != null && !list.some(l => l.id === current.userId)) {
+      return [{ id: current.userId, userName: current.userName || `User ${current.userId}`, email: '', propertyIds: [],
+        linkedStaffId: current.staffId, linkedStaffName: this.name(current) }, ...list];
+    }
+    return list;
+  }
+
+  /** Linked to a different staff member: a login can belong to one person only. */
+  linkedElsewhere(login: LinkableLogin): boolean {
+    const editingId = this.mode() === 'edit' ? this.selected()?.staffId : null;
+    return login.linkedStaffId != null && login.linkedStaffId !== editingId;
+  }
+
+  /** The chosen login has no access to any property ticked under "Works at" (the API refuses that). */
+  get loginWithoutAccess(): boolean {
+    const id = this.form.controls.userId.value;
+    if (id == null) return false;
+    if (this.mode() === 'edit' && id === this.selected()?.userId) return false; // unchanged links are kept as they are
+    const login = this.logins().find(l => l.id === id);
+    const ticked = this.form.controls.propertyIds.value;
+    return !!login && !login.propertyIds.some(p => ticked.includes(p));
   }
 
   cancelForm(): void {

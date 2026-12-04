@@ -24,6 +24,20 @@ export interface StaffMember {
   propertyIds: number[];
   /** Properties this person also works at that the signed-in user can't see. */
   otherPropertyCount: number;
+  /** The app login this person signs in with (shown by name in the Team Feed), if any. */
+  userId: number | null;
+  userName: string;
+}
+
+/** An app login that can be linked to a staff member, and the staff member it is already linked to, if any. */
+export interface LinkableLogin {
+  id: number;
+  userName: string;
+  email: string;
+  /** The signed-in user's properties this login has access to. */
+  propertyIds: number[];
+  linkedStaffId: number | null;
+  linkedStaffName: string;
 }
 
 export interface StaffCounts { all: number; active: number; inactive: number; }
@@ -40,6 +54,8 @@ export interface StaffFields {
   shift: string;
   isActive: boolean;
   propertyIds: number[];
+  /** The linked app login; null for none. Always sent: the API saves what it is given, so leaving it out would unlink. */
+  userId: number | null;
 }
 
 /** A department or position, with how many staff (at any property) have it. */
@@ -80,6 +96,11 @@ export class StaffMasterService {
 
   options(): Observable<StaffOptions> {
     return this.http.get<StaffOptions>(`${this.url}/options`, this.quiet);
+  }
+
+  /** Logins that can be linked to a staff member (editors only: it includes emails). */
+  logins(): Observable<LinkableLogin[]> {
+    return this.http.get<LinkableLogin[]>(`${this.url}/logins`, this.quiet);
   }
 
   addEntry(kind: StaffListKind, entry: StaffListEntryFields): Observable<{ id: number }> {
