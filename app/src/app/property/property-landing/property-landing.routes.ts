@@ -60,6 +60,14 @@ export const PROPERTY_LANDING_ROUTES: Routes = [
         loadComponent: () => import('../../core/Settings/GuestMaster/guest-master.component').then(m => m.GuestMasterComponent),
       },
 
+      // User Account Master — every login in the system. System admins only: the API refuses everyone else, and the
+      // screen shows a "system admins only" message. Not for the guest demo.
+      {
+        path: 'user-accounts',
+        loadComponent: () => import('../../core/Settings/UserAccounts/user-accounts.component').then(m => m.UserAccountsComponent),
+        canActivate: [noGuestGuard],
+      },
+
       // Staff Master and its shared Departments / Positions lists. Open to the guest demo: the API limits it to the
       // demo property's staff and keeps the shared lists read-only
       {

@@ -4,6 +4,7 @@ public static class MongoCollections
 {
     public const string PropertyCollection = "Property";
     public const string UsersCollection = "Users";
+    public const string SystemAdminsCollection = "SystemAdmins";
     public const string UsersPropertyMapCollection = "UsersPropertyMap";
     public const string KeyCounterCollection = "KeyCounter";
     public const string RoomCollection = "Room";

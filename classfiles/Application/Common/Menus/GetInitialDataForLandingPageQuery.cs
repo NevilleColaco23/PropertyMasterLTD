@@ -14,10 +14,13 @@ namespace MyWarehouse.Application.Common.Menus
     public class GetInitialDataForLandingPageQueryHandler : IRequestHandler<GetInitialDataForLandingPageQuery, IListResponseModel<GetMenuPermissionMappingListDTO>>
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly MyWarehouse.Application.UserAccounts.ISystemAdminStore? _systemAdmins;
 
-        public GetInitialDataForLandingPageQueryHandler(IUnitOfWork unitOfWork)
+        public GetInitialDataForLandingPageQueryHandler(IUnitOfWork unitOfWork,
+            MyWarehouse.Application.UserAccounts.ISystemAdminStore? systemAdmins = null)
         {
             _unitOfWork = unitOfWork;
+            _systemAdmins = systemAdmins;
         }
 
         public async Task<IListResponseModel<GetMenuPermissionMappingListDTO>> Handle(GetInitialDataForLandingPageQuery request,
@@ -27,6 +30,13 @@ namespace MyWarehouse.Application.Common.Menus
 
             var menuList = _unitOfWork.MenuPermissions?.GetListBy<GetMenuPermissionMappingListDTO>(MongoCollections.MenuPermissionsCollection
             , new GetMenuListQueryByUserId(request.userId));
+
+            // System-admin-only menus (User Account Master) are hidden from everyone else, whatever Menu Access Mapping says
+            if (menuList != null && menuList.Any(m => MyWarehouse.Application.UserAccounts.SystemAdminMenus.IsAdminOnly(m.path))
+                && !(_systemAdmins != null && await _systemAdmins.IsSystemAdminAsync(request.userId, cancellationToken)))
+            {
+                menuList = menuList.Where(m => !MyWarehouse.Application.UserAccounts.SystemAdminMenus.IsAdminOnly(m.path)).ToList();
+            }
 
             var response = new ListResponseModel<GetMenuPermissionMappingListDTO>
             {

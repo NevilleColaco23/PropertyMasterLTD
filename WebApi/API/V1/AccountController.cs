@@ -76,7 +76,12 @@ public class AccountController : ControllerBase
         return result switch
         {
             MySignInResult.Failed => Unauthorized("Username or password incorrect."),
-            MySignInResult.LockedOut => Forbid("User is temporarily locked out."),
+            // Forbid(string) would take the text as an authentication scheme name and fail with a 500
+            MySignInResult.LockedOut => StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                message = "This account is locked. It may have been deactivated by an administrator, or locked for a few " +
+                          "minutes after too many failed sign-ins."
+            }),
             MySignInResult.NotAllowed => Unauthorized(new { message = "Please activate your account. Check your email for the activation link." }),
             MySignInResult.Success when data is not null => Ok(new LoginResponseDto()
             {

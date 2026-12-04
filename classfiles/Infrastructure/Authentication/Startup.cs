@@ -19,6 +19,9 @@ internal static class Startup
         // Core
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<ITokenService, JwtTokenService>();
+        services.AddMemoryCache();
+        services.AddScoped<IDeactivatedAccountCheck, DeactivatedAccountCheck>();
+        services.AddScoped<MyWarehouse.Application.UserAccounts.IUserAccountAdmin, UserAccountAdmin>();
         services.RegisterMyOptions<AuthenticationSettings>();
 
         // Check if the application is running as a console app
@@ -58,16 +61,27 @@ internal static class Startup
             })
             .AddJwtBearer(options =>
             {
-#if DEBUG
                 options.Events = new JwtBearerEvents()
                 {
+#if DEBUG
                     OnMessageReceived = ctx =>
                     {
                         // Break here to debug JWT authentication.
                         return Task.FromResult(true);
+                    },
+#endif
+                    // A login deactivated in User Account Master: its still-valid token stops working too
+                    // (checked at most once a minute per user, see DeactivatedAccountCheck)
+                    OnTokenValidated = async ctx =>
+                    {
+                        var sub = ctx.Principal?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+                        if (int.TryParse(sub, out var userId)
+                            && await ctx.HttpContext.RequestServices.GetRequiredService<IDeactivatedAccountCheck>().IsDeactivatedAsync(userId))
+                        {
+                            ctx.Fail("This account has been deactivated.");
+                        }
                     }
                 };
-#endif
 
                 options.RequireHttpsMetadata = false;
                 options.SaveToken = true;

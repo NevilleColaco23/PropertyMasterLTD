@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Moq;
@@ -79,7 +80,7 @@ namespace APIUnitProject.Tests.ControllersTest
 
         [Theory]
         [InlineData(MySignInResult.Failed, "Username or password incorrect.")]
-        [InlineData(MySignInResult.LockedOut, "User is temporarily locked out.")]
+        [InlineData(MySignInResult.LockedOut, "This account is locked.")]
         [InlineData(MySignInResult.NotAllowed, "User is not allowed to sign in.")]
         public async Task Login_SignInFailure_ReturnsUnauthorizedOrForbid(MySignInResult signInResult, string expectedMessage)
         {
@@ -95,8 +96,9 @@ namespace APIUnitProject.Tests.ControllersTest
             // Assert
             if (signInResult == MySignInResult.LockedOut)
             {
-                Assert.IsType<ForbidResult>(result.Result);
-                // ForbidResult does not typically carry a message body by default
+                var forbidden = Assert.IsType<ObjectResult>(result.Result);
+                Assert.Equal(StatusCodes.Status403Forbidden, forbidden.StatusCode);
+                Assert.Contains(expectedMessage, forbidden.Value!.GetType().GetProperty("message")!.GetValue(forbidden.Value) as string);
             }
             else // Failed, NotAllowed
             {
@@ -227,7 +229,7 @@ namespace APIUnitProject.Tests.ControllersTest
 
         [Theory]
         [InlineData(MySignInResult.Failed, typeof(UnauthorizedObjectResult))]
-        [InlineData(MySignInResult.LockedOut, typeof(ForbidResult))]
+        [InlineData(MySignInResult.LockedOut, typeof(ObjectResult))] // 403 with a message
         [InlineData(MySignInResult.NotAllowed, typeof(UnauthorizedObjectResult))]
         public async Task ExternalLogin_SignInFailure_ReturnsCorrectActionResult(MySignInResult signInResult, Type expectedType)
         {

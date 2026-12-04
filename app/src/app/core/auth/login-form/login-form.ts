@@ -98,6 +98,10 @@ export class LoginFormComponent  {
             alert('❌ Account Not Activated\n\n' + err.error.message);
           }
           this.localLoginState = LocalLoginState.ErrorWrongData;
+        } else if (err.status == 403 && err.error?.message) {
+          // Deactivated in User Account Master, or locked for a few minutes after too many failed sign-ins
+          alert('🔒 Account Locked\n\n' + err.error.message);
+          this.localLoginState = LocalLoginState.ErrorOther;
         } else {
           this.localLoginState = LocalLoginState.ErrorOther;
         }
