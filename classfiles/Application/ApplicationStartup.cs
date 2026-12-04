@@ -20,6 +20,8 @@ public static class ApplicationStartup
         services.AddScoped<MyWarehouse.Application.Reports.IReportAccessService, MyWarehouse.Application.Reports.ReportAccessService>();
         services.AddScoped<MyWarehouse.Application.Guests.IGuestMasterAccess, MyWarehouse.Application.Guests.GuestMasterAccess>();
         services.AddScoped<MyWarehouse.Application.Posts.IPostFileStore, MyWarehouse.Application.Posts.MongoPostFileStore>();
+        services.AddScoped<MyWarehouse.Application.StaffMaster.IStaffMasterAccess, MyWarehouse.Application.StaffMaster.StaffMasterAccess>();
+        services.AddScoped<MyWarehouse.Application.StaffMaster.IStaffDirectory, MyWarehouse.Application.StaffMaster.StaffDirectory>();
 
         // Register AutoMapper
         services.AddAutoMapper(typeof(ApplicationStartup));

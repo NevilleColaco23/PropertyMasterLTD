@@ -3,7 +3,7 @@
 // Idempotent: sets the order of the top-level tabs in the nav bar, grouped by how they are used:
 // day-to-day work first, then reporting, then administration.
 //
-//   Home · Front Office · Guest · Reports · Admin Reports · Admin · (any other tab) · Settings
+//   Home · Front Office · Guest · Staff · Reports · Admin Reports · Admin · (any other tab) · Settings
 //
 // Only the order changes: no menu is renamed, moved, hidden or given new permissions, and the
 // contents of each dropdown stay as they are. Menus nested under a parent (parentMenuId, e.g. each
@@ -37,6 +37,7 @@
     { order: 10, labels: ["Home"] },
     { order: 20, labels: ["Front Office"] },
     { order: 30, labels: ["Guest", "Guests"] },
+    { order: 35, labels: ["Staff"] },
     { order: 40, labels: ["Reports"] },
     { order: 50, labels: ["Admin Reports"] },
     { order: 60, labels: ["Admin"] },

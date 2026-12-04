@@ -21,6 +21,11 @@ public static class MongoCollections
     public const string GuestsCollection = "Guests";
     public const string GuestFilesCollection = "GuestFiles";   // guest photos and documents (private, served only through the API)
 
+    // Staff Master: staff (each can work at several properties) and the shared department and position lists
+    public const string StaffCollection = "staff";
+    public const string DepartmentsCollection = "Departments";
+    public const string PositionsCollection = "Positions";
+
     // Dashboard collections
     public const string DashboardConfigurationsCollection = "DashboardConfigurations";
     public const string WidgetLibraryCollection = "WidgetLibrary";

@@ -60,6 +60,23 @@ export const PROPERTY_LANDING_ROUTES: Routes = [
         loadComponent: () => import('../../core/Settings/GuestMaster/guest-master.component').then(m => m.GuestMasterComponent),
       },
 
+      // Staff Master and its shared Departments / Positions lists. Open to the guest demo: the API limits it to the
+      // demo property's staff and keeps the shared lists read-only
+      {
+        path: 'staff-master',
+        loadComponent: () => import('../../core/Settings/StaffMaster/staff-master.component').then(m => m.StaffMasterComponent),
+      },
+      {
+        path: 'staff-departments',
+        loadComponent: () => import('../../core/Settings/StaffMaster/staff-list-master.component').then(m => m.StaffListMasterComponent),
+        data: { kind: 'departments' },
+      },
+      {
+        path: 'staff-positions',
+        loadComponent: () => import('../../core/Settings/StaffMaster/staff-list-master.component').then(m => m.StaffListMasterComponent),
+        data: { kind: 'positions' },
+      },
+
       // My Profile — current signed-in user's info
       { path: 'profile', component: ProfileComponent },
     ],
