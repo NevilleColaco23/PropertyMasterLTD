@@ -7,7 +7,6 @@ import { MatIconModule } from '@angular/material/icon'; // For search icon
 import { MatDivider } from '@angular/material/divider'; // For search icon
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
-import { faSpinner } from '@fortawesome/free-solid-svg-icons';
 import { Router } from '@angular/router';
 import { timer } from 'rxjs';
 import { finalize } from 'rxjs/operators';
@@ -39,7 +38,6 @@ enum LocalLoginState {
 
 export class LoginFormComponent  {
   hidePassword = true;
-  faSpinner = faSpinner;
 
   // Declare loginForm but initialize in constructor or after constructor
   loginForm;
