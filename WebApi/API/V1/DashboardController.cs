@@ -9,7 +9,14 @@ using MyWarehouse.Application.UserActivity.Attributes;
 namespace MyWarehouse.WebApi.API.V1
 {
     /// <summary>
-    /// Dashboard customization API controller
+    /// Dashboard customization API controller.
+    ///
+    /// Who and which properties are decided on the server, never taken from the request:
+    /// - The user is the signed-in user (the token's "sub"). The userId in routes and query strings is still accepted,
+    ///   so existing clients keep working, but it is ignored.
+    /// - Data is limited to the properties the user has access to (the demo property for the guest login). The
+    ///   propertyIds sent by the property selector can narrow that, never widen it. When that leaves no property the
+    ///   endpoint returns an empty result without querying: to the handlers an empty list means "every property".
     /// </summary>
     [ApiController]
     [ApiVersion("1.0")]
@@ -17,13 +24,34 @@ namespace MyWarehouse.WebApi.API.V1
     public class DashboardController : ControllerBase
     {
         private readonly IMediator _mediator;
+        private readonly IUserPropertyScope _propertyScope;
 
-        public DashboardController(IMediator mediator) => _mediator = mediator;
+        public DashboardController(IMediator mediator, IUserPropertyScope propertyScope)
+        {
+            _mediator = mediator;
+            _propertyScope = propertyScope;
+        }
+
+        /// <summary>The signed-in user's id; 0 when the token has no numeric user (e.g. an external login).</summary>
+        private int SignedInUserId => this.ActingUserId(0);
+
+        /// <summary>The requested properties the user may see, or all of theirs when none were requested.</summary>
+        private async Task<List<int>> AllowedPropertyIds(IEnumerable<int>? requested)
+        {
+            var allowed = await _propertyScope.PropertyIdsAsync(User, SignedInUserId, HttpContext.RequestAborted);
+            return PropertyScope.Narrow(allowed, requested);
+        }
+
+        private ObjectResult NoSignedInUser() =>
+            StatusCode(StatusCodes.Status403Forbidden, new { message = "Dashboards can only be changed by a signed-in user." });
+
+        private static KpiValueResponse EmptyKpi(string widgetId) =>
+            new KpiValueResponse { WidgetId = widgetId, Value = 0, ShowTrend = false, CalculatedAt = DateTime.UtcNow };
 
         /// <summary>
-        /// Get user's dashboard configuration
+        /// Get the signed-in user's dashboard configuration
         /// </summary>
-        /// <param name="userId">User ID</param>
+        /// <param name="userId">Ignored: the signed-in user is used</param>
         /// <param name="defaultOnly">Get only default dashboard</param>
         /// <returns>Dashboard configuration</returns>
         [HttpGet("user/{userId}")]
@@ -32,11 +60,13 @@ namespace MyWarehouse.WebApi.API.V1
         [LogView("Dashboard", Description = "User viewed their dashboard configuration")]
         public async Task<ActionResult<DashboardConfigurationDTO>> GetUserDashboard(int userId, [FromQuery] bool defaultOnly = true)
         {
-            var result = await _mediator.Send(new GetDashboardByUserIdQuery 
-            { 
-                UserId = userId,
-                DefaultOnly = defaultOnly 
-            });
+            var result = SignedInUserId > 0
+                ? await _mediator.Send(new GetDashboardByUserIdQuery
+                {
+                    UserId = SignedInUserId,
+                    DefaultOnly = defaultOnly
+                })
+                : null;
 
             if (result == null)
                 return NotFound(new { message = "Dashboard not found. Please create a dashboard or use a template." });
@@ -45,52 +75,61 @@ namespace MyWarehouse.WebApi.API.V1
         }
 
         /// <summary>
-        /// Get all dashboards for a user
+        /// Get all dashboards of the signed-in user
         /// </summary>
-        /// <param name="userId">User ID</param>
+        /// <param name="userId">Ignored: the signed-in user is used</param>
         /// <returns>List of dashboard configurations</returns>
         [HttpGet("user/{userId}/all")]
         [ProducesResponseType(typeof(List<DashboardConfigurationDTO>), 200)]
         [LogList("Dashboards", Description = "User viewed all their dashboards")]
         public async Task<ActionResult<List<DashboardConfigurationDTO>>> GetAllUserDashboards(int userId)
         {
-            var result = await _mediator.Send(new GetUserDashboardsQuery { UserId = userId });
+            if (SignedInUserId <= 0)
+                return Ok(new List<DashboardConfigurationDTO>());
+
+            var result = await _mediator.Send(new GetUserDashboardsQuery { UserId = SignedInUserId });
             return Ok(result);
         }
 
         /// <summary>
-        /// Save dashboard configuration (create or update)
+        /// Save the signed-in user's dashboard configuration (create or update). The UserId in the body is ignored.
         /// </summary>
         /// <param name="command">Dashboard configuration</param>
         /// <returns>Dashboard ID</returns>
         [HttpPost]
         [ProducesResponseType(typeof(string), 201)]
         [ProducesResponseType(400)]
+        [ProducesResponseType(403)]
         [LogCreate("Dashboard", EntityIdProperty = "Id")]
         public async Task<ActionResult<string>> SaveDashboard([FromBody] SaveDashboardConfigurationCommand command)
         {
+            if (SignedInUserId <= 0)
+                return NoSignedInUser();
+            command.UserId = SignedInUserId;
+
             try
             {
                 var id = await _mediator.Send(command);
-                
+
                 if (string.IsNullOrEmpty(command.Id))
                 {
                     return CreatedAtAction(nameof(GetUserDashboard), new { userId = command.UserId }, new { id });
                 }
-                
+
                 return Ok(new { id });
             }
             catch (UnauthorizedAccessException ex)
             {
-                return Forbid(ex.Message);
+                // Forbid(string) would take the text as an authentication scheme name and fail with a 500
+                return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
             }
         }
 
         /// <summary>
-        /// Delete dashboard configuration
+        /// Delete one of the signed-in user's dashboards
         /// </summary>
         /// <param name="id">Dashboard ID</param>
-        /// <param name="userId">User ID (for authorization)</param>
+        /// <param name="userId">Ignored: the signed-in user is used</param>
         /// <returns>Success status</returns>
         [HttpDelete("{id}")]
         [ProducesResponseType(204)]
@@ -98,10 +137,10 @@ namespace MyWarehouse.WebApi.API.V1
         [LogDelete("Dashboard")]
         public async Task<ActionResult> DeleteDashboard(string id, [FromQuery] int userId)
         {
-            var result = await _mediator.Send(new DeleteDashboardConfigurationCommand 
-            { 
+            var result = SignedInUserId > 0 && await _mediator.Send(new DeleteDashboardConfigurationCommand
+            {
                 Id = id,
-                UserId = userId 
+                UserId = SignedInUserId
             });
 
             if (!result)
@@ -111,10 +150,10 @@ namespace MyWarehouse.WebApi.API.V1
         }
 
         /// <summary>
-        /// Set dashboard as default
+        /// Set one of the signed-in user's dashboards as their default
         /// </summary>
         /// <param name="id">Dashboard ID</param>
-        /// <param name="userId">User ID</param>
+        /// <param name="userId">Ignored: the signed-in user is used</param>
         /// <returns>Success status</returns>
         [HttpPost("{id}/set-default")]
         [ProducesResponseType(200)]
@@ -122,10 +161,10 @@ namespace MyWarehouse.WebApi.API.V1
         [LogUpdate("Dashboard", Description = "Set dashboard as default")]
         public async Task<ActionResult> SetDefaultDashboard(string id, [FromQuery] int userId)
         {
-            var result = await _mediator.Send(new SetDefaultDashboardCommand 
-            { 
+            var result = SignedInUserId > 0 && await _mediator.Send(new SetDefaultDashboardCommand
+            {
                 DashboardId = id,
-                UserId = userId 
+                UserId = SignedInUserId
             });
 
             if (!result)
@@ -135,16 +174,21 @@ namespace MyWarehouse.WebApi.API.V1
         }
 
         /// <summary>
-        /// Reset dashboard to template
+        /// Reset the signed-in user's default dashboard to a template. The UserId in the body is ignored.
         /// </summary>
-        /// <param name="command">Reset command with user ID and template ID</param>
+        /// <param name="command">Reset command with the template ID</param>
         /// <returns>New dashboard ID</returns>
         [HttpPost("reset-to-template")]
         [ProducesResponseType(typeof(string), 200)]
+        [ProducesResponseType(403)]
         [ProducesResponseType(404)]
         [LogUpdate("Dashboard", Description = "Reset dashboard to template")]
         public async Task<ActionResult<string>> ResetToTemplate([FromBody] ResetDashboardToTemplateCommand command)
         {
+            if (SignedInUserId <= 0)
+                return NoSignedInUser();
+            command.UserId = SignedInUserId;
+
             try
             {
                 var id = await _mediator.Send(command);
@@ -169,10 +213,10 @@ namespace MyWarehouse.WebApi.API.V1
             [FromQuery] string? category = null,
             [FromQuery] bool activeOnly = true)
         {
-            var result = await _mediator.Send(new GetWidgetLibraryQuery 
-            { 
+            var result = await _mediator.Send(new GetWidgetLibraryQuery
+            {
                 Category = category,
-                ActiveOnly = activeOnly 
+                ActiveOnly = activeOnly
             });
 
             return Ok(result);
@@ -191,10 +235,10 @@ namespace MyWarehouse.WebApi.API.V1
             [FromQuery] int? roleId = null,
             [FromQuery] bool publicOnly = true)
         {
-            var result = await _mediator.Send(new GetDashboardTemplatesQuery 
-            { 
+            var result = await _mediator.Send(new GetDashboardTemplatesQuery
+            {
                 RoleId = roleId,
-                PublicOnly = publicOnly 
+                PublicOnly = publicOnly
             });
 
             return Ok(result);
@@ -205,36 +249,50 @@ namespace MyWarehouse.WebApi.API.V1
         // ==========================================
 
         /// <summary>
-        /// Get total properties KPI value
+        /// Get total properties KPI value: the user's accessible properties (narrowed by propertyIds)
         /// </summary>
-        /// <param name="userId">User ID</param>
+        /// <param name="userId">Ignored: the signed-in user is used</param>
+        /// <param name="propertyIds">Optional property IDs to narrow to</param>
         /// <returns>KPI value with trend</returns>
         [HttpGet("kpi/total-properties")]
         [ProducesResponseType(typeof(KpiValueResponse), 200)]
-        public async Task<ActionResult<KpiValueResponse>> GetTotalPropertiesKpi([FromQuery] int userId)
+        public async Task<ActionResult<KpiValueResponse>> GetTotalPropertiesKpi(
+            [FromQuery] int userId,
+            [FromQuery] List<int>? propertyIds = null)
         {
-            var result = await _mediator.Send(new GetTotalPropertiesQuery { UserId = userId });
+            var allowed = await AllowedPropertyIds(propertyIds);
+            if (allowed.Count == 0)
+                return Ok(EmptyKpi("total-properties"));
+
+            var result = await _mediator.Send(new GetTotalPropertiesQuery { UserId = SignedInUserId, PropertyIds = allowed });
             return Ok(result);
         }
 
         /// <summary>
-        /// Get total rooms KPI value
+        /// Get total rooms KPI value: active rooms of the user's accessible properties (narrowed by propertyIds)
         /// </summary>
-        /// <param name="userId">User ID</param>
+        /// <param name="userId">Ignored: the signed-in user is used</param>
+        /// <param name="propertyIds">Optional property IDs to narrow to</param>
         /// <returns>KPI value</returns>
         [HttpGet("kpi/total-rooms")]
         [ProducesResponseType(typeof(KpiValueResponse), 200)]
-        public async Task<ActionResult<KpiValueResponse>> GetTotalRoomsKpi([FromQuery] int userId)
+        public async Task<ActionResult<KpiValueResponse>> GetTotalRoomsKpi(
+            [FromQuery] int userId,
+            [FromQuery] List<int>? propertyIds = null)
         {
-            var result = await _mediator.Send(new GetTotalRoomsQuery { UserId = userId });
+            var allowed = await AllowedPropertyIds(propertyIds);
+            if (allowed.Count == 0)
+                return Ok(EmptyKpi("total-rooms"));
+
+            var result = await _mediator.Send(new GetTotalRoomsQuery { UserId = SignedInUserId, PropertyIds = allowed });
             return Ok(result);
         }
 
         /// <summary>
         /// Get bookings today KPI value
         /// </summary>
-        /// <param name="userId">User ID</param>
-        /// <param name="propertyIds">Optional property IDs to filter by</param>
+        /// <param name="userId">Ignored: the signed-in user is used</param>
+        /// <param name="propertyIds">Optional property IDs to narrow to</param>
         /// <returns>KPI value with trend</returns>
         [HttpGet("kpi/bookings-today")]
         [ProducesResponseType(typeof(KpiValueResponse), 200)]
@@ -242,10 +300,14 @@ namespace MyWarehouse.WebApi.API.V1
             [FromQuery] int userId,
             [FromQuery] List<int>? propertyIds = null)
         {
-            var result = await _mediator.Send(new GetBookingsTodayQuery 
-            { 
-                UserId = userId,
-                PropertyIds = propertyIds ?? new List<int>()
+            var allowed = await AllowedPropertyIds(propertyIds);
+            if (allowed.Count == 0)
+                return Ok(EmptyKpi("bookings-today"));
+
+            var result = await _mediator.Send(new GetBookingsTodayQuery
+            {
+                UserId = SignedInUserId,
+                PropertyIds = allowed
             });
             return Ok(result);
         }
@@ -253,7 +315,8 @@ namespace MyWarehouse.WebApi.API.V1
         /// <summary>
         /// Get occupancy rate KPI value
         /// </summary>
-        /// <param name="userId">User ID</param>
+        /// <param name="userId">Ignored: the signed-in user is used</param>
+        /// <param name="propertyIds">Optional property IDs to narrow to</param>
         /// <returns>KPI value with trend</returns>
         [HttpGet("kpi/occupancy-rate")]
         [ProducesResponseType(typeof(KpiValueResponse), 200)]
@@ -261,10 +324,14 @@ namespace MyWarehouse.WebApi.API.V1
             [FromQuery] int userId,
             [FromQuery] List<int>? propertyIds = null)
         {
+            var allowed = await AllowedPropertyIds(propertyIds);
+            if (allowed.Count == 0)
+                return Ok(EmptyKpi("occupancy-rate"));
+
             var result = await _mediator.Send(new GetOccupancyRateQuery
             {
-                UserId = userId,
-                PropertyIds = propertyIds ?? new List<int>()
+                UserId = SignedInUserId,
+                PropertyIds = allowed
             });
             return Ok(result);
         }
@@ -274,9 +341,9 @@ namespace MyWarehouse.WebApi.API.V1
         // ==========================================
 
         /// <summary>
-        /// Get recent activity for dashboard
+        /// Get the signed-in user's recent activity for the dashboard
         /// </summary>
-        /// <param name="userId">User ID</param>
+        /// <param name="userId">Ignored: the signed-in user is used</param>
         /// <param name="limit">Number of items to return</param>
         /// <returns>List of recent activities</returns>
         [HttpGet("activity/recent")]
@@ -285,10 +352,14 @@ namespace MyWarehouse.WebApi.API.V1
             [FromQuery] int userId,
             [FromQuery] int limit = 10)
         {
-            var result = await _mediator.Send(new GetRecentActivityQuery 
-            { 
-                UserId = userId,
-                Limit = limit 
+            if (SignedInUserId <= 0)
+                return Ok(new List<ActivityItemResponse>());
+
+            var result = await _mediator.Send(new GetRecentActivityQuery
+            {
+                UserId = SignedInUserId,
+                Limit = limit,
+                PropertyIds = await AllowedPropertyIds(null)
             });
             return Ok(result);
         }
@@ -296,9 +367,9 @@ namespace MyWarehouse.WebApi.API.V1
         /// <summary>
         /// Get recent bookings for dashboard
         /// </summary>
-        /// <param name="userId">User ID</param>
+        /// <param name="userId">Ignored: the signed-in user is used</param>
         /// <param name="limit">Number of items to return</param>
-        /// <param name="propertyIds">Optional property IDs to filter by</param>
+        /// <param name="propertyIds">Optional property IDs to narrow to</param>
         /// <returns>List of recent bookings</returns>
         [HttpGet("activity/recent-bookings")]
         [ProducesResponseType(typeof(List<RecentBookingResponse>), 200)]
@@ -307,11 +378,15 @@ namespace MyWarehouse.WebApi.API.V1
             [FromQuery] int limit = 10,
             [FromQuery] List<int>? propertyIds = null)
         {
-            var result = await _mediator.Send(new GetRecentBookingsQuery 
-            { 
-                UserId = userId,
+            var allowed = await AllowedPropertyIds(propertyIds);
+            if (allowed.Count == 0)
+                return Ok(new List<RecentBookingResponse>());
+
+            var result = await _mediator.Send(new GetRecentBookingsQuery
+            {
+                UserId = SignedInUserId,
                 Limit = limit,
-                PropertyIds = propertyIds ?? new List<int>()
+                PropertyIds = allowed
             });
             return Ok(result);
         }
@@ -321,7 +396,7 @@ namespace MyWarehouse.WebApi.API.V1
         /// </summary>
         /// <param name="widgetId">The widget's WidgetId</param>
         /// <param name="limit">Maximum number of rows to return</param>
-        /// <param name="propertyIds">Optional property IDs to filter by</param>
+        /// <param name="propertyIds">Optional property IDs to narrow to</param>
         [HttpGet("widgets/{widgetId}/data")]
         [ProducesResponseType(typeof(WidgetDataResponse), 200)]
         public async Task<ActionResult<WidgetDataResponse>> GetWidgetData(
@@ -329,13 +404,17 @@ namespace MyWarehouse.WebApi.API.V1
             [FromQuery] int limit = 10,
             [FromQuery] List<int>? propertyIds = null)
         {
+            var allowed = await AllowedPropertyIds(propertyIds);
+            if (allowed.Count == 0)
+                return Ok(new WidgetDataResponse());
+
             try
             {
                 var result = await _mediator.Send(new GetWidgetDataQuery
                 {
                     WidgetId = widgetId,
                     Limit = limit,
-                    PropertyIds = propertyIds ?? new List<int>()
+                    PropertyIds = allowed
                 });
                 return result == null ? NotFound(new { message = $"Widget '{widgetId}' has no data source" }) : Ok(result);
             }
@@ -348,10 +427,10 @@ namespace MyWarehouse.WebApi.API.V1
         /// <summary>
         /// Get calendar events for dashboard
         /// </summary>
-        /// <param name="userId">User ID</param>
+        /// <param name="userId">Ignored: the signed-in user is used</param>
         /// <param name="startDate">Start date for events</param>
         /// <param name="endDate">End date for events</param>
-        /// <param name="propertyIds">Optional property IDs to filter by</param>
+        /// <param name="propertyIds">Optional property IDs to narrow to</param>
         /// <returns>List of calendar events</returns>
         [HttpGet("activity/calendar-events")]
         [ProducesResponseType(typeof(List<CalendarEventResponse>), 200)]
@@ -361,15 +440,19 @@ namespace MyWarehouse.WebApi.API.V1
             [FromQuery] DateTime? endDate = null,
             [FromQuery] List<int>? propertyIds = null)
         {
+            var allowed = await AllowedPropertyIds(propertyIds);
+            if (allowed.Count == 0)
+                return Ok(new List<CalendarEventResponse>());
+
             var start = startDate ?? DateTime.UtcNow.Date.AddDays(-30);
             var end = endDate ?? DateTime.UtcNow.Date.AddDays(30);
 
-            var result = await _mediator.Send(new GetCalendarEventsQuery 
-            { 
-                UserId = userId,
+            var result = await _mediator.Send(new GetCalendarEventsQuery
+            {
+                UserId = SignedInUserId,
                 StartDate = start,
                 EndDate = end,
-                PropertyIds = propertyIds ?? new List<int>()
+                PropertyIds = allowed
             });
             return Ok(result);
         }
@@ -377,10 +460,10 @@ namespace MyWarehouse.WebApi.API.V1
         /// <summary>
         /// Get booking trends for chart widget
         /// </summary>
-        /// <param name="userId">User ID</param>
+        /// <param name="userId">Ignored: the signed-in user is used</param>
         /// <param name="daysBack">Number of days to look back (default: 30)</param>
         /// <param name="groupBy">Grouping: day, week, or month (default: day)</param>
-        /// <param name="propertyIds">Optional property IDs to filter by</param>
+        /// <param name="propertyIds">Optional property IDs to narrow to</param>
         /// <returns>Booking trends data</returns>
         [HttpGet("activity/booking-trends")]
         [ProducesResponseType(typeof(BookingTrendsResponse), 200)]
@@ -390,12 +473,16 @@ namespace MyWarehouse.WebApi.API.V1
             [FromQuery] string groupBy = "day",
             [FromQuery] List<int>? propertyIds = null)
         {
+            var allowed = await AllowedPropertyIds(propertyIds);
+            if (allowed.Count == 0)
+                return Ok(new BookingTrendsResponse());
+
             var result = await _mediator.Send(new GetBookingTrendsQuery
             {
-                UserId = userId,
+                UserId = SignedInUserId,
                 DaysBack = daysBack,
                 GroupBy = groupBy,
-                PropertyIds = propertyIds ?? new List<int>()
+                PropertyIds = allowed
             });
             return Ok(result);
         }
@@ -407,8 +494,8 @@ namespace MyWarehouse.WebApi.API.V1
         /// <summary>
         /// Get rooms for room planner (Gantt chart view)
         /// </summary>
-        /// <param name="userId">User ID</param>
-        /// <param name="propertyIds">Optional property IDs to filter by</param>
+        /// <param name="userId">Ignored: the signed-in user is used</param>
+        /// <param name="propertyIds">Optional property IDs to narrow to</param>
         /// <param name="activeOnly">Return only active rooms</param>
         /// <returns>List of rooms with details</returns>
         [HttpGet("rooms")]
@@ -419,10 +506,14 @@ namespace MyWarehouse.WebApi.API.V1
             [FromQuery] List<int>? propertyIds = null,
             [FromQuery] bool activeOnly = true)
         {
+            var allowed = await AllowedPropertyIds(propertyIds);
+            if (allowed.Count == 0)
+                return Ok(new List<MyWarehouse.Application.Dashboard.DTOs.GetRoomListDTO>());
+
             var result = await _mediator.Send(new GetRoomsByPropertyQuery
             {
-                UserId = userId,
-                PropertyIds = propertyIds ?? new List<int>(),
+                UserId = SignedInUserId,
+                PropertyIds = allowed,
                 ActiveOnly = activeOnly
             });
             return Ok(result);
@@ -431,10 +522,10 @@ namespace MyWarehouse.WebApi.API.V1
         /// <summary>
         /// Get bookings with guest details for room planner
         /// </summary>
-        /// <param name="userId">User ID</param>
+        /// <param name="userId">Ignored: the signed-in user is used</param>
         /// <param name="startDate">Start date for bookings</param>
         /// <param name="endDate">End date for bookings</param>
-        /// <param name="propertyIds">Optional property IDs to filter by</param>
+        /// <param name="propertyIds">Optional property IDs to narrow to</param>
         /// <returns>List of bookings with guest details</returns>
         [HttpGet("bookings-with-guests")]
         [ProducesResponseType(typeof(List<BookingWithGuestDTO>), 200)]
@@ -445,15 +536,19 @@ namespace MyWarehouse.WebApi.API.V1
             [FromQuery] DateTime? endDate = null,
             [FromQuery] List<int>? propertyIds = null)
         {
+            var allowed = await AllowedPropertyIds(propertyIds);
+            if (allowed.Count == 0)
+                return Ok(new List<BookingWithGuestDTO>());
+
             var start = startDate ?? DateTime.UtcNow.Date.AddDays(-30);
             var end = endDate ?? DateTime.UtcNow.Date.AddDays(60);
 
             var result = await _mediator.Send(new GetBookingsWithGuestsQuery
             {
-                UserId = userId,
+                UserId = SignedInUserId,
                 StartDate = start,
                 EndDate = end,
-                PropertyIds = propertyIds ?? new List<int>()
+                PropertyIds = allowed
             });
             return Ok(result);
         }

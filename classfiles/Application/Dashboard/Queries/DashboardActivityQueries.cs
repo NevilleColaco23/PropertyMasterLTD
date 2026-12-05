@@ -9,6 +9,9 @@ namespace MyWarehouse.Application.Dashboard.Queries
     {
         public int UserId { get; set; }
         public int Limit { get; set; } = 10;
+
+        /// <summary>The user's accessible properties, used when recent activity is built from recent bookings.</summary>
+        public List<int> PropertyIds { get; set; } = new List<int>();
     }
 
     /// <summary>

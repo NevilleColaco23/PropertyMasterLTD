@@ -51,13 +51,13 @@ namespace MyWarehouse.Application.Dashboard.Queries
             catch
             {
                 // If ActivityLog doesn't exist, create sample activities from recent changes
-                activities = await GetActivitiesFromRecentChanges(request.UserId, request.Limit, cancellationToken);
+                activities = await GetActivitiesFromRecentChanges(request.UserId, request.Limit, request.PropertyIds ?? new List<int>(), cancellationToken);
             }
 
             return activities;
         }
 
-        private async Task<List<ActivityItemResponse>> GetActivitiesFromRecentChanges(int userId, int limit, CancellationToken cancellationToken)
+        private async Task<List<ActivityItemResponse>> GetActivitiesFromRecentChanges(int userId, int limit, List<int> propertyIds, CancellationToken cancellationToken)
         {
             var activities = new List<ActivityItemResponse>();
 
@@ -88,8 +88,11 @@ namespace MyWarehouse.Application.Dashboard.Queries
             try
             {
                 var bookingsCollection = _database.GetCollection<BsonDocument>("Bookings");
+                // Only bookings of the user's accessible properties (an empty list matches none)
                 var recentBookings = await bookingsCollection
-                    .Find(BookingWidgetFilters.NotCancelled())
+                    .Find(Builders<BsonDocument>.Filter.And(
+                        BookingWidgetFilters.NotCancelled(),
+                        Builders<BsonDocument>.Filter.In("propertyId", propertyIds)))
                     .SortByDescending(b => b["bookingDate"])
                     .Limit(limit / 2)
                     .ToListAsync(cancellationToken);
