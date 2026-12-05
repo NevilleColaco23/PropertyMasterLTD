@@ -12,6 +12,7 @@ namespace MyWarehouse.WebApi.API.V1
     [ApiVersion("1.0")]
     [Route("api/v{v:apiversion}/Bookings")]
     [DemoGuestChangesDemoPropertyOnly]
+    [UserPropertyOnly]
     public class BookingsController : ControllerBase
     {
         private readonly IMediator _mediator;
