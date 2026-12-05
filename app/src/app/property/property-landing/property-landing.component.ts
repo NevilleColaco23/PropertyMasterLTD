@@ -74,13 +74,9 @@ export class PropertyLandingComponent implements AfterViewInit, OnDestroy, OnIni
   }
 
   ngOnInit(): void {
-    console.log('🚀 PropertyLandingComponent initialized');
-    console.log('📍 API URL:', this.pathAPI);
 
     this.getMenuItems().subscribe({
       next: (data) => {
-        console.log('✅ Menu data received:', data);
-        console.log('📋 Menu results:', data.results);
 
         this.navItems = data.results || [];
 
@@ -111,17 +107,6 @@ export class PropertyLandingComponent implements AfterViewInit, OnDestroy, OnIni
           console.warn('1. User has no menu permissions');
           console.warn('2. Menu data is not in database');
           console.warn('3. API endpoint returned empty results');
-        } else {
-          console.log(`✅ Loaded ${this.navItems.length} menu items (sorted by priority):`);
-          // Debug each menu item's path and order
-          this.navItems.forEach((item, index) => {
-            console.log(`  ${index + 1}. "${item.label}" -> path: "${item.path}", order: ${item.order}`);
-            if (item.subItems && item.subItems.length > 0) {
-              item.subItems.forEach((sub: any, subIndex: number) => {
-                console.log(`      ${index + 1}.${subIndex + 1}. "${sub.subLabel}" -> path: "${sub.subPath}", order: ${sub.subOrder ?? 'N/A'}`);
-              });
-            }
-          });
         }
 
         // Force the template to update immediately
@@ -198,10 +183,6 @@ export class PropertyLandingComponent implements AfterViewInit, OnDestroy, OnIni
       menuPanelElement.removeEventListener('mouseenter', this.handleMenuPanelMouseEnter as EventListener);
       menuPanelElement.removeEventListener('mouseleave', this.handleMenuPanelMouseLeave as EventListener);
     }
-  }
-
-  applyFilter() {
-    console.log('Filtering with:', this.searchQuery);
   }
 
   // --- Existing Menu Methods (keep yours) ---

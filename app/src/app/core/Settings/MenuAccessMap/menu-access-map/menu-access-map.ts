@@ -139,7 +139,6 @@ export class MenuAccessMap implements OnInit, AfterViewInit {
         ]);
       })
     ).subscribe(users => {
-      console.log('Loaded users from API:', users);
 
       // Sort users by UpdatedAt (latest first)
       this.users = users.sort((a: any, b: any) => {
@@ -164,9 +163,7 @@ export class MenuAccessMap implements OnInit, AfterViewInit {
         return of([]);
       })
     ).subscribe(menus => {
-      console.log('Loaded menus from API:', menus);
       this.allMenus = menus;
-      console.log('this.allMenus set to:', this.allMenus);
       if (this.selectedUserId) {
         this.loadUserPermissions();
       }
@@ -183,7 +180,6 @@ export class MenuAccessMap implements OnInit, AfterViewInit {
 
     this.http.get<any>(`${this.pathAPI}/menupermissions`, { params }).pipe(
       map(response => {
-        console.log('Raw permissions response:', response);
         const permissions = response.results || response || [];
 
         // Map API response (PascalCase) to interface (camelCase)
@@ -209,7 +205,6 @@ export class MenuAccessMap implements OnInit, AfterViewInit {
         this.cdr.detectChanges(); // ✅ Force UI update to hide spinner
       })
     ).subscribe(permissions => {
-      console.log('Processed permissions:', permissions);
       this.userPermissions = permissions;
       this.mergeMenusWithPermissions();
     });
@@ -343,9 +338,6 @@ export class MenuAccessMap implements OnInit, AfterViewInit {
   }
 
   openAddPermissionDialog(): void {
-    console.log('Opening add permission dialog for user:', this.selectedUserId);
-    console.log('Current allMenus array:', this.allMenus);
-    console.log('allMenus length:', this.allMenus.length);
 
     // If menus haven't loaded yet, wait for them
     if (this.allMenus.length === 0) {
@@ -374,7 +366,6 @@ export class MenuAccessMap implements OnInit, AfterViewInit {
   }
 
   addPermissionForMenu(menu: MenuPermissionRow): void {
-    console.log('Adding permission for menu:', menu.label);
 
     const dialogRef = this.dialog.open(PermissionDialogComponent, {
       width: '600px',
@@ -397,9 +388,6 @@ export class MenuAccessMap implements OnInit, AfterViewInit {
   }
 
   editPermission(row: MenuPermissionRow): void {
-    console.log('Editing permission:', row.permissionId);
-    console.log('From date:', row.from);
-    console.log('To date:', row.to);
 
     const dialogRef = this.dialog.open(PermissionDialogComponent, {
       width: '600px',

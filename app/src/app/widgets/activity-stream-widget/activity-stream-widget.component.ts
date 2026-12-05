@@ -207,10 +207,6 @@ export class ActivityStreamWidgetComponent implements OnInit, OnDestroy {
     const startOfPreviousMonth = new Date(Date.UTC(now.getFullYear(), now.getMonth() - 2, 1, 0, 0, 0, 0));
     const endOfPreviousMonth = new Date(startOfLastMonth.getTime() - 1);
 
-    console.log(`Filtering for period: ${period}`);
-    console.log(`Start of Last Month (UTC): ${startOfLastMonth.toISOString()}`);
-    console.log(`End of Last Month (UTC): ${endOfLastMonth.toISOString()}`);
-    console.log(`Total activities to filter: ${activities.length}`);
 
     this.filteredActivities = activities.filter(activity => {
       // Handle both Date objects and string timestamps
@@ -220,7 +216,6 @@ export class ActivityStreamWidgetComponent implements OnInit, OnDestroy {
 
       const activityTime = activityDate.getTime();
 
-      console.log(`Checking activity: ${activityDate.toISOString()}, time: ${activityTime}`);
 
       switch (period) {
         case 'today':
@@ -234,7 +229,6 @@ export class ActivityStreamWidgetComponent implements OnInit, OnDestroy {
 
         case 'lastMonth':
           const result = activityTime >= startOfLastMonth.getTime() && activityTime <= endOfLastMonth.getTime();
-          console.log(`Activity ${activityDate.toISOString()} lastMonth check: ${result} (${activityTime} between ${startOfLastMonth.getTime()} and ${endOfLastMonth.getTime()})`);
           return result;
 
         case 'previousMonth':
@@ -245,7 +239,6 @@ export class ActivityStreamWidgetComponent implements OnInit, OnDestroy {
       }
     });
 
-    console.log(`Filtered ${this.filteredActivities.length} activities for period: ${period}`);
   }
 
   getSelectedPeriodLabel(): string {

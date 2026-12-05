@@ -641,13 +641,11 @@ export class BookingDetailsDialogComponent {
 
   createBooking(): void {
     // TODO: Navigate to booking creation page or open booking form dialog
-    console.log('Create booking for room:', this.data.room.roomNumber, 'on', this.data.date);
     this.dialogRef.close({ action: 'create', room: this.data.room, date: this.data.date });
   }
 
   viewFullBooking(): void {
     // TODO: Navigate to booking details page
-    console.log('View booking:', this.data.booking?.bookingId);
     this.dialogRef.close({ action: 'view', bookingId: this.data.booking?.bookingId });
   }
 }

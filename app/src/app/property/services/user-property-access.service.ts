@@ -36,13 +36,11 @@ export class UserPropertyAccessService {
     };
 
     // 🔐 SECURITY FIX: Call /accessible endpoint to get only user's accessible properties
-    console.log('Fetching user-accessible properties from API:', `${this.pathAPI}/property/accessible`, params);
 
     return this.http
       .get<any>(`${this.pathAPI}/property/accessible`, { params })
       .pipe(
         map(response => {
-          console.log('Property Selector API response:', response);
 
           if (Array.isArray(response.results)) {
             const mapped = response.results.map((property: any) => ({
@@ -52,7 +50,6 @@ export class UserPropertyAccessService {
               rooms: property.Rooms || property.rooms || []
             }));
 
-            console.log('Properties accessible to user:', mapped);
             return mapped;
           } else {
             console.error('Unexpected response format: results is not an array');

@@ -190,7 +190,6 @@ export class KpiCardWidgetComponent implements OnInit {
   @Output() moreDetails = new EventEmitter<void>();
 
   ngOnInit(): void {
-    console.log('🎯 KPI Widget initialized with data:', this.data);
     // Merge settings with data
     if (this.settings) {
       this.data = {
@@ -202,17 +201,14 @@ export class KpiCardWidgetComponent implements OnInit {
         trendValue: this.data?.trendValue,
         trendDirection: this.data?.trendDirection
       };
-      console.log('🎯 KPI Widget after settings merge:', this.data);
     }
   }
 
   onRefresh(): void {
-    console.log('🔄 KPI Widget Refresh clicked!');
     this.refresh.emit({ timestamp: new Date() });
   }
 
   onMoreDetails(): void {
-    console.log('📋 KPI Widget More Details clicked!');
     this.moreDetails.emit();
   }
 }

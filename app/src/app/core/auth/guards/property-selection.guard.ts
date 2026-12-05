@@ -10,7 +10,6 @@ export const propertySelectionGuard: CanActivateFn = (route, state) => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
-  console.log('🏢 Property Selection Guard: Checking property selection...');
   
   // First, ensure user is authenticated
   if (!authService.isSignedIn()) {
@@ -26,7 +25,6 @@ export const propertySelectionGuard: CanActivateFn = (route, state) => {
     try {
       const propertyIds = JSON.parse(selectedProperties);
       if (Array.isArray(propertyIds) && propertyIds.length > 0) {
-        console.log('✅ Property Selection Guard: Properties selected, access granted', propertyIds);
         return true;
       }
     } catch (e) {
@@ -36,7 +34,6 @@ export const propertySelectionGuard: CanActivateFn = (route, state) => {
 
   // No properties selected - redirect to property selector
   console.warn('⚠️ Property Selection Guard: No properties selected');
-  console.log('🔄 Redirecting to property selector...');
   
   // Store the attempted URL for redirect after property selection
   const attemptedUrl = state.url;

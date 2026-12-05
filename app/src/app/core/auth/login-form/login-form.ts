@@ -76,7 +76,6 @@ export class LoginFormComponent  {
         // Check if there's a redirect URL from auth guard
         const redirectUrl = sessionStorage.getItem('redirect_after_login');
         if (redirectUrl) {
-          console.log('🔄 Redirecting to originally requested page:', redirectUrl);
           sessionStorage.removeItem('redirect_after_login');
           this.router.navigate([redirectUrl]);
         } else {

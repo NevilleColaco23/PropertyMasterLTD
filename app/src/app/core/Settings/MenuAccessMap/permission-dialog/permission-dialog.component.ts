@@ -83,29 +83,8 @@ export class PermissionDialogComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    console.log('Dialog data received:', this.data);
-    console.log('All menus:', this.data.allMenus);
-
-    // Log form values for debugging
-    if (this.data.mode === 'edit' && this.data.existingPermission) {
-      console.log('Edit mode - existing permission:', this.data.existingPermission);
-      console.log('From date type:', typeof this.data.existingPermission.from);
-      console.log('From date value:', this.data.existingPermission.from);
-      console.log('To date type:', typeof this.data.existingPermission.to);
-      console.log('To date value:', this.data.existingPermission.to);
-      console.log('Form values:', this.permissionForm.value);
-    }
-
     // Show ALL menus
     this.availableMenus = this.data.allMenus;
-
-    console.log('Available menus after filter:', this.availableMenus);
-
-    // Log the first menu item to see its structure
-    if (this.availableMenus.length > 0) {
-      console.log('First menu item structure:', this.availableMenus[0]);
-      console.log('First menu item keys:', Object.keys(this.availableMenus[0]));
-    }
   }
 
   getDefaultEndDate(): Date {

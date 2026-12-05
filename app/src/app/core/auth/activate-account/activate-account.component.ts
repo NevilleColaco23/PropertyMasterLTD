@@ -52,7 +52,6 @@ export class ActivateAccountComponent implements OnInit {
 
     this.http.post<any>(apiUrl, {}).subscribe({
       next: (response) => {
-        console.log('✅ Activation successful:', response);
         this.loading = false;
         this.success = true;
         this.message = response.message || 'Your account has been activated successfully!';

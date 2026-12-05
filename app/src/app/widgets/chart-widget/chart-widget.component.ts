@@ -496,13 +496,11 @@ export class ChartWidgetComponent implements OnInit, OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     // Detect when data input changes (e.g., from period filter change)
     if (changes['data'] && !changes['data'].firstChange) {
-      console.log('📊 Chart data changed, updating chart...');
       this.initializeChart();
       // Trigger chart update after a brief delay to ensure DOM is ready
       setTimeout(() => {
         if (this.chart) {
           this.chart.update();
-          console.log('✅ Chart updated with new data');
         }
       }, 100);
     }
@@ -575,12 +573,10 @@ export class ChartWidgetComponent implements OnInit, OnChanges {
   }
 
   onRefresh(): void {
-    console.log('🔄 Chart Widget Refresh clicked!');
     this.refresh.emit({ timestamp: new Date() });
   }
 
   onMoreDetails(): void {
-    console.log('📋 Chart Widget More Details clicked!');
     this.moreDetails.emit();
   }
 }

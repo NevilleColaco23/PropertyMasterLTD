@@ -98,15 +98,9 @@ export class PropertyMasterComponent implements OnInit, AfterViewInit {
 
     this.http.get<any>(`${this.pathAPI}/property`).pipe(
       map(response => {
-        console.log('Raw API Response:', response);
         const properties = response.results || response || [];
-        console.log('Properties from API:', properties);
 
         const mapped = properties.map((p: any) => {
-          console.log('=== Property mapping ===');
-          console.log('Full property object:', p);
-          console.log('Active field - p.active:', p.active, 'p.Active:', p.Active);
-          console.log('IsDeleted field - p.isDeleted:', p.isDeleted, 'p.IsDeleted:', p.IsDeleted);
 
           // API returns camelCase due to JsonNamingPolicy.CamelCase in ApiStartup.cs
           const mappedProp = {
@@ -124,12 +118,9 @@ export class PropertyMasterComponent implements OnInit, AfterViewInit {
             deletedBy: p.deletedBy ?? p.DeletedBy ?? null
           };
 
-          console.log('Mapped to:', mappedProp);
-          console.log('========================');
           return mappedProp;
         });
 
-        console.log('All mapped properties:', mapped);
         return mapped;
       }),
       catchError(err => {
@@ -233,9 +224,6 @@ export class PropertyMasterComponent implements OnInit, AfterViewInit {
   }
 
   editProperty(property: Property): void {
-    console.log('🔧 Opening edit dialog for property:', property);
-    console.log('🖼️ Property logo URL:', property.companyLogoURL);
-    console.log('🏠 Property rooms:', property.rooms);
 
     const dialogRef = this.dialog.open(PropertyDialogComponent, {
       width: '700px',
@@ -287,7 +275,6 @@ export class PropertyMasterComponent implements OnInit, AfterViewInit {
     this.isLoading = true;
     this.cdr.detectChanges();
 
-    console.log('🔄 Updating property with data:', data);
 
     const payload = {
       id: data.propertyId,
@@ -297,8 +284,6 @@ export class PropertyMasterComponent implements OnInit, AfterViewInit {
       rooms: data.rooms || []
     };
 
-    console.log('📤 PUT payload:', payload);
-    console.log('🌐 API endpoint:', `${this.pathAPI}/property/${data.propertyId}`);
 
     this.http.put(`${this.pathAPI}/property/${data.propertyId}`, payload).pipe(
       catchError(err => {

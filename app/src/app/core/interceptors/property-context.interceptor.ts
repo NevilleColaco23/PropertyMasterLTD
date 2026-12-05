@@ -28,7 +28,6 @@ export const propertyContextInterceptor: HttpInterceptorFn = (req, next) => {
         }
       });
       
-      console.log('🏠 Adding selected property header:', selectedPropertyId);
       return next(modifiedReq);
     }
   } catch (error) {
