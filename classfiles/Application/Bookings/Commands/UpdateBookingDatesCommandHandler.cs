@@ -31,16 +31,10 @@ namespace MyWarehouse.Application.Bookings.Commands
         {
             try
             {
-                Console.WriteLine($"📏 ===== UPDATE BOOKING DATES COMMAND =====");
-                Console.WriteLine($"📋 Booking ID: {request.BookingId}");
-                Console.WriteLine($"📅 New Check-In: {request.NewCheckInDate:yyyy-MM-dd}");
-                Console.WriteLine($"📅 New Check-Out: {request.NewCheckOutDate:yyyy-MM-dd}");
-                Console.WriteLine($"👤 User ID: {request.UserId}");
 
                 // 1. Validate dates
                 if (request.NewCheckInDate >= request.NewCheckOutDate)
                 {
-                    Console.WriteLine($"❌ Invalid dates: Check-in must be before check-out");
                     throw new InvalidOperationException("Check-in date must be before check-out date");
                 }
 
@@ -56,12 +50,8 @@ namespace MyWarehouse.Application.Bookings.Commands
 
                 if (booking == null)
                 {
-                    Console.WriteLine($"❌ Booking not found: {request.BookingId}");
                     throw new InvalidOperationException($"Booking with ID '{request.BookingId}' not found");
                 }
-
-                Console.WriteLine($"✅ Found booking - Current dates: {booking.CheckInDate:yyyy-MM-dd} to {booking.CheckOutDate:yyyy-MM-dd}");
-                Console.WriteLine($"✅ Room: {booking.RoomNumber}");
 
                 // 3. Check for conflicts with other bookings in the same room
                 var conflictFilter = Builders<BookingEntity>.Filter.And(
@@ -81,8 +71,6 @@ namespace MyWarehouse.Application.Bookings.Commands
 
                 if (conflictingBooking != null)
                 {
-                    Console.WriteLine($"❌ Date conflict detected with booking: {conflictingBooking.BookingId}");
-                    Console.WriteLine($"❌ Conflicting dates: {conflictingBooking.CheckInDate:yyyy-MM-dd} to {conflictingBooking.CheckOutDate:yyyy-MM-dd}");
                     throw new InvalidOperationException($"The new dates conflict with another booking (ID: {conflictingBooking.BookingId})");
                 }
 
@@ -93,8 +81,6 @@ namespace MyWarehouse.Application.Bookings.Commands
                     throw new InvalidOperationException($"Room '{booking.RoomNumber}' is {RoomBlockAvailability.Describe(block)} for the new dates");
                 }
 
-                Console.WriteLine($"✅ No conflicts found - Dates are available");
-
                 // 4. Calculate new price based on new duration (optional - implement if price calculation logic exists)
                 var oldCheckInDate = booking.CheckInDate;
                 var oldCheckOutDate = booking.CheckOutDate;
@@ -103,10 +89,6 @@ namespace MyWarehouse.Application.Bookings.Commands
                 var newDuration = (request.NewCheckOutDate - request.NewCheckInDate).Days;
                 var pricePerNight = booking.TotalPrice / oldDuration;
                 var newTotalPrice = pricePerNight * newDuration;
-
-                Console.WriteLine($"💰 Price Calculation:");
-                Console.WriteLine($"   - Old Duration: {oldDuration} nights, Price: ${booking.TotalPrice:F2}");
-                Console.WriteLine($"   - New Duration: {newDuration} nights, Price: ${newTotalPrice:F2}");
 
                 // 5. Update the booking
                 var who = await BookingLog.UserLabelAsync(_database, request.UserId, cancellationToken);
@@ -130,7 +112,6 @@ namespace MyWarehouse.Application.Bookings.Commands
 
                 if (updateResult.ModifiedCount == 0)
                 {
-                    Console.WriteLine($"❌ Failed to update booking in database");
                     throw new InvalidOperationException("Failed to update booking dates");
                 }
 
@@ -139,10 +120,6 @@ namespace MyWarehouse.Application.Bookings.Commands
                 booking.CheckOutDate = request.NewCheckOutDate;
                 booking.TotalPrice = newTotalPrice;
                 booking.LastModified = DateTime.UtcNow;
-
-                var action = newDuration > oldDuration ? "extended" : "shortened";
-                Console.WriteLine($"✅ Booking dates {action} successfully");
-                Console.WriteLine($"✅ Modified {updateResult.ModifiedCount} document(s)");
 
                 // Log activity
                 await _activityLogger.LogBookingDateUpdate(
@@ -162,10 +139,6 @@ namespace MyWarehouse.Application.Bookings.Commands
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"❌ ===== UPDATE BOOKING DATES ERROR =====");
-                Console.WriteLine($"❌ Error: {ex.Message}");
-                Console.WriteLine($"❌ Stack Trace: {ex.StackTrace}");
-
                 // Log failed operation
                 await _activityLogger.LogFailedOperation(
                     operationType: "BookingDateUpdate",

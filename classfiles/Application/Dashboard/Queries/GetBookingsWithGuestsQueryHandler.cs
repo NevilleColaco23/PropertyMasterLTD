@@ -23,11 +23,6 @@ namespace MyWarehouse.Application.Dashboard.Queries
             {
                 var bookingsCollection = _database.GetCollection<BsonDocument>(MongoCollections.BookingsCollection);
 
-                // 🔍 DEBUG: Log request parameters
-                Console.WriteLine($"🔧 ===== BOOKINGS WITH GUESTS QUERY DEBUG =====");
-                Console.WriteLine($"🔧 Request - UserId: {request.UserId}, PropertyIds: [{string.Join(", ", request.PropertyIds)}]");
-                Console.WriteLine($"🔧 Date Range: {request.StartDate:yyyy-MM-dd} to {request.EndDate:yyyy-MM-dd}");
-
                 // Create MongoDB query with guest join
                 var mongoQuery = new GetBookingsWithGuestsMongoQuery(
                     request.UserId,
@@ -36,35 +31,11 @@ namespace MyWarehouse.Application.Dashboard.Queries
                     request.PropertyIds
                 );
 
-                // 🔍 DEBUG: Get query info
-                var debugInfo = mongoQuery.GetDebugInfo();
-                var debugPipeline = mongoQuery.GetPipelineAsJsonString();
-                Console.WriteLine($"🔧 Query Info: {debugInfo}");
-                Console.WriteLine($"🔧 Pipeline JSON: {debugPipeline}");
-
                 // Execute aggregation pipeline
                 var pipelineStages = mongoQuery.BsonPipeline.Select(stage => (BsonDocument)stage).ToArray();
-
-                Console.WriteLine($"🔧 Executing aggregation with {pipelineStages.Length} stages");
-
                 var bookingDocs = await bookingsCollection
                     .Aggregate<BsonDocument>(pipelineStages)
                     .ToListAsync(cancellationToken);
-
-                Console.WriteLine($"✅ AFTER AGGREGATION - Returned {bookingDocs.Count} booking documents");
-
-                if (bookingDocs.Count == 0)
-                {
-                    Console.WriteLine("⚠️ ===== AGGREGATION RETURNED 0 RESULTS =====");
-                    Console.WriteLine("⚠️ Check if:");
-                    Console.WriteLine("⚠️   1. Bookings exist in the date range");
-                    Console.WriteLine("⚠️   2. PropertyIds match");
-                    Console.WriteLine("⚠️   3. Guests collection exists and has matching guestIds");
-                }
-                else
-                {
-                    Console.WriteLine($"✅ Sample of first booking document: {bookingDocs[0].ToJson()}");
-                }
 
                 // Map BsonDocument to DTO
                 var bookings = new List<BookingWithGuestDTO>();
@@ -141,18 +112,12 @@ namespace MyWarehouse.Application.Dashboard.Queries
                     });
                 }
 
-                Console.WriteLine($"✅ Mapped {bookings.Count} bookings with guest details");
-                Console.WriteLine($"🔧 ===== END BOOKINGS WITH GUESTS QUERY DEBUG =====");
-
                 return bookings;
             }
             catch (Exception ex)
             {
                 // Log error and return empty list
-                Console.WriteLine($"❌ ===== BOOKINGS WITH GUESTS QUERY ERROR =====");
-                Console.WriteLine($"❌ Error fetching bookings: {ex.Message}");
-                Console.WriteLine($"❌ Stack trace: {ex.StackTrace}");
-                Console.WriteLine($"❌ ===== END ERROR =====");
+                Console.Error.WriteLine($"Bookings with guests query failed: {ex}");
                 return new List<BookingWithGuestDTO>();
             }
         }

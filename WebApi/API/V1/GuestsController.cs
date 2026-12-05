@@ -139,7 +139,7 @@ namespace MyWarehouse.WebApi.API.V1
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"GuestsController.Search error: {ex.Message}");
+                Console.Error.WriteLine($"GuestsController.Search failed: {ex}");
                 return StatusCode(500, new { error = ex.Message });
             }
         }

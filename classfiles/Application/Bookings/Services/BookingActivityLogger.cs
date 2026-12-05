@@ -230,12 +230,11 @@ namespace MyWarehouse.Application.Bookings.Services
                 activityLog.Id = result["seq"].AsInt32;
 
                 await collection.InsertOneAsync(activityLog);
-                Console.WriteLine($"✅ Activity logged: {activityLog.Action}");
             }
             catch (Exception ex)
             {
                 // Don't throw - logging failures should not break the main operation
-                Console.WriteLine($"⚠️ Failed to log activity: {ex.Message}");
+                Console.Error.WriteLine($"BookingActivityLogger: failed to log activity: {ex}");
             }
         }
     }

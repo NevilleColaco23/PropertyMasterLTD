@@ -30,9 +30,6 @@ public class CurrentUserService : ICurrentUserService
                 return DefaultNonUserMoniker;
             }
 
-            var isAuthenticated = httpContext.User.Identity.IsAuthenticated;
-            Console.WriteLine($"IsAuthenticated: {isAuthenticated}");
-
             string? userId = httpContext.User?.FindFirstValue(ClaimTypes.NameIdentifier)
                            ?? httpContext.User?.FindFirstValue(JwtRegisteredClaimNames.Sub);
 

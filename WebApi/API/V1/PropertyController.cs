@@ -27,15 +27,12 @@ public class PropertyController : ControllerBase
     {
         try
         {
-            Console.WriteLine($"=== PropertyController.GetList (ALL PROPERTIES) ===");
             var result = await _mediator.Send(query);
-            Console.WriteLine($"Properties returned: {result.Results?.Count() ?? 0}");
             return Ok(result);
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"=== ERROR in PropertyController.GetList ===");
-            Console.WriteLine($"Exception: {ex.Message}");
+            Console.Error.WriteLine($"PropertyController.GetList failed: {ex}");
             return BadRequest(new { error = ex.Message, innerError = ex.InnerException?.Message });
         }
     }
@@ -50,15 +47,12 @@ public class PropertyController : ControllerBase
     {
         try
         {
-            Console.WriteLine($"=== PropertyController.GetAccessibleProperties (USER ACCESS FILTERED) ===");
             var result = await _mediator.Send(query);
-            Console.WriteLine($"Properties returned: {result.Results?.Count() ?? 0}");
             return Ok(result);
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"=== ERROR in PropertyController.GetAccessibleProperties ===");
-            Console.WriteLine($"Exception: {ex.Message}");
+            Console.Error.WriteLine($"PropertyController.GetAccessibleProperties failed: {ex}");
             return BadRequest(new { error = ex.Message, innerError = ex.InnerException?.Message });
         }
     }
@@ -113,9 +107,6 @@ public class PropertyController : ControllerBase
     {
         try
         {
-            Console.WriteLine($"=== PropertyController.LogPropertySelection ===");
-            Console.WriteLine($"Property IDs: {string.Join(", ", request.PropertyIds ?? new List<int>())}");
-            Console.WriteLine($"Property Names: {request.PropertyNames}");
 
             // The ActivityLoggingActionFilter will handle the logging automatically
             // We just need to return success
@@ -123,8 +114,7 @@ public class PropertyController : ControllerBase
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"=== ERROR in PropertyController.LogPropertySelection ===");
-            Console.WriteLine($"Exception: {ex.Message}");
+            Console.Error.WriteLine($"PropertyController.LogPropertySelection failed: {ex}");
             return BadRequest(new { error = ex.Message });
         }
     }
