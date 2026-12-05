@@ -22,6 +22,7 @@
   import { MatDialog } from '@angular/material/dialog';
   import { CheckOutDialogComponent, CheckOutDialogData } from '../../bookings/check-out-dialog/check-out-dialog.component';
   import { CheckInDialogComponent, CheckInDialogData } from '../../bookings/check-in-dialog/check-in-dialog.component';
+  import { BookingViewDialogComponent, BookingViewDialogData, BookingViewDialogResult } from '../../bookings/booking-view-dialog/booking-view-dialog.component';
   import { NotificationService } from '../../services/notification.service';
   import { BookingsService } from '../../bookings/services/bookings.service';
 
@@ -451,6 +452,13 @@
 
     viewBooking(booking: Booking): void {
       this.loggingService.logPageNavigation(`viewBooking`, LOG_EDIT_VIEW, `User viewed booking with ID: ${booking.bookingId}`);
+      this.dialog.open<BookingViewDialogComponent, BookingViewDialogData, BookingViewDialogResult>(BookingViewDialogComponent, {
+        width: '640px', maxWidth: '96vw',
+        data: { bookingId: booking.bookingId }
+      }).afterClosed().subscribe(result => {
+        if (result === 'edit') this.editBooking(booking);
+        else if (result === 'changed') this.getBookings();   // repriced: refresh the totals
+      });
     }
 
     /** Cancelled and already-checked-in bookings can't be checked in. */

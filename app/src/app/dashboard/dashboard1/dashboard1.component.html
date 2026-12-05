@@ -248,6 +248,22 @@
                 <app-needs-confirmation-widget [settings]="item.settings" style="display: block; height: 100%; width: 100%;"></app-needs-confirmation-widget>
               }
 
+              <!-- Generic list widgets: rows and their look come from the widget library entry -->
+              @if (item.widgetType === 'data-list') {
+                <app-data-list-widget [widgetId]="item.widgetId" [settings]="item.settings" style="display: block; height: 100%; width: 100%;"></app-data-list-widget>
+              }
+
+              <!-- Staff Widgets (one component, three views) -->
+              @if (item.widgetType === 'staff-shifts') {
+                <app-staff-widget view="shifts" [settings]="item.settings" style="display: block; height: 100%; width: 100%;"></app-staff-widget>
+              }
+              @if (item.widgetType === 'staff-overview') {
+                <app-staff-widget view="overview" [settings]="item.settings" style="display: block; height: 100%; width: 100%;"></app-staff-widget>
+              }
+              @if (item.widgetType === 'staff-new-starters') {
+                <app-staff-widget view="new-starters" [settings]="item.settings" style="display: block; height: 100%; width: 100%;"></app-staff-widget>
+              }
+
               <!-- Loading State -->
               @if (!item.data) {
                 <div class="widget-loading">

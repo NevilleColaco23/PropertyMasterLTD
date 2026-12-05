@@ -11,7 +11,7 @@
 .ib-search__input {
   height: 38px;
   width: 100%;
-  padding: 0 14px 0 40px;
+  padding: 0 64px 0 40px;
   font-size: 14px;
   box-sizing: border-box;
 
@@ -43,22 +43,20 @@
   color: #98a2b3;
 }
 
-/* the magnifier button sits over the left edge of the input */
-.ib-search__button {
+/* the magnifier sits over the left edge of the input */
+.ib-search__icon-slot {
   position: absolute;
   left: 0;
   top: 0;
   height: 38px;
   width: 40px;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
   display: grid;
   place-items: center;
-  padding: 0;
+  cursor: text;
 }
 
-.ib-search__input:focus ~ .ib-search__button {
+.ib-search__input:focus ~ .ib-search__icon-slot,
+.ib-search__input:focus ~ .ib-search__clear {
   --ib-icon: #667085;
 }
 
@@ -85,12 +83,54 @@
   border-radius: 1px;
 }
 
+/* right edge: shortcut hint when empty, clear button when there is text */
+.ib-search__kbd {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 2px 6px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.ib-search__input:focus ~ .ib-search__kbd {
+  display: none;
+}
+
+.ib-search__clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ib-icon, rgba(255, 255, 255, 0.75));
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ib-search__clear:hover {
+  background: rgba(127, 127, 127, 0.15);
+}
+
 /* Suggestions dropdown */
 .ib-search__suggestions {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
   width: 100%;
+  min-width: 340px;
 
   background: #fff;
   border: 1px solid rgba(0, 0, 0, 0.10);
@@ -101,30 +141,146 @@
   overflow: hidden;
 }
 
-.ib-search__loading {
-  padding: 10px 12px;
-  font-size: 13px;
-  color: rgba(17, 24, 39, 0.65);
-  border-bottom: 1px solid rgba(0,0,0,0.06);
-}
-
 .ib-search__list {
   list-style: none;
   margin: 0;
-  padding: 6px 0;
-  max-height: 260px;
+  padding: 6px;
+  max-height: 420px;
   overflow: auto;
 }
 
 .ib-search__item {
-  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px;
+  border-radius: 7px;
   cursor: pointer;
   font-size: 14px;
   color: #111827;
   line-height: 1.2;
 }
 
-.ib-search__item:hover,
 .ib-search__item--active {
-  background: rgba(43, 108, 255, 0.08);
+  background: rgba(43, 108, 255, 0.09);
+}
+
+.ib-search__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ib-search__label mark {
+  background: transparent;
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.ib-search__section {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: #667085;
+  background: #f2f4f7;
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.ib-search__status {
+  padding: 12px;
+  font-size: 13px;
+  color: #667085;
+}
+
+.ib-search__list + .ib-search__status {
+  border-top: 1px solid #eaecf0;
+  padding: 9px 12px;
+  font-size: 12px;
+}
+
+/* group heading: Pages / Guests / Bookings */
+.ib-search__group {
+  padding: 8px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #98a2b3;
+  cursor: default;
+}
+
+.ib-search__group:not(:first-child) {
+  margin-top: 4px;
+  border-top: 1px solid #f2f4f7;
+  padding-top: 10px;
+}
+
+.ib-search__kind {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  font-size: 17px;
+  line-height: 28px;
+  text-align: center;
+  border-radius: 7px;
+  color: #475467;
+  background: #f2f4f7;
+}
+
+.ib-search__kind--guest {
+  color: #087443;
+  background: #ecfdf3;
+}
+
+.ib-search__kind--booking {
+  color: #1d4ed8;
+  background: #eff4ff;
+}
+
+.ib-search__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ib-search__meta {
+  font-size: 12px;
+  color: #667085;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ib-search__footer {
+  display: flex;
+  gap: 14px;
+  padding: 7px 12px;
+  border-top: 1px solid #eaecf0;
+  background: #f9fafb;
+  font-size: 11px;
+  color: #667085;
+}
+
+.ib-search__footer kbd {
+  font-family: inherit;
+  font-size: 10px;
+  padding: 0 4px;
+  margin-right: 2px;
+  border: 1px solid #d0d5dd;
+  border-radius: 4px;
+  background: #fff;
+}
+
+@media (max-width: 700px) {
+  .ib-search__kbd,
+  .ib-search__footer {
+    display: none;
+  }
+
+  .ib-search__input {
+    padding-right: 36px;
+  }
 }

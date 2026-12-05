@@ -31,6 +31,16 @@ namespace MyWarehouse.Application.Dashboard.Queries
         /// <summary>Every document matching the widget's check, not just the rows returned (the list is capped by Limit).</summary>
         public int Total { get; set; }
         public List<Dictionary<string, object?>> Items { get; set; } = new List<Dictionary<string, object?>>();
+
+        /// <summary>The widget's name and icon from the library, so a generic widget can draw its header.</summary>
+        public string Name { get; set; } = string.Empty;
+        public string Icon { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The library entry's optional "Display" block: how the generic data-list widget draws each row (see
+        /// Seed-WidgetLibrary.js). Null for widgets that draw their rows themselves.
+        /// </summary>
+        public Dictionary<string, object?>? Display { get; set; }
     }
 
     public class GetWidgetDataQueryHandler : IRequestHandler<GetWidgetDataQuery, WidgetDataResponse?>
@@ -96,7 +106,14 @@ namespace MyWarehouse.Application.Dashboard.Queries
                 .Aggregate<BsonDocument>(pipeline)
                 .FirstOrDefaultAsync(cancellationToken);
 
-            var response = new WidgetDataResponse();
+            var response = new WidgetDataResponse
+            {
+                Name = widget.GetValue("Name", "").IsString ? widget["Name"].AsString : string.Empty,
+                Icon = widget.GetValue("Icon", "").IsString ? widget["Icon"].AsString : string.Empty,
+                Display = widget.TryGetValue("Display", out var display) && display.IsBsonDocument
+                    ? (Dictionary<string, object?>)ToPlain(display)!
+                    : null
+            };
             if (result == null) return response;
 
             var total = result["total"].AsBsonArray;

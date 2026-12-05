@@ -35,7 +35,7 @@
 
       <div class="topbar-right">
         <div class="topbar-search">
-          <app-search-box-autocomplete (searchSelected)="onSearchSelected($event)">
+          <app-search-box-autocomplete [items]="navItems" (searchSelected)="onSearchSelected($event)">
           </app-search-box-autocomplete>
         </div>
 

@@ -1,7 +1,7 @@
 import {
   Component, ViewChildren, QueryList, ViewChild, ElementRef,  AfterViewInit, OnDestroy, inject,OnInit
 ,ChangeDetectorRef, HostListener } from '@angular/core';
-import { Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
+import { Router, RouterOutlet, RouterLink, RouterLinkActive, ActivatedRoute } from '@angular/router';
 import { MatMenuTrigger } from '@angular/material/menu';
 import { takeUntil, Subject, catchError, map, Observable } from 'rxjs';
 import { APP_CONFIG, AppConfig } from '../../configuration/app.config.token';
@@ -60,6 +60,7 @@ export class PropertyLandingComponent implements AfterViewInit, OnDestroy, OnIni
   get isGuest(): boolean { return this.authService.isGuestUser(); }
 
   private appConfig = inject<AppConfig>(APP_CONFIG);
+  private route = inject(ActivatedRoute);
 
   constructor(
     private router: Router,
@@ -140,9 +141,18 @@ export class PropertyLandingComponent implements AfterViewInit, OnDestroy, OnIni
   }
 
   onSearchSelected(selectedResult: GetSearchResultsDTO) {
-    this.searchQuery = selectedResult.label;
-    this.router.navigateByUrl(selectedResult.path);
-    this.applyFilter();
+    const path = (selectedResult.path ?? '').trim();
+    if (!path) return;
+
+    // Resolve the path the same way the nav's [routerLink] does: menu paths may be stored relative to
+    // propertyLanding ("bookingsReport"), which navigateByUrl would wrongly treat as starting at the site root
+    const target = path.startsWith('/')
+      ? this.router.parseUrl(path)
+      : this.router.createUrlTree([path], { relativeTo: this.route });
+
+    this.router.navigateByUrl(target).then(ok => {
+      if (!ok) console.warn(`Search: navigation to "${path}" (${target.toString()}) did not complete`);
+    }).catch(err => console.error(`Search: navigation to "${path}" failed`, err));
   }
 
   goToProfile() {

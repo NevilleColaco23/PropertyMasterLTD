@@ -3,41 +3,83 @@
     #searchInput
     type="text"
     class="ib-search__input"
-    placeholder="Search pages and reports"
-    aria-label="Search pages and reports"
+    placeholder="Search pages, guests, bookings"
+    aria-label="Search pages, guests and bookings"
+    role="combobox"
+    aria-autocomplete="list"
+    aria-controls="ib-search-list"
+    autocomplete="off"
+    [attr.aria-expanded]="isOpen && !!searchQuery.trim()"
+    [attr.aria-activedescendant]="selectedIndex >= 0 ? 'ib-search-opt-' + selectedIndex : null"
     [(ngModel)]="searchQuery"
-    (ngModelChange)="onSearchQueryChanged($event)"
-    (focus)="onSearchFocus()"
+    (ngModelChange)="onQueryChanged()"
+    (focus)="onFocus()"
     (keydown)="onKeyDown($event)"
   />
 
-  <!-- Magnifier button, drawn inside the left edge of the input -->
-  <button
-    type="button"
-    class="ib-search__button"
-    aria-label="Search"
-    (click)="onSearchFocus()"
-  >
-    <span class="ib-search__icon" aria-hidden="true"></span>
-  </button>
+  <!-- Magnifier, drawn inside the left edge of the input -->
+  <span class="ib-search__icon-slot" aria-hidden="true" (click)="searchInput.focus()">
+    <span class="ib-search__icon"></span>
+  </span>
 
-  @if (searchSuggestions.length > 0 || isLoadingSuggestions) {
+  @if (searchQuery) {
+    <button type="button" class="ib-search__clear" aria-label="Clear search" (click)="clear(); searchInput.focus()">×</button>
+  } @else {
+    <kbd class="ib-search__kbd" aria-hidden="true">{{ shortcutHint }}</kbd>
+  }
+
+  @if (isOpen && searchQuery.trim()) {
     <div class="ib-search__suggestions">
-      @if (isLoadingSuggestions) {
-        <div class="ib-search__loading">Loading...</div>
+      @if (rows.length) {
+        <ul class="ib-search__list" id="ib-search-list" role="listbox">
+          @for (r of rows; track r.key; let i = $index) {
+            @if (startsGroup(i)) {
+              <li class="ib-search__group" role="presentation">{{ groupTitles[r.kind] }}</li>
+            }
+            <li
+              class="ib-search__item"
+              role="option"
+              [id]="'ib-search-opt-' + i"
+              [attr.aria-selected]="i === selectedIndex"
+              [class.ib-search__item--active]="i === selectedIndex"
+              (mouseenter)="selectedIndex = i"
+              (mousedown)="$event.preventDefault()"
+              (click)="select(r)"
+            >
+              <mat-icon class="ib-search__kind" [class]="'ib-search__kind--' + r.kind" aria-hidden="true">{{ kindIcons[r.kind] }}</mat-icon>
+              <span class="ib-search__text">
+                <span class="ib-search__label">{{ r.before }}<mark>{{ r.match }}</mark>{{ r.after }}</span>
+                @if (r.meta) {
+                  <span class="ib-search__meta">{{ r.meta }}</span>
+                }
+              </span>
+              @if (r.tag) {
+                <span class="ib-search__section">{{ r.tag }}</span>
+              }
+            </li>
+          }
+        </ul>
       }
 
-      <ul class="ib-search__list">
-        @for (suggestion of searchSuggestions; track suggestion.displayLabel; let i = $index) {
-          <li
-            class="ib-search__item"
-            [class.ib-search__item--active]="i === selectedSuggestionIndex"
-            (click)="onSuggestionClick(suggestion)"
-          >
-            {{ suggestion.displayLabel }}
-          </li>
-        }
-      </ul>
+      @if (isLoadingRecords) {
+        <div class="ib-search__status">Searching guests and bookings…</div>
+      } @else if (!rows.length) {
+        <div class="ib-search__status">
+          @if (canSearchRecords) {
+            Nothing matches “{{ searchQuery.trim() }}”
+          } @else {
+            No pages match. Type 2 or more letters to search guests and bookings too.
+          }
+        </div>
+      }
+
+      @if (rows.length) {
+        <div class="ib-search__footer" aria-hidden="true">
+          <span><kbd>↑</kbd><kbd>↓</kbd> to move</span>
+          <span><kbd>Enter</kbd> to open</span>
+          <span><kbd>Esc</kbd> to close</span>
+        </div>
+      }
     </div>
   }
 </div>

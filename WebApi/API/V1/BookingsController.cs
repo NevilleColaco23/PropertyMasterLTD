@@ -251,6 +251,26 @@ namespace MyWarehouse.WebApi.API.V1
             }
         }
 
+        /// <summary>
+        /// Reprice the room bill: a new nightly rate (x nights), a discount, or a new total, with a reason. The payment
+        /// status follows (a higher price on a Paid booking leaves the difference owed) and the change goes in the history.
+        /// </summary>
+        [HttpPut("{bookingId}/reprice")]
+        [LogUpdate("Bookings", "Reprice")]
+        public async Task<ActionResult> RepriceBooking([FromRoute] string bookingId, [FromBody] RepriceBookingRequest request)
+        {
+            try
+            {
+                request.UserId = this.ActingUserId(request.UserId);
+                var result = await _mediator.Send(new RepriceBookingCommand(bookingId, request));
+                return Ok(new { success = true, message = "Booking repriced", result.TotalPrice, result.AmountPaid, result.BalanceDue, result.Overpaid });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+        }
+
         /// <summary>Undo a check-in (a mistake): the booking goes back to confirmed.</summary>
         [HttpPut("{bookingId}/undo-checkin")]
         [LogUpdate("Bookings", "UndoCheckIn")]
