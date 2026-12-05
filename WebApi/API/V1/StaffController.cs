@@ -55,6 +55,21 @@ namespace MyWarehouse.WebApi.API.V1
             return Ok(await _mediator.Send(new GetStaffQuery(access, search, departmentId, positionId, status, page, pageSize), ct));
         }
 
+        /// <summary>
+        /// The data for the dashboard's staff widgets (Staff by Shift, Team Overview, New Starters): active staff grouped by
+        /// shift and department, and recent hires. Same access as the Staff list: 403 without the Staff menu.
+        /// </summary>
+        /// <param name="propertyIds">The properties selected in the app (only those the user has access to are used)</param>
+        [HttpGet("dashboard")]
+        public async Task<IActionResult> Dashboard([FromQuery] List<int>? propertyIds = null, CancellationToken ct = default)
+        {
+            var access = await Access(ct);
+            if (!access.CanView) return Denied();
+            if (propertyIds is { Count: > 0 })
+                access = access with { PropertyIds = access.PropertyIds.Intersect(propertyIds).ToList() };
+            return Ok(await _mediator.Send(new GetStaffDashboardQuery(access), ct));
+        }
+
         [HttpGet("{staffId:long}")]
         [LogView("Staff")]
         public async Task<IActionResult> Details(long staffId, CancellationToken ct)

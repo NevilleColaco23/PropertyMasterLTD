@@ -127,13 +127,13 @@ export const HELP_SECTIONS: HelpSection[] = [
     icon: 'widgets',
     steps: [
       'Press Customize, then Add Widget.',
-      'In the picker, search by name or category, or use the filter chips (All, KPI, Analytics, Bookings, Activity).',
+      'In the picker, search by name, description or category, or use the category chips (All, KPI, Analytics, Bookings, Staff, Activity...). Each chip shows how many widgets it has.',
       'Click the widget you want. It is placed in the next free space at its normal size.',
       'Drag it by the grip icon to where you want it, and resize it from its edges if needed.',
       'Press Save to keep it.'
     ],
     bullets: [
-      'A widget that is already on the dashboard is listed last with an "Added" tag and cannot be added twice.',
+      'Widgets are listed in alphabetical order. One that is already on the dashboard has an "Added" tag and cannot be added twice.',
       'The picker lists the widgets in the widget library. If one you expect is missing, see "Widget missing from the picker" below.'
     ]
   },
@@ -187,7 +187,9 @@ export const HELP_SECTIONS: HelpSection[] = [
         ['A widget shows "Loading data..." for a long time, or an error', 'Use the refresh icon on the widget, or "Try again" if it is shown.'],
         ['I cannot delete a dashboard', 'You must always keep at least one. Create another dashboard first, then delete the one you do not need.'],
         ['Widget missing from the picker', 'The picker lists the widgets in the widget library. Ask an administrator to add it (see "For administrators").'],
-        ['A number differs from a report', 'Widgets use the properties you have selected. Check the property selection first.']
+        ['A number differs from a report', 'Widgets use the properties you have selected. Check the property selection first.'],
+        ['A staff widget says "You need access to Staff"', 'Staff widgets show staff only to people who can open Staff Master. Ask an administrator to give you the Staff menu in Menu Access Management.'],
+        ['Someone is under "No shift"', 'Their shift is empty in Staff Master. Open Staff Master (the arrow icon on the widget), edit them and pick a shift.']
       ]
     }
   },
@@ -197,15 +199,17 @@ export const HELP_SECTIONS: HelpSection[] = [
     icon: 'admin_panel_settings',
     summary: 'Which widgets exist is decided by the WidgetLibrary collection in the database, not by the dashboard page.',
     bullets: [
-      'To add the widgets that are defined in the repository (for example Needs Confirmation, Arrivals Today and Departures Today), run scripts/mongo/seed/Seed-WidgetLibrary.js against the database. It is safe to run again.',
+      'To add the widgets that are defined in the repository (for example Needs Confirmation, Arrivals Today, Departures Today and the Staff widgets), run scripts/mongo/seed/Seed-WidgetLibrary.js against the database. It is safe to run again.',
+      'The Staff widgets (Staff by Shift, Team Overview, New Starters) only show staff to users with the Staff menu in Menu Access Management, and only for their own properties, the same as Staff Master.',
       'To add another widget of an existing kind, add an entry to that script and run it again. The script explains the format at the top.',
+      'A simple list widget (like In-House Guests or Recent Cancellations) needs no developer: give it WidgetType "data-list", a DataSource that picks the rows, and a Display block that says what each row shows.',
       'A new kind of widget (one that looks or behaves differently) needs a developer to build it. The library entry only describes it.',
       'To hide a widget from the picker, set IsActive to false on its library entry. Dashboards that already contain it keep showing it.'
     ]
   }
 ];
 
-export const CATEGORY_ORDER = ['KPI', 'Analytics', 'Bookings', 'Activity'];
+export const CATEGORY_ORDER = ['KPI', 'Analytics', 'Bookings', 'Staff', 'Activity'];
 
 /** The widgets in the repository, with what each is for. */
 export const WIDGET_GUIDE: WidgetGuideEntry[] = [
@@ -281,6 +285,68 @@ export const WIDGET_GUIDE: WidgetGuideEntry[] = [
       'Leaving with a balance due, or before the booked date, asks you to confirm it.',
       'Once checked out, they leave this list.'
     ]
+  },
+  {
+    id: 'in-house-guests', name: 'In-House Guests', type: 'data-list', category: 'Bookings', icon: 'hotel',
+    purpose: 'Every guest checked in right now, with their room, how many guests and when they leave. Soonest departure first.',
+    howTo: [
+      'The label on the right counts down to check-out: Today, Tomorrow, In 3d. A red "Overdue" label means they are past their check-out date.',
+      'Click a guest to open the booking.',
+      'The arrow icon opens the Bookings Report filtered to checked-in bookings.'
+    ]
+  },
+  {
+    id: 'upcoming-arrivals', name: 'Upcoming Arrivals', type: 'data-list', category: 'Bookings', icon: 'flight_land',
+    purpose: 'Guests arriving in the next 7 days (after today), soonest first, so rooms and staff can be ready. Arrivals for today are on Arrivals Today.',
+    howTo: [
+      'Each row shows the room, stay dates and number of nights. "unconfirmed" means the booking still needs confirming.',
+      'Click a guest to open the booking.'
+    ]
+  },
+  {
+    id: 'recent-cancellations', name: 'Recent Cancellations', type: 'data-list', category: 'Bookings', icon: 'event_busy',
+    purpose: 'Bookings cancelled in the last 14 days, newest first, with the stay dates and the cancellation reason when one was given.',
+    howTo: [
+      'The label shows how long ago it was cancelled.',
+      'Click one to open the booking. The arrow icon opens the Bookings Report filtered to cancelled bookings.'
+    ]
+  },
+  {
+    id: 'special-requests', name: 'Special Requests', type: 'data-list', category: 'Bookings', icon: 'room_service',
+    purpose: 'Guests in the house, or arriving in the next 3 days, who have special requests or room preferences, so nothing is missed.',
+    howTo: [
+      'Each row lists the requests and any room preference. "in house" means the guest is already checked in.',
+      'For guests not yet checked in, the label shows when they arrive.',
+      'Click a guest to open the booking and see or change the requests.'
+    ]
+  },
+  {
+    id: 'staff-shifts', name: 'Staff by Shift', type: 'staff-shifts', category: 'Staff', icon: 'schedule',
+    purpose: 'Your active staff grouped by the shift set in Staff Master (Morning, Afternoon, Evening, Night, On-Call and any other), with the position and department of each person.',
+    howTo: [
+      'Use the chips at the top to show one shift, for example Night before the night handover. "All" shows every shift.',
+      'People with no shift set are listed under "No shift" at the end. Set their shift in Staff Master.',
+      'The arrow icon opens Staff Master. Only staff of the selected properties are shown.',
+      'Shows the shift each person usually works, not a dated rota: it does not know who is off today.'
+    ]
+  },
+  {
+    id: 'staff-overview', name: 'Team Overview', type: 'staff-overview', category: 'Staff', icon: 'groups',
+    purpose: 'The size and shape of your team: active and inactive staff, how they are spread across shifts, and headcount per department.',
+    howTo: [
+      'The coloured bar shows shift coverage. Hover a segment to see the shift and how many people are on it.',
+      '"Without a shift" turns amber when someone has no shift set; a warning icon marks the departments they are in.',
+      'Inactive staff are counted but not included in the shifts or departments.'
+    ]
+  },
+  {
+    id: 'staff-new-starters', name: 'New Starters', type: 'staff-new-starters', category: 'Staff', icon: 'person_add',
+    purpose: 'Staff who joined in the last 90 days, or who have a hire date still to come, newest first.',
+    howTo: [
+      'A green label shows how long ago they started; a blue "Starts in" label means they have not started yet.',
+      'Hover the label to see the exact hire date.',
+      'It uses the hire date in Staff Master. Someone with no hire date does not appear.'
+    ]
   }
 ];
 
@@ -290,7 +356,8 @@ const TYPE_GUIDE: Record<string, string> = {
   chart: 'A chart. Use its period menu to change the time range.',
   list: 'A short list of recent items.',
   calendar: 'A calendar of upcoming dates.',
-  'activity-stream': 'A live stream of recent activity.'
+  'activity-stream': 'A live stream of recent activity.',
+  'data-list': 'A short list of records. Click a row to open it, and use the refresh icon to update it.'
 };
 
 function sizeText(w?: { width: number; height: number }): string {

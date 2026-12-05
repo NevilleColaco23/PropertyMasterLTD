@@ -114,6 +114,30 @@ export class StaffMasterService {
   deleteEntry(kind: StaffListKind, id: number): Observable<void> {
     return this.http.delete<void>(`${this.url}/${kind}/${id}`, this.quiet);
   }
+
+  /** Data for the dashboard's staff widgets. 403 when the user has no Staff access. */
+  dashboard(propertyIds: number[]): Observable<StaffDashboard> {
+    let params = new HttpParams();
+    propertyIds.forEach(id => params = params.append('propertyIds', id));
+    return this.http.get<StaffDashboard>(`${this.url}/dashboard`, { params, ...this.quiet });
+  }
+}
+
+/** One person on the staff widgets. */
+export interface StaffDashboardPerson {
+  staffId: number; name: string; position: string; department: string; shift: string; hireDate: string | null;
+}
+/** Active staff on one shift; shift '' = no shift set. */
+export interface StaffShiftGroup { shift: string; count: number; people: StaffDashboardPerson[]; }
+/** Active staff in one department ('' = none), and how many of them have no shift. */
+export interface StaffDepartmentCount { department: string; count: number; withoutShift: number; }
+export interface StaffDashboard {
+  active: number;
+  inactive: number;
+  shifts: StaffShiftGroup[];
+  departments: StaffDepartmentCount[];
+  /** Hired in the last 90 days or due to start, newest first. */
+  newStarters: StaffDashboardPerson[];
 }
 
 /** The API's message for a failed request: the first validation error, or the message, or the fallback. */

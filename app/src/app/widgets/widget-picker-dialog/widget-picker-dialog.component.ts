@@ -192,7 +192,7 @@ export class WidgetPickerDialogComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    const preferred = ['KPI', 'Analytics', 'Bookings', 'Activity'];
+    const preferred = ['KPI', 'Analytics', 'Bookings', 'Staff', 'Activity'];
     const found = Array.from(new Set(this.data.availableWidgets.map(w => w.category).filter(Boolean)));
     found.sort((a, b) => {
       const ia = preferred.indexOf(a), ib = preferred.indexOf(b);
@@ -219,8 +219,8 @@ export class WidgetPickerDialogComponent implements OnInit {
       );
     }
 
-    // Widgets that can still be added first; ones already on the dashboard last.
-    this.filteredWidgets = filtered.sort((a, b) => Number(this.isWidgetAdded(a.widgetId)) - Number(this.isWidgetAdded(b.widgetId)));
+    // Alphabetical by name; widgets already on the dashboard stay in place and are marked "Added".
+    this.filteredWidgets = filtered.sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
   }
 
   countFor(category: string): number {
@@ -254,6 +254,7 @@ export class WidgetPickerDialogComponent implements OnInit {
       'Analytics': '#9c27b0',
       'Bookings': '#ff9800',
       'Activity': '#4caf50',
+      'Staff': '#0369a1',
       'Location': '#0f766e'
     };
     return colors[category] || '#757575';

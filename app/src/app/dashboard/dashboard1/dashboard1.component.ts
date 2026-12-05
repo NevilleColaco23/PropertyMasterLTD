@@ -32,6 +32,8 @@ import { ActivityStreamWidgetComponent } from '../../widgets/activity-stream-wid
 import { NeedsConfirmationWidgetComponent } from '../../widgets/needs-confirmation-widget/needs-confirmation-widget.component';
 import { ArrivalsTodayWidgetComponent } from '../../widgets/arrivals-today-widget/arrivals-today-widget.component';
 import { DeparturesTodayWidgetComponent } from '../../widgets/departures-today-widget/departures-today-widget.component';
+import { StaffWidgetComponent } from '../../widgets/staff-widget/staff-widget.component';
+import { DataListWidgetComponent } from '../../widgets/data-list-widget/data-list-widget.component';
 import { TeamFeedWidgetComponent } from '../../widgets/team-feed-widget/team-feed-widget.component';
 import { WidgetPickerDialogComponent } from '../../widgets/widget-picker-dialog/widget-picker-dialog.component';
 import { SaveDashboardDialogComponent, SaveDashboardDialogData } from '../../dialogs/save-dashboard-dialog/save-dashboard-dialog.component';
@@ -123,6 +125,8 @@ export interface BookingBar {
     ActivityStreamWidgetComponent,
     NeedsConfirmationWidgetComponent,
     ArrivalsTodayWidgetComponent,
+    StaffWidgetComponent,
+    DataListWidgetComponent,
     DeparturesTodayWidgetComponent,
     TeamFeedWidgetComponent
   ],
@@ -534,7 +538,11 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       case 'needs-confirmation':
       case 'arrivals-today':
       case 'departures-today':
-        // Load their own data from the Dashboard API
+      case 'staff-shifts':
+      case 'staff-overview':
+      case 'staff-new-starters':
+      case 'data-list':
+        // Load their own data from the API
         item.data = true;
         break;
       default:
