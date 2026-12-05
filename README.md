@@ -378,8 +378,6 @@ npm test            # watch mode
 npm run test:ci     # one run in headless Chrome (what CI uses)
 ```
 
-> **Known issue:** the Angular specs are out of date, so the frontend unit-test step in CI is non-blocking for now. The backend tests, the solution build and the frontend build do block.
-
 CI (`.github/workflows/ci.yml`) runs all of this on every pull request.
 
 ## Documentation

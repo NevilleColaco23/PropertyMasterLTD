@@ -33,9 +33,7 @@ Email is sent from inside the API (Resend), so there is no separate worker deplo
 
 #### Frontend job (`ubuntu-latest`)
 1. Set up Node, `npm ci`, `npm run build`.
-2. `npm run test:ci` (headless Chrome via `app/karma.ci.conf.js`).
-
-> **TODO:** the frontend unit-test step is non-blocking (`continue-on-error`) because the Angular specs are out of date. It shows a warning on the run. Delete that line in `ci.yml` once the specs are repaired.
+2. `npm run test:ci` (headless Chrome via `app/karma.ci.conf.js`). A failing spec fails the job.
 
 ### 2. Main Web API (`deploy-API.yml`)
 * **Triggers:** push to `master`, or manual (`workflow_dispatch`).

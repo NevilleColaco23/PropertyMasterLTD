@@ -1,4 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { APP_CONFIG } from '../../../../configuration/app.config.token';
 
 import { MenuAccessMap } from './menu-access-map';
 
@@ -8,7 +12,13 @@ describe('MenuAccessMap', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [MenuAccessMap]
+      imports: [MenuAccessMap],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: APP_CONFIG, useValue: { apiUrl: '' } }
+      ]
     })
     .compileComponents();
 
