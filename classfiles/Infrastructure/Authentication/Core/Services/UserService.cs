@@ -8,7 +8,6 @@ using MyWarehouse.Application.Users.CreateUser;
 using MyWarehouse.Infrastructure.Authentication.Core.Model;
 using MyWarehouse.Infrastructure.Models;
 using MyWarehouse.Infrastructure.Services;
-using MyWarehouse.WebApi.MailTemplates.MailTemplateModel;
 
 namespace MyWarehouse.Infrastructure.Authentication.Core.Services;
 

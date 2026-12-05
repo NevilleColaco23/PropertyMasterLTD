@@ -17,12 +17,6 @@ namespace MongoDBBackend
         IRepositoryMongo<T> GetRepository<T>(string tableName = null) where T : EntityBase;
     }
 
-    public interface IPersistenceContextSql : IPersistenceContext
-    {
-        INamedQueryRepositoryMongo CreateNamedQueryRepository();
-
-    }
-
     public interface IPersistenceContextMongo : IPersistenceContext
     {
         IMongoRepository GetMongoRepository();

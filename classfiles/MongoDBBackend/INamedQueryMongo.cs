@@ -69,12 +69,4 @@ namespace MongoDBBackend
 
         public SqlDbType DataType { get; }
     }
-
-    public static class NamedQueryExtensions
-    {
-        public static NamedQueryParameter ParameterByName(this INamedQueryMongo query, string name)
-        {
-            return query.Parameters.First(x => x.Name == name);
-        }
-    }
 }

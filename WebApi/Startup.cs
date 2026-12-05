@@ -42,7 +42,6 @@ public class Startup
             WebRootFileProvider = Environment.WebRootFileProvider
         });
 
-        //services.AddFluentEmail("youremail@example.com", "Your Name").AddRazorRenderer().AddSmtpSender(new SmtpClient("smtp.example.com") { UseDefaultCredentials = false, Credentials = new NetworkCredential("yourusername", "yourpassword"), EnableSsl = true, Port = 587 });
         var serviceProvider = services.BuildServiceProvider();
         // Build the service provider
         MyWarehouse.Infrastructure.ResourceLocator.RegisterServiceProvider(serviceProvider);
