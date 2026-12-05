@@ -14,12 +14,15 @@ public class DeletePostCommandHandler : IRequestHandler<DeletePostCommand, Unit>
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUserService _currentUserService;
     private readonly IPostFileStore _files;
+    private readonly MyWarehouse.Application.Notifications.INotificationStore? _notifications;
 
-    public DeletePostCommandHandler(IUnitOfWork unitOfWork, ICurrentUserService currentUserService, IPostFileStore files)
+    public DeletePostCommandHandler(IUnitOfWork unitOfWork, ICurrentUserService currentUserService, IPostFileStore files,
+        MyWarehouse.Application.Notifications.INotificationStore? notifications = null)
     {
         _unitOfWork = unitOfWork;
         _currentUserService = currentUserService;
         _files = files;
+        _notifications = notifications;
     }
 
     public async Task<Unit> Handle(DeletePostCommand request, CancellationToken cancellationToken)
@@ -34,6 +37,10 @@ public class DeletePostCommandHandler : IRequestHandler<DeletePostCommand, Unit>
 
         _unitOfWork.Posts!.Remove(post);
         await _files.DeleteForPostAsync(post.Id, cancellationToken);
+
+        // Mentions in a deleted post (or its comments) would lead nowhere
+        if (_notifications != null)
+            await _notifications.DeleteForPostAsync(post.Id, cancellationToken);
 
         return Unit.Value;
     }

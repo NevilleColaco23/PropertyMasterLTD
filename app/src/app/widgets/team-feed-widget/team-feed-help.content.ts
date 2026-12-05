@@ -18,6 +18,8 @@ export const TEAM_FEED_HELP_SECTIONS: HelpSection[] = [
     bullets: [
       'It is the Team Feed tab, next to Dashboard and Room Planner, and it is also on your profile page.',
       'The feed belongs to the property you have selected. Posts made at one property are never shown at another.',
+      'People who are linked to a staff record in Staff Master appear by their real name, with their position under it. ' +
+        'Everyone else appears by their username. Hover over a real name to see the username.',
       'Newest posts are at the top. The feed updates itself about every 15 seconds, so you do not need to reload the page.'
     ]
   },
@@ -97,9 +99,11 @@ export const TEAM_FEED_HELP_SECTIONS: HelpSection[] = [
     title: 'Mentioning a colleague',
     icon: 'alternate_email',
     steps: [
-      'In a post or a comment, type @ followed by the first letters of their name.',
-      'A list of up to six people appears. Click the one you mean.',
-      'Their name is put into your text as @name, and it is highlighted in the post.'
+      'In a post or a comment, type @ followed by the first letters of their username, or of their first or last name.',
+      'A list of up to six people appears, with each person\'s username and position. Click the one you mean.',
+      'Their username is put into your text as @username, and it is highlighted in the post.',
+      'When you post it, they get a notification: the bell at the top of the page shows a red count. Clicking the ' +
+        'notification opens the Team Feed at your post or comment, switching to its property if they are working in another one.'
     ],
     note: 'Only people who will see the post are suggested: everyone at this property, or, for a group post, the group\'s members.'
   },

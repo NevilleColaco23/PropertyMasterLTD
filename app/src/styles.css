@@ -2,3 +2,12 @@
 
 /* Import custom notification styles */
 @import './styles/notifications.css';
+
+/* Notification bell (top bar): its menu panel is wider than Material's 280px default */
+.mat-mdc-menu-panel.notification-menu {
+  max-width: none;
+  border-radius: 14px;
+}
+.mat-mdc-menu-panel.notification-menu .mat-mdc-menu-content {
+  padding: 0;
+}

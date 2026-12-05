@@ -38,10 +38,9 @@ public abstract class RepositoryBaseMongo<TDocument, TId> : IRepository<TDocumen
         return await Collection.Find(filter).FirstOrDefaultAsync();
     }
 
-    public Task<IEnumerable<TDocument>> GetFiltered(Expression<Func<TDocument, bool>> filter, bool readOnly = false)
-    {
-        throw new NotImplementedException();
-    }
+    /// <summary>The documents matching the filter. readOnly has no meaning for MongoDB (nothing is tracked).</summary>
+    public async Task<IEnumerable<TDocument>> GetFiltered(Expression<Func<TDocument, bool>> filter, bool readOnly = false)
+        => await Collection.Find(filter).ToListAsync();
 
     public async Task<TDocument> Add(TDocument entity, CancellationToken ct = default)
     {
@@ -105,15 +104,17 @@ public abstract class RepositoryBaseMongo<TDocument, TId> : IRepository<TDocumen
         throw new NotImplementedException();
     }
 
-    public async void Remove(TDocument entity)
+    public void Remove(TDocument entity)
     {
         if (entity == null)
         {
             throw new ArgumentNullException(nameof(entity));
         }
 
+        // Synchronous on purpose: this was async void, so callers returned before the delete finished
+        // and any error was lost. IRepository.Remove is void, so the delete has to complete here.
         var filter = Builders<TDocument>.Filter.Eq(x => x.Id, entity.Id);
-        await Collection.DeleteOneAsync(filter);
+        Collection.DeleteOne(filter);
     }
 
     public void RemoveRange(IEnumerable<TDocument> entities)

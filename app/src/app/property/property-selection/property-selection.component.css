@@ -215,8 +215,40 @@ h1 {
 
 .actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 16px;
   margin-top: 24px;
+}
+
+/* "Remember my choice", left of Continue */
+.remember {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-right: auto;
+  text-align: left;
+}
+
+.remember-hint {
+  margin: -4px 0 0 40px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: #5f6368;
+  max-width: 420px;
+}
+
+.inline-icon {
+  font-size: 15px;
+  width: 15px;
+  height: 15px;
+  vertical-align: -3px;
+  color: #1a56db;
+}
+
+@media (max-width: 600px) {
+  .actions { flex-direction: column; align-items: stretch; }
+  .remember { margin-right: 0; }
 }
 
 .continue-btn {

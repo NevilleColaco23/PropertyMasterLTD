@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, Input, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -41,6 +41,18 @@ export const POST_MAX_LENGTH = 1000;
 export const COMMENT_MAX_LENGTH = 500;
 export const MAX_ATTACHMENTS = 4;
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+
+/**
+ * Whether a person is offered for "@query": their username, alias or any word of their real name starts with it.
+ * The mention itself is always written as @username, which is what the server resolves.
+ */
+export function matchesMention(person: FeedPerson, query: string): boolean {
+  const q = query.toLowerCase();
+  // Null-safe: one person without a username must not stop the list from opening for everyone
+  return (person.userName ?? '').toLowerCase().startsWith(q)
+    || (person.alias ?? '').toLowerCase().startsWith(q)
+    || (person.fullName ?? '').toLowerCase().split(/\s+/).some(word => word.startsWith(q));
+}
 
 @Component({
   selector: 'app-team-feed-widget',
@@ -105,6 +117,21 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
   viewer: { url: string; fileName: string } | null = null;
 
   unseenPostIds = new Set<number>();
+
+  /**
+   * A post (and comment) to bring into view, e.g. from a notification. It is shown once the post has loaded: its
+   * comments are opened when a comment is meant, and it is highlighted for a few seconds. A new key shows it again.
+   */
+  @Input() set focus(value: { postId: number; commentId: number | null; key: number } | null) {
+    this.pendingFocus = value;
+    this.tryFocus();
+  }
+  focusedPostId: number | null = null;
+  focusedCommentId: number | null = null;
+  private pendingFocus: { postId: number; commentId: number | null; key: number } | null = null;
+  private handledFocusKey: number | null = null;
+  private latestPosts: Post[] = [];
+  private focusTimeout: ReturnType<typeof setTimeout> | null = null;
   private markSeenTimeout: ReturnType<typeof setTimeout> | null = null;
   private nextAttachmentKey = 1;
   private subscriptions = new Subscription();
@@ -126,6 +153,12 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.posts$ = this.postsService.posts$;
+
+    // Kept to find the post a notification points at, once it has loaded
+    this.subscriptions.add(this.postsService.posts$.subscribe(posts => {
+      this.latestPosts = posts;
+      this.tryFocus();
+    }));
 
     this.feedSettingsService.get().subscribe(settings => {
       this.maxPostsToShow = settings.maxPostsToShow;
@@ -167,6 +200,9 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
     if (this.markSeenTimeout) {
       clearTimeout(this.markSeenTimeout);
     }
+    if (this.focusTimeout) {
+      clearTimeout(this.focusTimeout);
+    }
     this.subscriptions.unsubscribe();
     this.pendingAttachments.forEach(a => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
   }
@@ -197,8 +233,49 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
     return { background: `hsl(${hash} 80% 93%)`, color: `hsl(${hash} 60% 32%)` };
   }
 
+  /** The real name from the person's staff record when they are linked to one, otherwise their username. */
+  displayName(fullName: string | null | undefined, userName: string | null | undefined): string {
+    return fullName?.trim() || userName || '?';
+  }
+
+  /** The signed-in user's name as others see it in the feed. */
+  get currentDisplayName(): string {
+    const me = this.people.find(p => p.userName === this.currentUsername);
+    return this.displayName(me?.fullName, this.currentUsername);
+  }
+
   isNewPost(postId: number): boolean {
     return this.unseenPostIds.has(postId);
+  }
+
+  /** Shows the requested post once it is in the loaded feed (it stays pending until then). */
+  private tryFocus(): void {
+    const focus = this.pendingFocus;
+    if (!focus || focus.key === this.handledFocusKey) return;
+    const post = this.latestPosts.find(p => p.id === focus.postId);
+    if (!post) return;
+
+    this.handledFocusKey = focus.key;
+    const commentId = focus.commentId != null && post.comments.some(c => c.id === focus.commentId) ? focus.commentId : null;
+    if (commentId != null) {
+      this.expandedComments[post.id] = true;
+    }
+    this.focusedPostId = post.id;
+    this.focusedCommentId = commentId;
+    this.cdr.markForCheck();
+
+    // After the view has rendered the post (and its comments)
+    setTimeout(() => {
+      const id = commentId != null ? `feed-comment-${post.id}-${commentId}` : `feed-post-${post.id}`;
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+
+    if (this.focusTimeout) clearTimeout(this.focusTimeout);
+    this.focusTimeout = setTimeout(() => {
+      this.focusedPostId = null;
+      this.focusedCommentId = null;
+      this.cdr.markForCheck();
+    }, 4000);
   }
 
   /** Opens the Team Feed help: posting, audience, attachments, comments, acknowledging, mentions and the posts-shown setting. */
@@ -433,14 +510,15 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
   }
 
   onComposerInput(event: Event): void {
+    // The box's own value: it is always what was just typed, whatever order the input listeners run in
     const target = event.target as HTMLTextAreaElement;
-    this.updateMentionState(this.composerText, target.selectionStart ?? this.composerText.length, this.composerMention, this.audienceFor(this.composerGroupId));
+    this.updateMentionState(target.value, target.selectionStart ?? target.value.length, this.composerMention, this.audienceFor(this.composerGroupId));
   }
 
   onCommentInput(event: Event, post: Post): void {
     const target = event.target as HTMLInputElement;
     this.activeCommentPostId = post.id;
-    this.updateMentionState(this.commentDrafts[post.id] || '', target.selectionStart ?? 0, this.commentMention, this.audienceFor(post.targetGroupId));
+    this.updateMentionState(target.value, target.selectionStart ?? target.value.length, this.commentMention, this.audienceFor(post.targetGroupId));
   }
 
   selectComposerMention(user: FeedPerson): void {
@@ -466,8 +544,8 @@ export class TeamFeedWidgetComponent implements OnInit, OnDestroy {
     state.query = query;
     state.startIndex = upToCursor.length - query.length - 1;
     state.suggestions = audience
-      .filter(u => u.userName !== this.currentUsername)
-      .filter(u => u.userName.toLowerCase().startsWith(query) || (u.alias ?? '').toLowerCase().startsWith(query))
+      .filter(u => !!u.userName && u.userName !== this.currentUsername)
+      .filter(u => matchesMention(u, query))
       .slice(0, 6);
     state.active = state.suggestions.length > 0;
   }

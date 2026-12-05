@@ -20,19 +20,11 @@ namespace MyWarehouse.Application.Common.MenuPermissions
 
         public async Task<IListResponseModel<GetMenuPermissionDTO>> Handle(GetMenuPermissionsQuery request, CancellationToken cancellationToken)
         {
-            // Get all permissions from MenuPermissions collection
-            var permissions = _unitOfWork.MenuPermissions?.GetListBy<GetMenuPermissionDTO>(MongoCollections.MenuPermissionsCollection) ?? new List<GetMenuPermissionDTO>();
-
-            // Apply filters if provided
-            if (request.UserId.HasValue)
-            {
-                permissions = permissions.Where(p => p.UserId == request.UserId.Value).ToList();
-            }
-
-            if (request.MenuId.HasValue)
-            {
-                permissions = permissions.Where(p => p.MenuId == request.MenuId.Value).ToList();
-            }
+            // Filter by user/menu in the database, and skip rows with a non-numeric _id (see MenuPermissionsListQuery)
+            var permissions = _unitOfWork.MenuPermissions?.GetListBy<GetMenuPermissionDTO>(
+                    MongoCollections.MenuPermissionsCollection,
+                    new MenuPermissionsListQuery(request.UserId, request.MenuId))
+                ?? new List<GetMenuPermissionDTO>();
 
             var response = new ListResponseModel<GetMenuPermissionDTO>
             {

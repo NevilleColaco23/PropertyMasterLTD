@@ -4,6 +4,7 @@ public static class MongoCollections
 {
     public const string PropertyCollection = "Property";
     public const string UsersCollection = "Users";
+    public const string SystemAdminsCollection = "SystemAdmins";
     public const string UsersPropertyMapCollection = "UsersPropertyMap";
     public const string KeyCounterCollection = "KeyCounter";
     public const string RoomCollection = "Room";
@@ -21,6 +22,11 @@ public static class MongoCollections
     public const string GuestsCollection = "Guests";
     public const string GuestFilesCollection = "GuestFiles";   // guest photos and documents (private, served only through the API)
 
+    // Staff Master: staff (each can work at several properties) and the shared department and position lists
+    public const string StaffCollection = "staff";
+    public const string DepartmentsCollection = "Departments";
+    public const string PositionsCollection = "Positions";
+
     // Dashboard collections
     public const string DashboardConfigurationsCollection = "DashboardConfigurations";
     public const string WidgetLibraryCollection = "WidgetLibrary";
@@ -32,6 +38,7 @@ public static class MongoCollections
     // Profile Feed
     public const string PostsCollection = "Posts";
     public const string PostFilesCollection = "PostFiles";    // Team Feed photos and PDFs (private, served only through the API)
+    public const string NotificationsCollection = "Notifications";   // in-app notifications (the bell), one per recipient
 
     // Groups (post targeting)
     public const string GroupsCollection = "Groups";

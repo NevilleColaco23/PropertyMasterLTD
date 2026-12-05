@@ -15,6 +15,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../core/auth/services/auth.service';
+import { NotificationBellComponent } from '../../core/notifications/notification-bell.component';
 
 @Component({
   selector: 'app-property-landing',
@@ -26,7 +27,8 @@ import { AuthService } from '../../core/auth/services/auth.service';
     SystemMessagesSnackbarComponent,
     MatButtonModule,
     MatIconModule,
-    MatTooltipModule
+    MatTooltipModule,
+    NotificationBellComponent
   ],
   templateUrl: './property-landing.component.html',
   styleUrls: ['./property-landing.component.css']

@@ -1,3 +1,4 @@
+using MyWarehouse.Application.StaffMaster;
 using MyWarehouse.Application.Common.Dependencies.DataAccess;
 using MyWarehouse.Application.Dependencies.Services;
 using MyWarehouse.Domain.Posts;
@@ -34,6 +35,9 @@ public class CommentDto
     public int UserId { get; init; }
     public string AuthorName { get; init; } = string.Empty;
     public string? AuthorAlias { get; init; }
+    /// <summary>The author's real name and position from their linked staff record, if any.</summary>
+    public string? AuthorFullName { get; init; }
+    public string? AuthorPosition { get; init; }
     public string Text { get; init; } = string.Empty;
     public List<string> Mentions { get; init; } = new();
     public List<AcknowledgementDto> Acknowledgements { get; init; } = new();
@@ -46,6 +50,9 @@ public class PostDto
     public int UserId { get; init; }
     public string AuthorName { get; init; } = string.Empty;
     public string? AuthorAlias { get; init; }
+    /// <summary>The author's real name and position from their linked staff record, if any.</summary>
+    public string? AuthorFullName { get; init; }
+    public string? AuthorPosition { get; init; }
     public string Text { get; init; } = string.Empty;
     public PostType PostType { get; init; }
     public List<string> Mentions { get; init; } = new();
@@ -67,11 +74,13 @@ public class GetPostsListQueryHandler : IRequestHandler<GetPostsListQuery, List<
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IStaffDirectory? _staff;
 
-    public GetPostsListQueryHandler(IUnitOfWork unitOfWork, ICurrentUserService currentUserService)
+    public GetPostsListQueryHandler(IUnitOfWork unitOfWork, ICurrentUserService currentUserService, IStaffDirectory? staff = null)
     {
         _unitOfWork = unitOfWork;
         _currentUserService = currentUserService;
+        _staff = staff;
     }
 
     public async Task<List<PostDto>> Handle(GetPostsListQuery request, CancellationToken cancellationToken)
@@ -82,12 +91,23 @@ public class GetPostsListQueryHandler : IRequestHandler<GetPostsListQuery, List<
         var groupNames = (await _unitOfWork.Groups!.GetByPropertyAsync(viewer.PropertyId)).ToDictionary(g => g.Id, g => g.Name);
 
         // The database already filters; this repeats the same rule so a repository change can never leak a post
-        return posts.Where(viewer.CanSee).Select(p => new PostDto
+        posts = posts.Where(viewer.CanSee).ToList();
+
+        // Real names and positions of the authors who are linked to a staff record
+        var staff = _staff == null
+            ? new Dictionary<int, StaffProfile>()
+            : await _staff.ForUsersAsync(posts.Select(p => p.UserId).Concat(posts.SelectMany(p => p.Comments).Select(c => c.UserId)), cancellationToken);
+        string? NameOf(int userId) => staff.TryGetValue(userId, out var s) && !string.IsNullOrWhiteSpace(s.FullName) ? s.FullName : null;
+        string? PositionOf(int userId) => staff.TryGetValue(userId, out var s) && !string.IsNullOrWhiteSpace(s.Position) ? s.Position : null;
+
+        return posts.Select(p => new PostDto
         {
             Id = p.Id,
             UserId = p.UserId,
             AuthorName = p.AuthorName,
             AuthorAlias = p.AuthorAlias,
+            AuthorFullName = NameOf(p.UserId),
+            AuthorPosition = PositionOf(p.UserId),
             Text = p.Text,
             PostType = p.PostType,
             Mentions = p.Mentions,
@@ -105,6 +125,8 @@ public class GetPostsListQueryHandler : IRequestHandler<GetPostsListQuery, List<
                 UserId = c.UserId,
                 AuthorName = c.AuthorName,
                 AuthorAlias = c.AuthorAlias,
+                AuthorFullName = NameOf(c.UserId),
+                AuthorPosition = PositionOf(c.UserId),
                 Text = c.Text,
                 Mentions = c.Mentions,
                 Acknowledgements = c.Acknowledgements.Select(a => new AcknowledgementDto { UserId = a.UserId, UserName = a.UserName, AcknowledgedAt = a.AcknowledgedAt }).ToList(),

@@ -69,10 +69,16 @@ public class DemoPropertyService : IDemoPropertyService
     {
         try
         {
+            var code = (propertyCode ?? string.Empty).Trim();
+            if (code.Length == 0) return null;
+
             var propertiesCollection = _mongoDatabase.GetCollection<MongoDB.Bson.BsonDocument>("Property");
+            // Codes are generated in upper case, but people type them in any case
             var filter = MongoDB.Driver.Builders<MongoDB.Bson.BsonDocument>.Filter.And(
-                MongoDB.Driver.Builders<MongoDB.Bson.BsonDocument>.Filter.Eq("PropertyCode", propertyCode),
+                MongoDB.Driver.Builders<MongoDB.Bson.BsonDocument>.Filter.Regex("PropertyCode",
+                    new MongoDB.Bson.BsonRegularExpression($"^{System.Text.RegularExpressions.Regex.Escape(code)}$", "i")),
                 MongoDB.Driver.Builders<MongoDB.Bson.BsonDocument>.Filter.Eq("Active", true),
+                MongoDB.Driver.Builders<MongoDB.Bson.BsonDocument>.Filter.Ne("IsDeleted", true),
                 MongoDB.Driver.Builders<MongoDB.Bson.BsonDocument>.Filter.Gte("_id", 0) // Only user properties, not demo
             );
 
@@ -84,7 +90,7 @@ public class DemoPropertyService : IDemoPropertyService
                 return null;
             }
 
-            var propertyId = property["_id"].AsInt32;
+            var propertyId = property["_id"].ToInt32(); // AsInt32 throws for ids stored as other number types
             _logger.LogInformation("Property code '{PropertyCode}' validated successfully (ID: {PropertyId})", propertyCode, propertyId);
             return propertyId;
         }
@@ -172,8 +178,10 @@ public class DemoPropertyService : IDemoPropertyService
             }
 
             var alreadyHasAccess = propertyAccessList.Any(p => 
-                p.AsBsonDocument.Contains("Id") && 
-                p.AsBsonDocument["Id"].AsInt32 == propertyId);
+                p.IsBsonDocument &&
+                p.AsBsonDocument.Contains("Id") &&
+                p.AsBsonDocument["Id"].IsNumeric &&
+                p.AsBsonDocument["Id"].ToInt32() == propertyId);
 
             if (alreadyHasAccess)
             {

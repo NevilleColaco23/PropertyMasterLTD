@@ -111,6 +111,14 @@ namespace MyWarehouse.Domain.Users
             PhoneNumber = value;
         }
     }
+    /// <summary>
+    /// One property the user can access. [BsonNoId]: by the driver's conventions a property named Id is the document's
+    /// _id, even in a nested document, so without it the stored "Id" field was never read (every entry came back as
+    /// Id 0, and no user passed a property access check that used this class). Extra stored fields (such as IsDemo,
+    /// written at sign-up) are ignored here too, without relying on the app-wide convention being registered first.
+    /// </summary>
+    [BsonNoId]
+    [BsonIgnoreExtraElements]
     public class PropertyAccessList
     {
         public int Id { get; set; }

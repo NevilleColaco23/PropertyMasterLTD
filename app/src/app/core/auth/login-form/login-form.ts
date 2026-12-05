@@ -82,8 +82,9 @@ export class LoginFormComponent  {
           sessionStorage.removeItem('redirect_after_login');
           this.router.navigate([redirectUrl]);
         } else {
-          // Default navigation to property selector
-          this.router.navigate(['/propertySelector']).then(navigated => {});
+          // Default navigation to property selector. auto=1: if the user ticked "Remember my choice", it opens their
+          // remembered properties straight away instead of showing the list
+          this.router.navigate(['/propertySelector'], { queryParams: { auto: 1 } }).then(navigated => {});
         }
 
         timer(5000).subscribe(() => this.localLoginState = LocalLoginState.None); // In case user logs out without navigating elsewhere; the 'success' would still be visible.
@@ -98,6 +99,10 @@ export class LoginFormComponent  {
             alert('❌ Account Not Activated\n\n' + err.error.message);
           }
           this.localLoginState = LocalLoginState.ErrorWrongData;
+        } else if (err.status == 403 && err.error?.message) {
+          // Deactivated in User Account Master, or locked for a few minutes after too many failed sign-ins
+          alert('🔒 Account Locked\n\n' + err.error.message);
+          this.localLoginState = LocalLoginState.ErrorOther;
         } else {
           this.localLoginState = LocalLoginState.ErrorOther;
         }

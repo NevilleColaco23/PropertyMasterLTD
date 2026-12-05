@@ -1,0 +1,46 @@
+@let unread = notifications.unreadCount();
+<!-- The badge is a sibling of the button, not inside it: Material's icon button sizes and clips its content -->
+<span class="bell-wrap">
+  <button mat-icon-button type="button" class="bell-btn" [matMenuTriggerFor]="menu" (menuOpened)="notifications.refresh()"
+          [matTooltip]="unread ? unread + ' unread notification' + (unread === 1 ? '' : 's') : 'Notifications'"
+          [attr.aria-label]="unread ? 'Notifications, ' + unread + ' unread' : 'Notifications'">
+    <mat-icon>notifications</mat-icon>
+  </button>
+  @if (unread) {
+    <span class="bell-badge" aria-hidden="true">{{ unread > 99 ? '99+' : unread }}</span>
+  }
+</span>
+
+<mat-menu #menu="matMenu" xPosition="before" class="notification-menu">
+  <div class="panel" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+    <div class="panel-head">
+      <span class="panel-title">Notifications</span>
+      @if (unread) {
+        <button type="button" class="link-btn" (click)="notifications.markAllRead()">Mark all as read</button>
+      }
+    </div>
+
+    <div class="panel-list" role="list">
+      @for (n of notifications.items(); track n.id) {
+        <button type="button" class="item" role="listitem" [class.unread]="!n.isRead" (click)="openItem(n)"
+                [matTooltip]="(n.createdAt | date:'EEEE, MMM d, y, h:mm a') ?? ''" matTooltipPosition="left">
+          <span class="avatar" [style]="avatarColors(actor(n))">{{ initial(n) }}</span>
+          <span class="body">
+            <span class="line"><strong>{{ actor(n) }}</strong> {{ what(n) }}</span>
+            @if (n.snippet) { <span class="snippet">“{{ n.snippet }}”</span> }
+            <span class="meta">
+              <mat-icon>apartment</mat-icon>{{ n.propertyName || 'Property ' + n.propertyId }}
+              <span class="dot">·</span>{{ timeAgo(n.createdAt) }}
+            </span>
+          </span>
+          @if (!n.isRead) { <span class="unread-dot" aria-label="Unread"></span> }
+        </button>
+      } @empty {
+        <div class="empty">
+          <mat-icon>notifications_none</mat-icon>
+          <p>{{ notifications.loaded() ? 'No notifications yet. You will see one here when someone @mentions you in the Team Feed.' : 'Loading...' }}</p>
+        </div>
+      }
+    </div>
+  </div>
+</mat-menu>

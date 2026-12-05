@@ -133,7 +133,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       'Press Save to keep it.'
     ],
     bullets: [
-      'A widget that is already on the dashboard shows "Already Added" and cannot be added twice.',
+      'A widget that is already on the dashboard is listed last with an "Added" tag and cannot be added twice.',
       'The picker lists the widgets in the widget library. If one you expect is missing, see "Widget missing from the picker" below.'
     ]
   },

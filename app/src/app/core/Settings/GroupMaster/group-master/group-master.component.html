@@ -124,7 +124,7 @@
                   {{ memberSelections[group.id]?.length ?? 0 }} {{ memberSelections[group.id]?.length === 1 ? 'member' : 'members' }}
                 </mat-select-trigger>
                 @for (person of people; track person.id) {
-                  <mat-option [value]="person.id">{{ person.userName }}</mat-option>
+                  <mat-option [value]="person.id">{{ person.fullName ? person.fullName + ' (' + person.userName + ')' : person.userName }}@if (person.position) { · {{ person.position }}}</mat-option>
                 } @empty {
                   <mat-option disabled>No one has access to this property</mat-option>
                 }

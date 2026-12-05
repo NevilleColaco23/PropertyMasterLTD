@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using MyWarehouse.Application.Common.Dependencies.DataAccess;
 using MyWarehouse.Application.Dependencies.Services;
+using MyWarehouse.Application.Notifications;
 using MyWarehouse.Domain.Posts;
 
 namespace MyWarehouse.Application.Posts.AddComment;
@@ -29,11 +30,13 @@ public class AddCommentCommandHandler : IRequestHandler<AddCommentCommand, int>
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUserService _currentUserService;
+    private readonly INotificationStore? _notifications;
 
-    public AddCommentCommandHandler(IUnitOfWork unitOfWork, ICurrentUserService currentUserService)
+    public AddCommentCommandHandler(IUnitOfWork unitOfWork, ICurrentUserService currentUserService, INotificationStore? notifications = null)
     {
         _unitOfWork = unitOfWork;
         _currentUserService = currentUserService;
+        _notifications = notifications;
     }
 
     public async Task<int> Handle(AddCommentCommand request, CancellationToken cancellationToken)
@@ -58,6 +61,15 @@ public class AddCommentCommandHandler : IRequestHandler<AddCommentCommand, int>
 
         post.Comments.Add(comment);
         await _unitOfWork.Posts!.Update(post, cancellationToken);
+
+        // Tell the people mentioned (never the commenter); the store never throws, so the comment stands either way
+        if (_notifications != null)
+        {
+            var recipients = TeamFeedAccess.MentionedUserIds(comment.Mentions, audience, viewer.UserId);
+            if (recipients.Count > 0)
+                await _notifications.AddMentionsAsync(recipients, post.PropertyId, post.Id, comment.Id,
+                    viewer.UserId, viewer.UserName, trimmedText, cancellationToken);
+        }
 
         return comment.Id;
     }

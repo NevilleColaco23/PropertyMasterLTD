@@ -4,11 +4,14 @@ using MyWarehouse.Application.Common.Exceptions;
 using MyWarehouse.Application.Dependencies.Services;
 using Group = MyWarehouse.Domain.Groups.Group;
 using MyWarehouse.Domain.Posts;
+using MyWarehouse.Application.StaffMaster;
 
 namespace MyWarehouse.Application.Posts;
 
 /// <summary>A user who can take part in a property's Team Feed: someone with active access to that property.</summary>
-public sealed record FeedMember(int Id, string UserName, string? Alias);
+/// <param name="FullName">The real name from the staff record linked to this user (Staff Master), if any.</param>
+/// <param name="Position">The position from that staff record, if any.</param>
+public sealed record FeedMember(int Id, string UserName, string? Alias, string? FullName = null, string? Position = null);
 
 /// <summary>
 /// Who is using the Team Feed, and in which property. Made only for a user with active access to the property, so
@@ -75,6 +78,17 @@ public static class TeamFeedAccess
             .ToList();
     }
 
+    /// <summary>Adds the real name and position of the people who are linked to a staff record.</summary>
+    public static async Task<List<FeedMember>> WithStaffAsync(List<FeedMember> members, IStaffDirectory? staff, CancellationToken ct = default)
+    {
+        if (staff == null || members.Count == 0) return members;
+        var profiles = await staff.ForUsersAsync(members.Select(m => m.Id), ct);
+        return members.Select(m => profiles.TryGetValue(m.Id, out var p)
+                ? m with { FullName = string.IsNullOrWhiteSpace(p.FullName) ? null : p.FullName, Position = string.IsNullOrWhiteSpace(p.Position) ? null : p.Position }
+                : m)
+            .ToList();
+    }
+
     /// <summary>
     /// Who can be mentioned in a post (and its comments): for a group post the group's members (who are still in the
     /// property), otherwise everyone in the property.
@@ -96,6 +110,13 @@ public static class TeamFeedAccess
     /// not followed by more name characters. Usernames have no fixed format (they may hold spaces or dots), so each
     /// person's names are looked for, rather than guessing where a name ends. Anything else after an @ is ordinary text.
     /// </summary>
+    /// <summary>The user ids of the mentioned people (as ResolveMentions returned them), leaving out the author.</summary>
+    public static List<int> MentionedUserIds(IEnumerable<string> mentions, IEnumerable<FeedMember> audience, int authorId)
+    {
+        var names = new HashSet<string>(mentions, StringComparer.OrdinalIgnoreCase);
+        return audience.Where(m => names.Contains(m.UserName) && m.Id != authorId).Select(m => m.Id).Distinct().ToList();
+    }
+
     public static List<string> ResolveMentions(string text, IEnumerable<FeedMember> audience)
     {
         var result = new List<string>();

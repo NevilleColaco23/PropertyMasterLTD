@@ -1,0 +1,88 @@
+<div class="page">
+  <header class="page-header">
+    <div class="title">
+      <span class="title-icon"><mat-icon>{{ icon }}</mat-icon></span>
+      <div>
+        <h1>{{ title }}</h1>
+        <p>Shared by all properties. Staff Master picks from this list.</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <a mat-stroked-button routerLink="../staff-master"><mat-icon>badge</mat-icon> Staff Master</a>
+      @if (canEdit()) {
+        <button mat-flat-button type="button" class="btn-primary" (click)="add()"><mat-icon>add</mat-icon> New {{ singular }}</button>
+      }
+    </div>
+  </header>
+
+  <section class="panel">
+    <div class="tools">
+      <label class="search">
+        <mat-icon>search</mat-icon>
+        <input type="search" [placeholder]="'Search ' + title.toLowerCase()" [attr.aria-label]="'Search ' + title.toLowerCase()" (input)="onFilter($event)" />
+      </label>
+      <span class="muted">{{ shown().length }} of {{ entries().length }}</span>
+    </div>
+    <div class="progress">@if (loading() || busy()) { <mat-progress-bar mode="indeterminate" /> }</div>
+
+    @if (editing() === 'new') {
+      <ng-container *ngTemplateOutlet="editor" />
+    }
+
+    <ul class="entries">
+      @for (e of shown(); track e.id) {
+        @if (editing() === e.id) {
+          <li><ng-container *ngTemplateOutlet="editor" /></li>
+        } @else {
+          <li class="entry" [class.inactive]="!e.isActive">
+            <div class="entry-text">
+              <strong>{{ e.name }}</strong>
+              @if (e.description) { <span class="muted">{{ e.description }}</span> }
+            </div>
+            @if (!e.isActive) { <span class="tag" matTooltip="Not offered in the staff form">Not in use</span> }
+            <span class="count" [matTooltip]="'Staff with this ' + singular + ', at any property'">
+              <mat-icon>group</mat-icon>{{ e.staffCount }}
+            </span>
+            @if (canEdit()) {
+              <button mat-icon-button type="button" [attr.aria-label]="'Edit ' + e.name" (click)="edit(e)"><mat-icon>edit</mat-icon></button>
+              <button mat-icon-button type="button" [attr.aria-label]="'Delete ' + e.name" [disabled]="e.staffCount > 0"
+                      [matTooltip]="e.staffCount > 0 ? 'Still used by staff. Untick Active instead.' : ''" (click)="remove(e)">
+                <mat-icon>delete_outline</mat-icon>
+              </button>
+            }
+          </li>
+        }
+      } @empty {
+        @if (!loading()) {
+          <li class="empty">
+            <mat-icon>{{ loadError() ? 'lock' : icon }}</mat-icon>
+            <p>{{ loadError() || (entries().length ? 'Nothing matches.' : 'No ' + title.toLowerCase() + ' yet.') }}</p>
+          </li>
+        }
+      }
+    </ul>
+  </section>
+</div>
+
+<ng-template #editor>
+  <form class="editor" [formGroup]="form" (ngSubmit)="save()">
+    <div class="editor-fields">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Name</mat-label>
+        <input matInput formControlName="name" autocomplete="off" required cdkFocusInitial />
+        <mat-error>Name is required</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Description</mat-label>
+        <input matInput formControlName="description" autocomplete="off" />
+      </mat-form-field>
+    </div>
+    <div class="editor-actions">
+      <mat-slide-toggle formControlName="isActive">Active</mat-slide-toggle>
+      <span class="spacer"></span>
+      <button mat-button type="button" (click)="cancel()">Cancel</button>
+      <button mat-flat-button type="submit" class="btn-primary" [disabled]="busy()">{{ editing() === 'new' ? 'Add' : 'Save' }}</button>
+    </div>
+    @if (formError()) { <p class="form-error" role="alert">{{ formError() }}</p> }
+  </form>
+</ng-template>

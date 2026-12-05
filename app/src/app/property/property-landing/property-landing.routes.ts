@@ -60,6 +60,38 @@ export const PROPERTY_LANDING_ROUTES: Routes = [
         loadComponent: () => import('../../core/Settings/GuestMaster/guest-master.component').then(m => m.GuestMasterComponent),
       },
 
+      // Rooms Master — a property's rooms (code, name, type, sleeps, nightly rate). Open to the guest demo read-only:
+      // the API shows the demo property's rooms and refuses changes
+      {
+        path: 'rooms-master',
+        loadComponent: () => import('../../core/Settings/RoomsMaster/rooms-master.component').then(m => m.RoomsMasterComponent),
+      },
+
+      // User Account Master — every login in the system. System admins only: the API refuses everyone else, and the
+      // screen shows a "system admins only" message. Not for the guest demo.
+      {
+        path: 'user-accounts',
+        loadComponent: () => import('../../core/Settings/UserAccounts/user-accounts.component').then(m => m.UserAccountsComponent),
+        canActivate: [noGuestGuard],
+      },
+
+      // Staff Master and its shared Departments / Positions lists. Open to the guest demo: the API limits it to the
+      // demo property's staff and keeps the shared lists read-only
+      {
+        path: 'staff-master',
+        loadComponent: () => import('../../core/Settings/StaffMaster/staff-master.component').then(m => m.StaffMasterComponent),
+      },
+      {
+        path: 'staff-departments',
+        loadComponent: () => import('../../core/Settings/StaffMaster/staff-list-master.component').then(m => m.StaffListMasterComponent),
+        data: { kind: 'departments' },
+      },
+      {
+        path: 'staff-positions',
+        loadComponent: () => import('../../core/Settings/StaffMaster/staff-list-master.component').then(m => m.StaffListMasterComponent),
+        data: { kind: 'positions' },
+      },
+
       // My Profile — current signed-in user's info
       { path: 'profile', component: ProfileComponent },
     ],

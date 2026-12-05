@@ -1,0 +1,163 @@
+<div class="page">
+  <header class="page-header">
+    <div class="title">
+      <span class="title-icon"><mat-icon>manage_accounts</mat-icon></span>
+      <div>
+        <h1>User Account Master</h1>
+        <p>Every login in the system: activate or deactivate it, resend its activation email, choose its properties, and manage system admins.</p>
+      </div>
+    </div>
+    @if (allowed()) {
+      <div class="header-actions">
+        <button mat-stroked-button type="button" (click)="load()" [disabled]="loading()"><mat-icon>refresh</mat-icon> Refresh</button>
+      </div>
+    }
+  </header>
+
+  @if (allowed() === null) {
+    <div class="panel state"><mat-progress-bar mode="indeterminate" /></div>
+  } @else if (!allowed()) {
+    <div class="panel state">
+      <mat-icon class="state-icon">lock</mat-icon>
+      <h2>System admins only</h2>
+      <p>User Account Master is only available to system admins. Ask a system admin if you need a login changed.</p>
+    </div>
+  } @else {
+    <div class="layout" [class.detail-open]="!!selected()">
+      <!-- ================= List ================= -->
+      <aside class="panel list-panel" aria-label="User accounts">
+        <div class="list-tools">
+          <label class="search">
+            <mat-icon>search</mat-icon>
+            <input type="search" placeholder="Search username, email, name or property" aria-label="Search users" (input)="onSearch($event)" />
+          </label>
+          <div class="chips" role="group" aria-label="Filter by status">
+            @for (c of chips; track c.id) {
+              <button type="button" class="chip" [class.active]="status() === c.id" [attr.aria-pressed]="status() === c.id" (click)="status.set(c.id)">
+                {{ c.label }} <span class="chip-count">{{ counts()[c.id] }}</span>
+              </button>
+            }
+          </div>
+        </div>
+        <div class="progress">@if (loading()) { <mat-progress-bar mode="indeterminate" /> }</div>
+
+        <ul class="user-list">
+          @for (u of filtered(); track u.id) {
+            <li>
+              <button type="button" class="row" [class.selected]="u.id === selectedId()" [class.inactive]="!u.isActive" (click)="select(u)">
+                <span class="avatar" [style]="avatarColors(u.staffName || u.userName)">{{ initial(u) }}</span>
+                <span class="lines">
+                  <span class="name">
+                    {{ u.staffName || u.userName }}
+                    @if (u.isSystemAdmin) { <mat-icon class="admin-mark" matTooltip="System admin">verified_user</mat-icon> }
+                  </span>
+                  <span class="sub">&#64;{{ u.userName }}@if (u.email) { · {{ u.email }} }</span>
+                </span>
+                <span class="badges">
+                  @if (!u.isActive) { <span class="badge danger">Deactivated</span> }
+                  @else if (u.isLockedOut) { <span class="badge warn">Locked</span> }
+                  @if (!u.emailConfirmed) { <span class="badge muted">Not activated</span> }
+                  <span class="prop-count" [matTooltip]="u.properties.length + ' propert' + (u.properties.length === 1 ? 'y' : 'ies')">
+                    <mat-icon>apartment</mat-icon>{{ u.properties.length }}
+                  </span>
+                </span>
+              </button>
+            </li>
+          } @empty {
+            @if (!loading()) {
+              <li class="empty"><mat-icon>person_search</mat-icon><p>No users match.</p></li>
+            }
+          }
+        </ul>
+      </aside>
+
+      <!-- ================= Details ================= -->
+      @if (selected(); as u) {
+        <section class="panel detail-panel" aria-label="User details">
+          <div class="detail-head">
+            <span class="avatar big" [style]="avatarColors(u.staffName || u.userName)">{{ initial(u) }}</span>
+            <div class="detail-title">
+              <h2>{{ u.staffName || u.userName }}</h2>
+              <p class="muted">&#64;{{ u.userName }} · user id {{ u.id }}@if (u.staffPosition) { · {{ u.staffPosition }} }</p>
+              <div class="status-row">
+                @if (u.isActive) { <span class="badge ok"><mat-icon>check_circle</mat-icon> Active</span> }
+                @else { <span class="badge danger"><mat-icon>block</mat-icon> Deactivated</span> }
+                @if (u.emailConfirmed) { <span class="badge ok"><mat-icon>mark_email_read</mat-icon> Email confirmed</span> }
+                @else { <span class="badge muted"><mat-icon>schedule</mat-icon> Not activated</span> }
+                @if (u.isLockedOut) {
+                  <span class="badge warn" [matTooltip]="'Too many failed sign-ins. Unlocks by itself at ' + (u.lockedUntil | date:'MMM d, h:mm a')">
+                    <mat-icon>lock_clock</mat-icon> Locked until {{ u.lockedUntil | date:'h:mm a' }}
+                  </span>
+                }
+                @if (u.isSystemAdmin) { <span class="badge admin"><mat-icon>verified_user</mat-icon> System admin</span> }
+              </div>
+            </div>
+            <button mat-icon-button type="button" class="close" (click)="closeDetail()" aria-label="Close details"><mat-icon>close</mat-icon></button>
+          </div>
+
+          <dl class="facts">
+            <div><dt>Email</dt><dd>{{ u.email || '—' }}</dd></div>
+            <div><dt>Phone</dt><dd>{{ u.phoneNumber || '—' }}</dd></div>
+            <div><dt>Created</dt><dd>{{ u.createdOn ? (u.createdOn | date:'MMM d, y') : '—' }}</dd></div>
+            <div><dt>Staff record</dt><dd>{{ u.staffName ? u.staffName + (u.staffPosition ? ' · ' + u.staffPosition : '') : 'Not linked' }}</dd></div>
+          </dl>
+
+          <h3>Account</h3>
+          <div class="actions">
+            <button mat-stroked-button type="button" [class.danger-btn]="u.isActive" [disabled]="busy()" (click)="toggleActive(u)">
+              <mat-icon>{{ u.isActive ? 'block' : 'lock_open' }}</mat-icon> {{ u.isActive ? 'Deactivate login' : 'Activate login' }}
+            </button>
+            <button mat-stroked-button type="button" [disabled]="busy() || u.emailConfirmed || !u.email" (click)="resendActivation(u)"
+                    [matTooltip]="u.emailConfirmed ? 'Already activated' : (!u.email ? 'No email address' : '')">
+              <mat-icon>forward_to_inbox</mat-icon> Resend activation email
+            </button>
+            <button mat-stroked-button type="button" [disabled]="busy()" (click)="toggleAdmin(u)">
+              <mat-icon>{{ u.isSystemAdmin ? 'remove_moderator' : 'admin_panel_settings' }}</mat-icon>
+              {{ u.isSystemAdmin ? 'Remove system admin' : 'Make system admin' }}
+            </button>
+          </div>
+
+          <h3>Property access</h3>
+          <p class="muted">The properties this login can work in. Turn one off to pause access without removing it.</p>
+          <ul class="access-list">
+            @for (p of draft(); track p.propertyId) {
+              <li [class.off]="!p.isActive">
+                <mat-icon class="prop-icon">apartment</mat-icon>
+                <span class="prop-name">{{ p.propertyName }} <span class="muted">#{{ p.propertyId }}</span></span>
+                <mat-slide-toggle [checked]="p.isActive" (change)="setDraftActive(p.propertyId, $event.checked)"
+                                  [attr.aria-label]="'Access to ' + p.propertyName">{{ p.isActive ? 'On' : 'Off' }}</mat-slide-toggle>
+                <button mat-icon-button type="button" (click)="removeDraft(p.propertyId)" matTooltip="Remove" [attr.aria-label]="'Remove ' + p.propertyName">
+                  <mat-icon>delete_outline</mat-icon>
+                </button>
+              </li>
+            } @empty {
+              <li class="none">No properties. This user cannot open any property until you add one.</li>
+            }
+          </ul>
+
+          <div class="add-row">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Add a property</mat-label>
+              <mat-select [value]="addPropertyId()" (selectionChange)="addPropertyId.set($event.value)" [disabled]="!addable().length">
+                @for (p of addable(); track p.id) { <mat-option [value]="p.id">{{ p.name }} (#{{ p.id }})</mat-option> }
+              </mat-select>
+            </mat-form-field>
+            <button mat-stroked-button type="button" (click)="addDraft()" [disabled]="addPropertyId() === null"><mat-icon>add</mat-icon> Add</button>
+          </div>
+
+          <div class="save-row">
+            <button mat-button type="button" (click)="resetDraft()" [disabled]="!draftChanged() || busy()">Undo changes</button>
+            <button mat-flat-button type="button" class="btn-primary" (click)="saveProperties(u)" [disabled]="!draftChanged() || busy()">
+              <mat-icon>save</mat-icon> Save property access
+            </button>
+          </div>
+        </section>
+      } @else {
+        <section class="panel detail-panel placeholder">
+          <mat-icon>touch_app</mat-icon>
+          <p>Select a user to see and change their account.</p>
+        </section>
+      }
+    </div>
+  }
+</div>
