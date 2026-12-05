@@ -132,7 +132,6 @@ namespace MyWarehouse.Application.Bookings.Commands
                     oldPrice: (decimal)oldTotalPrice,
                     newPrice: (decimal)newTotalPrice,
                     userId: request.UserId,
-                    username: "User",
                     isSuccess: true
                 );
 
@@ -146,8 +145,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                     bookingId: request.BookingId,
                     errorMessage: ex.Message,
                     stackTrace: ex.StackTrace,
-                    userId: request.UserId,
-                    username: "User"
+                    userId: request.UserId
                 );
 
                 throw;

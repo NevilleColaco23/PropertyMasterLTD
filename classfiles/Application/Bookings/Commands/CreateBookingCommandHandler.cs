@@ -128,7 +128,6 @@ namespace MyWarehouse.Application.Bookings.Commands
                     checkInDate: booking.CheckInDate,
                     checkOutDate: booking.CheckOutDate,
                     userId: request.UserId,
-                    username: "User",
                     isSuccess: true
                 );
 
@@ -141,8 +140,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                     bookingId: string.Empty,
                     errorMessage: ex.Message,
                     stackTrace: ex.StackTrace,
-                    userId: request.UserId,
-                    username: "User"
+                    userId: request.UserId
                 );
 
                 throw;

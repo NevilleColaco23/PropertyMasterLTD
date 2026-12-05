@@ -113,7 +113,6 @@ namespace MyWarehouse.Application.Bookings.Commands
                     oldRoomNumber: oldRoomNumber,
                     newRoomNumber: request.NewRoomNumber,
                     userId: request.UserId,
-                    username: "User", // TODO: Get actual username from user service
                     isSuccess: true
                 );
 
@@ -127,8 +126,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                     bookingId: request.BookingId,
                     errorMessage: ex.Message,
                     stackTrace: ex.StackTrace,
-                    userId: request.UserId,
-                    username: "User"
+                    userId: request.UserId
                 );
 
                 throw;

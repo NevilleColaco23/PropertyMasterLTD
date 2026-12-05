@@ -9,6 +9,9 @@ namespace MyWarehouse.Application.Bookings.Services
     /// </summary>
     public class BookingActivityLogger
     {
+        /// <summary>Written when the user can't be worked out.</summary>
+        public const string UnknownUser = "Unknown User";
+
         private readonly IMongoDatabase _database;
 
         public BookingActivityLogger(IMongoDatabase database)
@@ -24,14 +27,14 @@ namespace MyWarehouse.Application.Bookings.Services
             string oldRoomNumber,
             string newRoomNumber,
             int userId,
-            string username = "Unknown User",
+            string? username = null,
             bool isSuccess = true,
             string? errorMessage = null)
         {
             var activityLog = new UserActivityLog
             {
                 UserId = userId,
-                Username = username,
+                Username = username ?? string.Empty,
                 ActivityType = ActivityType.Update,
                 EntityType = "Booking",
                 EntityId = null, // BookingId is string, not int
@@ -61,14 +64,14 @@ namespace MyWarehouse.Application.Bookings.Services
             DateTime checkInDate,
             DateTime checkOutDate,
             int userId,
-            string username = "Unknown User",
+            string? username = null,
             bool isSuccess = true,
             string? errorMessage = null)
         {
             var activityLog = new UserActivityLog
             {
                 UserId = userId,
-                Username = username,
+                Username = username ?? string.Empty,
                 ActivityType = ActivityType.Create,
                 EntityType = "Booking",
                 EntityId = null,
@@ -100,14 +103,14 @@ namespace MyWarehouse.Application.Bookings.Services
             decimal oldPrice,
             decimal newPrice,
             int userId,
-            string username = "Unknown User",
+            string? username = null,
             bool isSuccess = true,
             string? errorMessage = null)
         {
             var activityLog = new UserActivityLog
             {
                 UserId = userId,
-                Username = username,
+                Username = username ?? string.Empty,
                 ActivityType = ActivityType.Update,
                 EntityType = "Booking",
                 EntityId = null,
@@ -143,14 +146,14 @@ namespace MyWarehouse.Application.Bookings.Services
             DateTime checkOutDate,
             string? cancellationReason,
             int userId,
-            string username = "Unknown User",
+            string? username = null,
             bool isSuccess = true,
             string? errorMessage = null)
         {
             var activityLog = new UserActivityLog
             {
                 UserId = userId,
-                Username = username,
+                Username = username ?? string.Empty,
                 ActivityType = ActivityType.Delete, // Cancellation is a soft delete
                 EntityType = "Booking",
                 EntityId = null,
@@ -182,12 +185,12 @@ namespace MyWarehouse.Application.Bookings.Services
             string errorMessage,
             string? stackTrace,
             int userId,
-            string username = "Unknown User")
+            string? username = null)
         {
             var activityLog = new UserActivityLog
             {
                 UserId = userId,
-                Username = username,
+                Username = username ?? string.Empty,
                 ActivityType = ActivityType.Update,
                 EntityType = "Booking",
                 EntityId = null,
@@ -215,6 +218,10 @@ namespace MyWarehouse.Application.Bookings.Services
         {
             try
             {
+                // Callers pass the user id; the name is looked up the same way as for the booking's log column
+                if (string.IsNullOrWhiteSpace(activityLog.Username))
+                    activityLog.Username = await BookingLog.UserNameAsync(_database, activityLog.UserId, CancellationToken.None) ?? UnknownUser;
+
                 var collection = _database.GetCollection<UserActivityLog>(MongoCollections.UserActivityLogsCollection);
                 
                 // Get next ID using KeyCounter

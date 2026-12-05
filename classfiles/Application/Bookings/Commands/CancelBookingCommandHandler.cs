@@ -100,7 +100,6 @@ namespace MyWarehouse.Application.Bookings.Commands
                     checkOutDate: booking.CheckOutDate,
                     cancellationReason: request.CancellationReason,
                     userId: request.UserId,
-                    username: "User",
                     isSuccess: true
                 );
 
@@ -117,8 +116,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                     bookingId: request.BookingId,
                     errorMessage: ex.Message,
                     stackTrace: ex.StackTrace,
-                    userId: request.UserId,
-                    username: "User"
+                    userId: request.UserId
                 );
 
                 throw;
