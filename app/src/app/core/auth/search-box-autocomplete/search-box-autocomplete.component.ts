@@ -1,24 +1,13 @@
-import { Component,  ElementRef,  ViewChild,  AfterViewInit,  OnDestroy, Output, EventEmitter,Inject,inject  } from '@angular/core';
-import { debounceTime,  distinctUntilChanged,  Subject,  takeUntil,  catchError,  map,  of,} from 'rxjs';
-import { Router } from '@angular/router';
-import { ErrorHandlingService } from '../../system/service/error-handling-service.service';
-import { HttpClient } from "@angular/common/http";
-import { APP_CONFIG, AppConfig } from '../../../configuration/app.config.token';
+import { Component, ElementRef, ViewChild, Output, EventEmitter, Input, OnChanges, HostListener, inject, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { FormsModule } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
+import { Subject, catchError, debounceTime, of, switchMap } from 'rxjs';
+import { APP_CONFIG } from '../../../configuration/app.config.token';
 import { LOG_SEARCH } from '../../../common/Constants/Constants';
 import { LoggingService } from '../../system/service/logging.service';
-import { ReactiveFormsModule, FormsModule  } from '@angular/forms';
-
-export interface ApiResponse<T> {
-  pageIndex: number;
-  pageSize: number;
-  pageCount: number;
-  rowCount: number;
-  activeFilter: string | null;
-  activeOrderBy: string;
-  firstRowOnPage: number;
-  lastRowOnPage: number;
-  results: T[];
-}
+import { PropertySelectionComponent } from '../../../property/property-selection/property-selection.component';
 
 export interface GetSearchResultsDTO {
   label: string;
@@ -27,154 +16,278 @@ export interface GetSearchResultsDTO {
   isSubItem: boolean;
 }
 
+interface GuestHit { guestId: number; name: string; detail: string; }
+interface BookingHit { bookingId: string; guestName: string; roomNumber: string; checkIn: string | null; checkOut: string | null; status: string; }
+interface RecordResults { guests: GuestHit[]; bookings: BookingHit[]; }
 
+type RowKind = 'page' | 'guest' | 'booking';
+
+/** One row in the dropdown, with its label split around the matched text. */
+interface SearchRow {
+  kind: RowKind;
+  key: string;
+  before: string;
+  match: string;
+  after: string;
+  meta: string;      // smaller second line (guest email, booking room and dates)
+  tag: string;       // pill on the right (page section, booking status)
+  entry: GetSearchResultsDTO;
+}
+
+const MAX_PAGES = 8;
+const MIN_RECORD_QUERY = 2;
+const NO_RECORDS: RecordResults = { guests: [], bookings: [] };
+
+export const SEARCH_GROUP_TITLES: Record<RowKind, string> = { page: 'Pages', guest: 'Guests', booking: 'Bookings' };
+
+const STATUS_LABELS: Record<string, string> = {
+  confirmed: 'Confirmed', unconfirmed: 'Unconfirmed', pending: 'Pending', checkedin: 'Checked in',
+  checkedout: 'Checked out', cancelled: 'Cancelled', noshow: 'No-show',
+};
+
+/**
+ * Top-bar search. Pages are searched in the browser over the menu the shell has already loaded for this user (so it
+ * only offers pages the user may open); guests and bookings come from the API (api/v1/Search), which decides which
+ * properties the user may search.
+ */
 @Component({
   selector: 'app-search-box-autocomplete',
-  imports: [ReactiveFormsModule, FormsModule],
+  imports: [FormsModule, MatIconModule],
   templateUrl: './search-box-autocomplete.component.html',
   styleUrl: './search-box-autocomplete.component.css'
 })
-export class SearchBoxAutocompleteComponent implements AfterViewInit, OnDestroy {
-  searchQuery = '';
-  searchSuggestions: (GetSearchResultsDTO & { displayLabel: string })[] = [];
-  selectedSuggestionIndex = -1;
-  isLoadingSuggestions = false;
-  private pathAPI : string;
-  private searchInputChanged$ = new Subject<string>();
-  private destroy$ = new Subject<void>();
+export class SearchBoxAutocompleteComponent implements OnChanges {
+  /** The shell's menu items: { label, path, subItems: [{ subLabel, subPath }] }. */
+  @Input() items: any[] = [];
   @Output() searchSelected = new EventEmitter<GetSearchResultsDTO>();
 
-  @ViewChild('searchBoxWrapper') searchBoxWrapper!: ElementRef;
+  @ViewChild('searchBoxWrapper') searchBoxWrapper!: ElementRef<HTMLElement>;
+  @ViewChild('searchInput') searchInput!: ElementRef<HTMLInputElement>;
 
-  private errorHandlingService = inject(ErrorHandlingService);
+  searchQuery = '';
+  rows: SearchRow[] = [];
+  selectedIndex = -1;
+  isOpen = false;
+  isLoadingRecords = false;
+  readonly groupTitles = SEARCH_GROUP_TITLES;
+  readonly kindIcons: Record<RowKind, string> = { page: 'description', guest: 'person', booking: 'event' };
+  readonly shortcutHint = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
+
+  private index: GetSearchResultsDTO[] = [];
+  private pageRows: SearchRow[] = [];
+  private recordRows: SearchRow[] = [];
+  private recordQuery$ = new Subject<string>();
+
+  private http = inject(HttpClient);
+  private apiUrl = inject(APP_CONFIG).apiUrl;
   private loggingService = inject(LoggingService);
 
-  constructor(private router: Router, private http: HttpClient, @Inject(APP_CONFIG) private appConfig: AppConfig
-  ) { this.pathAPI = this.appConfig.apiUrl; }
-
-  ngAfterViewInit(): void {
-    document.addEventListener('click', this.onDocumentClick.bind(this));
-
-    this.searchInputChanged$
-      .pipe(
-        debounceTime(300),
-        distinctUntilChanged(),
-        takeUntil(this.destroy$)
-      )
-      .subscribe((query) => {
-        if (query.trim()) {
-          this.fetchSearchSuggestions(query);
-        } else {
-          this.searchSuggestions = [];
-        }
-      });
-  }
-
-  onSearchQueryChanged(value: string): void {
-    this.loggingService.logPageNavigation(`loginSuccess`, LOG_SEARCH, `User searched for: ${value}`);
-    
-    this.searchInputChanged$.next(value);
-  }
-
-  fetchSearchSuggestions(query: string): void {
-  this.isLoadingSuggestions = true;
-
-  this.getSearchSuggestionsFromApi(query)
-    .pipe(
-      catchError((err) => {
-        this.errorHandlingService.handleError(err);
-        return of([]);
-      }),
-      takeUntil(this.destroy$)
-    )
-    .subscribe((suggestions: any) => {
-      this.searchSuggestions = suggestions;
-      this.isLoadingSuggestions = false;
-      this.selectedSuggestionIndex = -1;
+  constructor() {
+    this.recordQuery$.pipe(
+      debounceTime(250),
+      switchMap(q => q.length < MIN_RECORD_QUERY ? of(null) : this.fetchRecords(q)),
+      takeUntilDestroyed(inject(DestroyRef))
+    ).subscribe(res => {
+      this.isLoadingRecords = false;
+      this.recordRows = res ? this.toRecordRows(res) : [];
+      this.mergeRows();
     });
-}
-
-
-  getSearchSuggestionsFromApi(query: string) {
-    return this.http.get<ApiResponse<GetSearchResultsDTO>>(`${this.pathAPI}/menu/search?SearchText=${query}`)
-       .pipe(
-map(response => {
-
-  return response.results.map((item: any) => { // Use 'any' temporarily or define a new interface for the raw API item
-    const labelFromApi = Array.isArray(item.searchedItem) && item.searchedItem.length > 0
-                         ? item.searchedItem[0]
-                         : (typeof item.searchedItem === 'string' ? item.searchedItem : ''); // Handle if it's a string or other cases
-              return {
-                label: labelFromApi,
-                path: item.path || '', // Make sure 'path' exists, provide default if not
-                parentLabel: item.parentLabel || null, // Make sure 'parentLabel' exists
-                isSubItem: item.isSubItem || false, // Make sure 'isSubItem' exists
-                displayLabel: item.parentLabel
-                  ? `${item.parentLabel} > ${labelFromApi}`
-                  : labelFromApi
-              };
-            });
-          }),
-        catchError(err => {
-          this.errorHandlingService.handleError(err);
-          return of([]); // Return an empty observable array on error
-        }),
-        takeUntil(this.destroy$) // Ensure takeUntil is the last RxJS operator before subscribe
-      );
   }
 
+  ngOnChanges(): void {
+    this.index = this.buildIndex(this.items ?? []);
+    if (this.searchQuery.trim()) this.searchPages();
+  }
 
-  
-  onSearchFocus(): void {
-    if (this.searchSuggestions.length === 0 && this.searchQuery.trim()) {
-      this.fetchSearchSuggestions(this.searchQuery);
+  // ---------- pages (in the browser) ----------
+
+  private buildIndex(items: any[]): GetSearchResultsDTO[] {
+    const entries: GetSearchResultsDTO[] = [];
+    const seen = new Set<string>();
+    const add = (e: GetSearchResultsDTO) => {
+      if (!e.path || !e.label || seen.has(e.path)) return;
+      seen.add(e.path);
+      entries.push(e);
+    };
+
+    for (const item of items) {
+      const subs: any[] = item?.subItems ?? [];
+      if (subs.length) {
+        for (const sub of subs) {
+          add({ label: sub.subLabel, path: sub.subPath, parentLabel: item.label ?? null, isSubItem: true });
+        }
+      } else {
+        add({ label: item?.label, path: item?.path, parentLabel: null, isSubItem: false });
+      }
     }
+    return entries;
+  }
+
+  private searchPages(): void {
+    const q = this.searchQuery.trim().toLowerCase();
+    const scored: { score: number; row: SearchRow }[] = [];
+
+    for (const entry of q ? this.index : []) {
+      const label = entry.label.toLowerCase();
+      const pos = label.indexOf(q);
+
+      let score: number;
+      if (pos === 0) score = 0;                                              // label starts with the query
+      else if (pos > 0 && /\s/.test(label[pos - 1])) score = 1;              // a word in the label starts with it
+      else if (pos > 0) score = 2;                                           // label contains it
+      else if ((entry.parentLabel ?? '').toLowerCase().includes(q)) score = 3; // only the section name matches
+      else continue;
+
+      scored.push({ score, row: this.row('page', entry.path, entry.label, '', entry.parentLabel ?? '', entry) });
+    }
+
+    // stable sort keeps the menu's own order within each score
+    this.pageRows = scored.sort((a, b) => a.score - b.score).slice(0, MAX_PAGES).map(s => s.row);
+    this.mergeRows();
+  }
+
+  // ---------- guests and bookings (from the API) ----------
+
+  private fetchRecords(q: string) {
+    let params = new HttpParams().set('q', q);
+    PropertySelectionComponent.getSelectedPropertyIds().forEach(id => params = params.append('propertyIds', id));
+    // A failed record search must not break page search: show pages only
+    return this.http.get<RecordResults>(`${this.apiUrl}/Search`, { params }).pipe(catchError(() => of(NO_RECORDS)));
+  }
+
+  private toRecordRows(res: RecordResults): SearchRow[] {
+    const guests = (res.guests ?? []).map(g => this.row('guest', `g${g.guestId}`, g.name || `Guest #${g.guestId}`, g.detail, '', {
+      label: g.name, path: `/propertyLanding/guest-master?guestId=${g.guestId}`, parentLabel: 'Guests', isSubItem: false,
+    }));
+
+    const bookings = (res.bookings ?? []).map(b => {
+      const label = b.guestName ? `${b.bookingId} · ${b.guestName}` : b.bookingId;
+      const dates = [b.checkIn, b.checkOut].filter(Boolean).map(d => this.shortDate(d!)).join(' – ');
+      const meta = [b.roomNumber ? `Room ${b.roomNumber}` : '', dates].filter(Boolean).join(' · ');
+      return this.row('booking', `b${b.bookingId}`, label, meta, STATUS_LABELS[b.status?.toLowerCase()] ?? b.status, {
+        label, path: `/propertyLanding/bookingsReport/edit/${encodeURIComponent(b.bookingId)}`, parentLabel: 'Bookings', isSubItem: false,
+      });
+    });
+
+    return [...guests, ...bookings];
+  }
+
+  private shortDate(iso: string): string {
+    const d = new Date(iso);
+    return isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  // ---------- shared ----------
+
+  /** A row with the first occurrence of the query in its label highlighted. */
+  private row(kind: RowKind, key: string, label: string, meta: string, tag: string, entry: GetSearchResultsDTO): SearchRow {
+    const q = this.searchQuery.trim();
+    const pos = q ? label.toLowerCase().indexOf(q.toLowerCase()) : -1;
+    return pos < 0
+      ? { kind, key, before: label, match: '', after: '', meta, tag, entry }
+      : { kind, key, before: label.slice(0, pos), match: label.slice(pos, pos + q.length), after: label.slice(pos + q.length), meta, tag, entry };
+  }
+
+  private mergeRows(): void {
+    const selectedKey = this.rows[this.selectedIndex]?.key;
+    this.rows = [...this.pageRows, ...this.recordRows];
+    const keep = this.rows.findIndex(r => r.key === selectedKey);
+    this.selectedIndex = keep >= 0 ? keep : this.rows.length ? 0 : -1;
+  }
+
+  /** Whether a group heading goes above this row (the first row of its kind). */
+  startsGroup(i: number): boolean {
+    return i === 0 || this.rows[i - 1].kind !== this.rows[i].kind;
+  }
+
+  get canSearchRecords(): boolean {
+    return this.searchQuery.trim().length >= MIN_RECORD_QUERY;
+  }
+
+  onQueryChanged(): void {
+    const q = this.searchQuery.trim();
+    this.isOpen = true;
+    this.recordRows = [];
+    this.isLoadingRecords = q.length >= MIN_RECORD_QUERY;
+    this.searchPages();
+    this.recordQuery$.next(q);
+  }
+
+  onFocus(): void {
+    this.isOpen = true;
   }
 
   onKeyDown(event: KeyboardEvent): void {
-    if (!this.searchSuggestions.length) return;
-
-    const total = this.searchSuggestions.length;
-
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      this.selectedSuggestionIndex =
-        (this.selectedSuggestionIndex + 1) % total;
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      this.selectedSuggestionIndex =
-        (this.selectedSuggestionIndex - 1 + total) % total;
-    } else if (event.key === 'Enter') {
-      event.preventDefault();
-      if (this.selectedSuggestionIndex !== -1) {
-        const selected = this.searchSuggestions[this.selectedSuggestionIndex];
-        this.onSuggestionClick(selected);
-      }
+    const total = this.rows.length;
+    switch (event.key) {
+      case 'ArrowDown':
+        if (!total) return;
+        event.preventDefault();
+        this.isOpen = true;
+        this.selectedIndex = (this.selectedIndex + 1) % total;
+        this.scrollSelectedIntoView();
+        break;
+      case 'ArrowUp':
+        if (!total) return;
+        event.preventDefault();
+        this.selectedIndex = (this.selectedIndex - 1 + total) % total;
+        this.scrollSelectedIntoView();
+        break;
+      case 'Enter':
+        event.preventDefault();
+        if (total) this.select(this.rows[Math.max(this.selectedIndex, 0)]);
+        break;
+      case 'Escape':
+        event.preventDefault();
+        if (this.isOpen && this.searchQuery) {
+          this.isOpen = false;
+        } else {
+          this.clear();
+          this.searchInput.nativeElement.blur();
+        }
+        break;
     }
   }
 
-  onSuggestionClick(suggestion: GetSearchResultsDTO): void {
-    this.searchSelected.emit(suggestion); // Emit the selected DTO
-    this.clearSearch(); // Clear the search box
+  private scrollSelectedIntoView(): void {
+    setTimeout(() => document.getElementById('ib-search-opt-' + this.selectedIndex)?.scrollIntoView({ block: 'nearest' }));
   }
 
-  clearSearch(): void {
+  select(row: SearchRow): void {
+    const what = row.entry.parentLabel ? `${row.entry.parentLabel} > ${row.entry.label}` : row.entry.label;
+    this.loggingService.logPageNavigation(`loginSuccess`, LOG_SEARCH, `User searched for "${this.searchQuery.trim()}" and opened ${what}`);
+    this.searchSelected.emit(row.entry);
+    this.clear();
+    this.searchInput.nativeElement.blur();
+  }
+
+  clear(): void {
     this.searchQuery = '';
-    this.searchSuggestions = [];
-    this.selectedSuggestionIndex = -1;
+    this.rows = [];
+    this.pageRows = [];
+    this.recordRows = [];
+    this.selectedIndex = -1;
+    this.isOpen = false;
+    this.isLoadingRecords = false;
+    this.recordQuery$.next('');
   }
 
+  /** Ctrl/Cmd+K anywhere, or "/" when not typing in a field, focuses the search. */
+  @HostListener('document:keydown', ['$event'])
+  onGlobalKeyDown(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement | null;
+    const typing = !!target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+    const isShortcut = ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') || (event.key === '/' && !typing);
+    if (!isShortcut) return;
+    event.preventDefault();
+    this.searchInput?.nativeElement.focus();
+    this.searchInput?.nativeElement.select();
+  }
+
+  @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
-    if (
-      this.searchBoxWrapper &&
-      !this.searchBoxWrapper.nativeElement.contains(event.target)
-    ) {
-      this.clearSearch();
+    if (this.searchBoxWrapper && !this.searchBoxWrapper.nativeElement.contains(event.target as Node)) {
+      this.isOpen = false;
     }
-  }
-
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
   }
 }
