@@ -23,8 +23,6 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Messaging.Shared", "Messagi
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AccessLogFunction", "AccessLogFunction\AccessLogFunction.csproj", "{EED5AF3B-A97B-48C3-9158-638A895C8816}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ActivityLogFunction", "ActivityLogFunction\ActivityLogFunction.csproj", "{91AADA9D-FA1E-41E3-8E51-79947EF69E52}"
-EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -141,18 +139,6 @@ Global
 		{EED5AF3B-A97B-48C3-9158-638A895C8816}.Release|x64.Build.0 = Release|Any CPU
 		{EED5AF3B-A97B-48C3-9158-638A895C8816}.Release|x86.ActiveCfg = Release|Any CPU
 		{EED5AF3B-A97B-48C3-9158-638A895C8816}.Release|x86.Build.0 = Release|Any CPU
-		{91AADA9D-FA1E-41E3-8E51-79947EF69E52}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{91AADA9D-FA1E-41E3-8E51-79947EF69E52}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{91AADA9D-FA1E-41E3-8E51-79947EF69E52}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{91AADA9D-FA1E-41E3-8E51-79947EF69E52}.Debug|x64.Build.0 = Debug|Any CPU
-		{91AADA9D-FA1E-41E3-8E51-79947EF69E52}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{91AADA9D-FA1E-41E3-8E51-79947EF69E52}.Debug|x86.Build.0 = Debug|Any CPU
-		{91AADA9D-FA1E-41E3-8E51-79947EF69E52}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{91AADA9D-FA1E-41E3-8E51-79947EF69E52}.Release|Any CPU.Build.0 = Release|Any CPU
-		{91AADA9D-FA1E-41E3-8E51-79947EF69E52}.Release|x64.ActiveCfg = Release|Any CPU
-		{91AADA9D-FA1E-41E3-8E51-79947EF69E52}.Release|x64.Build.0 = Release|Any CPU
-		{91AADA9D-FA1E-41E3-8E51-79947EF69E52}.Release|x86.ActiveCfg = Release|Any CPU
-		{91AADA9D-FA1E-41E3-8E51-79947EF69E52}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

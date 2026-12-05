@@ -92,7 +92,7 @@ Controller actions carry attributes such as `[LogList]`, `[LogCreate]` and `[Act
  Controller action
         │  ActivityLoggingActionFilter builds a UserActivityEvent
         │
-        ├── Service Bus configured ──► queue "app-queue" ──► AccessLogFunction / ActivityLogFunction ──► MongoDB
+        ├── Service Bus configured ──► queue "app-queue" ──► AccessLogFunction ──► MongoDB
         │
         └── not configured (local development, the current free-tier Azure setup) ──► written directly to MongoDB
 ```
@@ -138,7 +138,6 @@ Email does not go through Service Bus. `EmailQueueService` writes a row to the M
 │   ├── Domain/  Application/  Infrastructure/  MongoDBBackend/
 ├── Messaging.Shared/          Event models, queue names, publisher interfaces
 ├── AccessLogFunction/         Azure Function: Service Bus queue → MongoDB
-├── ActivityLogFunction/       Azure Function: Service Bus queue → MongoDB
 ├── APIUnitProject.Tests/      xUnit + Moq unit tests (net8.0)
 ├── terraform/                 Azure infrastructure
 ├── scripts/                   stamp-version.mjs and the MongoDB scripts (scripts/mongo/seed, fixes, debug)
@@ -235,7 +234,7 @@ The dev frontend calls `https://localhost:44346/api/v1` (`app/src/app/environmen
 
 ### 5. Optional: the Azure Functions
 
-`AccessLogFunction` and `ActivityLogFunction` need a real Service Bus namespace. Create `local.settings.json` from the example in each folder (see [AccessLogFunction/README.md](AccessLogFunction/README.md) and [ActivityLogFunction/README.md](ActivityLogFunction/README.md)), then run `func start`.
+`AccessLogFunction` needs a real Service Bus namespace. Create `local.settings.json` from the example in its folder (see [AccessLogFunction/README.md](AccessLogFunction/README.md)), then run `func start`.
 
 ### Docker
 
@@ -383,7 +382,7 @@ CI (`.github/workflows/ci.yml`) runs all of this on every pull request.
 |---|---|
 | Azure infrastructure and first-time setup | [terraform/README.md](terraform/README.md) |
 | CI/CD workflows, secrets and variables | [GITHUB_ACTIONS_IMPLEMENTATION_DETAILS.md](<Project.Documentation/Github Actions/GITHUB_ACTIONS_IMPLEMENTATION_DETAILS.md>) |
-| Azure Functions (local settings, running) | [AccessLogFunction](AccessLogFunction/README.md), [ActivityLogFunction](ActivityLogFunction/README.md) |
+| Azure Function (local settings, running) | [AccessLogFunction](AccessLogFunction/README.md) |
 | Service Bus migration notes | [README_AzureServiceBus_Migration - 25Jul.md](<Project.Documentation/Managing user secret locally and azure/README_AzureServiceBus_Migration - 25Jul.md>) |
 | Why RabbitMQ was disabled | [RABBITMQ_TEMPORARILY_DISABLED.md](docs/history/RABBITMQ_TEMPORARILY_DISABLED.md) |
 | Email activation system | [EMAIL_ACTIVATION_SYSTEM.md](<Project.Documentation/document files/EMAIL_ACTIVATION_SYSTEM.md>) |

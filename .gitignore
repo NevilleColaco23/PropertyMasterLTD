@@ -365,7 +365,7 @@ FodyWeavers.xsd
 # appsettings policy
 #  - appsettings.json is tracked and holds non-secret defaults only.
 #  - Environment overrides (appsettings.<Environment>.json) are ignored by default,
-#    so a new local file (for example ActivityLogFunction/appsettings.Production.json) is
+#    so a new local file (for example AccessLogFunction/appsettings.Production.json) is
 #    never committed by accident.
 #  - These two are tracked ON PURPOSE and must contain PLACEHOLDERS ONLY (no real
 #    connection strings, passwords, keys or tokens):
