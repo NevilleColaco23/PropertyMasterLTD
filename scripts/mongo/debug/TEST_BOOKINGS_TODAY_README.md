@@ -170,7 +170,6 @@ After confirming this works:
 
 - `seed-bookings-data.js` - Main booking seed data (Jan-Apr 2026)
 - `BOOKING_SEED_DATA_README.md` - Documentation for seed data
-- `WIDGET_DATA_SOURCE_ANALYSIS.md` - Widget data source analysis
 - Backend: `classfiles/Application/Dashboard/Queries/DashboardKpiQueryHandlers.cs`
 - Frontend: `app/src/app/dashboard/dashboard1/dashboard1.component.ts`
 

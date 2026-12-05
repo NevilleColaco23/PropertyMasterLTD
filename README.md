@@ -97,7 +97,7 @@ Controller actions carry attributes such as `[LogList]`, `[LogCreate]` and `[Act
         └── not configured (local development, the current free-tier Azure setup) ──► written directly to MongoDB
 ```
 
-RabbitMQ was the original broker; its code has been removed. See [RABBITMQ_TEMPORARILY_DISABLED.md](docs/history/RABBITMQ_TEMPORARILY_DISABLED.md). The old [messaging diagram](<Project.Documentation/Messaging Queue/Messaging Queue Architecture.png>) shows that retired design.
+RabbitMQ was the original broker; its code has been removed.
 
 ### Email
 
@@ -141,8 +141,7 @@ Email does not go through Service Bus. `EmailQueueService` writes a row to the M
 ├── APIUnitProject.Tests/      xUnit + Moq unit tests (net8.0)
 ├── terraform/                 Azure infrastructure
 ├── scripts/                   stamp-version.mjs and the MongoDB scripts (scripts/mongo/seed, fixes, debug)
-├── docs/                      Guides, screenshots, and history/ (older implementation notes)
-├── Project.Documentation/     Design notes, how-tos and diagrams
+├── docs/                      Guides, design notes, working notes and screenshots
 ├── .github/workflows/         ci.yml, deploy-API.yml, deploy-angular-frontend.yml
 ├── CLAUDE.md                  Guidance for Claude Code
 └── testAngularAPI.sln
@@ -295,9 +294,9 @@ db.EmailOutbox.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }])
 |---|---|
 | Nothing is sent | `Resend:ApiKey` is not set (the API logs a warning) |
 | "You can only send to your own email" | The sending domain is not verified in Resend |
-| Rows stay `Failed` | Check `lastError` on the row and the API log stream |
+| Rows stay `Failed` | Check `LastError` on the row and the API log stream |
 
-More detail: [EMAIL_ACTIVATION_SYSTEM.md](<Project.Documentation/document files/EMAIL_ACTIVATION_SYSTEM.md>).
+More detail: [docs/email.md](docs/email.md).
 
 ## Deployment
 
@@ -315,7 +314,7 @@ Terraform state is stored remotely in a private Azure Storage blob (versioning a
 | `deploy-API.yml` | Push to `master` | Runs the backend tests, then builds and deploys the API to Azure App Service. |
 | `deploy-angular-frontend.yml` | Push to `master`; pull requests into `master` (preview) | Runs the frontend build and tests, then deploys to Azure Static Web Apps. |
 
-Merging to `master` deploys to production, so work on a branch and open a pull request. Required GitHub secrets and variables are described in [GITHUB_ACTIONS_IMPLEMENTATION_DETAILS.md](<Project.Documentation/Github Actions/GITHUB_ACTIONS_IMPLEMENTATION_DETAILS.md>) and [terraform/README.md](terraform/README.md).
+Merging to `master` deploys to production, so work on a branch and open a pull request. Required GitHub secrets and variables are described in [docs/ci-cd.md](docs/ci-cd.md) and [terraform/README.md](terraform/README.md).
 
 ### Versioning
 
@@ -381,21 +380,20 @@ CI (`.github/workflows/ci.yml`) runs all of this on every pull request.
 | Topic | Where |
 |---|---|
 | Azure infrastructure and first-time setup | [terraform/README.md](terraform/README.md) |
-| CI/CD workflows, secrets and variables | [GITHUB_ACTIONS_IMPLEMENTATION_DETAILS.md](<Project.Documentation/Github Actions/GITHUB_ACTIONS_IMPLEMENTATION_DETAILS.md>) |
+| CI/CD workflows, secrets and variables | [docs/ci-cd.md](docs/ci-cd.md) |
 | Azure Function (local settings, running) | [AccessLogFunction](AccessLogFunction/README.md) |
-| Service Bus migration notes | [README_AzureServiceBus_Migration - 25Jul.md](<Project.Documentation/Managing user secret locally and azure/README_AzureServiceBus_Migration - 25Jul.md>) |
-| Why RabbitMQ was disabled | [RABBITMQ_TEMPORARILY_DISABLED.md](docs/history/RABBITMQ_TEMPORARILY_DISABLED.md) |
-| Email activation system | [EMAIL_ACTIVATION_SYSTEM.md](<Project.Documentation/document files/EMAIL_ACTIVATION_SYSTEM.md>) |
-| Activity logging system | [ACTIVITY_LOGGING_SYSTEM_DOCUMENTATION.md](docs/history/ACTIVITY_LOGGING_SYSTEM_DOCUMENTATION.md) |
-| Demo property and guest access | [DEMO_PROPERTY_SYSTEM.md](<Project.Documentation/document files/DEMO_PROPERTY_SYSTEM.md>) |
-| Property selection and multi-property | [MULTIPLE_PROPERTY_SELECTION_IMPLEMENTATION.md](<Project.Documentation/document files/MULTIPLE_PROPERTY_SELECTION_IMPLEMENTATION.md>) |
-| Dashboards and widgets | [ADD_NEW_WIDGETS_GUIDE.md](docs/history/ADD_NEW_WIDGETS_GUIDE.md), [ADDING_NEW_DASHBOARDS_GUIDE.md](docs/history/ADDING_NEW_DASHBOARDS_GUIDE.md), [DASHBOARD_WIDGETS_STATUS.md](docs/DASHBOARD_WIDGETS_STATUS.md) |
-| Room planner | [ROOM_PLANNER_IMPLEMENTATION.md](docs/history/ROOM_PLANNER_IMPLEMENTATION.md) |
+| Email and account activation | [docs/email.md](docs/email.md) |
+| Activity logging | [docs/activity-logging.md](docs/activity-logging.md) |
+| Demo property and guest access | [docs/demo-property.md](docs/demo-property.md) |
+| Property selection and multi-property | [docs/property-selection.md](docs/property-selection.md), [docs/property-selection-to-bookings.md](docs/property-selection-to-bookings.md) |
+| Dashboards and widgets | [docs/dashboard-widgets.md](docs/dashboard-widgets.md), [docs/adding-widgets.md](docs/adding-widgets.md) |
+| Room planner | [docs/room-planner.md](docs/room-planner.md) |
+| GuestsController design (DIAD) | [docs/design/guests-controller-diad.md](docs/design/guests-controller-diad.md) |
 | MongoDB scripts (seed, fixes, debug) | [scripts/README.md](scripts/README.md) |
-| Older implementation notes | [docs/history/](docs/history/) |
+| Working notes (commands, todo, why-decisions) | [docs/notes/](docs/notes/) |
 | Working in this repository with Claude Code | [CLAUDE.md](CLAUDE.md) |
 
-The notes under `docs/history/` describe how features were built at the time. Where they disagree with this README, trust this README and the code.
+Older implementation notes were removed in December 2026; they are in the git history. Where a doc disagrees with the code, trust the code.
 
 ## Contributing
 

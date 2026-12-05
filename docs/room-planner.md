@@ -28,17 +28,17 @@ Implemented a beautiful, modern **Gantt-style Room Planner** for the PropertyMas
   - Sorts by property name, floor, and room number
 
 - `GetRoomsByPropertyQueryHandler.cs` - Query handler
-  - Executes MongoDB query using `GetListByNamedQuery`
+  - Runs the aggregation pipeline on the `Room` collection
   - Returns typed list of rooms
 
 #### 3. **API Endpoint**
 - `DashboardController.cs` - Added `/api/v1/dashboard/rooms` endpoint
-  - `GET` method with query parameters (userId, propertyIds, activeOnly)
+  - `GET` method with query parameters (propertyIds, activeOnly); the user comes from the token and the rooms are limited to the user's properties
   - Returns `List<GetRoomListDTO>`
   - Includes activity logging
 
 #### 4. **MongoDB Collections**
-- Added `RoomsCollection = "rooms"` constant to `MongoCollections.cs`
+- Uses the `RoomCollection = "Room"` constant in `MongoCollections.cs`
 
 ---
 

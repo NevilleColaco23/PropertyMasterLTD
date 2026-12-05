@@ -34,7 +34,6 @@ This session focused on connecting dashboard widgets to **live backend data** fr
   - `dashboard1.component.ts` (added `refreshWidget()` method)
   - `dashboard1.component.html` (added refresh button)
   - `dashboard1.component.css` (hover effects, animations)
-- **Documentation**: `docs/WIDGET_REFRESH_FEATURE.md`
 
 ### 2. **Calendar Widget Backend Fix**
 - ✅ Fixed field name mismatches (checkInDate vs CheckInDate)
@@ -44,7 +43,6 @@ This session focused on connecting dashboard widgets to **live backend data** fr
 - ✅ Enhanced error handling
 - **Files Modified**:
   - `classfiles/Application/Dashboard/Queries/DashboardActivityQueryHandlers.cs`
-- **Documentation**: `docs/CALENDAR_WIDGET_BACKEND_FIX.md`
 
 ### 3. **Chart Widget Implementation**
 - ✅ Created `GetBookingTrendsQuery` and handler
@@ -59,7 +57,6 @@ This session focused on connecting dashboard widgets to **live backend data** fr
   - `WebApi/API/V1/DashboardController.cs`
   - `app/src/app/services/dashboard.service.ts`
   - `app/src/app/dashboard/dashboard1/dashboard1.component.ts`
-- **Documentation**: `docs/CHART_WIDGET_IMPLEMENTATION.md`
 
 ### 4. **MongoDB Test Data**
 - ✅ Created 25 bookings for "today" (March 17, 2026)
@@ -175,21 +172,21 @@ Ctrl + Shift + R
 
 **KPI Cards**:
 ```javascript
-fetch('/api/v1/dashboard/kpi/bookings-today?userId=1')
+fetch('/api/v1/dashboard/kpi/bookings-today')
   .then(r => r.json()).then(console.log);
 // Expected: { value: 25, ... }
 ```
 
 **Calendar Widget**:
 ```javascript
-fetch('/api/v1/dashboard/activity/calendar-events?userId=1&startDate=2026-03-17&endDate=2026-03-24')
+fetch('/api/v1/dashboard/activity/calendar-events?startDate=2026-03-17&endDate=2026-03-24')
   .then(r => r.json()).then(data => console.log(`Events: ${data.length}`));
 // Expected: ~390 events
 ```
 
 **Chart Widget**:
 ```javascript
-fetch('/api/v1/dashboard/activity/booking-trends?userId=1&daysBack=7&groupBy=day')
+fetch('/api/v1/dashboard/activity/booking-trends?daysBack=7&groupBy=day')
   .then(r => r.json()).then(console.log);
 // Expected: { labels: [...], datasets: [...] }
 ```
@@ -226,12 +223,9 @@ fetch('/api/v1/dashboard/activity/booking-trends?userId=1&daysBack=7&groupBy=day
 
 ---
 
-## 📚 Documentation Created
+## 📚 Related docs
 
-1. `docs/WIDGET_REFRESH_FEATURE.md` - Refresh button implementation
-2. `docs/CALENDAR_WIDGET_BACKEND_FIX.md` - Calendar widget fix details
-3. `docs/CHART_WIDGET_IMPLEMENTATION.md` - Chart widget implementation
-4. `docs/DASHBOARD_WIDGETS_STATUS.md` - This file (overall status)
+- `docs/adding-widgets.md` - How to add a new widget
 
 ---
 
@@ -270,7 +264,7 @@ fetch('/api/v1/dashboard/activity/booking-trends?userId=1&daysBack=7&groupBy=day
 | **Refresh Feature** | All widgets | All widgets | ✅ 100% |
 | **Real-Time Data** | Yes | Yes | ✅ |
 | **Error Handling** | Graceful | Graceful | ✅ |
-| **Documentation** | Complete | 4 docs | ✅ |
+| **Documentation** | Complete | this doc and `adding-widgets.md` | ✅ |
 
 ---
 

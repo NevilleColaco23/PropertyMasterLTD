@@ -413,6 +413,8 @@ namespace MyWarehouse.Application.Dashboard.Queries
     {
         public string WidgetId { get; set; } = string.Empty;
         public int UserId { get; set; }
+        /// <summary>Always set by the controller from the user's accessible properties; never empty.</summary>
+        public List<int> PropertyIds { get; set; } = new();
         public int PageSize { get; set; } = 10;
         public int PageNumber { get; set; } = 1;
     }
@@ -486,6 +488,11 @@ namespace MyWarehouse.Application.Dashboard.Queries
 ### Step 4: Add Controller Endpoint
 
 **File: `WebApi/API/V1/DashboardController.cs`**
+
+Two rules for every dashboard endpoint:
+- The user is the signed-in user (`SignedInUserId`, from the token). Never take a user id from the query string or body.
+- Narrow the data to the user's properties with `AllowedPropertyIds(propertyIds)`. The client's list can only narrow it; an empty result means the user has no access, so return empty data (an empty list must never reach the handler, where it would mean "all properties").
+
 ```csharp
 /// <summary>
 /// Get table widget data
@@ -493,15 +500,20 @@ namespace MyWarehouse.Application.Dashboard.Queries
 [HttpGet("table/{widgetId}")]
 [ProducesResponseType(typeof(TableDataResponse), 200)]
 public async Task<ActionResult<TableDataResponse>> GetTableData(
-    string widgetId, 
-    [FromQuery] int userId,
+    string widgetId,
     [FromQuery] int pageSize = 10,
-    [FromQuery] int pageNumber = 1)
+    [FromQuery] int pageNumber = 1,
+    [FromQuery] List<int>? propertyIds = null)
 {
-    var result = await _mediator.Send(new GetTableDataQuery 
-    { 
+    var allowed = await AllowedPropertyIds(propertyIds);
+    if (allowed.Count == 0)
+        return Ok(new TableDataResponse { WidgetId = widgetId });
+
+    var result = await _mediator.Send(new GetTableDataQuery
+    {
         WidgetId = widgetId,
-        UserId = userId,
+        UserId = SignedInUserId,
+        PropertyIds = allowed,
         PageSize = pageSize,
         PageNumber = pageNumber
     });
@@ -543,15 +555,15 @@ Add to `loadWidgetRealData()`:
 switch (item.widgetType) {
   // ... existing cases
   case 'table':
-    this.loadTableWidgetData(item, userId);
+    this.loadTableWidgetData(item);
     break;
 }
 ```
 
 Add loader method:
 ```typescript
-loadTableWidgetData(item: DashboardGridsterItem, userId: number): void {
-  this.dashboardService.getTableData(item.widgetId, userId, 10, 1).pipe(
+loadTableWidgetData(item: DashboardGridsterItem): void {
+  this.dashboardService.getTableData(item.widgetId, 10, 1).pipe(
     catchError(error => {
       console.error('Error loading table data:', error);
       return of({ widgetId: item.widgetId, title: 'Table', columns: [], data: [], totalCount: 0 });
@@ -590,13 +602,11 @@ Add method:
  * Get table widget data
  */
 getTableData(
-  widgetId: string, 
-  userId: number, 
+  widgetId: string,
   pageSize: number = 10,
   pageNumber: number = 1
 ): Observable<TableDataResponse> {
   const params = new HttpParams()
-    .set('userId', userId.toString())
     .set('pageSize', pageSize.toString())
     .set('pageNumber', pageNumber.toString());
   
@@ -695,7 +705,7 @@ MongoDB Database: PropertyMaster
 2. User picks widgets from library ← Widget Picker dialog
 3. User arranges widgets on dashboard ← Gridster drag-drop
 4. User saves dashboard ← Stored in **DashboardConfigurations**
-5. Backend loads user's dashboard ← GET /api/v1/dashboard/user/{userId}
+5. Backend loads the signed-in user's dashboards ← GET /api/v1/dashboard/user/{userId} (the `{userId}` in the URL is ignored; the user comes from the token)
 6. Frontend renders saved widgets ← Loads real data from APIs
 
 ---
