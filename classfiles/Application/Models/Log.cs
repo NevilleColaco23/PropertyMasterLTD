@@ -1,7 +1,7 @@
 ﻿using MongoDB.Bson.Serialization.Attributes;
 using MongoDB.Bson;
 
-namespace MyWarehouse.Application.Models
+namespace PropertyMaster.Application.Models
 {
     public class Log
     {

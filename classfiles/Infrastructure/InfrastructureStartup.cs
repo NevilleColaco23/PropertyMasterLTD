@@ -8,7 +8,7 @@ using System.Runtime.CompilerServices;
 
 [assembly: InternalsVisibleTo("MyWarehouse.Infrastructure.UnitTests")]
 
-namespace MyWarehouse.Infrastructure;
+namespace PropertyMaster.Infrastructure;
 
 // This class implements a rather crude modular configuration of subcomponents, without any ceremony or meta-structure.
 // Proper abstractions can be added later if modularization would seem to benefit from them.

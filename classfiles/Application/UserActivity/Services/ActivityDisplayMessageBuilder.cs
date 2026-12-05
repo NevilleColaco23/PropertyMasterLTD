@@ -1,11 +1,11 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
-using MyWarehouse.Application.UserActivity.Constants;
-using MyWarehouse.Domain.UserActivity;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Application.UserActivity.Constants;
+using PropertyMaster.Domain.UserActivity;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-namespace MyWarehouse.Application.UserActivity.Services
+namespace PropertyMaster.Application.UserActivity.Services
 {
     /// <summary>
     /// Centralized service for building human-readable activity display messages.

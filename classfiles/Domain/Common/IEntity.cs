@@ -1,4 +1,4 @@
-﻿namespace MyWarehouse.Domain.Common;
+﻿namespace PropertyMaster.Domain.Common;
 
 public interface IEntity<TId>
 {

@@ -1,7 +1,7 @@
-﻿using MyWarehouse.Application.Common.Dependencies.DataAccess;
+﻿using PropertyMaster.Application.Common.Dependencies.DataAccess;
 
 
-namespace MyWarehouse.Application.Users.CreateUser
+namespace PropertyMaster.Application.Users.CreateUser
 {
     public class CreateUserCommand : IRequest<int>
     {

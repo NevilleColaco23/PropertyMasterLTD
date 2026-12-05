@@ -1,11 +1,11 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using MyWarehouse.Application.Common.Users;
-using MyWarehouse.Application.Common.Users.DTO;
-using MyWarehouse.Application.Common.Users.GetUsersByProperty;
-using MyWarehouse.Application.UserActivity.Attributes;
+using PropertyMaster.Application.Common.Users;
+using PropertyMaster.Application.Common.Users.DTO;
+using PropertyMaster.Application.Common.Users.GetUsersByProperty;
+using PropertyMaster.Application.UserActivity.Attributes;
 
-namespace MyWarehouse.WebApi.API.V1
+namespace PropertyMaster.WebApi.API.V1
 {
     [ApiVersion("1.0")]
     [Route("api/v{v:apiVersion}/users")]

@@ -1,12 +1,12 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.Common.Users.DTO;
-using MyWarehouse.Application.Common.Users;
-using MyWarehouse.WebApi.API.V1;
-using MyWarehouse.Application.Common.MenuPermissions;
-using MyWarehouse.Application.Common.Users.GetUsersByProperty;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Common.Users.DTO;
+using PropertyMaster.Application.Common.Users;
+using PropertyMaster.WebApi.API.V1;
+using PropertyMaster.Application.Common.MenuPermissions;
+using PropertyMaster.Application.Common.Users.GetUsersByProperty;
 
 namespace APIUnitProject.Tests.ControllersTest
 {

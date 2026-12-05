@@ -1,6 +1,6 @@
-﻿using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
+﻿using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
 
-namespace MyWarehouse.Application.Common.Dependencies.DataAccess;
+namespace PropertyMaster.Application.Common.Dependencies.DataAccess;
 
 public interface IUnitOfWork : IDisposable
 {

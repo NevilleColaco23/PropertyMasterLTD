@@ -1,12 +1,12 @@
 using MediatR;
 using MongoDB.Driver;
-using MyWarehouse.Application.RoomBlocks;
-using MyWarehouse.Application.Bookings;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
-using MyWarehouse.Application.Bookings.Services;
-using BookingEntity = MyWarehouse.Domain.Bookings.Bookings;
+using PropertyMaster.Application.RoomBlocks;
+using PropertyMaster.Application.Bookings;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Application.Bookings.Services;
+using BookingEntity = PropertyMaster.Domain.Bookings.Bookings;
 
-namespace MyWarehouse.Application.Bookings.Commands
+namespace PropertyMaster.Application.Bookings.Commands
 {
     /// <summary>
     /// Handler for updating booking check-in and check-out dates

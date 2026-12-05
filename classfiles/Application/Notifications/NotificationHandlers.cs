@@ -1,11 +1,11 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.Application.Common.PropertyAccess;
-using MyWarehouse.Application.Dependencies.Services;
-using MyWarehouse.Application.Posts;
-using MyWarehouse.Application.StaffMaster;
+using PropertyMaster.Application.Common.PropertyAccess;
+using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Application.Posts;
+using PropertyMaster.Application.StaffMaster;
 
-namespace MyWarehouse.Application.Notifications;
+namespace PropertyMaster.Application.Notifications;
 
 /// <summary>One notification in the bell's list.</summary>
 public sealed record NotificationDto(

@@ -1,9 +1,9 @@
-﻿using MyWarehouse.Application.Dependencies.Services;
+﻿using PropertyMaster.Application.Dependencies.Services;
 using System.Security.Claims;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Principal; // For generic IIdentity/IPrincipal
 
-namespace MyWarehouse.Infrastructure.Authentication.Services;
+namespace PropertyMaster.Infrastructure.Authentication.Services;
 
 public class CurrentUserService : ICurrentUserService
 {

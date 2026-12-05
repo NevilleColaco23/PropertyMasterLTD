@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Moq;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.WebApi.API.V1;
+using PropertyMaster.WebApi.API.V1;
 
 namespace APIUnitProject.Tests.ControllersTest
 {

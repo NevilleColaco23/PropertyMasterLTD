@@ -1,9 +1,9 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Dependencies.Services;
-using MyWarehouse.Application.Common.Audit;
-using MyWarehouse.Domain.Common.Menus;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Application.Common.Audit;
+using PropertyMaster.Domain.Common.Menus;
 
-namespace MyWarehouse.Application.Common.MenuPermissions
+namespace PropertyMaster.Application.Common.MenuPermissions
 {
     public class UpdateMenuPermissionCommand : IRequest<Unit>
     {

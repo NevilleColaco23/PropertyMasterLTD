@@ -1,9 +1,9 @@
 using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.Application.Bookings;
+using PropertyMaster.Application.Bookings;
 
-namespace MyWarehouse.Application.Bookings.Queries
+namespace PropertyMaster.Application.Bookings.Queries
 {
     public class BookingEditGuest
     {

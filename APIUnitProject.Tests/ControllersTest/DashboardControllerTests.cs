@@ -3,9 +3,9 @@ using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
-using MyWarehouse.Application.Dashboard.DTOs;
-using MyWarehouse.Application.Dashboard.Queries;
-using MyWarehouse.WebApi.API.V1;
+using PropertyMaster.Application.Dashboard.DTOs;
+using PropertyMaster.Application.Dashboard.Queries;
+using PropertyMaster.WebApi.API.V1;
 
 namespace APIUnitProject.Tests.ControllersTest
 {

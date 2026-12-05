@@ -1,7 +1,7 @@
-﻿using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
+﻿using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
 
-namespace MyWarehouse.Infrastructure.ApplicationDependencies.DataAccess;
+namespace PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess;
 
 internal class UnitOfWork : IUnitOfWork
 {

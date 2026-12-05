@@ -1,10 +1,10 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.Common.Menus;
-using MyWarehouse.Application.Common.Menus.DTO;
-using MyWarehouse.WebApi.API.DomainControllers;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Common.Menus;
+using PropertyMaster.Application.Common.Menus.DTO;
+using PropertyMaster.WebApi.API.DomainControllers;
 
 namespace APIUnitProject.Tests.ControllersTest
 {

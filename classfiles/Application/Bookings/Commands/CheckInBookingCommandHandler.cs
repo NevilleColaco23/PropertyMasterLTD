@@ -2,10 +2,10 @@ using System.Globalization;
 using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.Application.Bookings;
-using MyWarehouse.Domain.Bookings;
+using PropertyMaster.Application.Bookings;
+using PropertyMaster.Domain.Bookings;
 
-namespace MyWarehouse.Application.Bookings.Commands
+namespace PropertyMaster.Application.Bookings.Commands
 {
     /// <summary>
     /// Checks a guest in: saves the guest's details and ID, confirms the booking, records any payment taken,

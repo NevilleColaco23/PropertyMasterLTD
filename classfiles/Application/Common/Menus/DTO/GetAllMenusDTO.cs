@@ -1,6 +1,6 @@
 using MongoDB.Bson.Serialization.Attributes;
 
-namespace MyWarehouse.Application.Common.Menus.DTO
+namespace PropertyMaster.Application.Common.Menus.DTO
 {
     public class GetAllMenusDTO
     {

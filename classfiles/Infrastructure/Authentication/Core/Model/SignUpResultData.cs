@@ -1,5 +1,5 @@
 ﻿
-namespace MyWarehouse.Infrastructure.Authentication.Core.Model
+namespace PropertyMaster.Infrastructure.Authentication.Core.Model
 {
     public class SignUpResultData
     {

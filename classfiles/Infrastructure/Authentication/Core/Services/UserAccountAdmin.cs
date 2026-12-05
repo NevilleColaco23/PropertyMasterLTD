@@ -3,11 +3,11 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.Application;
-using MyWarehouse.Application.UserAccounts;
-using MyWarehouse.Infrastructure.Models;
+using PropertyMaster.Application;
+using PropertyMaster.Application.UserAccounts;
+using PropertyMaster.Infrastructure.Models;
 
-namespace MyWarehouse.Infrastructure.Authentication.Core.Services;
+namespace PropertyMaster.Infrastructure.Authentication.Core.Services;
 
 /// <summary>
 /// The User Account Master's changes to a login, made through Identity's UserManager so the user's stamps stay right.

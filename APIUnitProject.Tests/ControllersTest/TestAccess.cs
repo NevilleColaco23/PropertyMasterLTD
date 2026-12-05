@@ -2,8 +2,8 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
-using MyWarehouse.Application.Common.MenuPermissions;
-using MyWarehouse.WebApi.API.V1;
+using PropertyMaster.Application.Common.MenuPermissions;
+using PropertyMaster.WebApi.API.V1;
 
 namespace APIUnitProject.Tests.ControllersTest
 {

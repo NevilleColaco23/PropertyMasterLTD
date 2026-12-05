@@ -1,7 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
 
-namespace MyWarehouse.Application.Bookings
+namespace PropertyMaster.Application.Bookings
 {
     /// <summary>
     /// Rooms belong to one property, and room codes such as "101" repeat across properties, so a room is always found

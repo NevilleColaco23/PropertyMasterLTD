@@ -1,6 +1,6 @@
-﻿using MyWarehouse.Infrastructure.Authentication.Core.Model;
+﻿using PropertyMaster.Infrastructure.Authentication.Core.Model;
 
-namespace MyWarehouse.Infrastructure.Authentication.Core.Services;
+namespace PropertyMaster.Infrastructure.Authentication.Core.Services;
 
 public interface ITokenService
 {

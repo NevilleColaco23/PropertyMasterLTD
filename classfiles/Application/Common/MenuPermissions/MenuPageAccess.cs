@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using MongoDB.Bson;
 using MongoDB.Driver;
 
-namespace MyWarehouse.Application.Common.MenuPermissions
+namespace PropertyMaster.Application.Common.MenuPermissions
 {
     /// <summary>What a user may do on an app page: look at it (read) and change things on it (write).</summary>
     public sealed record PageAccess(bool CanView, bool CanEdit)

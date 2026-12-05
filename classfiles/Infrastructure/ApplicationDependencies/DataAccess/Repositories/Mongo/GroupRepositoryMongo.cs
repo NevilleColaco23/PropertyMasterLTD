@@ -1,11 +1,11 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
-using MyWarehouse.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Common;
 using MongoDB.Driver;
-using MyWarehouse.Application;
-using MyWarehouse.Domain.Groups;
-using MyWarehouse.Application.Services;
+using PropertyMaster.Application;
+using PropertyMaster.Domain.Groups;
+using PropertyMaster.Application.Services;
 
-namespace MyWarehouse.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Mongo;
+namespace PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Mongo;
 
 public class GroupRepositoryMongo : RepositoryBaseMongo<Group, int>, IGroupRepository
 {

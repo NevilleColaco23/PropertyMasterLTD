@@ -1,8 +1,8 @@
-using MyWarehouse.Domain.UserActivity;
+using PropertyMaster.Domain.UserActivity;
 using System;
 using System.Collections.Generic;
 
-namespace MyWarehouse.Application.UserActivity.DTOs
+namespace PropertyMaster.Application.UserActivity.DTOs
 {
     /// <summary>
     /// DTO for user activity display

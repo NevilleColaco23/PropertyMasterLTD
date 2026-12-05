@@ -1,11 +1,11 @@
 ﻿using MongoDB.Driver;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
-using MyWarehouse.Application.Services;
-using MyWarehouse.Application;
-using MyWarehouse.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Domain.Common.Menus;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Application.Services;
+using PropertyMaster.Application;
+using PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Domain.Common.Menus;
 
-namespace MyWarehouse.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Mongo
+namespace PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Mongo
 {
     internal class MenuRepositoryMongo : RepositoryBaseMongo<Menus, int>, IMenuRepository
     {

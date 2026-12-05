@@ -1,17 +1,17 @@
 using MediatR;
 using MongoDB.Driver;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
-using MyWarehouse.Application.Dependencies.Services;
-using MyWarehouse.Application.UserActivity.DTOs;
-using MyWarehouse.Application.UserActivity.Queries;
-using MyWarehouse.Domain.UserActivity;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Application.UserActivity.DTOs;
+using PropertyMaster.Application.UserActivity.Queries;
+using PropertyMaster.Domain.UserActivity;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace MyWarehouse.Application.UserActivity.Handlers
+namespace PropertyMaster.Application.UserActivity.Handlers
 {
     /// <summary>
     /// Who may see which activity: only the signed-in user's own. The user comes from the token (the "sub" claim, the

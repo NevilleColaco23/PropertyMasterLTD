@@ -1,8 +1,8 @@
 ﻿using Microsoft.Extensions.Options;
-using MyWarehouse.Infrastructure;
+using PropertyMaster.Infrastructure;
 using Swashbuckle.AspNetCore.SwaggerUI;
 
-namespace MyWarehouse.Infrastructure.Swagger.Configuration;
+namespace PropertyMaster.Infrastructure.Swagger.Configuration;
 
 [ExcludeFromCodeCoverage]
 internal class ConfigureSwaggerUIOptions : IConfigureOptions<SwaggerUIOptions>

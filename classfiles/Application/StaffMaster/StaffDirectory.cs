@@ -1,7 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
 
-namespace MyWarehouse.Application.StaffMaster
+namespace PropertyMaster.Application.StaffMaster
 {
     /// <summary>The staff record linked to an app user: their real name and job, for showing people in the Team Feed.</summary>
     public sealed record StaffProfile(long StaffId, string FullName, string Position, string Department);

@@ -1,9 +1,9 @@
 using MediatR;
 using MongoDB.Driver;
 using MongoDB.Bson;
-using MyWarehouse.Application.Dashboard.DTOs;
+using PropertyMaster.Application.Dashboard.DTOs;
 
-namespace MyWarehouse.Application.Dashboard.Queries
+namespace PropertyMaster.Application.Dashboard.Queries
 {
     /// <summary>
     /// Query handler to get bookings with guest details for room planner

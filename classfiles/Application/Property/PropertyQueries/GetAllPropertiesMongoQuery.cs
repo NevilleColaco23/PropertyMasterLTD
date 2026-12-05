@@ -1,9 +1,9 @@
 using System.Data;
 using MongoDB.Bson;
 using MongoDBBackend;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
 
-namespace MyWarehouse.Application.Property.PropertyQueries;
+namespace PropertyMaster.Application.Property.PropertyQueries;
 
 /// <summary>
 /// Returns ALL properties without any access control filtering

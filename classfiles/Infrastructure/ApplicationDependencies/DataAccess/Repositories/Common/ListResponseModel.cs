@@ -1,6 +1,6 @@
-﻿using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
+﻿using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
 
-namespace MyWarehouse.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Common;
+namespace PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Common;
 
 public class ListResponseModel<TDto> : IListResponseModel<TDto>
 {

@@ -1,9 +1,9 @@
 ﻿using MongoDB.Bson;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
 
-namespace MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories
+namespace PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories
 {
-    public interface ISystemMessagesRepository : IRepository<MyWarehouse.Domain.System_Related.System_Messages.SystemMessages, ObjectId>
+    public interface ISystemMessagesRepository : IRepository<PropertyMaster.Domain.System_Related.System_Messages.SystemMessages, ObjectId>
     {
     }
 }

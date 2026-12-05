@@ -1,7 +1,7 @@
 ﻿using MongoDB.Bson;
 using System.Data;
 
-namespace MyWarehouse.Application.Common.Dependencies.DataAccess;
+namespace PropertyMaster.Application.Common.Dependencies.DataAccess;
 
 public interface INamedQuery
 {

@@ -1,7 +1,7 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
 
-namespace MyWarehouse.Application.Common.MenuPermissions
+namespace PropertyMaster.Application.Common.MenuPermissions
 {
     public class GetMenuPermissionsQuery : ListQueryModel<GetMenuPermissionDTO>
     {

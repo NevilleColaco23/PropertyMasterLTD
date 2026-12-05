@@ -1,7 +1,7 @@
 using MongoDB.Bson;
-using MyWarehouse.Domain.Bookings;
+using PropertyMaster.Domain.Bookings;
 using Xunit;
-using BookingEntity = MyWarehouse.Domain.Bookings.Bookings;
+using BookingEntity = PropertyMaster.Domain.Bookings.Bookings;
 
 namespace APIUnitProject.Tests.DomainTests
 {

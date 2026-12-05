@@ -1,9 +1,9 @@
 using System.Text.RegularExpressions;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.Application.Guests;
+using PropertyMaster.Application.Guests;
 
-namespace MyWarehouse.Application.Search
+namespace PropertyMaster.Application.Search
 {
     public sealed record GuestSearchHit(long GuestId, string Name, string Detail);
 

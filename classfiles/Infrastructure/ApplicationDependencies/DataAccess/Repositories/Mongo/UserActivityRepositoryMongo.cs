@@ -1,14 +1,14 @@
 using MongoDB.Driver;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
-using MyWarehouse.Domain.UserActivity;
-using MyWarehouse.Application.Services;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Domain.UserActivity;
+using PropertyMaster.Application.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 
-namespace MyWarehouse.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Mongo
+namespace PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Mongo
 {
     /// <summary>
     /// MongoDB implementation of user activity repository

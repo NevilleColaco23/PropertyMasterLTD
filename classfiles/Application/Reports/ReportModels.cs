@@ -1,7 +1,7 @@
 using MongoDB.Bson;
-using MyWarehouse.Domain.Bookings;
+using PropertyMaster.Domain.Bookings;
 
-namespace MyWarehouse.Application.Reports
+namespace PropertyMaster.Application.Reports
 {
     /// <summary>
     /// One headline number above a report's table. Format: number | currency | percent | text.

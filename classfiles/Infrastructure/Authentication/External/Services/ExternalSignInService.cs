@@ -1,9 +1,9 @@
-﻿using MyWarehouse.Infrastructure.Authentication.Core.Model;
-using MyWarehouse.Infrastructure.Authentication.Core.Services;
-using MyWarehouse.Infrastructure.Authentication.External.Exceptions;
-using MyWarehouse.Infrastructure.Authentication.External.Model;
+﻿using PropertyMaster.Infrastructure.Authentication.Core.Model;
+using PropertyMaster.Infrastructure.Authentication.Core.Services;
+using PropertyMaster.Infrastructure.Authentication.External.Exceptions;
+using PropertyMaster.Infrastructure.Authentication.External.Model;
 
-namespace MyWarehouse.Infrastructure.Authentication.External.Services;
+namespace PropertyMaster.Infrastructure.Authentication.External.Services;
 
 public class ExternalSignInService : IExternalSignInService
 {

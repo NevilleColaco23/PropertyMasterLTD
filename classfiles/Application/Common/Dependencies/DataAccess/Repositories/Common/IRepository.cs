@@ -1,10 +1,10 @@
-﻿using MyWarehouse.Application.Common.Mapping;
-using MyWarehouse.Domain.Common;
+﻿using PropertyMaster.Application.Common.Mapping;
+using PropertyMaster.Domain.Common;
 using System.Data;
 using System.Linq.Expressions;
-using static MyWarehouse.Application.Models.PagingMongoModel;
+using static PropertyMaster.Application.Models.PagingMongoModel;
 
-namespace MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
+namespace PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
 
 public interface IRepository<TEntity, in TId> where TEntity : IEntity<TId>
 {

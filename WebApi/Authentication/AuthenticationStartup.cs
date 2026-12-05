@@ -1,8 +1,8 @@
-﻿using MyWarehouse.Application.Dependencies.Services;
-using MyWarehouse.Infrastructure.Authentication.Services;
+﻿using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Infrastructure.Authentication.Services;
 using System.Diagnostics.CodeAnalysis;
 
-namespace MyWarehouse.Infrastructure.Authentication;
+namespace PropertyMaster.Infrastructure.Authentication;
 
 [ExcludeFromCodeCoverage]
 internal static class AuthenticationStartup

@@ -12,7 +12,7 @@ namespace Messaging.Shared.Models
         /// <summary>
         /// Numeric value of the ActivityType enum.
         /// Stored as int to avoid enum serialization issues across service boundaries.
-        /// Maps to MyWarehouse.Domain.UserActivity.ActivityType.
+        /// Maps to PropertyMaster.Domain.UserActivity.ActivityType.
         /// </summary>
         public int ActivityType { get; set; }
 

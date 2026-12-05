@@ -2,7 +2,7 @@
 using Microsoft.Extensions.Options;
 using Swashbuckle.AspNetCore.SwaggerUI;
 
-namespace MyWarehouse.Infrastructure.Versioning.SwaggerConfiguration;
+namespace PropertyMaster.Infrastructure.Versioning.SwaggerConfiguration;
 
 [ExcludeFromCodeCoverage]
 internal class ConfigureSwaggerUIOptions : IPostConfigureOptions<SwaggerUIOptions>

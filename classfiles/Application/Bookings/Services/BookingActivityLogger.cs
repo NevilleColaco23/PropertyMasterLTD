@@ -1,7 +1,7 @@
 using MongoDB.Driver;
-using MyWarehouse.Domain.UserActivity;
+using PropertyMaster.Domain.UserActivity;
 
-namespace MyWarehouse.Application.Bookings.Services
+namespace PropertyMaster.Application.Bookings.Services
 {
     /// <summary>
     /// Service for logging booking-related activities to UserActivityLogs collection

@@ -1,8 +1,8 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Dependencies.Services;
-using MyWarehouse.Application.StaffMaster;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Application.StaffMaster;
 
-namespace MyWarehouse.Application.Posts.GetFeedPeople;
+namespace PropertyMaster.Application.Posts.GetFeedPeople;
 
 /// <summary>
 /// The people of the selected property: who can be @mentioned in its Team Feed and added to its groups.

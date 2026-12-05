@@ -1,7 +1,7 @@
 ﻿using AspNetCore.Identity.MongoDbCore.Models;
 using MongoDbGenericRepository.Attributes;
 
-namespace MyWarehouse.Infrastructure.Models
+namespace PropertyMaster.Infrastructure.Models
 {
     [CollectionName("Roles")]
 

@@ -1,11 +1,11 @@
 using System.Text.Json.Serialization;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Common.Exceptions;
-using MyWarehouse.Application.Dependencies.Services;
-using MyWarehouse.Application.Notifications;
-using MyWarehouse.Domain.Posts;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Exceptions;
+using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Application.Notifications;
+using PropertyMaster.Domain.Posts;
 
-namespace MyWarehouse.Application.Posts.CreatePost;
+namespace PropertyMaster.Application.Posts.CreatePost;
 
 public class CreatePostCommand : IRequest<int>
 {

@@ -1,6 +1,6 @@
 using MongoDB.Bson;
 
-namespace MyWarehouse.Application.Bookings.Commands
+namespace PropertyMaster.Application.Bookings.Commands
 {
     /// <summary>
     /// What a check-in overwrites on the booking, remembered at check-in so an undo can put it back exactly:

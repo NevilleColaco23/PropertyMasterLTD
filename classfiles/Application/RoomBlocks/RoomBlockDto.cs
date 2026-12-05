@@ -1,4 +1,4 @@
-namespace MyWarehouse.Application.RoomBlocks
+namespace PropertyMaster.Application.RoomBlocks
 {
     /// <summary>A period during which a room is blocked (e.g. for maintenance) and cannot be booked.</summary>
     public class RoomBlockDto

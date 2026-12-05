@@ -1,10 +1,10 @@
 using System.Text.Json.Serialization;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Common.Exceptions;
-using MyWarehouse.Application.Dependencies.Services;
-using MyWarehouse.Domain.Posts;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Exceptions;
+using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Domain.Posts;
 
-namespace MyWarehouse.Application.Posts.AcknowledgeComment;
+namespace PropertyMaster.Application.Posts.AcknowledgeComment;
 
 public class AcknowledgeCommentCommand : IRequest<Unit>
 {

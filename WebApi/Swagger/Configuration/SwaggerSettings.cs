@@ -1,6 +1,6 @@
 ﻿using MessagePack.Formatters;
 
-namespace MyWarehouse.Infrastructure.Swagger.Configuration;
+namespace PropertyMaster.Infrastructure.Swagger.Configuration;
 
 class SwaggerSettings
 {

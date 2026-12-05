@@ -1,6 +1,6 @@
 using MongoDB.Bson.Serialization.Attributes;
 
-namespace MyWarehouse.Domain.Common.Audit
+namespace PropertyMaster.Domain.Common.Audit
 {
     public class AuditLog : IEntity<int>
     {

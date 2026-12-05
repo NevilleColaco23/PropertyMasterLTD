@@ -1,10 +1,10 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using MyWarehouse.Application.Reports;
-using MyWarehouse.Application.UserActivity.Attributes;
+using PropertyMaster.Application.Reports;
+using PropertyMaster.Application.UserActivity.Attributes;
 
-namespace MyWarehouse.WebApi.API.V1
+namespace PropertyMaster.WebApi.API.V1
 {
     /// <summary>
     /// Management reports. Every report comes back in the same shape (summary numbers, columns, rows).

@@ -1,8 +1,8 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Common.Exceptions;
-using MyWarehouse.Application.Dependencies.Services;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Exceptions;
+using PropertyMaster.Application.Dependencies.Services;
 
-namespace MyWarehouse.Application.Posts.DeletePost;
+namespace PropertyMaster.Application.Posts.DeletePost;
 
 public class DeletePostCommand : IRequest<Unit>
 {
@@ -14,10 +14,10 @@ public class DeletePostCommandHandler : IRequestHandler<DeletePostCommand, Unit>
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUserService _currentUserService;
     private readonly IPostFileStore _files;
-    private readonly MyWarehouse.Application.Notifications.INotificationStore? _notifications;
+    private readonly PropertyMaster.Application.Notifications.INotificationStore? _notifications;
 
     public DeletePostCommandHandler(IUnitOfWork unitOfWork, ICurrentUserService currentUserService, IPostFileStore files,
-        MyWarehouse.Application.Notifications.INotificationStore? notifications = null)
+        PropertyMaster.Application.Notifications.INotificationStore? notifications = null)
     {
         _unitOfWork = unitOfWork;
         _currentUserService = currentUserService;

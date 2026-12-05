@@ -1,8 +1,8 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
-using MyWarehouse.Application.RoomBlocks;
-using MyWarehouse.WebApi.API.V1;
+using PropertyMaster.Application.RoomBlocks;
+using PropertyMaster.WebApi.API.V1;
 
 namespace APIUnitProject.Tests.ControllersTest
 {

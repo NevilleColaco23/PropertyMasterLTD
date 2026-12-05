@@ -1,9 +1,9 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using MyWarehouse.Application.RoomBlocks;
-using MyWarehouse.Application.UserActivity.Attributes;
+using PropertyMaster.Application.RoomBlocks;
+using PropertyMaster.Application.UserActivity.Attributes;
 
-namespace MyWarehouse.WebApi.API.V1
+namespace PropertyMaster.WebApi.API.V1
 {
     /// <summary>Block rooms for maintenance (or similar) so they can't be booked for a period.</summary>
     [ApiController]

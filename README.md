@@ -147,7 +147,7 @@ Email does not go through Service Bus. `EmailQueueService` writes a row to the M
 └── testAngularAPI.sln
 ```
 
-C# namespaces still use the old `MyWarehouse.*` prefix.
+C# namespaces use the `PropertyMaster.*` prefix; the assembly names (`MyWarehouse.WebApi.dll` etc.) are unchanged.
 
 ## Features
 

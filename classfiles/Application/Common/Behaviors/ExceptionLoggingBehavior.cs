@@ -1,7 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
-using MyWarehouse.Application.Common.Exceptions;
+using PropertyMaster.Application.Common.Exceptions;
 
-namespace MyWarehouse.Application.Common.Behaviors;
+namespace PropertyMaster.Application.Common.Behaviors;
 
 public class ExceptionLoggingBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
     where TRequest: IRequest<TResponse>

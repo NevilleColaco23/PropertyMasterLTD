@@ -1,10 +1,10 @@
 using MongoDB.Driver;
-using MyWarehouse.Domain.UserActivity;
+using PropertyMaster.Domain.UserActivity;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-namespace MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories
+namespace PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories
 {
     /// <summary>
     /// Repository interface for user activity logging operations

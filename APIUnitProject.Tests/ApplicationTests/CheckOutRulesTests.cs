@@ -1,5 +1,5 @@
-using MyWarehouse.Application.Bookings.Commands;
-using MyWarehouse.Domain.Bookings;
+using PropertyMaster.Application.Bookings.Commands;
+using PropertyMaster.Domain.Bookings;
 using Xunit;
 
 namespace APIUnitProject.Tests.ApplicationTests

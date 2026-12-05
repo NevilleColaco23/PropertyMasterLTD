@@ -1,7 +1,7 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Domain.SystemSettings;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Domain.SystemSettings;
 
-namespace MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories
+namespace PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories
 {
     public interface IFeedSettingsRepository : IRepository<FeedSettings, int>
     {

@@ -1,8 +1,8 @@
 using MongoDB.Bson;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
 using System.Data;
 
-namespace MyWarehouse.Application.Common.MenuPermissions
+namespace PropertyMaster.Application.Common.MenuPermissions
 {
     /// <summary>
     /// Mongo pipeline for the Menu Access Management list: filters by user and menu in the database, and

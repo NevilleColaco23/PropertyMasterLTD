@@ -1,4 +1,4 @@
-﻿namespace MyWarehouse.Application;
+﻿namespace PropertyMaster.Application;
 
 public static class MongoCollections
 {

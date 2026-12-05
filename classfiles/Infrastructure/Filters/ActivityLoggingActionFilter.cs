@@ -7,13 +7,13 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Options;
-using MyWarehouse.Application.UserActivity.Attributes;
-using MyWarehouse.Application.UserActivity.Services;
-using MyWarehouse.Domain.UserActivity;
+using PropertyMaster.Application.UserActivity.Attributes;
+using PropertyMaster.Application.UserActivity.Services;
+using PropertyMaster.Domain.UserActivity;
 using Messaging.Shared;
 using Messaging.Shared.Models;
 
-namespace MyWarehouse.Infrastructure.Filters
+namespace PropertyMaster.Infrastructure.Filters
 {
     /// <summary>
     /// Action filter that automatically logs user activities based on ActivityLog attributes.

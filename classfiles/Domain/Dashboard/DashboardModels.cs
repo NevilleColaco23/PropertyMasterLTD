@@ -1,7 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 
-namespace MyWarehouse.Domain.Dashboard
+namespace PropertyMaster.Domain.Dashboard
 {
     /// <summary>
     /// Dashboard configuration for a user

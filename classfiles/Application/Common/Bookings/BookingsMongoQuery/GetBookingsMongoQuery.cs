@@ -1,8 +1,8 @@
 ﻿using MongoDB.Bson;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
 using System.Data;
 
-namespace MyWarehouse.Application.Common.Bookings.BookingsQuery
+namespace PropertyMaster.Application.Common.Bookings.BookingsQuery
 {
     public class GetBookingsMongoQuery : INamedQuery
     {

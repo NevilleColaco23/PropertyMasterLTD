@@ -1,8 +1,8 @@
 using System.Security.Claims;
 using MongoDB.Driver;
-using MyWarehouse.Application.Common.PropertyAccess;
+using PropertyMaster.Application.Common.PropertyAccess;
 
-namespace MyWarehouse.WebApi.API.V1
+namespace PropertyMaster.WebApi.API.V1
 {
     /// <summary>
     /// The properties a signed-in user may read data from, decided on the server: the active entries of their

@@ -3,7 +3,7 @@
   <PropertyGroup>
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>MyWarehouse.Infrastructure</AssemblyName>
-    <RootNamespace>MyWarehouse.Infrastructure</RootNamespace>
+    <RootNamespace>PropertyMaster.Infrastructure</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
 	<Nullable>enable</Nullable>
   </PropertyGroup>

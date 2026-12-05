@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
-using MyWarehouse.Application.Notifications;
+using PropertyMaster.Application.Notifications;
 
-namespace MyWarehouse.WebApi.API.V1
+namespace PropertyMaster.WebApi.API.V1
 {
     /// <summary>
     /// The signed-in user's in-app notifications (the bell in the top bar), from all the properties they can access.

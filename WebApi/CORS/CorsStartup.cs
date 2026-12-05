@@ -1,8 +1,8 @@
-﻿using MyWarehouse.Infrastructure;
-using MyWarehouse.Infrastructure.CORS.Settings;
+﻿using PropertyMaster.Infrastructure;
+using PropertyMaster.Infrastructure.CORS.Settings;
 using System.Diagnostics.CodeAnalysis;
 
-namespace MyWarehouse.Infrastructure.CORS;
+namespace PropertyMaster.Infrastructure.CORS;
 
 [ExcludeFromCodeCoverage]
 internal static class CorsStartup

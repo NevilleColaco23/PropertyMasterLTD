@@ -1,9 +1,9 @@
 ﻿using Microsoft.AspNetCore.Mvc.Filters;
-using MyWarehouse.Application.Common.Exceptions;
-using MyWarehouse.Infrastructure.Authentication.External.Exceptions;
+using PropertyMaster.Application.Common.Exceptions;
+using PropertyMaster.Infrastructure.Authentication.External.Exceptions;
 using System.Diagnostics.CodeAnalysis;
 
-namespace MyWarehouse.Infrastructure.ErrorHandling;
+namespace PropertyMaster.Infrastructure.ErrorHandling;
 
 /// <summary>
 /// Maps exceptions occurred in lower layers into HTTP responses with appropriate HTTP code.

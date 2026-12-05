@@ -1,7 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
 
-namespace MyWarehouse.Application.Common.PropertyAccess
+namespace PropertyMaster.Application.Common.PropertyAccess
 {
     /// <summary>
     /// The properties a user may work with: the active entries of their PropertyAccessList (Users collection).

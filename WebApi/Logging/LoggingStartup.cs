@@ -1,9 +1,9 @@
-﻿using MyWarehouse.Infrastructure.Logging.Helper;
-using MyWarehouse.Infrastructure;
+﻿using PropertyMaster.Infrastructure.Logging.Helper;
+using PropertyMaster.Infrastructure;
 using Serilog;
 using Serilog.Events;
 
-namespace MyWarehouse.Infrastructure.Logging;
+namespace PropertyMaster.Infrastructure.Logging;
 
 [ExcludeFromCodeCoverage]
 internal static class LoggingStartup

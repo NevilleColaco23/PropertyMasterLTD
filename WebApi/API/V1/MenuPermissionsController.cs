@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.Common.MenuPermissions;
-using MyWarehouse.Application.UserActivity.Attributes;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Common.MenuPermissions;
+using PropertyMaster.Application.UserActivity.Attributes;
 
-namespace MyWarehouse.WebApi.API.V1
+namespace PropertyMaster.WebApi.API.V1
 {
     [Authorize]
     [ApiController]

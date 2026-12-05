@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Routing;
 using Moq;
-using MyWarehouse.WebApi.API.V1;
+using PropertyMaster.WebApi.API.V1;
 
 namespace APIUnitProject.Tests.ControllersTest
 {

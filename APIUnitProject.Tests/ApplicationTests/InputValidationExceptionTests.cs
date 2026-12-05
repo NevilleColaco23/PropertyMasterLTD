@@ -1,4 +1,4 @@
-using MyWarehouse.Application.Common.Exceptions;
+using PropertyMaster.Application.Common.Exceptions;
 
 namespace APIUnitProject.Tests.ApplicationTests
 {

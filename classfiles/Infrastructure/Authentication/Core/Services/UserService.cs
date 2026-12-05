@@ -4,12 +4,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.Application.Users.CreateUser;
-using MyWarehouse.Infrastructure.Authentication.Core.Model;
-using MyWarehouse.Infrastructure.Models;
-using MyWarehouse.Infrastructure.Services;
+using PropertyMaster.Application.Users.CreateUser;
+using PropertyMaster.Infrastructure.Authentication.Core.Model;
+using PropertyMaster.Infrastructure.Models;
+using PropertyMaster.Infrastructure.Services;
 
-namespace MyWarehouse.Infrastructure.Authentication.Core.Services;
+namespace PropertyMaster.Infrastructure.Authentication.Core.Services;
 
 public class UserService : IUserService
 {
@@ -452,7 +452,7 @@ public class UserService : IUserService
     {
         try
         {
-            var menusCollection = _mongoDatabase.GetCollection<BsonDocument>(MyWarehouse.Application.MongoCollections.MenuCollection);
+            var menusCollection = _mongoDatabase.GetCollection<BsonDocument>(PropertyMaster.Application.MongoCollections.MenuCollection);
             var visibleMenus = await menusCollection.Find(Builders<BsonDocument>.Filter.Eq("isVisible", true)).ToListAsync();
 
             if (visibleMenus.Count == 0)
@@ -461,7 +461,7 @@ public class UserService : IUserService
                 return;
             }
 
-            var permissionsCollection = _mongoDatabase.GetCollection<BsonDocument>(MyWarehouse.Application.MongoCollections.MenuPermissionsCollection);
+            var permissionsCollection = _mongoDatabase.GetCollection<BsonDocument>(PropertyMaster.Application.MongoCollections.MenuPermissionsCollection);
             var existingMenuIds = (await permissionsCollection
                     .Find(Builders<BsonDocument>.Filter.Eq("UserId", userId))
                     .ToListAsync())
@@ -475,7 +475,7 @@ public class UserService : IUserService
                 if (existingMenuIds.Contains(menuId))
                     continue;
 
-                await _mediator.Send(new MyWarehouse.Application.Common.MenuPermissions.CreateMenuPermissionCommand
+                await _mediator.Send(new PropertyMaster.Application.Common.MenuPermissions.CreateMenuPermissionCommand
                 {
                     UserId = userId,
                     MenuId = menuId,
@@ -545,7 +545,7 @@ public class UserService : IUserService
     {
         try
         {
-            var roomCollection = _mongoDatabase.GetCollection<BsonDocument>(MyWarehouse.Application.MongoCollections.RoomCollection);
+            var roomCollection = _mongoDatabase.GetCollection<BsonDocument>(PropertyMaster.Application.MongoCollections.RoomCollection);
             var notDeleted = Builders<BsonDocument>.Filter.Ne("IsDeleted", true);
             var hasRooms = await roomCollection
                 .Find(Builders<BsonDocument>.Filter.And(Builders<BsonDocument>.Filter.Eq("PropertyId", demoPropertyId), notDeleted))

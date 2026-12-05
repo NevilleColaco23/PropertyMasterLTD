@@ -4,8 +4,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using MongoDB.Bson;
 using Moq;
-using MyWarehouse.Application.Reports;
-using MyWarehouse.WebApi.API.V1;
+using PropertyMaster.Application.Reports;
+using PropertyMaster.WebApi.API.V1;
 using Xunit;
 
 namespace APIUnitProject.Tests.ApplicationTests

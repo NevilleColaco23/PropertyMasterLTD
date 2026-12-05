@@ -1,12 +1,12 @@
 ﻿using MongoDB.Driver;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
-using MyWarehouse.Application.Services;
-using MyWarehouse.Application;
-using MyWarehouse.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Domain.System_Related.System_Messages;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Application.Services;
+using PropertyMaster.Application;
+using PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Domain.System_Related.System_Messages;
 using MongoDB.Bson;
 
-namespace MyWarehouse.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Mongo
+namespace PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Mongo
 {
     public class SystemMessagesRepositoryMongo : RepositoryBaseMongo<SystemMessages, ObjectId>, ISystemMessagesRepository
     {

@@ -1,6 +1,6 @@
 using MediatR;
 
-namespace MyWarehouse.Application.Bookings.Commands
+namespace PropertyMaster.Application.Bookings.Commands
 {
     /// <summary>What staff fill in to check a guest out.</summary>
     public class CheckOutBookingRequest

@@ -1,4 +1,4 @@
-﻿namespace MyWarehouse.Application.Services;
+﻿namespace PropertyMaster.Application.Services;
 
 public interface ICounterService
 {

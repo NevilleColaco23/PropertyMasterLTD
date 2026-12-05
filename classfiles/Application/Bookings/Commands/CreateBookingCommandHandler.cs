@@ -1,12 +1,12 @@
 using MediatR;
 using MongoDB.Driver;
-using MyWarehouse.Application.RoomBlocks;
-using MyWarehouse.Application.Bookings;
-using MyWarehouse.Application.Services;
-using MyWarehouse.Application.Bookings.Services;
-using BookingEntity = MyWarehouse.Domain.Bookings.Bookings;
+using PropertyMaster.Application.RoomBlocks;
+using PropertyMaster.Application.Bookings;
+using PropertyMaster.Application.Services;
+using PropertyMaster.Application.Bookings.Services;
+using BookingEntity = PropertyMaster.Domain.Bookings.Bookings;
 
-namespace MyWarehouse.Application.Bookings.Commands
+namespace PropertyMaster.Application.Bookings.Commands
 {
     /// <summary>
     /// Handler for creating a new booking
@@ -54,7 +54,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                 var guest = await _database.GetCollection<MongoDB.Bson.BsonDocument>(MongoCollections.GuestsCollection)
                     .Find(Builders<MongoDB.Bson.BsonDocument>.Filter.Eq("guestId", MongoDB.Bson.BsonValue.Create(request.GuestId)))
                     .FirstOrDefaultAsync(cancellationToken);
-                if (guest == null || !MyWarehouse.Application.Guests.GuestScope.BelongsTo(guest, new[] { request.PropertyId }))
+                if (guest == null || !PropertyMaster.Application.Guests.GuestScope.BelongsTo(guest, new[] { request.PropertyId }))
                 {
                     throw new InvalidOperationException("Guest not found for this property");
                 }

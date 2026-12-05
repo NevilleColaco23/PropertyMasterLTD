@@ -1,9 +1,9 @@
 using Moq;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
-using MyWarehouse.Application.Users.CreateUser;
-using MyWarehouse.Application.Users.GetUsers;
-using UserEntity = MyWarehouse.Domain.Users.Users;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Application.Users.CreateUser;
+using PropertyMaster.Application.Users.GetUsers;
+using UserEntity = PropertyMaster.Domain.Users.Users;
 
 namespace APIUnitProject.Tests.ApplicationTests.Users
 {

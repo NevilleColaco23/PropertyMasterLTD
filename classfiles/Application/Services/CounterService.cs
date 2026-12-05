@@ -1,7 +1,7 @@
 ﻿using MongoDB.Driver;
-using MyWarehouse.Domain.Other_Entities;
+using PropertyMaster.Domain.Other_Entities;
 
-namespace MyWarehouse.Application.Services
+namespace PropertyMaster.Application.Services
 {
     public class CounterService : ICounterService
     {

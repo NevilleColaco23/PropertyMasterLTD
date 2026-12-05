@@ -1,6 +1,6 @@
-﻿using MyWarehouse.Infrastructure.Authentication.External.Model;
+﻿using PropertyMaster.Infrastructure.Authentication.External.Model;
 
-namespace MyWarehouse.Infrastructure.Authentication.External.Exceptions;
+namespace PropertyMaster.Infrastructure.Authentication.External.Exceptions;
 
 public class ExternalAuthenticationInfoException : Exception
 {

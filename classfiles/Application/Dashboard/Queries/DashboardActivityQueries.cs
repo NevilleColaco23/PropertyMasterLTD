@@ -1,6 +1,6 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
 
-namespace MyWarehouse.Application.Dashboard.Queries
+namespace PropertyMaster.Application.Dashboard.Queries
 {
     /// <summary>
     /// Query to get recent activity

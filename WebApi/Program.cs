@@ -1,11 +1,11 @@
 using Messaging.Shared;
-using MyWarehouse.Infrastructure;
-using MyWarehouse.Infrastructure.Logging;
-using MyWarehouse.WebApi.Messaging_Queue;
+using PropertyMaster.Infrastructure;
+using PropertyMaster.Infrastructure.Logging;
+using PropertyMaster.WebApi.Messaging_Queue;
 using System.Reflection;
 using Microsoft.AspNetCore.DataProtection;
 
-namespace MyWarehouse.Infrastructure;
+namespace PropertyMaster.Infrastructure;
 
 [ExcludeFromCodeCoverage]
 public static class Program

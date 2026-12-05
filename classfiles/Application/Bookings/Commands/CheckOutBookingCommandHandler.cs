@@ -1,10 +1,10 @@
 using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.Application.Bookings;
-using MyWarehouse.Domain.Bookings;
+using PropertyMaster.Application.Bookings;
+using PropertyMaster.Domain.Bookings;
 
-namespace MyWarehouse.Application.Bookings.Commands
+namespace PropertyMaster.Application.Bookings.Commands
 {
     /// <summary>
     /// Checks a guest out: records any payment taken, sets status "checkedout" with who and when, and, when the guest

@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 
-namespace MyWarehouse.WebApi.API
+namespace PropertyMaster.WebApi.API
 {
     [Route("api/[controller]")]
     [AllowAnonymous]

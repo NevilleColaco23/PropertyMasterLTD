@@ -1,5 +1,5 @@
-using MyWarehouse.Application.Bookings.Queries;
-using MyWarehouse.WebApi.Email;
+using PropertyMaster.Application.Bookings.Queries;
+using PropertyMaster.WebApi.Email;
 using Xunit;
 
 namespace APIUnitProject.Tests.ApplicationTests

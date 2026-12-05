@@ -1,15 +1,15 @@
 ﻿using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Driver;
-using MyWarehouse.Application.Common.Bookings.BookingsQuery;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.Common.Mapping;
-using MyWarehouse.Application.Services;
-using MyWarehouse.Domain.Common;
-using static MyWarehouse.Application.Models.PagingMongoModel;
+using PropertyMaster.Application.Common.Bookings.BookingsQuery;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Common.Mapping;
+using PropertyMaster.Application.Services;
+using PropertyMaster.Domain.Common;
+using static PropertyMaster.Application.Models.PagingMongoModel;
 
-namespace MyWarehouse.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Common;
+namespace PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Common;
 
 /// <summary>
 /// Generic base repository for MongoDB with implementations of basic operations.

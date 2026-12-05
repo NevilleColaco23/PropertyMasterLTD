@@ -1,4 +1,4 @@
-﻿namespace MyWarehouse.Infrastructure.Authentication.External.Exceptions;
+﻿namespace PropertyMaster.Infrastructure.Authentication.External.Exceptions;
 
 public class ExternalAuthenticationSetupException : Exception
 {

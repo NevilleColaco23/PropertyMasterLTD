@@ -1,6 +1,6 @@
 ﻿using System.Text.Json.Serialization;
 
-namespace MyWarehouse.WebApi.Authentication.Dtos
+namespace PropertyMaster.WebApi.Authentication.Dtos
 {
     public class OAuth2TokenResponseDto
     {

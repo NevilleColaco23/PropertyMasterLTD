@@ -1,8 +1,8 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Dependencies.Services;
-using MyWarehouse.Application.Common.Audit;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Application.Common.Audit;
 
-namespace MyWarehouse.Application.Property.UpdateProperty;
+namespace PropertyMaster.Application.Property.UpdateProperty;
 
 public class UpdatePropertyCommand : IRequest<Unit>
 {

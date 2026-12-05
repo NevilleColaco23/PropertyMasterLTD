@@ -1,7 +1,7 @@
 using MongoDB.Bson;
 using MongoDBBackend;
 
-namespace MyWarehouse.Application.Property.PropertyQueries;
+namespace PropertyMaster.Application.Property.PropertyQueries;
 
 /// <summary>
 /// Aggregation stage that fills a property's "Rooms" from the Room collection (Room.PropertyId = property _id):

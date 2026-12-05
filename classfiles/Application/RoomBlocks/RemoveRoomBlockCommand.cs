@@ -2,7 +2,7 @@ using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
 
-namespace MyWarehouse.Application.RoomBlocks
+namespace PropertyMaster.Application.RoomBlocks
 {
     public class RemoveRoomBlockCommand : IRequest<bool>
     {

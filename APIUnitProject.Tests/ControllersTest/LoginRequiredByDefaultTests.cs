@@ -12,8 +12,8 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
-using MyWarehouse.Infrastructure.Authentication;
-using MyWarehouse.WebApi.API.V1;
+using PropertyMaster.Infrastructure.Authentication;
+using PropertyMaster.WebApi.API.V1;
 
 namespace APIUnitProject.Tests.ControllersTest
 {

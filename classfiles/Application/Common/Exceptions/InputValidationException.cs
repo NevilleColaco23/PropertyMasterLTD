@@ -1,7 +1,7 @@
 ﻿using FluentValidation.Results;
 using System.Text.Json;
 
-namespace MyWarehouse.Application.Common.Exceptions;
+namespace PropertyMaster.Application.Common.Exceptions;
 
 public class InputValidationException : Exception
 {

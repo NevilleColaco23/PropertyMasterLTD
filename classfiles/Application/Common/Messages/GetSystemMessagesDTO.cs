@@ -1,7 +1,7 @@
 ﻿using MongoDB.Bson;
 using System;
 
-namespace MyWarehouse.Application.Common.Messages
+namespace PropertyMaster.Application.Common.Messages
 {
     public class GetSystemMessagesDTO
     {

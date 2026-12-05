@@ -1,8 +1,8 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.Application.Guests;
+using PropertyMaster.Application.Guests;
 
-namespace MyWarehouse.Application.Posts;
+namespace PropertyMaster.Application.Posts;
 
 /// <summary>What can be attached to a Team Feed post. The type is decided from the bytes, never from the name or the type the browser claims.</summary>
 public static class PostFileRules

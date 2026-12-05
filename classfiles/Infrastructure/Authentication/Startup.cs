@@ -3,13 +3,13 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
-using MyWarehouse.Infrastructure.Authentication.Settings;
+using PropertyMaster.Infrastructure.Authentication.Settings;
 using System.IdentityModel.Tokens.Jwt;
-using MyWarehouse.Infrastructure.Authentication.Core.Services;
-using MyWarehouse.Infrastructure.Authentication.External.Services;
+using PropertyMaster.Infrastructure.Authentication.Core.Services;
+using PropertyMaster.Infrastructure.Authentication.External.Services;
 using System.Diagnostics.CodeAnalysis;
 
-namespace MyWarehouse.Infrastructure.Authentication;
+namespace PropertyMaster.Infrastructure.Authentication;
 
 [ExcludeFromCodeCoverage]
 internal static class Startup
@@ -21,7 +21,7 @@ internal static class Startup
         services.AddScoped<ITokenService, JwtTokenService>();
         services.AddMemoryCache();
         services.AddScoped<IDeactivatedAccountCheck, DeactivatedAccountCheck>();
-        services.AddScoped<MyWarehouse.Application.UserAccounts.IUserAccountAdmin, UserAccountAdmin>();
+        services.AddScoped<PropertyMaster.Application.UserAccounts.IUserAccountAdmin, UserAccountAdmin>();
         services.RegisterMyOptions<AuthenticationSettings>();
 
         // Check if the application is running as a console app

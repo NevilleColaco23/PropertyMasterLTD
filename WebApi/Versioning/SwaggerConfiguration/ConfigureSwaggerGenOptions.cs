@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
-namespace MyWarehouse.Infrastructure.Versioning.SwaggerConfiguration;
+namespace PropertyMaster.Infrastructure.Versioning.SwaggerConfiguration;
 
 [ExcludeFromCodeCoverage]
 public class ConfigureSwaggerGenOptions : IPostConfigureOptions<SwaggerGenOptions>
@@ -24,7 +24,7 @@ public class ConfigureSwaggerGenOptions : IPostConfigureOptions<SwaggerGenOption
               description.GroupName,
                 new OpenApiInfo()
                 {
-                    Title = $"{nameof(MyWarehouse)} {description.ApiVersion}",
+                    Title = $"{nameof(PropertyMaster)} {description.ApiVersion}",
                     Version = description.ApiVersion.ToString(),
                 });
         }

@@ -2,7 +2,7 @@ using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
 
-namespace MyWarehouse.Application.Dashboard.Queries
+namespace PropertyMaster.Application.Dashboard.Queries
 {
     /// <summary>
     /// Universal widget data query. A widget's check is not coded per widget: its WidgetLibrary document carries a

@@ -2,12 +2,12 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MongoDB.Driver;
-using MyWarehouse.Infrastructure.Identity.Model;
-using MyWarehouse.Infrastructure.Models;
+using PropertyMaster.Infrastructure.Identity.Model;
+using PropertyMaster.Infrastructure.Models;
 using System.Diagnostics.CodeAnalysis;
 using System.IdentityModel.Tokens.Jwt;
 
-namespace MyWarehouse.Infrastructure.Identity;
+namespace PropertyMaster.Infrastructure.Identity;
 
 [ExcludeFromCodeCoverage]
 internal static class Startup

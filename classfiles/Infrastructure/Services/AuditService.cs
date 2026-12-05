@@ -1,9 +1,9 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Common.Audit;
-using MyWarehouse.Domain.Common.Audit;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Audit;
+using PropertyMaster.Domain.Common.Audit;
 using System.Text.Json;
 
-namespace MyWarehouse.Infrastructure.Services
+namespace PropertyMaster.Infrastructure.Services
 {
     public class AuditService : IAuditService
     {

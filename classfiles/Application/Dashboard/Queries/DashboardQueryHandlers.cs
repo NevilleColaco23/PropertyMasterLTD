@@ -1,9 +1,9 @@
 using MongoDB.Driver;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Dashboard.DTOs;
-using MyWarehouse.Domain.Dashboard;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Dashboard.DTOs;
+using PropertyMaster.Domain.Dashboard;
 
-namespace MyWarehouse.Application.Dashboard.Queries
+namespace PropertyMaster.Application.Dashboard.Queries
 {
     /// <summary>
     /// Handler for GetDashboardByUserIdQuery

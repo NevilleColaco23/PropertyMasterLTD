@@ -1,13 +1,13 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.Property.CreateProperty;
-using MyWarehouse.Application.Property.DeleteProperty;
-using MyWarehouse.Application.Property.GetProperty;
-using MyWarehouse.Application.Property.UpdateProperty;
-using MyWarehouse.Infrastructure.API.V1;
-using MyWarehouse.Application.Common.MenuPermissions;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Property.CreateProperty;
+using PropertyMaster.Application.Property.DeleteProperty;
+using PropertyMaster.Application.Property.GetProperty;
+using PropertyMaster.Application.Property.UpdateProperty;
+using PropertyMaster.Infrastructure.API.V1;
+using PropertyMaster.Application.Common.MenuPermissions;
 
 namespace APIUnitProject.Tests.ControllersTest
 {

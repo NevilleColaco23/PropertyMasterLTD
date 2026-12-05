@@ -1,4 +1,4 @@
-namespace MyWarehouse.Application.Dashboard.DTOs
+namespace PropertyMaster.Application.Dashboard.DTOs
 {
     /// <summary>
     /// DTO for booking with guest details

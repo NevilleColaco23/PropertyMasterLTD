@@ -1,8 +1,8 @@
-﻿using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
+﻿using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
 
-namespace MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories
+namespace PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories
 {
-    public interface IMenuRepository : IRepository<MyWarehouse.Domain.Common.Menus.Menus, int>
+    public interface IMenuRepository : IRepository<PropertyMaster.Domain.Common.Menus.Menus, int>
     {
     }
 }

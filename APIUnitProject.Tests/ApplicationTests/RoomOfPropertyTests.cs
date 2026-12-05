@@ -1,6 +1,6 @@
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
-using MyWarehouse.Application.Bookings;
+using PropertyMaster.Application.Bookings;
 
 namespace APIUnitProject.Tests.ApplicationTests
 {

@@ -1,7 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
 
-namespace MyWarehouse.Application.Bookings
+namespace PropertyMaster.Application.Bookings
 {
     /// <summary>
     /// The booking's "log" column: a plain array of readable lines, one per action on the booking, oldest first.

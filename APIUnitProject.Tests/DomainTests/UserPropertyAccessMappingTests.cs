@@ -1,9 +1,9 @@
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Driver;
-using MyWarehouse.Infrastructure.Models;
+using PropertyMaster.Infrastructure.Models;
 using Xunit;
-using DomainUsers = MyWarehouse.Domain.Users.Users;
+using DomainUsers = PropertyMaster.Domain.Users.Users;
 
 namespace APIUnitProject.Tests.DomainTests
 {

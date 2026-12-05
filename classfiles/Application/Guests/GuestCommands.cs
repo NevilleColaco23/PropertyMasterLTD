@@ -1,8 +1,8 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.Application.Common.Exceptions;
+using PropertyMaster.Application.Common.Exceptions;
 
-namespace MyWarehouse.Application.Guests
+namespace PropertyMaster.Application.Guests
 {
     public class SaveGuestRequest
     {

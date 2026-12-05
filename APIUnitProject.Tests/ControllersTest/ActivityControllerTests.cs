@@ -1,9 +1,9 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
-using MyWarehouse.Application.UserActivity.DTOs;
-using MyWarehouse.Application.UserActivity.Queries;
-using MyWarehouse.WebApi.API.V1;
+using PropertyMaster.Application.UserActivity.DTOs;
+using PropertyMaster.Application.UserActivity.Queries;
+using PropertyMaster.WebApi.API.V1;
 
 namespace APIUnitProject.Tests.ControllersTest
 {

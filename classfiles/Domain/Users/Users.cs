@@ -1,9 +1,9 @@
 ﻿using MongoDB.Bson.Serialization.Attributes;
-using MyWarehouse.Domain.Common;
-using MyWarehouse.Domain.Common.Serialization;
+using PropertyMaster.Domain.Common;
+using PropertyMaster.Domain.Common.Serialization;
 using System.Diagnostics.CodeAnalysis;
 
-namespace MyWarehouse.Domain.Users
+namespace PropertyMaster.Domain.Users
 {
     public class Users : IEntity<int>
     {

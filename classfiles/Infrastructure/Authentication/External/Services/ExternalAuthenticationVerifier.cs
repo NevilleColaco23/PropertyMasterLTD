@@ -1,10 +1,10 @@
 ﻿using Google.Apis.Auth;
-using MyWarehouse.Infrastructure.Authentication.External.Exceptions;
-using MyWarehouse.Infrastructure.Authentication.External.Model;
-using MyWarehouse.Infrastructure.Authentication.Settings;
+using PropertyMaster.Infrastructure.Authentication.External.Exceptions;
+using PropertyMaster.Infrastructure.Authentication.External.Model;
+using PropertyMaster.Infrastructure.Authentication.Settings;
 using System.ComponentModel;
 
-namespace MyWarehouse.Infrastructure.Authentication.External.Services;
+namespace PropertyMaster.Infrastructure.Authentication.External.Services;
 
 public class ExternalAuthenticationVerifier : IExternalAuthenticationVerifier
 {

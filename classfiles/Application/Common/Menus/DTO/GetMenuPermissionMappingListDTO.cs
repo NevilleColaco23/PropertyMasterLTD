@@ -1,4 +1,4 @@
-﻿namespace MyWarehouse.Application.Common.Menus.DTO
+﻿namespace PropertyMaster.Application.Common.Menus.DTO
 {
     public class GetMenuPermissionMappingListDTO
     {
@@ -18,7 +18,7 @@
         public int? parentOrder { get; set; }
         public DateTime From { get; set; }
         public DateTime To { get; set; }
-        public MyWarehouse.Domain.Property.Property property { get; set; }
+        public PropertyMaster.Domain.Property.Property property { get; set; }
     }
 
     public class SubMenuItemDTO

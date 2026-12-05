@@ -1,14 +1,14 @@
 ﻿using Microsoft.AspNetCore.Identity;
-using MyWarehouse.Infrastructure.Authentication.Core.Model;
-using MyWarehouse.Infrastructure.Authentication.Core.Services;
-using MyWarehouse.Infrastructure.Authentication.External.Services;
-using MyWarehouse.Infrastructure.Authentication.Dtos;
-using MyWarehouse.Infrastructure.Authentication.Models.Dtos;
-using MyWarehouse.WebApi.Authentication.Dtos;
+using PropertyMaster.Infrastructure.Authentication.Core.Model;
+using PropertyMaster.Infrastructure.Authentication.Core.Services;
+using PropertyMaster.Infrastructure.Authentication.External.Services;
+using PropertyMaster.Infrastructure.Authentication.Dtos;
+using PropertyMaster.Infrastructure.Authentication.Models.Dtos;
+using PropertyMaster.WebApi.Authentication.Dtos;
 using Azure.Core;
-using MyWarehouse.Application.UserActivity.Attributes;
+using PropertyMaster.Application.UserActivity.Attributes;
 
-namespace MyWarehouse.Infrastructure.API.V1;
+namespace PropertyMaster.Infrastructure.API.V1;
 
 [ApiController]
 [ApiVersion("1.0")]

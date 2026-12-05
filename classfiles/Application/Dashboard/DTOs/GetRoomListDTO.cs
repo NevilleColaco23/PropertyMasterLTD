@@ -1,7 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 
-namespace MyWarehouse.Application.Dashboard.DTOs
+namespace PropertyMaster.Application.Dashboard.DTOs
 {
     /// <summary>
     /// DTO for Room Planner - represents a room with its details

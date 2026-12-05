@@ -1,10 +1,10 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Guests;
-using MyWarehouse.Domain.Bookings;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Guests;
+using PropertyMaster.Domain.Bookings;
 
-namespace MyWarehouse.Application.Rooms;
+namespace PropertyMaster.Application.Rooms;
 
 /// <summary>
 /// Who may use Rooms Master: a "read" or "write" permission on its menu (Menu Access Mapping), for the properties in

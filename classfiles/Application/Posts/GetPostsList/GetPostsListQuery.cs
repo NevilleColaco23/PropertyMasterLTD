@@ -1,9 +1,9 @@
-using MyWarehouse.Application.StaffMaster;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Dependencies.Services;
-using MyWarehouse.Domain.Posts;
+using PropertyMaster.Application.StaffMaster;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Domain.Posts;
 
-namespace MyWarehouse.Application.Posts.GetPostsList;
+namespace PropertyMaster.Application.Posts.GetPostsList;
 
 public class GetPostsListQuery : IRequest<List<PostDto>>
 {

@@ -1,10 +1,10 @@
-﻿using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
+﻿using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
 using System.Data;
-using MyWarehouse.Application.Common.Menus.MenuQueries;
-using MyWarehouse.Application.Common.Menus.DTO;
+using PropertyMaster.Application.Common.Menus.MenuQueries;
+using PropertyMaster.Application.Common.Menus.DTO;
 
-namespace MyWarehouse.Application.Common.Menus
+namespace PropertyMaster.Application.Common.Menus
 {
     public class GetMenuListQuery : ListQueryModel<GetMenuPermissionMappingListDTO>
     {

@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
-using MyWarehouse.Application.Bookings.Queries;
+using PropertyMaster.Application.Bookings.Queries;
 
-namespace MyWarehouse.WebApi.Email
+namespace PropertyMaster.WebApi.Email
 {
     /// <summary>Builds the booking confirmation email (HTML) from a booking and its guest.</summary>
     public static class BookingConfirmationEmail

@@ -1,7 +1,7 @@
 ﻿using Serilog.Events;
 using System.Diagnostics.CodeAnalysis;
 
-namespace MyWarehouse.Infrastructure.Logging.Helper;
+namespace PropertyMaster.Infrastructure.Logging.Helper;
 
 [ExcludeFromCodeCoverage]
 internal static class LogHelper

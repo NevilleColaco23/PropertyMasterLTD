@@ -2,9 +2,9 @@ using System.Security.Claims;
 using System.Text.RegularExpressions;
 using MongoDB.Bson;
 using Moq;
-using MyWarehouse.Application.Common.MenuPermissions;
-using MyWarehouse.Application.UserAccounts;
-using MyWarehouse.WebApi.API.V1;
+using PropertyMaster.Application.Common.MenuPermissions;
+using PropertyMaster.Application.UserAccounts;
+using PropertyMaster.WebApi.API.V1;
 
 namespace APIUnitProject.Tests.ApplicationTests
 {

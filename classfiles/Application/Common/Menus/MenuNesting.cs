@@ -1,6 +1,6 @@
-using MyWarehouse.Application.Common.Menus.DTO;
+using PropertyMaster.Application.Common.Menus.DTO;
 
-namespace MyWarehouse.Application.Common.Menus
+namespace PropertyMaster.Application.Common.Menus
 {
     /// <summary>
     /// A menu can name a parent menu (parentMenuId) so it is shown inside the parent's dropdown while still

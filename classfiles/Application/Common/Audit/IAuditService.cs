@@ -1,4 +1,4 @@
-namespace MyWarehouse.Application.Common.Audit
+namespace PropertyMaster.Application.Common.Audit
 {
     public interface IAuditService
     {

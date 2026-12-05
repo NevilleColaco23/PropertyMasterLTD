@@ -1,4 +1,4 @@
-﻿namespace MyWarehouse.Infrastructure.Swagger.Configuration;
+﻿namespace PropertyMaster.Infrastructure.Swagger.Configuration;
 
 public static class SecuritySchemeNames
 {

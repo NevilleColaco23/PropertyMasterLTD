@@ -1,7 +1,7 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Dependencies.Services;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Dependencies.Services;
 
-namespace MyWarehouse.Application.SystemSettings.GetFeedSettings;
+namespace PropertyMaster.Application.SystemSettings.GetFeedSettings;
 
 public class GetFeedSettingsQuery : IRequest<FeedSettingsDto>
 {

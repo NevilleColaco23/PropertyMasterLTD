@@ -1,10 +1,10 @@
 using System.Security.Claims;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.Application;
-using MyWarehouse.Application.Guests;
+using PropertyMaster.Application;
+using PropertyMaster.Application.Guests;
 
-namespace MyWarehouse.WebApi.API.V1
+namespace PropertyMaster.WebApi.API.V1
 {
     /// <summary>
     /// The guest demo: everyone who uses "Guest login" signs in as one shared account whose token carries

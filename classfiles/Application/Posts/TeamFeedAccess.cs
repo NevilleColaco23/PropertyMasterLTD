@@ -1,12 +1,12 @@
 using System.Text.RegularExpressions;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Common.Exceptions;
-using MyWarehouse.Application.Dependencies.Services;
-using Group = MyWarehouse.Domain.Groups.Group;
-using MyWarehouse.Domain.Posts;
-using MyWarehouse.Application.StaffMaster;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Exceptions;
+using PropertyMaster.Application.Dependencies.Services;
+using Group = PropertyMaster.Domain.Groups.Group;
+using PropertyMaster.Domain.Posts;
+using PropertyMaster.Application.StaffMaster;
 
-namespace MyWarehouse.Application.Posts;
+namespace PropertyMaster.Application.Posts;
 
 /// <summary>A user who can take part in a property's Team Feed: someone with active access to that property.</summary>
 /// <param name="FullName">The real name from the staff record linked to this user (Staff Master), if any.</param>

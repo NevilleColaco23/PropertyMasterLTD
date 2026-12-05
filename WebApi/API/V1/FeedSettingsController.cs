@@ -1,7 +1,7 @@
-using MyWarehouse.Application.SystemSettings.GetFeedSettings;
-using MyWarehouse.Application.SystemSettings.SaveFeedSettings;
+using PropertyMaster.Application.SystemSettings.GetFeedSettings;
+using PropertyMaster.Application.SystemSettings.SaveFeedSettings;
 
-namespace MyWarehouse.Infrastructure.API.V1;
+namespace PropertyMaster.Infrastructure.API.V1;
 
 [Authorize]
 [ApiController]

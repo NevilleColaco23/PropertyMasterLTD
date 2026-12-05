@@ -2,11 +2,11 @@ using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Driver;
 using Moq;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
-using MyWarehouse.Application.Dependencies.Services;
-using MyWarehouse.Application.UserActivity.Handlers;
-using MyWarehouse.Application.UserActivity.Queries;
-using MyWarehouse.Domain.UserActivity;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Application.UserActivity.Handlers;
+using PropertyMaster.Application.UserActivity.Queries;
+using PropertyMaster.Domain.UserActivity;
 
 namespace APIUnitProject.Tests.ApplicationTests
 {

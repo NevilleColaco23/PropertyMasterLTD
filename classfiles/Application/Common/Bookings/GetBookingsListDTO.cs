@@ -2,9 +2,9 @@
 using MongoDB.Bson.Serialization;
 using MongoDB.Bson.Serialization.Attributes;
 using MongoDB.Bson.Serialization.Serializers;
-using MyWarehouse.Application.Models;
+using PropertyMaster.Application.Models;
 
-namespace MyWarehouse.Application.Common.Bookings
+namespace PropertyMaster.Application.Common.Bookings
 {
     /// <summary>Reads a Mongo _id of any type (Int32/Int64/ObjectId/string) as a string.</summary>
     public class AnyIdAsStringSerializer : SerializerBase<string>

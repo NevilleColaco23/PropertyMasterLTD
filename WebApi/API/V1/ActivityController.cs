@@ -1,11 +1,11 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using MyWarehouse.Application.UserActivity.DTOs;
-using MyWarehouse.Application.UserActivity.Queries;
+using PropertyMaster.Application.UserActivity.DTOs;
+using PropertyMaster.Application.UserActivity.Queries;
 using System.Threading.Tasks;
 
-namespace MyWarehouse.WebApi.API.V1
+namespace PropertyMaster.WebApi.API.V1
 {
     /// <summary>
     /// The signed-in user's own activity, for the dashboard activity widgets. Every endpoint returns only the caller's

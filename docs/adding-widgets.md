@@ -407,7 +407,7 @@ export class TableWidgetComponent {
 ```csharp
 using MediatR;
 
-namespace MyWarehouse.Application.Dashboard.Queries
+namespace PropertyMaster.Application.Dashboard.Queries
 {
     public class GetTableDataQuery : IRequest<TableDataResponse>
     {
@@ -435,7 +435,7 @@ namespace MyWarehouse.Application.Dashboard.Queries
 using MediatR;
 using MongoDB.Driver;
 
-namespace MyWarehouse.Application.Dashboard.Queries
+namespace PropertyMaster.Application.Dashboard.Queries
 {
     public class GetTableDataQueryHandler : IRequestHandler<GetTableDataQuery, TableDataResponse>
     {

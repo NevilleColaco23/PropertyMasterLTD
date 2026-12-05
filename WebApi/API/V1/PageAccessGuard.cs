@@ -1,8 +1,8 @@
 using System.Security.Claims;
-using MyWarehouse.Application.Common.MenuPermissions;
-using MyWarehouse.Application.UserAccounts;
+using PropertyMaster.Application.Common.MenuPermissions;
+using PropertyMaster.Application.UserAccounts;
 
-namespace MyWarehouse.WebApi.API.V1
+namespace PropertyMaster.WebApi.API.V1
 {
     /// <summary>The routes of the admin pages whose APIs check page access.</summary>
     public static class AppPages

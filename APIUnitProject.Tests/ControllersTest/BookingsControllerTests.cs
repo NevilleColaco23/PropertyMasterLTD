@@ -2,10 +2,10 @@ using MediatR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
-using MyWarehouse.Application.Bookings.Commands;
-using MyWarehouse.Application.Common.Bookings;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.WebApi.API.V1;
+using PropertyMaster.Application.Bookings.Commands;
+using PropertyMaster.Application.Common.Bookings;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.WebApi.API.V1;
 
 namespace APIUnitProject.Tests.ControllersTest
 {
@@ -101,7 +101,7 @@ namespace APIUnitProject.Tests.ControllersTest
         {
             // Arrange
             var request = new MoveBookingRequest { NewRoomNumber = "101", UserId = 1 };
-            MyWarehouse.Domain.Bookings.Bookings? bookingResult = null;
+            PropertyMaster.Domain.Bookings.Bookings? bookingResult = null;
             _mockMediator.Setup(m => m.Send(It.IsAny<MoveBookingCommand>(), default)).ReturnsAsync(bookingResult!);
 
             // Act
@@ -152,7 +152,7 @@ namespace APIUnitProject.Tests.ControllersTest
                 NewCheckOutDate = DateTime.UtcNow.AddDays(1),
                 UserId = 1
             };
-            MyWarehouse.Domain.Bookings.Bookings? bookingResult = null;
+            PropertyMaster.Domain.Bookings.Bookings? bookingResult = null;
             _mockMediator.Setup(m => m.Send(It.IsAny<UpdateBookingDatesCommand>(), default)).ReturnsAsync(bookingResult!);
 
             // Act
@@ -167,7 +167,7 @@ namespace APIUnitProject.Tests.ControllersTest
         {
             // Arrange
             var request = new CancelBookingRequest { UserId = 1, CancellationReason = "Change of plans" };
-            MyWarehouse.Domain.Bookings.Bookings? bookingResult = null;
+            PropertyMaster.Domain.Bookings.Bookings? bookingResult = null;
             _mockMediator.Setup(m => m.Send(It.IsAny<CancelBookingCommand>(), default)).ReturnsAsync(bookingResult!);
 
             // Act

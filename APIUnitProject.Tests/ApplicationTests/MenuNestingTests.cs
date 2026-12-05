@@ -1,5 +1,5 @@
-using MyWarehouse.Application.Common.Menus;
-using MyWarehouse.Application.Common.Menus.DTO;
+using PropertyMaster.Application.Common.Menus;
+using PropertyMaster.Application.Common.Menus.DTO;
 
 namespace APIUnitProject.Tests.ApplicationTests
 {

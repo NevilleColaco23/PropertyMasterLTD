@@ -1,4 +1,4 @@
-﻿namespace MyWarehouse.Infrastructure.Authentication.Dtos
+﻿namespace PropertyMaster.Infrastructure.Authentication.Dtos
 {
     public class SignUpResponseDto
     {

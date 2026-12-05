@@ -1,6 +1,6 @@
 using MongoDB.Bson.Serialization.Attributes;
 
-namespace MyWarehouse.Application.Common.MenuPermissions
+namespace PropertyMaster.Application.Common.MenuPermissions
 {
     public class GetMenuPermissionDTO
     {

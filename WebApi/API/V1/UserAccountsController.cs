@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
-using MyWarehouse.Application.UserAccounts;
-using MyWarehouse.Application.UserActivity.Attributes;
+using PropertyMaster.Application.UserAccounts;
+using PropertyMaster.Application.UserActivity.Attributes;
 
-namespace MyWarehouse.WebApi.API.V1
+namespace PropertyMaster.WebApi.API.V1
 {
     /// <summary>
     /// User Account Master: every login in the system. System admins only (the SystemAdmins collection), checked here on

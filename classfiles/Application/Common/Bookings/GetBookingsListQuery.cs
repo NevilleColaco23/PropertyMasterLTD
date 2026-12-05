@@ -1,10 +1,10 @@
-﻿using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Extensions;
+﻿using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Extensions;
 using System.Data;
-using MyWarehouse.Application.Common.Bookings.BookingsQuery;
+using PropertyMaster.Application.Common.Bookings.BookingsQuery;
 
-namespace MyWarehouse.Application.Common.Bookings
+namespace PropertyMaster.Application.Common.Bookings
 {
     public class GetBookingsListQuery : ListQueryModel<GetBookingsListDTO>
     {

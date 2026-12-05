@@ -1,12 +1,12 @@
 using MediatR;
 using MongoDB.Driver;
-using MyWarehouse.Domain.Bookings;
-using MyWarehouse.Application.Bookings;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
-using MyWarehouse.Application.Bookings.Services;
-using BookingEntity = MyWarehouse.Domain.Bookings.Bookings;
+using PropertyMaster.Domain.Bookings;
+using PropertyMaster.Application.Bookings;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Application.Bookings.Services;
+using BookingEntity = PropertyMaster.Domain.Bookings.Bookings;
 
-namespace MyWarehouse.Application.Bookings.Commands
+namespace PropertyMaster.Application.Bookings.Commands
 {
     /// <summary>
     /// Handler for canceling a booking

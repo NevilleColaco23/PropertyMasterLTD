@@ -1,12 +1,12 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using MyWarehouse.Application.Dashboard.Commands;
-using MyWarehouse.Application.Dashboard.DTOs;
-using MyWarehouse.Application.Dashboard.Queries;
-using MyWarehouse.Application.UserActivity.Attributes;
+using PropertyMaster.Application.Dashboard.Commands;
+using PropertyMaster.Application.Dashboard.DTOs;
+using PropertyMaster.Application.Dashboard.Queries;
+using PropertyMaster.Application.UserActivity.Attributes;
 
-namespace MyWarehouse.WebApi.API.V1
+namespace PropertyMaster.WebApi.API.V1
 {
     /// <summary>
     /// Dashboard customization API controller.
@@ -499,16 +499,16 @@ namespace MyWarehouse.WebApi.API.V1
         /// <param name="activeOnly">Return only active rooms</param>
         /// <returns>List of rooms with details</returns>
         [HttpGet("rooms")]
-        [ProducesResponseType(typeof(List<MyWarehouse.Application.Dashboard.DTOs.GetRoomListDTO>), 200)]
+        [ProducesResponseType(typeof(List<PropertyMaster.Application.Dashboard.DTOs.GetRoomListDTO>), 200)]
         [LogList("Rooms", Description = "User viewed room planner data")]
-        public async Task<ActionResult<List<MyWarehouse.Application.Dashboard.DTOs.GetRoomListDTO>>> GetRoomsByProperty(
+        public async Task<ActionResult<List<PropertyMaster.Application.Dashboard.DTOs.GetRoomListDTO>>> GetRoomsByProperty(
             [FromQuery] int userId,
             [FromQuery] List<int>? propertyIds = null,
             [FromQuery] bool activeOnly = true)
         {
             var allowed = await AllowedPropertyIds(propertyIds);
             if (allowed.Count == 0)
-                return Ok(new List<MyWarehouse.Application.Dashboard.DTOs.GetRoomListDTO>());
+                return Ok(new List<PropertyMaster.Application.Dashboard.DTOs.GetRoomListDTO>());
 
             var result = await _mediator.Send(new GetRoomsByPropertyQuery
             {

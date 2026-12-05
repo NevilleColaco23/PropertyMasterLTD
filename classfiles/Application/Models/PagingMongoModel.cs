@@ -1,5 +1,5 @@
 ﻿
-namespace MyWarehouse.Application.Models
+namespace PropertyMaster.Application.Models
 {
     public class PagingMongoModel
     {

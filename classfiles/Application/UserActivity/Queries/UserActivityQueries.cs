@@ -1,7 +1,7 @@
 using MediatR;
-using MyWarehouse.Application.UserActivity.DTOs;
+using PropertyMaster.Application.UserActivity.DTOs;
 
-namespace MyWarehouse.Application.UserActivity.Queries
+namespace PropertyMaster.Application.UserActivity.Queries
 {
     /// <summary>
     /// Query to get the signed-in user's activity summary (for the activity-stream dashboard widget).

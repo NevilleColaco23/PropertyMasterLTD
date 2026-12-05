@@ -1,7 +1,7 @@
-﻿using MyWarehouse.Domain.Common;
+﻿using PropertyMaster.Domain.Common;
 using MongoDB.Bson;
 
-namespace MyWarehouse.Domain.Other_Entities
+namespace PropertyMaster.Domain.Other_Entities
 {
     public class KeyCounter : IEntity<ObjectId>
     {

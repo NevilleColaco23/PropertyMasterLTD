@@ -1,4 +1,4 @@
-using MyWarehouse.Application.Common.Bookings;
+using PropertyMaster.Application.Common.Bookings;
 using Xunit;
 
 namespace APIUnitProject.Tests.ApplicationTests

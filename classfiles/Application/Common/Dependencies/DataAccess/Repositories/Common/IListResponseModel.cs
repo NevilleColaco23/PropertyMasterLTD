@@ -1,4 +1,4 @@
-﻿namespace MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
+﻿namespace PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
 
 public interface IListResponseModel<T>
 {

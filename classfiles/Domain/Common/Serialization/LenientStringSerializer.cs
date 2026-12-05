@@ -2,7 +2,7 @@ using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Bson.Serialization.Serializers;
 
-namespace MyWarehouse.Domain.Common.Serialization;
+namespace PropertyMaster.Domain.Common.Serialization;
 
 /// <summary>
 /// Tolerant string serializer that gracefully handles legacy/corrupt documents where a

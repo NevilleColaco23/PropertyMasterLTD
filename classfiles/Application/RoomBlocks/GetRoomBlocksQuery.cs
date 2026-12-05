@@ -2,7 +2,7 @@ using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
 
-namespace MyWarehouse.Application.RoomBlocks
+namespace PropertyMaster.Application.RoomBlocks
 {
     /// <summary>Active blocks overlapping [StartDate, EndDate], for the given properties.</summary>
     public class GetRoomBlocksQuery : IRequest<List<RoomBlockDto>>

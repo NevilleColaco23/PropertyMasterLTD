@@ -1,6 +1,6 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
 
-namespace MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories
+namespace PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories
 {
     public interface IRoomRepository : IRepository<Domain.Property.Room, int>
     {

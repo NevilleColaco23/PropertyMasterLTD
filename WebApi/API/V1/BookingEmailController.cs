@@ -1,11 +1,11 @@
 using System.ComponentModel.DataAnnotations;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using MyWarehouse.Application.Bookings.Queries;
-using MyWarehouse.Infrastructure.Services;
-using MyWarehouse.WebApi.Email;
+using PropertyMaster.Application.Bookings.Queries;
+using PropertyMaster.Infrastructure.Services;
+using PropertyMaster.WebApi.Email;
 
-namespace MyWarehouse.WebApi.API.V1
+namespace PropertyMaster.WebApi.API.V1
 {
     public class EmailBookingRequest
     {

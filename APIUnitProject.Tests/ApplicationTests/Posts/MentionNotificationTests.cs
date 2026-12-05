@@ -1,9 +1,9 @@
 using Moq;
-using MyWarehouse.Application.Notifications;
-using MyWarehouse.Application.Posts;
-using MyWarehouse.Application.Posts.AddComment;
-using MyWarehouse.Application.Posts.CreatePost;
-using MyWarehouse.Application.Posts.DeletePost;
+using PropertyMaster.Application.Notifications;
+using PropertyMaster.Application.Posts;
+using PropertyMaster.Application.Posts.AddComment;
+using PropertyMaster.Application.Posts.CreatePost;
+using PropertyMaster.Application.Posts.DeletePost;
 
 namespace APIUnitProject.Tests.ApplicationTests.Posts
 {

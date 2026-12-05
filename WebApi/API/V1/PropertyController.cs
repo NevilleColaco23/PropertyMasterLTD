@@ -1,13 +1,13 @@
-﻿using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.Property.CreateProperty;
-using MyWarehouse.Application.Property.GetProperty;
-using MyWarehouse.Application.Property.UpdateProperty;
-using MyWarehouse.Application.Property.DeleteProperty;
-using MyWarehouse.Application.UserActivity.Attributes;
-using MyWarehouse.Application.Common.MenuPermissions;
-using MyWarehouse.WebApi.API.V1;
+﻿using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Property.CreateProperty;
+using PropertyMaster.Application.Property.GetProperty;
+using PropertyMaster.Application.Property.UpdateProperty;
+using PropertyMaster.Application.Property.DeleteProperty;
+using PropertyMaster.Application.UserActivity.Attributes;
+using PropertyMaster.Application.Common.MenuPermissions;
+using PropertyMaster.WebApi.API.V1;
 
-namespace MyWarehouse.Infrastructure.API.V1;
+namespace PropertyMaster.Infrastructure.API.V1;
 
 [Authorize]
 [ApiController]

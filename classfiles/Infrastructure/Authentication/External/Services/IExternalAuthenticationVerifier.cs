@@ -1,7 +1,7 @@
-﻿using MyWarehouse.Infrastructure.Authentication.External.Model;
+﻿using PropertyMaster.Infrastructure.Authentication.External.Model;
 using System.Diagnostics.CodeAnalysis;
 
-namespace MyWarehouse.Infrastructure.Authentication.External.Services;
+namespace PropertyMaster.Infrastructure.Authentication.External.Services;
 
 public interface IExternalAuthenticationVerifier
 {

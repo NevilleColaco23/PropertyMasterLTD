@@ -1,12 +1,12 @@
 ﻿
 using Microsoft.AspNetCore.Mvc;
-using MyWarehouse.Application.Common.Bookings;
-using MyWarehouse.Application.Bookings.Commands;
-using MyWarehouse.Application.Bookings.Queries;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.UserActivity.Attributes;
+using PropertyMaster.Application.Common.Bookings;
+using PropertyMaster.Application.Bookings.Commands;
+using PropertyMaster.Application.Bookings.Queries;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.UserActivity.Attributes;
 
-namespace MyWarehouse.WebApi.API.V1
+namespace PropertyMaster.WebApi.API.V1
 {
     [ApiController]
     [ApiVersion("1.0")]

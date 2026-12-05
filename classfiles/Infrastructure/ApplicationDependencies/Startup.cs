@@ -1,20 +1,20 @@
 ﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
-using MyWarehouse.Application.Dependencies.Services;
-using MyWarehouse.Infrastructure.ApplicationDependencies.DataAccess;
-using MyWarehouse.Infrastructure.ApplicationDependencies.DataAccess.Repositories;
-using MyWarehouse.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Mongo;
-using MyWarehouse.Infrastructure.ApplicationDependencies.Services;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess;
+using PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repositories;
+using PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Mongo;
+using PropertyMaster.Infrastructure.ApplicationDependencies.Services;
 using System.Diagnostics.CodeAnalysis;
-using MyWarehouse.Application.Services;
-using MyWarehouse.Infrastructure.Services;
-using MyWarehouse.Application.Common.Audit;
-using MyWarehouse.Application.UserActivity.Services;
-using MyWarehouse.Application.Bookings.Services;
+using PropertyMaster.Application.Services;
+using PropertyMaster.Infrastructure.Services;
+using PropertyMaster.Application.Common.Audit;
+using PropertyMaster.Application.UserActivity.Services;
+using PropertyMaster.Application.Bookings.Services;
 
-namespace MyWarehouse.Infrastructure.ApplicationDependencies;
+namespace PropertyMaster.Infrastructure.ApplicationDependencies;
 
 [ExcludeFromCodeCoverage]
 internal static class Startup

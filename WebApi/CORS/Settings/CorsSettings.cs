@@ -1,4 +1,4 @@
-﻿namespace MyWarehouse.Infrastructure.CORS.Settings;
+﻿namespace PropertyMaster.Infrastructure.CORS.Settings;
 
 // Used for binding allowed origins in a strongly typed manner
 // from JSON configuration.

@@ -1,7 +1,7 @@
-﻿using MyWarehouse.Infrastructure.Common.Validation;
+﻿using PropertyMaster.Infrastructure.Common.Validation;
 using System.Diagnostics.CodeAnalysis;
 
-namespace MyWarehouse.Infrastructure.AzureKeyVault.Settings;
+namespace PropertyMaster.Infrastructure.AzureKeyVault.Settings;
 
 internal class AzureKeyVaultSettings
 {

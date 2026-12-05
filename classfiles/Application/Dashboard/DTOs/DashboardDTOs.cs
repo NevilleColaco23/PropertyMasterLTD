@@ -1,7 +1,7 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Domain.Dashboard;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Domain.Dashboard;
 
-namespace MyWarehouse.Application.Dashboard.DTOs
+namespace PropertyMaster.Application.Dashboard.DTOs
 {
     /// <summary>
     /// DTO for dashboard configuration

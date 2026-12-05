@@ -1,7 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
 
-namespace MyWarehouse.Application.RoomBlocks
+namespace PropertyMaster.Application.RoomBlocks
 {
     /// <summary>
     /// Overlap checks shared by block creation and the booking commands.

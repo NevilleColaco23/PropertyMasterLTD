@@ -1,9 +1,9 @@
 using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.Domain.Bookings;
+using PropertyMaster.Domain.Bookings;
 
-namespace MyWarehouse.Application.Bookings.Commands 
+namespace PropertyMaster.Application.Bookings.Commands 
 {
     /// <summary>How the new room charge is worked out.</summary>
     public static class RepriceModes

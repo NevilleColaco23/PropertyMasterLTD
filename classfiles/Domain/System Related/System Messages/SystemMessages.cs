@@ -1,8 +1,8 @@
 ﻿using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
-using MyWarehouse.Domain.Common;
+using PropertyMaster.Domain.Common;
 
-namespace MyWarehouse.Domain.System_Related.System_Messages;
+namespace PropertyMaster.Domain.System_Related.System_Messages;
 
 public class SystemMessages : IEntity<ObjectId>
 {

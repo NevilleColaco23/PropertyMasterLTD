@@ -1,5 +1,5 @@
 using MongoDB.Bson;
-using MyWarehouse.Application.Bookings;
+using PropertyMaster.Application.Bookings;
 using Xunit;
 
 namespace APIUnitProject.Tests.ApplicationTests

@@ -1,8 +1,8 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Dependencies.Services;
-using MyWarehouse.Application.Posts;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Application.Posts;
 
-namespace MyWarehouse.Application.Groups.DeleteGroup;
+namespace PropertyMaster.Application.Groups.DeleteGroup;
 
 public class DeleteGroupCommand : IRequest<bool>
 {

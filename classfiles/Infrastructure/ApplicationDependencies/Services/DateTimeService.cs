@@ -1,6 +1,6 @@
-﻿using MyWarehouse.Application.Dependencies.Services;
+﻿using PropertyMaster.Application.Dependencies.Services;
 
-namespace MyWarehouse.Infrastructure.ApplicationDependencies.Services;
+namespace PropertyMaster.Infrastructure.ApplicationDependencies.Services;
 
 internal class DateTimeService : IDateTime
 {

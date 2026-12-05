@@ -4,7 +4,7 @@
 	<TargetFramework>net6.0</TargetFramework>
 	<UserSecretsId>aspnet-MyWarehouse-E99EEC75-3176-485B-AAB4-5452F05E7109</UserSecretsId>
 	<AssemblyName>MyWarehouse.WebApi</AssemblyName>
-	<RootNamespace>MyWarehouse.WebApi</RootNamespace>
+	<RootNamespace>PropertyMaster.WebApi</RootNamespace>
 	<ImplicitUsings>enable</ImplicitUsings>
 	<Nullable>enable</Nullable>
 <InformationalVersion Condition="'$(InformationalVersion)' == ''">dev</InformationalVersion>
