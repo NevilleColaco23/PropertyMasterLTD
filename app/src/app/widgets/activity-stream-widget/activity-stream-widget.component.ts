@@ -10,7 +10,6 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivityService } from '../../services/activity.service';
 import { ActivitySummaryDTO, UserActivityDTO, getActivityIcon, getActivityColor } from '../../models/activity.models';
 import { Subject, takeUntil, interval, startWith, switchMap } from 'rxjs';
-import { AuthService } from '../../core/auth/services/auth.service';
 
 @Component({
   selector: 'app-activity-stream-widget',
@@ -40,7 +39,6 @@ export class ActivityStreamWidgetComponent implements OnInit, OnDestroy {
   selectedPeriod: 'today' | 'yesterday' | 'thisMonth' | 'lastMonth' | 'previousMonth' | null = null;
   filteredActivities: UserActivityDTO[] = [];
   currentUserId: number | null = null;
-  currentUsername: string | null = null;
 
   // Widget settings with defaults
   get title(): string {
@@ -61,14 +59,8 @@ export class ActivityStreamWidgetComponent implements OnInit, OnDestroy {
 
   constructor(
     private activityService: ActivityService,
-    private authService: AuthService,
     private cdr: ChangeDetectorRef
-  ) {
-    // Get current username for filtering (userId not available in token)
-    this.authService.signInState.subscribe(userData => {
-      this.currentUsername = userData?.username || null;
-    });
-  }
+  ) {}
 
   ngOnInit(): void {
     // Setup auto-refresh using RxJS interval (runs inside Angular zone)
@@ -76,7 +68,7 @@ export class ActivityStreamWidgetComponent implements OnInit, OnDestroy {
       interval(this.refreshInterval)
         .pipe(
           startWith(0), // Start immediately
-          switchMap(() => this.activityService.getActivitySummary(this.maxActivities, this.currentUsername || undefined, true)),
+          switchMap(() => this.activityService.getActivitySummary(this.maxActivities, true)),
           takeUntil(this.destroy$)
         )
         .subscribe({
@@ -107,8 +99,8 @@ export class ActivityStreamWidgetComponent implements OnInit, OnDestroy {
     this.loading = true;
     this.error = null;
 
-    // Pass username to API for server-side filtering
-    this.activityService.getActivitySummary(this.maxActivities, this.currentUsername || undefined)
+    // The API returns only the signed-in user's own activity
+    this.activityService.getActivitySummary(this.maxActivities)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (data) => {

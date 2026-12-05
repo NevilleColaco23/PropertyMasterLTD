@@ -352,7 +352,7 @@ Base URL: `https://localhost:44346/api/v1` locally (or `http://localhost:5000/ap
 | Bookings | `/Bookings` | list, create, move room, update dates |
 | Guests | `/Guests` | guest search and lookup |
 | Dashboard | `/dashboard` | dashboards, widgets, defaults |
-| Activity | `/Activity` | recent and per-user, type or entity activity |
+| Activity | `/Activity` | the signed-in user's own activity (summary, widget feed) |
 | Posts, Groups, FeedSettings | `/posts`, `/groups`, `/feed-settings` | team feed |
 | Menu, MenuPermissions | `/menu`, `/menupermissions` | data-driven navigation and permissions |
 | Users | `/users` | user lists |
