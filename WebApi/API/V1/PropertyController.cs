@@ -4,6 +4,8 @@ using MyWarehouse.Application.Property.GetProperty;
 using MyWarehouse.Application.Property.UpdateProperty;
 using MyWarehouse.Application.Property.DeleteProperty;
 using MyWarehouse.Application.UserActivity.Attributes;
+using MyWarehouse.Application.Common.MenuPermissions;
+using MyWarehouse.WebApi.API.V1;
 
 namespace MyWarehouse.Infrastructure.API.V1;
 
@@ -14,8 +16,23 @@ namespace MyWarehouse.Infrastructure.API.V1;
 public class PropertyController : ControllerBase
 {
     private readonly IMediator _mediator;
+    private readonly IPageAccessGuard _pageAccess;
 
-    public PropertyController(IMediator mediator) => _mediator = mediator;
+    public PropertyController(IMediator mediator, IPageAccessGuard pageAccess)
+    {
+        _mediator = mediator;
+        _pageAccess = pageAccess;
+    }
+
+    /// <summary>
+    /// Property Master access for the signed-in user: system admins, or the Property Master menu permission
+    /// ("read" to list, "write" to create, change or delete); never the guest demo login.
+    /// </summary>
+    private Task<PageAccess> PropertyMasterAccess() =>
+        _pageAccess.ForAsync(User, this.ActingUserId(0), AppPages.PropertyMaster, HttpContext.RequestAborted);
+
+    private ObjectResult Denied() =>
+        StatusCode(StatusCodes.Status403Forbidden, new { message = "You do not have access to Property Master." });
 
     /// <summary>
     /// Get ALL properties - Used by Property Master admin page
@@ -25,6 +42,9 @@ public class PropertyController : ControllerBase
     [LogList("Properties")]
     public async Task<ActionResult<IListResponseModel<GetPropertyDto>>> GetList([FromQuery] GetPropertyListQuery query)
     {
+        if (!(await PropertyMasterAccess()).CanView)
+            return Denied();
+
         try
         {
             var result = await _mediator.Send(query);
@@ -33,7 +53,7 @@ public class PropertyController : ControllerBase
         catch (Exception ex)
         {
             Console.Error.WriteLine($"PropertyController.GetList failed: {ex}");
-            return BadRequest(new { error = ex.Message, innerError = ex.InnerException?.Message });
+            return BadRequest(new { error = "The properties could not be loaded." });
         }
     }
 
@@ -53,7 +73,7 @@ public class PropertyController : ControllerBase
         catch (Exception ex)
         {
             Console.Error.WriteLine($"PropertyController.GetAccessibleProperties failed: {ex}");
-            return BadRequest(new { error = ex.Message, innerError = ex.InnerException?.Message });
+            return BadRequest(new { error = "Your properties could not be loaded." });
         }
     }
 
@@ -61,6 +81,9 @@ public class PropertyController : ControllerBase
     [LogView("Property")]
     public async Task<ActionResult<GetPropertyDto>> GetById(int id)
     {
+        if (!(await PropertyMasterAccess()).CanView)
+            return Denied();
+
         var result = await _mediator.Send(new GetPropertyListQuery());
         var property = result.Results?.FirstOrDefault(p => p.Id == id);
 
@@ -74,6 +97,9 @@ public class PropertyController : ControllerBase
     [LogCreate("Property")]
     public async Task<ActionResult<int>> Create(CreatePropertyCommand command)
     {
+        if (!(await PropertyMasterAccess()).CanEdit)
+            return Denied();
+
         var id = await _mediator.Send(command);
         return CreatedAtAction(nameof(GetById), new { id }, id);
     }
@@ -82,6 +108,9 @@ public class PropertyController : ControllerBase
     [LogUpdate("Property")]
     public async Task<ActionResult> Update(int id, [FromBody] UpdatePropertyCommand command)
     {
+        if (!(await PropertyMasterAccess()).CanEdit)
+            return Denied();
+
         if (id != command.Id)
             return BadRequest("ID mismatch");
 
@@ -93,6 +122,9 @@ public class PropertyController : ControllerBase
     [LogDelete("Property")]
     public async Task<ActionResult> Delete(int id)
     {
+        if (!(await PropertyMasterAccess()).CanEdit)
+            return Denied();
+
         await _mediator.Send(new DeletePropertyCommand { Id = id });
         return NoContent();
     }
@@ -103,20 +135,10 @@ public class PropertyController : ControllerBase
     /// </summary>
     [HttpPost("selection/log")]
     [LogCreate("Property Selection", Description = "User selected property context")]
-    public async Task<ActionResult> LogPropertySelection([FromBody] PropertySelectionLogRequest request)
+    public ActionResult LogPropertySelection([FromBody] PropertySelectionLogRequest request)
     {
-        try
-        {
-
-            // The ActivityLoggingActionFilter will handle the logging automatically
-            // We just need to return success
-            return Ok(new { success = true, message = "Property selection logged" });
-        }
-        catch (Exception ex)
-        {
-            Console.Error.WriteLine($"PropertyController.LogPropertySelection failed: {ex}");
-            return BadRequest(new { error = ex.Message });
-        }
+        // The ActivityLoggingActionFilter does the logging; this action only has to succeed
+        return Ok(new { success = true, message = "Property selection logged" });
     }
 }
 

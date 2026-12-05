@@ -13,7 +13,7 @@ namespace APIUnitProject.Tests.ControllersTest
         public RoomsControllerTests()
         {
             _mockDb = new Mock<IMongoDatabase>();
-            _controller = new RoomsController(_mockDb.Object);
+            _controller = TestAccess.SignedIn(new RoomsController(_mockDb.Object, TestAccess.Scope(1, -1).Object));
         }
 
         // Only 0 (not given) is invalid: negative ids are real properties (the guest demo property is -1)
@@ -28,6 +28,15 @@ namespace APIUnitProject.Tests.ControllersTest
             Assert.Equal("propertyId is required", badRequestResult.Value);
 
             // The Mongo database should never be queried for an invalid propertyId
+            _mockDb.Verify(db => db.GetCollection<MongoDB.Bson.BsonDocument>(It.IsAny<string>(), null), Times.Never);
+        }
+
+        [Fact]
+        public async Task GetByProperty_PropertyTheUserHasNoAccessTo_IsRefused_WithoutQuerying()
+        {
+            var result = await _controller.GetByProperty(99);
+
+            Assert.Equal(403, Assert.IsType<ObjectResult>(result).StatusCode);
             _mockDb.Verify(db => db.GetCollection<MongoDB.Bson.BsonDocument>(It.IsAny<string>(), null), Times.Never);
         }
     }

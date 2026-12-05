@@ -12,11 +12,17 @@ namespace MyWarehouse.WebApi.API.V1
     public class RoomsController : ControllerBase
     {
         private readonly IMongoDatabase _db;
+        private readonly IUserPropertyScope _propertyScope;
 
-        public RoomsController(IMongoDatabase db) => _db = db;
+        public RoomsController(IMongoDatabase db, IUserPropertyScope propertyScope)
+        {
+            _db = db;
+            _propertyScope = propertyScope;
+        }
 
         /// <summary>
-        /// Get all active rooms for a given property
+        /// Get all active rooms for a given property. Only for a property the signed-in user has access to (the demo
+        /// property for the guest login).
         /// </summary>
         [HttpGet]
         public async Task<IActionResult> GetByProperty([FromQuery] int propertyId)
@@ -24,6 +30,10 @@ namespace MyWarehouse.WebApi.API.V1
             // 0 means "not given"; negative ids are valid (the guest demo property is -1)
             if (propertyId == 0)
                 return BadRequest("propertyId is required");
+
+            var allowed = await _propertyScope.PropertyIdsAsync(User, this.ActingUserId(0), HttpContext.RequestAborted);
+            if (!allowed.Contains(propertyId))
+                return StatusCode(StatusCodes.Status403Forbidden, new { message = "You do not have access to this property." });
 
             var collection = _db.GetCollection<BsonDocument>("Room");
 

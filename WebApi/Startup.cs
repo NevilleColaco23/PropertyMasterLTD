@@ -86,6 +86,8 @@ public class Startup
         services.AddScoped<MyWarehouse.WebApi.API.V1.IDemoWriteTargets, MyWarehouse.WebApi.API.V1.MongoDemoWriteTargets>();
         // Which properties a user may read (the bookings report and export): from the database, never from the client
         services.AddScoped<MyWarehouse.WebApi.API.V1.IUserPropertyScope, MyWarehouse.WebApi.API.V1.MongoUserPropertyScope>();
+        // Who may use an admin page's API (Menu Access Mapping, Property Master): system admins or the page's menu permission
+        services.AddScoped<MyWarehouse.WebApi.API.V1.IPageAccessGuard, MyWarehouse.WebApi.API.V1.PageAccessGuard>();
 
         services.AddMyInfrastructureDependencies(Configuration, Environment);
         services.AddMyApplicationDependencies();

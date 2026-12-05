@@ -15,7 +15,7 @@ namespace APIUnitProject.Tests.ControllersTest
         public MenuPermissionsControllerTests()
         {
             _mockMediator = new Mock<IMediator>();
-            _controller = new MenuPermissionsController(_mockMediator.Object);
+            _controller = TestAccess.SignedIn(new MenuPermissionsController(_mockMediator.Object, TestAccess.Guard(PageAccess.Full).Object));
         }
 
         [Fact]
@@ -117,6 +117,40 @@ namespace APIUnitProject.Tests.ControllersTest
 
             // Assert
             Assert.IsType<NoContentResult>(result);
+        }
+
+        [Fact]
+        public async Task WithoutMenuAccessMappingAccess_NothingIsReadOrChanged()
+        {
+            var controller = TestAccess.SignedIn(new MenuPermissionsController(_mockMediator.Object, TestAccess.Guard(PageAccess.None).Object));
+
+            var list = await controller.GetMenuPermissions(new GetMenuPermissionsQuery());
+            var one = await controller.GetMenuPermissionById(1);
+            var create = await controller.CreateMenuPermission(new CreateMenuPermissionCommand { UserId = 1, MenuId = 5, AccessLevel = "write" });
+            var update = await controller.UpdateMenuPermission(1, new UpdateMenuPermissionCommand { Id = 1 });
+            var delete = await controller.DeleteMenuPermission(1);
+
+            Assert.Equal(403, Assert.IsType<ObjectResult>(list.Result).StatusCode);
+            Assert.Equal(403, Assert.IsType<ObjectResult>(one.Result).StatusCode);
+            Assert.Equal(403, Assert.IsType<ObjectResult>(create.Result).StatusCode);
+            Assert.Equal(403, Assert.IsType<ObjectResult>(update).StatusCode);
+            Assert.Equal(403, Assert.IsType<ObjectResult>(delete).StatusCode);
+            _mockMediator.VerifyNoOtherCalls();
+        }
+
+        [Fact]
+        public async Task WithReadAccessOnly_PermissionsCanBeSeenButNotChanged()
+        {
+            var controller = TestAccess.SignedIn(new MenuPermissionsController(_mockMediator.Object, TestAccess.Guard(new PageAccess(true, false)).Object));
+            var query = new GetMenuPermissionsQuery();
+            _mockMediator.Setup(m => m.Send(query, default)).ReturnsAsync(new Mock<IListResponseModel<GetMenuPermissionDTO>>().Object);
+
+            var list = await controller.GetMenuPermissions(query);
+            var create = await controller.CreateMenuPermission(new CreateMenuPermissionCommand { UserId = 1, MenuId = 5, AccessLevel = "write" });
+
+            Assert.IsType<OkObjectResult>(list.Result);
+            Assert.Equal(403, Assert.IsType<ObjectResult>(create.Result).StatusCode);
+            _mockMediator.Verify(m => m.Send(It.IsAny<CreateMenuPermissionCommand>(), It.IsAny<CancellationToken>()), Times.Never);
         }
     }
 }

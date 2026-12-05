@@ -25,6 +25,7 @@ public static class ApplicationStartup
         services.AddScoped<MyWarehouse.Application.Notifications.INotificationStore, MyWarehouse.Application.Notifications.MongoNotificationStore>();
         services.AddScoped<MyWarehouse.Application.UserAccounts.ISystemAdminStore, MyWarehouse.Application.UserAccounts.MongoSystemAdminStore>();
         services.AddScoped<MyWarehouse.Application.Rooms.IRoomsMasterAccess, MyWarehouse.Application.Rooms.RoomsMasterAccess>();
+        services.AddScoped<MyWarehouse.Application.Common.MenuPermissions.IMenuPageAccess, MyWarehouse.Application.Common.MenuPermissions.MongoMenuPageAccess>();
 
         // Register AutoMapper
         services.AddAutoMapper(typeof(ApplicationStartup));

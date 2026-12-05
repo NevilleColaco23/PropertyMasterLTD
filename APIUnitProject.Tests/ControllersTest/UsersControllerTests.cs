@@ -5,6 +5,8 @@ using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common
 using MyWarehouse.Application.Common.Users.DTO;
 using MyWarehouse.Application.Common.Users;
 using MyWarehouse.WebApi.API.V1;
+using MyWarehouse.Application.Common.MenuPermissions;
+using MyWarehouse.Application.Common.Users.GetUsersByProperty;
 
 namespace APIUnitProject.Tests.ControllersTest
 {
@@ -16,7 +18,7 @@ namespace APIUnitProject.Tests.ControllersTest
         public UsersControllerTests()
         {
             _mockMediator = new Mock<IMediator>();
-            _controller = new UsersController(_mockMediator.Object);
+            _controller = TestAccess.SignedIn(new UsersController(_mockMediator.Object, TestAccess.Guard(PageAccess.Full).Object, TestAccess.Scope(1, 2).Object));
         }
 
         [Fact]
@@ -32,6 +34,31 @@ namespace APIUnitProject.Tests.ControllersTest
             // Assert
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
             Assert.Equal(expected, okResult.Value);
+        }
+
+        [Fact]
+        public async Task GetAllUsers_WithoutMenuAccessMappingAccess_IsRefused()
+        {
+            var controller = TestAccess.SignedIn(new UsersController(_mockMediator.Object, TestAccess.Guard(PageAccess.None).Object, TestAccess.Scope(1).Object));
+
+            var result = await controller.GetAllUsers();
+
+            Assert.Equal(403, Assert.IsType<ObjectResult>(result.Result).StatusCode);
+            _mockMediator.VerifyNoOtherCalls();
+        }
+
+        [Fact]
+        public async Task GetByProperty_OnlyForTheUsersOwnProperties()
+        {
+            _mockMediator.Setup(m => m.Send(It.IsAny<GetUsersByPropertyQuery>(), It.IsAny<CancellationToken>()))
+                         .ReturnsAsync(new List<GetUserDTO>());
+
+            var mine = await _controller.GetByProperty(2);
+            var other = await _controller.GetByProperty(99);
+
+            Assert.IsType<OkObjectResult>(mine.Result);
+            Assert.Equal(403, Assert.IsType<ObjectResult>(other.Result).StatusCode);
+            _mockMediator.Verify(m => m.Send(It.Is<GetUsersByPropertyQuery>(q => q.PropertyId == 99), It.IsAny<CancellationToken>()), Times.Never);
         }
     }
 }
