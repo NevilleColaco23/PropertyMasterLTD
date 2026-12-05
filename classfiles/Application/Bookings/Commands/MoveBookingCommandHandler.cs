@@ -47,9 +47,9 @@ namespace MyWarehouse.Application.Bookings.Commands
                     throw new InvalidOperationException($"Booking with ID '{request.BookingId}' not found");
                 }
 
-                // 2. Validate new room exists and is available
+                // 2. Validate new room exists in the booking's property and is available
                 var roomsCollection = _database.GetCollection<MongoDB.Bson.BsonDocument>(MongoCollections.RoomCollection);
-                var roomFilter = Builders<MongoDB.Bson.BsonDocument>.Filter.Eq("RoomCode", request.NewRoomNumber);
+                var roomFilter = RoomOfProperty.Filter(booking.PropertyId, request.NewRoomNumber);
                 var room = await roomsCollection.Find(roomFilter).FirstOrDefaultAsync(cancellationToken);
 
                 if (room == null)
@@ -59,6 +59,7 @@ namespace MyWarehouse.Application.Bookings.Commands
 
                 // 3. Check if target room is available for the booking dates
                 var conflictFilter = Builders<BookingEntity>.Filter.And(
+                    Builders<BookingEntity>.Filter.Eq(b => b.PropertyId, booking.PropertyId), // same room of the same property
                     Builders<BookingEntity>.Filter.Eq(b => b.RoomNumber, request.NewRoomNumber),
                     Builders<BookingEntity>.Filter.Ne(b => b.BookingId, request.BookingId), // Exclude current booking
                     Builders<BookingEntity>.Filter.Ne(b => b.Status, "cancelled"), // cancelled bookings don't block the room

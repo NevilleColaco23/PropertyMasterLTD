@@ -40,9 +40,9 @@ namespace MyWarehouse.Application.Bookings.Commands
 
                 var bookingsCollection = _database.GetCollection<BookingEntity>(MongoCollections.BookingsCollection);
 
-                // Validate the room exists
+                // Validate the room exists in the booking's property (room codes like "101" repeat across properties)
                 var roomsCollection = _database.GetCollection<MongoDB.Bson.BsonDocument>(MongoCollections.RoomCollection);
-                var roomFilter = Builders<MongoDB.Bson.BsonDocument>.Filter.Eq("RoomCode", request.RoomNumber);
+                var roomFilter = RoomOfProperty.Filter(request.PropertyId, request.RoomNumber);
                 var room = await roomsCollection.Find(roomFilter).FirstOrDefaultAsync(cancellationToken);
 
                 if (room == null)
@@ -61,6 +61,7 @@ namespace MyWarehouse.Application.Bookings.Commands
 
                 // Check for overlapping bookings on the same room
                 var conflictFilter = Builders<BookingEntity>.Filter.And(
+                    Builders<BookingEntity>.Filter.Eq(b => b.PropertyId, request.PropertyId), // same room of the same property
                     Builders<BookingEntity>.Filter.Eq(b => b.RoomNumber, request.RoomNumber),
                     Builders<BookingEntity>.Filter.Ne(b => b.Status, "cancelled"), // cancelled bookings don't block the room
                     Builders<BookingEntity>.Filter.Lt(b => b.CheckInDate, request.CheckOutDate),

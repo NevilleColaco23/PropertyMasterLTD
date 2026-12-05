@@ -55,6 +55,7 @@ namespace MyWarehouse.Application.Bookings.Commands
 
                 // 3. Check for conflicts with other bookings in the same room
                 var conflictFilter = Builders<BookingEntity>.Filter.And(
+                    Builders<BookingEntity>.Filter.Eq(b => b.PropertyId, booking.PropertyId), // same room of the same property
                     Builders<BookingEntity>.Filter.Eq(b => b.RoomNumber, booking.RoomNumber),
                     Builders<BookingEntity>.Filter.Ne(b => b.BookingId, request.BookingId), // Exclude current booking
                     Builders<BookingEntity>.Filter.Ne(b => b.Status, "cancelled"), // cancelled bookings don't block the room
