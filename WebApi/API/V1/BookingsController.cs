@@ -4,7 +4,6 @@ using MyWarehouse.Application.Common.Bookings;
 using MyWarehouse.Application.Bookings.Commands;
 using MyWarehouse.Application.Bookings.Queries;
 using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.Partners.CreatePartner;
 using MyWarehouse.Application.UserActivity.Attributes;
 
 namespace MyWarehouse.WebApi.API.V1

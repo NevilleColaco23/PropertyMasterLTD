@@ -23,9 +23,6 @@ internal static class Startup
     {
         //NOTE: Also update IUnitOfWork class constructor when adding new repositories
         services.AddScoped<ICounterService, CounterService>();
-        services.AddScoped<IProductRepository, ProductRepositoryEf>();
-        services.AddScoped<IPartnerRepository, PartnerRepositoryEf>();
-        services.AddScoped<ITransactionRepository, TransactionRepositoryEf>();
         services.AddScoped<IPropertyRepository, PropertyRepositoryMongo>();
         services.AddScoped<IRoomRepository, RoomRepositoryMongo>();
         services.AddScoped<IPropertyAuditRepository, PropertyAuditRepositoryMongo>();
@@ -44,7 +41,6 @@ internal static class Startup
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         services.AddTransient<IDateTime, DateTimeService>();
-        services.AddTransient<IStockStatisticsService, StockStatisticsService>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<UserActivityService>();
         services.AddScoped<ActivityDisplayMessageBuilder>();  // ⭐ Centralized message builder

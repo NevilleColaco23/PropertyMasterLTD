@@ -27,13 +27,11 @@ public static class InfrastructureStartup
     {
         Identity.Startup.ConfigureServices(services, configuration);
         Authentication.Startup.ConfigureServices(services, configuration);
-        Persistence.Startup.ConfigureServices(services, configuration, env);
         ApplicationDependencies.Startup.ConfigureServices(services, configuration);
     }
 
     public static void UseMyInfrastructure(this IApplicationBuilder app, IConfiguration configuration, IWebHostEnvironment env)
     {
         Authentication.Startup.Configure(app);
-        //Persistence.Startup.Configure(app, configuration);
     }
 }

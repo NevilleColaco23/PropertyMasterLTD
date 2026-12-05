@@ -4,9 +4,6 @@ namespace MyWarehouse.Application.Common.Dependencies.DataAccess;
 
 public interface IUnitOfWork : IDisposable
 {
-    public IPartnerRepository Partners { get; }
-    public IProductRepository Products { get; }
-    public ITransactionRepository Transactions { get; }
     public IPropertyRepository? Properties { get; }
     public IRoomRepository? Rooms { get; }
     public IPropertyAuditRepository? PropertyAudits { get; }
@@ -22,10 +19,5 @@ public interface IUnitOfWork : IDisposable
     public IGroupRepository? Groups { get; }
     public IFeedSettingsRepository? FeedSettings { get; }
 
-    bool HasActiveTransaction { get; }
-
-    Task BeginTransactionAsync();
-    Task CommitTransactionAsync();
-    Task RollbackTransactionAsync();
     public Task SaveChanges();
 }

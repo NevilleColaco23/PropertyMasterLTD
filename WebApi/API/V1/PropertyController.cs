@@ -1,5 +1,4 @@
 ﻿using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.Partners.CreatePartner;
 using MyWarehouse.Application.Property.CreateProperty;
 using MyWarehouse.Application.Property.GetProperty;
 using MyWarehouse.Application.Property.UpdateProperty;
