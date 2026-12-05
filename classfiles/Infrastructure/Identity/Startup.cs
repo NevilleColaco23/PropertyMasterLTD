@@ -12,7 +12,6 @@ namespace MyWarehouse.Infrastructure.Identity;
 [ExcludeFromCodeCoverage]
 internal static class Startup
 {
-    //TODO : fix all hardcoded and remove function and use from common
     public static void ConfigureServices(IServiceCollection services, IConfiguration _)
     {
         ConfigureServicesMongoDb(services, _);

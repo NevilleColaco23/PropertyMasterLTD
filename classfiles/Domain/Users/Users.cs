@@ -79,7 +79,7 @@ namespace MyWarehouse.Domain.Users
         }
 
         [MemberNotNull(nameof(Email), nameof(NormalizedEmail))]
-        public void UpdateEmail(string value) //TODO: to check if email exists and email format
+        public void UpdateEmail(string value)
         {
             if (string.IsNullOrWhiteSpace(value))
                 throw new ArgumentException("Email cannot be empty.");
