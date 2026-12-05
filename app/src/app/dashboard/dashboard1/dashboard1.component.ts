@@ -48,6 +48,7 @@ import { CancelBookingDialogComponent, CancelBookingDialogData } from '../cancel
 import { QuickBookingDialogComponent, QuickBookingData } from '../quick-booking-dialog/quick-booking-dialog.component';
 import { GridsterConfigService } from '../../services/gridster-config.service';
 import { NotificationService } from '../../services/notification.service';
+import { BarInput, BookingBar, MAINTENANCE_COLOR, bookingBar, bookingColor, dayKey, findPlannerRoom, normalizeBookingType, plannerDays } from './room-planner-layout';
 import { PostsService } from '../../profile/posts.service';
 import { FeedSettingsService } from '../../profile/feed-settings.service';
 
@@ -72,31 +73,8 @@ export interface DashboardGridsterItem {
   [key: string]: any; // Allow additional gridster properties
 }
 
-// Interface for booking bars in Room Planner
-export interface BookingBar {
-  bookingId: string;
-  guestName: string;
-  type: string;
-  color: string;
-  startDate: Date;
-  endDate: Date;
-  startCol: number; // Grid column start (1-based)
-  span: number; // Number of days to span
-  continuesFromPreviousMonth?: boolean; // Indicates if booking starts in previous month
-  continuesNextMonth?: boolean; // Indicates if booking extends into next month
-  propertyName?: string;
-  checkInDate?: Date;
-  checkOutDate?: Date;
-  reason?: string; // maintenance blocks only: why the room is blocked
-  guestDetails?: {
-    guestId: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-    phoneNumber: string;
-    nationality: string;
-  };
-}
+// The planner's bar type lives with its layout calculations
+export type { BookingBar } from './room-planner-layout';
 
 @Component({
   selector: 'app-dashboard1',
@@ -1586,19 +1564,9 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Generate days for the current planner month
    */
   private generatePlannerDays(): void {
-    const year = this.currentPlannerMonth.getFullYear();
-    const month = this.currentPlannerMonth.getMonth();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-    this.plannerDays = [];
-    for (let day = 1; day <= daysInMonth; day++) {
-      const date = new Date(year, month, day);
-      this.plannerDays.push({
-        date: date,
-        dayOfWeek: date.toLocaleDateString('en-US', { weekday: 'short' })
-      });
-    }
+    this.plannerDays = plannerDays(this.currentPlannerMonth);
   }
+
 
   /**
    * Load rooms for the selected properties
@@ -1672,7 +1640,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    */
   private processBlocksForPlanner(blocks: RoomBlock[]): void {
     blocks.forEach(block => {
-      const room = this.rooms.find(r => r.roomNumber === block.roomNumber && (!r.propertyId || r.propertyId === block.propertyId));
+      const room = findPlannerRoom(this.rooms, block.roomNumber, block.propertyId);
       if (!room) return;
 
       const startDate = new Date(block.startDate);
@@ -1682,9 +1650,9 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       // Day cells: block days only (the end day is when the room is back in service), never over a booking
       const day = new Date(startDate);
       while (day < endDate) {
-        const key = `${room.id}-${day.toISOString().split('T')[0]}`;
+        const key = dayKey(room.id, day);
         if (!this.roomBookings.has(key)) {
-          this.roomBookings.set(key, { type: 'maintenance', guestName: label, bookingId: block.blockId, color: '#64748b' });
+          this.roomBookings.set(key, { type: 'maintenance', guestName: label, bookingId: block.blockId, color: MAINTENANCE_COLOR });
         }
         day.setDate(day.getDate() + 1);
       }
@@ -1693,7 +1661,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         bookingId: block.blockId,
         guestName: label,
         type: 'maintenance',
-        color: '#64748b',
+        color: MAINTENANCE_COLOR,
         startDate,
         endDate,
         propertyName: room.propertyName,
@@ -1726,8 +1694,8 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     let skippedCount = 0;
 
     bookings.forEach((booking, index) => {
-      // Find the room by room number
-      const room = this.rooms.find(r => r.roomNumber === booking.roomNumber);
+      // Find the room by room number, within the booking's property (room codes are per property)
+      const room = findPlannerRoom(this.rooms, booking.roomNumber, booking.propertyId);
 
       if (room) {
         const startDate = new Date(booking.checkInDate);
@@ -1735,8 +1703,8 @@ export class Dashboard1Component implements OnInit, OnDestroy {
 
 
         // Determine booking type/status
-        const bookingType = this.normalizeBookingType(booking.status);
-        const color = this.getBookingColor(bookingType);
+        const bookingType = normalizeBookingType(booking.status);
+        const color = bookingColor(bookingType);
 
         // Construct guest name
         const guestName = (booking.guestFirstName !== 'Unavailable' && booking.guestLastName !== 'Unavailable')
@@ -1746,7 +1714,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         // Add booking for each day in the range (for backward compatibility with cell-based view)
         let currentDate = new Date(startDate);
         while (currentDate <= endDate) {
-          const key = `${room.id}-${currentDate.toISOString().split('T')[0]}`;
+          const key = dayKey(room.id, currentDate);
           this.roomBookings.set(key, {
             type: bookingType,
             guestName: guestName,
@@ -1789,110 +1757,27 @@ export class Dashboard1Component implements OnInit, OnDestroy {
 
   }
 
-  /**
-   * Map whatever status the data holds ("Confirmed", "checked-in", "Booked", ...) to one of the planner's
-   * bar styles. Unrecognised values render as "occupied" instead of an uncoloured (white) bar.
-   */
   private normalizeBookingType(status: string | null | undefined): string {
-    const s = (status || '').toLowerCase().replace(/[\s_-]/g, '');
-    switch (s) {
-      case 'checkin':
-      case 'checkedin':
-        return 'checkin';
-      case 'checkout':
-      case 'checkedout':
-        return 'checkout';
-      case 'unconfirmed':
-      case 'pending':
-        return 'unconfirmed';
-      case 'maintenance':
-        return 'maintenance';
-      default:
-        return 'occupied';
-    }
+    return normalizeBookingType(status);
   }
 
-  /**
-   * Get color for booking type
-   */
   private getBookingColor(status: string): string {
-    switch (status?.toLowerCase()) {
-      case 'confirmed': return '#4caf50';
-      case 'checkin': return '#2196f3';
-      case 'checkout': return '#ff9800';
-      case 'cancelled': return '#f44336';
-      case 'pending':
-      case 'unconfirmed': return '#9333ea';
-      default: return '#4caf50';
-    }
+    return bookingColor(status);
   }
 
   /**
-   * Add a booking bar for a room (NEW METHOD)
+   * Add a booking bar for a room, placed on the current month's grid
    */
-  private addBookingBar(roomId: number, booking: {
-    bookingId: string;
-    guestName: string;
-    type: string;
-    color: string;
-    startDate: Date;
-    endDate: Date;
-    propertyName?: string;
-    checkInDate?: Date;
-    checkOutDate?: Date;
-    reason?: string;
-    guestDetails?: {
-      guestId: string;
-      firstName: string;
-      lastName: string;
-      email: string;
-      phoneNumber: string;
-      nationality: string;
-    };
-  }): void {
-    const monthStart = new Date(this.currentPlannerMonth.getFullYear(), this.currentPlannerMonth.getMonth(), 1);
-    const monthEnd = new Date(this.currentPlannerMonth.getFullYear(), this.currentPlannerMonth.getMonth() + 1, 0);
-
-    // Set to end of day (23:59:59.999) to include the full last day
-    monthEnd.setHours(23, 59, 59, 999);
-
-    // Calculate start column (1-based)
-    const bookingStart = new Date(Math.max(booking.startDate.getTime(), monthStart.getTime()));
-    const bookingEnd = new Date(Math.min(booking.endDate.getTime(), monthEnd.getTime()));
-
-    // Detect if booking continues from previous month or to next month
-    const continuesFromPreviousMonth = booking.startDate.getTime() < monthStart.getTime();
-    const continuesNextMonth = booking.endDate.getTime() > monthEnd.getTime();
-
-    // Calculate day difference from month start (1-based, so add 1)
-    const dayDiff = Math.floor((bookingStart.getTime() - monthStart.getTime()) / (1000 * 60 * 60 * 24));
-    const startCol = dayDiff + 1; // 1-based column index
-
-    // Calculate span (number of days) - adding 1 to include both start and end dates
-    // For bookings extending past month end, ensure we include the last day
-    const daysInMonth = monthEnd.getDate();
-    const span = Math.min(
-      Math.floor((bookingEnd.getTime() - bookingStart.getTime()) / (1000 * 60 * 60 * 24)) + 1,
-      daysInMonth - dayDiff // Maximum span to last day of month
-    );
-
-
-    if (span > 0) {
-      const bar: BookingBar = {
-        ...booking,
-        startCol,
-        span,
-        continuesFromPreviousMonth, // NEW: Flag for previous month continuation
-        continuesNextMonth // Flag for next month continuation
-      };
-
-      if (!this.roomBookingBars.has(roomId)) {
-        this.roomBookingBars.set(roomId, []);
-      }
-      this.roomBookingBars.get(roomId)!.push(bar);
-    } else {
-      console.warn(`⚠️ Invalid span (${span}), booking bar not created`);
+  private addBookingBar(roomId: number, booking: BarInput): void {
+    const bar = bookingBar(this.currentPlannerMonth, booking);
+    if (!bar) {
+      console.warn('⚠️ Booking is outside the planner month, booking bar not created');
+      return;
     }
+    if (!this.roomBookingBars.has(roomId)) {
+      this.roomBookingBars.set(roomId, []);
+    }
+    this.roomBookingBars.get(roomId)!.push(bar);
   }
 
   /**
@@ -2004,7 +1889,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Get room status for a specific date
    */
   getRoomStatus(roomId: number, date: Date): string {
-    const key = `${roomId}-${date.toISOString().split('T')[0]}`;
+    const key = dayKey(roomId, date);
     const booking = this.roomBookings.get(key);
 
     if (booking) {
@@ -2019,7 +1904,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    */
   getRoomTooltip(roomId: number, date: Date): string {
     const status = this.getRoomStatus(roomId, date);
-    const key = `${roomId}-${date.toISOString().split('T')[0]}`;
+    const key = dayKey(roomId, date);
     const booking = this.roomBookings.get(key);
 
     switch (status) {
@@ -2040,7 +1925,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Get booking info for display
    */
   getBookingInfo(roomId: number, date: Date): any {
-    const key = `${roomId}-${date.toISOString().split('T')[0]}`;
+    const key = dayKey(roomId, date);
     return this.roomBookings.get(key);
   }
 
@@ -2638,8 +2523,8 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     let currentDate = new Date(booking.startDate);
     const endDate = new Date(booking.endDate);
     while (currentDate <= endDate) {
-      const sourceKey = `${fromRoomId}-${currentDate.toISOString().split('T')[0]}`;
-      const targetKey = `${toRoomId}-${currentDate.toISOString().split('T')[0]}`;
+      const sourceKey = dayKey(fromRoomId, currentDate);
+      const targetKey = dayKey(toRoomId, currentDate);
 
       const bookingData = this.roomBookings.get(sourceKey);
       if (bookingData) {
@@ -2895,7 +2780,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     // Add new entries
     let currentDate = new Date(newStartDate);
     while (currentDate <= newEndDate) {
-      const key = `${roomId}-${currentDate.toISOString().split('T')[0]}`;
+      const key = dayKey(roomId, currentDate);
       this.roomBookings.set(key, {
         type: booking.type,
         guestName: booking.guestName,
@@ -3135,7 +3020,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     let currentDate = new Date(bar.startDate);
     const endDate = new Date(bar.endDate);
     while (currentDate <= endDate) {
-      const key = `${roomId}-${currentDate.toISOString().split('T')[0]}`;
+      const key = dayKey(roomId, currentDate);
       this.roomBookings.delete(key);
       currentDate.setDate(currentDate.getDate() + 1);
     }
