@@ -83,7 +83,7 @@ Property Master is a property and hotel management system: bookings and a room p
  MongoDB  (Atlas)
 ```
 
-The projects depend on each other in one direction: `Domain` ← `MongoDBBackend` ← `Application` ← `Infrastructure` ← `WebApi`. `Messaging.Shared` holds the event contracts and queue names used by the API and the functions.
+The projects depend on each other in one direction: `Domain` and `MongoDBBackend` ← `Application` ← `Infrastructure` ← `WebApi`. `Messaging.Shared` holds the event contracts and queue names used by the API and the functions.
 
 ### Activity logging and messaging
 
@@ -241,7 +241,7 @@ The dev frontend calls `https://localhost:44346/api/v1` (`app/src/app/environmen
 
 ### Docker
 
-`WebApi/Dockerfile` builds the API image. `WebApi/docker-compose.yml` is out of date: it still starts RabbitMQ and the removed `AccessLogWorker`, so it does not work as written.
+`WebApi/Dockerfile` builds the API image (it was written for Railway; the deployed API runs on Azure App Service without Docker).
 
 ## Configuration
 
@@ -465,7 +465,6 @@ The deployed version is automatic (`1.0.N`, shown on the login page). The notes 
 ## Roadmap
 
 - [ ] Repair the Angular unit specs and make them blocking in CI
-- [ ] Fix or remove the out-of-date `WebApi/docker-compose.yml`
 - [ ] Azure Blob Storage for file uploads
 - [ ] Advanced search
 - [ ] Payment gateway integration

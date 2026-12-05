@@ -42,7 +42,7 @@ The dev frontend calls `https://localhost:44346/api/v1` (`app/src/app/environmen
 ## Backend architecture
 
 Project dependency chain (everything is in `classfiles/` except `WebApi/`, `Messaging.Shared/` and the workers, which are at the repo root):
-`Domain` ← `MongoDBBackend` (generic Mongo repository/UoW/specification) ← `Application` ← `Infrastructure` ← `WebApi`. `Messaging.Shared` (multi-target net6/net8) holds the Service Bus contracts, event models (`UserActivityEvent`, `EmailQueuedEvent`) and queue names, and every service shares it.
+`Domain` and `MongoDBBackend` (just `CounterService` and the `MongoStages` pipeline-stage constants) ← `Application` ← `Infrastructure` ← `WebApi`. `Messaging.Shared` (multi-target net6/net8) holds the Service Bus contracts, event models (`UserActivityEvent`, `EmailQueuedEvent`) and queue names, and every service shares it.
 
 - **Controllers** (`WebApi/API/V1/*Controller.cs`) are thin. They inject `IMediator`, use the route `api/v{v:apiversion}/<Entity>` with `[ApiVersion("1.0")]`, and send commands/queries. Action names live in the route (e.g. `Bookings/GetBookings`, `Bookings/CreateBooking`).
 - **Application** is organised by feature folder (`Bookings/Commands`, `Property`, `Posts`, `Groups`, `Dashboard`, `UserActivity`, …). Each command has a `XCommand` + `XCommandHandler` (+ `XRequest` DTO) next to it. Shared pieces (pipeline behaviors, mapping, repository interfaces under `Common/Dependencies/DataAccess`) live in `Application/Common`. Mongo collection names are constants in `Application/MongoCollections.cs`.

@@ -42,10 +42,6 @@ public class Startup
             WebRootFileProvider = Environment.WebRootFileProvider
         });
 
-        var serviceProvider = services.BuildServiceProvider();
-        // Build the service provider
-        MyWarehouse.Infrastructure.ResourceLocator.RegisterServiceProvider(serviceProvider);
-
         services.AddMyApi();
         services.AddMyApiAuthDeps();
         services.AddMyLoginRequiredByDefault();

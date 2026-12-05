@@ -39,11 +39,6 @@
     <ProjectReference Include="..\Messaging.Shared\Messaging.Shared.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Content Update="MailTemplates\BidInviteTemplate.cshtml">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-  </ItemGroup>
 	<ItemGroup>
 		<None Update="web.config">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
