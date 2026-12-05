@@ -143,7 +143,7 @@ Email does not go through Service Bus. `EmailQueueService` writes a row to the M
 ├── ActivityLogFunction/       Azure Function: Service Bus queue → MongoDB
 ├── APIUnitProject.Tests/      xUnit + Moq unit tests (net8.0)
 ├── terraform/                 Azure infrastructure
-├── scripts/                   stamp-version.mjs and the MongoDB scripts (scripts/mongo/seed, debug)
+├── scripts/                   stamp-version.mjs and the MongoDB scripts (scripts/mongo/seed, fixes, debug)
 ├── docs/                      Guides, screenshots, and history/ (older implementation notes)
 ├── Project.Documentation/     Design notes, how-tos and diagrams
 ├── .github/workflows/         ci.yml, deploy-API.yml, deploy-angular-frontend.yml

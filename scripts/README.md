@@ -16,10 +16,11 @@ Older ad-hoc mongosh scripts that used to sit in the repo root. They are not par
 
 | Folder | Purpose | Scripts |
 |---|---|---|
-| `mongo/seed/` | Insert widgets, sample bookings, rooms and guests, and backfill fields | `Seed-WidgetLibrary.js`, `Seed_RoomPlanner_TestBookings_And_Guests.js`, `seed-bookings-data.js`, `add-bookings-next-7-days.js`, `create-bookings-exact-date.js`, `Backfill-Booking-StatusId.js` |
+| `mongo/seed/` | Add menu items and permissions, widgets, sample bookings, rooms and guests, and backfill fields | `Add-GuestMaster-MenuItem.js`, `Add-Reports-MenuItems.js`, `Add-RoomsMaster-MenuItem.js`, `Add-Staff-MenuItems.js`, `Add-UserAccountMaster-MenuItem.js`, `Reorder-Nav-Menus.js`, `Seed-WidgetLibrary.js`, `Seed_RoomPlanner_TestBookings_And_Guests.js`, `seed-bookings-data.js`, `add-bookings-next-7-days.js`, `create-bookings-exact-date.js`, `Backfill-Booking-StatusId.js` |
+| `mongo/fixes/` | One-off data repairs | `Assign-Guests-To-Properties.js`, `Assign-TeamFeed-To-Properties.js`, `Move-Property-Rooms-To-Room-Collection.js`, `Move-Staff-To-Departments-And-Positions.js`, `Sync-MenuPermissions-Counter.js` |
 | `mongo/debug/` | Read-only queries and checks | `debug-bookings-kpi.js`, `test-bookings-today.js` |
 
-The menu seed scripts (`Add-*-MenuItem.js`, `Copy-MenuPermissions-ForUser.js`) were removed in commit 8c1b959. Recover them from git history if you need the pattern for a new menu page.
+For a new menu page, copy one of the `mongo/seed/Add-*-MenuItem.js` scripts (for example `Add-GuestMaster-MenuItem.js`).
 
 ---
 

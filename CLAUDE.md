@@ -36,7 +36,7 @@ The dev frontend calls `https://localhost:44346/api/v1` (`app/src/app/environmen
 ## Repository layout gotchas
 
 - **The API project is `WebApi/` at the repo root.** `classfiles/` holds the shared libraries (Domain, Application, Infrastructure, MongoDBBackend).
-- `docs/history/` holds a few older implementation notes (`*.md`) and `CHANGE_TRACKING.md`. `scripts/mongo/{seed,debug}/` and `scripts/*.mongodb.js` hold ad-hoc MongoDB shell scripts (seeding and debugging). Neither is part of the build.
+- `docs/history/` holds a few older implementation notes (`*.md`) and `CHANGE_TRACKING.md`. `scripts/mongo/{seed,fixes,debug}/` and `scripts/*.mongodb.js` hold ad-hoc MongoDB shell scripts (seeding, data fixes, debugging). Neither is part of the build.
 - C# namespaces use the legacy `MyWarehouse.*` prefix (e.g. `MyWarehouse.Application.Bookings.Commands`), even though the product is Property Master.
 
 ## Backend architecture
@@ -58,7 +58,7 @@ Project dependency chain (everything is in `classfiles/` except `WebApi/`, `Mess
 - Routing: `app.routes.ts` holds only the auth/landing entry routes (login, `propertySelector`, `create-user`, `activate`). **Every feature route must be nested as a child of `propertyLanding`** in `property/property-landing/property-landing.routes.ts`. That keeps the `PropertyLandingComponent` nav shell mounted and avoids menu re-fetching and flicker. Legacy top-level URLs redirect into `propertyLanding/...`.
 - HTTP interceptors in `core/interceptors/`: `property-context.interceptor.ts` adds `X-Selected-Property` from `localStorage.selectedPropertyIds` to every request, and the others handle loading state and activity messages. Auth (JWT + Google) and guards live in `core/auth/`.
 - Services build URLs from `environment.apiUrl`, which already includes `/api/v1` (e.g. `${environment.apiUrl}/Bookings`).
-- The app shell menu is data-driven from MongoDB (`Menus` / `MenuPermissions` collections), so a new page usually also needs a menu document and permissions. The `Add-*-MenuItem.js` / `Copy-MenuPermissions-ForUser.js` seed scripts that showed the pattern were removed in commit 8c1b959; recover them from git history if needed.
+- The app shell menu is data-driven from MongoDB (`Menus` / `MenuPermissions` collections), so a new page usually also needs a menu document and permissions. The `scripts/mongo/seed/Add-*-MenuItem.js` scripts (for example `Add-GuestMaster-MenuItem.js`) are the pattern to follow.
 - UI convention: social/feed features (`profile/`, team feed) should follow LinkedIn's visual style: card-based posts, distinct spacing, comment sections and stat rows, not flat continuous tiles.
 
 ## Deployment
