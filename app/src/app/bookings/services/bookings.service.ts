@@ -78,6 +78,30 @@ export interface CheckOutPayload {
   notes: string;
 }
 
+/** How to reprice: a new nightly rate (x nights), a discount off the current total, or a new total. */
+export type RepriceMode = 'rate' | 'discount' | 'total';
+
+/** What staff fill in to reprice a booking (see RepriceBookingRequest on the API). */
+export interface RepricePayload {
+  userId: number;
+  mode: RepriceMode;
+  ratePerNight?: number | null;
+  discountPercent?: number | null;
+  discountAmount?: number | null;
+  newTotal?: number | null;
+  reason: string;
+}
+
+export interface RepriceResponse {
+  success: boolean;
+  message: string;
+  totalPrice: number;
+  amountPaid: number;
+  balanceDue: number;
+  /** Paid beyond the new total: a refund may be due */
+  overpaid: number;
+}
+
 export const ID_TYPES =['Passport', 'National ID', 'Driving licence', 'Voter ID', 'Other'];
 export const PAYMENT_METHODS = ['Cash', 'Card', 'UPI', 'Bank transfer', 'Other'];
 
@@ -155,6 +179,11 @@ export class BookingsService {
   checkOut(bookingId: string, payload: CheckOutPayload) {
     return this.http.put<{ success: boolean; message: string }>(
       `${this.apiUrl}/${encodeURIComponent(bookingId)}/checkout`, payload);
+  }
+
+  /** Change the room charge: a new nightly rate, a discount or a new total, with a reason (kept in the history). */
+  repriceBooking(bookingId: string, payload: RepricePayload) {
+    return this.http.put<RepriceResponse>(`${this.apiUrl}/${encodeURIComponent(bookingId)}/reprice`, payload);
   }
 
   updateBookingDetails(bookingId: string, payload: UpdateBookingDetailsPayload) {

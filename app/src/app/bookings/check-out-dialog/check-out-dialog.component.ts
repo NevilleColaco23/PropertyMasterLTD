@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, Component, Inject, OnInit, inject } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -12,6 +12,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { BookingsService, BookingEditDTO, CheckOutPayload, PAYMENT_STATUSES, PAYMENT_METHODS } from '../services/bookings.service';
 import { BookingHistoryComponent } from '../booking-history/booking-history.component';
 import { getCurrentUserId } from '../../core/auth/current-user';
+import { RepriceDialogComponent, RepriceDialogData } from '../reprice-dialog/reprice-dialog.component';
+import { downloadBookingPdf, receiptFromBooking } from '../booking-entry/booking-pdf';
 
 export interface CheckOutDialogData {
   bookingId: string;
@@ -45,7 +47,11 @@ export interface CheckOutDialogData {
         @if (blockedReason) {
           <p class="notice error"><mat-icon>block</mat-icon> {{ blockedReason }}</p>
         } @else {
-          <h3>Bill</h3>
+          <h3 class="bill-head">Bill
+            <button mat-stroked-button type="button" class="reprice-btn" (click)="reprice()" [disabled]="saving">
+              <mat-icon>price_change</mat-icon> Reprice
+            </button>
+          </h3>
           <div class="bill">
             <div><span class="label">Total</span><span class="value">{{ booking.totalPrice | number:'1.0-2' }}</span></div>
             <div><span class="label">Paid so far</span><span class="value">{{ paidBefore | number:'1.0-2' }}</span></div>
@@ -96,6 +102,12 @@ export interface CheckOutDialogData {
     </mat-dialog-content>
 
     <mat-dialog-actions align="end">
+      @if (booking) {
+        <button mat-stroked-button type="button" class="pdf-btn" (click)="downloadPdf()" [disabled]="pdfBusy">
+          <mat-icon>picture_as_pdf</mat-icon> {{ pdfBusy ? 'Preparing...' : 'Download PDF' }}
+        </button>
+        <span class="actions-spacer"></span>
+      }
       <button mat-button type="button" (click)="ref.close()" [disabled]="saving">
         {{ blockedReason ? 'Close' : 'Cancel' }}
       </button>
@@ -108,6 +120,11 @@ export interface CheckOutDialogData {
   `,
   styles: [`
     h2 .sub { font-weight: 500; color: #64748b; }
+    .bill-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .reprice-btn { height: 30px; font-size: 12.5px; text-transform: none; letter-spacing: 0; }
+    .reprice-btn mat-icon { font-size: 16px; width: 16px; height: 16px; }
+    .pdf-btn mat-icon { color: #b42318; }
+    .actions-spacer { flex: 1; }
     mat-dialog-content { max-height: 70vh; min-width: min(560px, 86vw); }
     .center { display: flex; justify-content: center; padding: 32px; }
     h3 { margin: 18px 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: #475569; }
@@ -150,6 +167,7 @@ export class CheckOutDialogComponent implements OnInit {
 
   private fb = inject(FormBuilder);
   private cdr = inject(ChangeDetectorRef);
+  private dialog = inject(MatDialog);
 
   earlyCtrl = this.fb.nonNullable.control(false);
   balanceCtrl = this.fb.nonNullable.control(false);
@@ -167,6 +185,34 @@ export class CheckOutDialogComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  pdfBusy = false;
+
+  /** Saves the booking and its bill (as it stands now) as a PDF, e.g. to give the guest at check-out. */
+  async downloadPdf(): Promise<void> {
+    if (!this.booking || this.pdfBusy) return;
+    this.pdfBusy = true;
+    this.cdr.markForCheck();
+    try {
+      await downloadBookingPdf(receiptFromBooking(this.booking));
+    } finally {
+      this.pdfBusy = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  /** Change the room charge before checking out (e.g. an early check-out); the bill is reloaded afterwards. */
+  reprice(): void {
+    if (!this.booking) return;
+    this.dialog.open(RepriceDialogComponent, {
+      width: '620px', maxWidth: '96vw',
+      data: { bookingId: this.booking.bookingId } as RepriceDialogData
+    }).afterClosed().subscribe(res => { if (res) this.load(); });
+  }
+
+  private load(): void {
     // Applied after the current change-detection pass, never during it (see the check-in dialog for why)
     this.bookings.getBookingDetails(this.data.bookingId).subscribe({
       next: b => this.afterRender(() => { this.booking = b; this.loading = false; }),
