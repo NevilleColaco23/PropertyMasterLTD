@@ -8,7 +8,6 @@ using MyWarehouse.Infrastructure.Swagger;
 using MyWarehouse.Infrastructure.Versioning;
 using MongoDB.Driver;
 using MongoDB.Bson.Serialization.Conventions;
-using MyWarehouse.Infrastructure.SignalR;
 using MyWarehouse.Infrastructure.Services;
 using System.Net.Mail;
 using System.Net;
@@ -91,7 +90,6 @@ public class Startup
 
         services.AddMyInfrastructureDependencies(Configuration, Environment);
         services.AddMyApplicationDependencies();
-        services.AddSignalR();
 
         // Register Azure Service Bus configuration and publisher
         services.Configure<Messaging.Shared.ServiceBusOptions>(Configuration.GetSection("ServiceBus"));
@@ -122,11 +120,7 @@ public class Startup
         app.UseMySwagger(Configuration);
         app.UseMyInfrastructure(Configuration, Environment);
         app.UseMyApi();
-        app.UseEndpoints(endpoints =>
-        {
-            endpoints.MapHub<ChatHub>("/chatHub");
-            // /health is already mapped in UseMyApi(); mapping it twice makes the request ambiguous (HTTP 500).
-        });
+        // /health is already mapped in UseMyApi(); mapping it twice makes the request ambiguous (HTTP 500).
 
     }
 }

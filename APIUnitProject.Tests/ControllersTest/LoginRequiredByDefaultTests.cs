@@ -13,7 +13,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using MyWarehouse.Infrastructure.Authentication;
-using MyWarehouse.Infrastructure.SignalR;
 using MyWarehouse.WebApi.API.V1;
 
 namespace APIUnitProject.Tests.ControllersTest
@@ -43,7 +42,6 @@ namespace APIUnitProject.Tests.ControllersTest
             builder.WebHost.UseUrls("http://127.0.0.1:0");
             builder.Services.AddControllers().AddApplicationPart(typeof(ReportsController).Assembly);
             builder.Services.AddApiVersioning();
-            builder.Services.AddSignalR();
             builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
                 o.TokenValidationParameters = new TokenValidationParameters
                 {
@@ -56,7 +54,6 @@ namespace APIUnitProject.Tests.ControllersTest
             _app.UseAuthentication();
             _app.UseAuthorization();
             _app.MapControllers();
-            _app.MapHub<ChatHub>("/chatHub");
             _app.MapGet("/probe", () => "ok");
             await _app.StartAsync();
             _client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = new Uri(_app.Urls.First()) };

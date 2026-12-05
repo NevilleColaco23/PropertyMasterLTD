@@ -48,7 +48,6 @@ Property Master is a property and hotel management system: bookings and a room p
 - **Data-driven menus**: the navigation and its permissions come from MongoDB.
 - **Activity logging**: attribute-driven, published to Azure Service Bus and stored by Azure Functions (or written straight to MongoDB when Service Bus is not configured).
 - **Email**: a MongoDB outbox drained by a background service inside the API, delivered through Resend.
-- **Real time**: a SignalR hub at `/chatHub`.
 - **Infrastructure as code and CI/CD**: Terraform for Azure, GitHub Actions for tests and deployment. The running version is shown on the login page.
 
 ## Screenshots
@@ -114,9 +113,8 @@ Email does not go through Service Bus. `EmailQueueService` writes a row to the M
 | Auth | JWT bearer, Google.Apis.Auth, optional Azure Key Vault configuration |
 | Messaging | Azure Service Bus (`Azure.Messaging.ServiceBus` 7.18), Azure Functions (isolated worker, Service Bus trigger), `Messaging.Shared` contracts |
 | Email | Resend REST API, called from a background service in the API |
-| Logging | Serilog (console), optional Loggly sink |
+| Logging | Serilog (console) |
 | API docs | Swashbuckle (Swagger / OpenAPI), API versioning (`v1`) |
-| Real time | SignalR (`ChatHub`) |
 | Frontend | Angular 21, TypeScript 5.9, RxJS 7.8, Angular Material and CDK 21, angular-gridster2, Chart.js 4 with ng2-charts. Client-side rendering only (no SSR). |
 | Testing | xUnit and Moq (backend), Jasmine and Karma (frontend) |
 | Infrastructure | Azure App Service (Linux, F1 by default), Azure Static Web Apps (Free), Terraform (`azurerm`), MongoDB Atlas |
@@ -180,7 +178,7 @@ C# namespaces still use the old `MyWarehouse.*` prefix.
 - Sign-up with email activation, JWT login, Google sign-in and an optional guest login.
 
 **Platform**
-- API versioning with Swagger, health and version endpoints, SignalR, structured logging and CORS configuration.
+- API versioning with Swagger, health and version endpoints, structured logging and CORS configuration.
 
 ## Getting Started
 
@@ -259,7 +257,6 @@ Settings follow the .NET convention: nested keys use `:` in JSON and user secret
 | `Resend:ApiKey`, `Email:From` | Email delivery. Without an API key, queued emails are not sent. |
 | `ServiceBus:ConnectionString`, `AccessLogQueueName`, `EmailQueueName` | Optional. When the connection string is empty, activity logs are written directly to MongoDB. |
 | `SwaggerSettings:UseSwagger` | Turns Swagger on or off |
-| `LogglySettings` | Optional Loggly logging (off by default) |
 
 **Where values live**
 
@@ -359,7 +356,7 @@ Base URL: `https://localhost:44346/api/v1` locally (or `http://localhost:5000/ap
 | Messages | `/Messages` | snackbar messages |
 | Health and version | `/health`, `/api/Health`, `/api/v1/version` | status |
 
-The SignalR hub is at `/chatHub`. The full, current list (about 100 operations) is in Swagger.
+The full, current list (about 100 operations) is in Swagger.
 
 ## Testing
 
