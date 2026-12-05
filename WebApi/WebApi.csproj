@@ -38,7 +38,6 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Design" Version="6.0.6" />
-    <PackageReference Include="RabbitMQ.Client" Version="7.2.1" />
     <PackageReference Include="Serilog.AspNetCore" Version="5.0.0" />
     <PackageReference Include="Serilog.Enrichers.Environment" Version="2.2.0" />
     <PackageReference Include="Serilog.Sinks.Loggly" Version="5.4.0" />
@@ -49,11 +48,6 @@
     <ProjectReference Include="..\Messaging.Shared\Messaging.Shared.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Content Update="MailTemplates\BidInviteTemplate.cshtml">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-  </ItemGroup>
 	<ItemGroup>
 		<None Update="web.config">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

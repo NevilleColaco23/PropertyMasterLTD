@@ -20,8 +20,7 @@ dotnet test APIUnitProject.Tests
 dotnet test APIUnitProject.Tests --filter "FullyQualifiedName~BookingsControllerTests"
 dotnet test APIUnitProject.Tests --filter "FullyQualifiedName~BookingsControllerTests.GetBookings_ReturnsOkWithMediatorResult"
 
-# Background services (net8.0). EmailWorker is the older email worker, superseded by the in-API outbox processor.
-dotnet run --project EmailWorker
+# Background services (net8.0)
 # AccessLogFunction / ActivityLogFunction are Azure Functions; run them with `func start` from their folder
 # (first copy local.settings.example.json to local.settings.json there; see each folder's README)
 
@@ -50,13 +49,13 @@ Project dependency chain (everything is in `classfiles/` except `WebApi/`, `Mess
 - **Application** is organised by feature folder (`Bookings/Commands`, `Property`, `Partners`, `Posts`, `Groups`, `Dashboard`, `UserActivity`, …). Each command has a `XCommand` + `XCommandHandler` (+ `XRequest` DTO) next to it. Shared pieces (pipeline behaviors, mapping, repository interfaces under `Common/Dependencies/DataAccess`) live in `Application/Common`. Mongo collection names are constants in `Application/MongoCollections.cs`.
 - **Infrastructure** registers everything via the `AddMy*` / `UseMy*` extension methods called from `WebApi/Startup.cs` (auth, Swagger, versioning, CORS, error handling, persistence, application dependencies). Configuration flows through the static `Config` wrapper (`Config.Init(configuration)`) plus `AddMyInfrastructureConfiguration` (Azure Key Vault, user secrets). MongoDB uses `IgnoreExtraElementsConvention` globally, and the database name comes from `AppSettings:MongoDbDatabaseName` (default `ListingDB`).
 - **Activity logging**: controller actions carry attributes such as `[LogList("Bookings")]` / `[LogCreate(...)]` / `[ActivityLog(...)]` (`Application/UserActivity/Attributes`). `Infrastructure/Filters/ActivityLoggingActionFilter.cs` turns them into `UserActivityEvent`s. These go to Azure Service Bus (consumed by `ActivityLogFunction` / `AccessLogFunction`), or are written straight to MongoDB when Service Bus isn't configured (local dev). Human-readable messages are built by `ActivityDisplayMessageBuilder` / `ActivityMessageTemplates`.
-- **Email**: `EmailQueueService` inserts a row into the MongoDB `EmailOutbox` collection and signals `WebApi/Email/EmailOutboxProcessor`, a background service in the API that sends through the Resend REST API with retries. There is no Service Bus step. `EmailWorker/` is the older separate worker for the same outbox and is not part of the deployed flow.
+- **Email**: `EmailQueueService` inserts a row into the MongoDB `EmailOutbox` collection and signals `WebApi/Email/EmailOutboxProcessor`, a background service in the API that sends through the Resend REST API with retries. There is no Service Bus step.
 - The SignalR hub is at `/chatHub` and the health check at `/health`.
 - **Tests** in `APIUnitProject.Tests` construct controllers or handlers directly with a mocked `IMediator`/repositories (`ControllersTest/`, `ApplicationTests/`, `DomainTests/`).
 
 ## Frontend architecture (`app/`)
 
-- Standalone-component Angular 21 (no `standalone: false` components; two unused legacy `*-routing.module.ts` files remain). SSR is scaffolded (`server.ts`, `main.server.ts`, `app.routes.server.ts`) but **not enabled**: `angular.json` has no `server`/`ssr` option, so `npm run build` makes a client-only SPA in `dist/propertyMasterV3.0/browser` (deployed to Azure Static Web Apps) and the `serve:ssr:*` script has nothing to run. Uses Angular Material, angular-gridster2 for dashboard widgets, and chart.js/ng2-charts.
+- Standalone-component Angular 21 (no `standalone: false` components). SSR is scaffolded (`server.ts`, `main.server.ts`, `app.routes.server.ts`) but **not enabled**: `angular.json` has no `server`/`ssr` option, so `npm run build` makes a client-only SPA in `dist/propertyMasterV3.0/browser` (deployed to Azure Static Web Apps) and the `serve:ssr:*` script has nothing to run. Uses Angular Material, angular-gridster2 for dashboard widgets, and chart.js/ng2-charts.
 - Routing: `app.routes.ts` holds only the auth/landing entry routes (login, `propertySelector`, `create-user`, `activate`). **Every feature route must be nested as a child of `propertyLanding`** in `property/property-landing/property-landing.routes.ts`. That keeps the `PropertyLandingComponent` nav shell mounted and avoids menu re-fetching and flicker. Legacy top-level URLs redirect into `propertyLanding/...`.
 - HTTP interceptors in `core/interceptors/`: `property-context.interceptor.ts` adds `X-Selected-Property` from `localStorage.selectedPropertyIds` to every request, and the others handle loading state and activity messages. Auth (JWT + Google) and guards live in `core/auth/`.
 - Services build URLs from `environment.apiUrl`, which already includes `/api/v1` (e.g. `${environment.apiUrl}/Bookings`).

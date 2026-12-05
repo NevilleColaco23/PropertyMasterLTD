@@ -98,11 +98,11 @@ Controller actions carry attributes such as `[LogList]`, `[LogCreate]` and `[Act
         └── not configured (local development, the current free-tier Azure setup) ──► written directly to MongoDB
 ```
 
-RabbitMQ was the original broker. Its publisher code (`WebApi/Messaging Queue/RabbitMqPublisher.cs`) and a test endpoint are still in the repository but are not registered or used. See [RABBITMQ_TEMPORARILY_DISABLED.md](docs/history/RABBITMQ_TEMPORARILY_DISABLED.md). The old [messaging diagram](<Project.Documentation/Messaging Queue/Messaging Queue Architecture.png>) shows that retired design.
+RabbitMQ was the original broker; its code has been removed. See [RABBITMQ_TEMPORARILY_DISABLED.md](docs/history/RABBITMQ_TEMPORARILY_DISABLED.md). The old [messaging diagram](<Project.Documentation/Messaging Queue/Messaging Queue Architecture.png>) shows that retired design.
 
 ### Email
 
-Email does not go through Service Bus. `EmailQueueService` writes a row to the MongoDB `EmailOutbox` collection and signals `EmailOutboxProcessor`, a background service inside the API, which sends it through the Resend REST API. See [Email System](#email-system). The `EmailWorker/` project is the older, separate worker for this job; it is no longer part of the deployed flow.
+Email does not go through Service Bus. `EmailQueueService` writes a row to the MongoDB `EmailOutbox` collection and signals `EmailOutboxProcessor`, a background service inside the API, which sends it through the Resend REST API. See [Email System](#email-system).
 
 ## Technology Stack
 
@@ -141,7 +141,6 @@ Email does not go through Service Bus. `EmailQueueService` writes a row to the M
 ├── Messaging.Shared/          Event models, queue names, publisher interfaces
 ├── AccessLogFunction/         Azure Function: Service Bus queue → MongoDB
 ├── ActivityLogFunction/       Azure Function: Service Bus queue → MongoDB
-├── EmailWorker/               Older email worker (superseded by the in-API outbox processor)
 ├── APIUnitProject.Tests/      xUnit + Moq unit tests (net8.0)
 ├── terraform/                 Azure infrastructure
 ├── scripts/                   stamp-version.mjs and the MongoDB scripts (scripts/mongo/seed, fixes, debug)
