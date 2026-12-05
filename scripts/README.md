@@ -14,13 +14,12 @@ This folder contains MongoDB scripts to seed demo property data for new users.
 
 Older ad-hoc mongosh scripts that used to sit in the repo root. They are not part of the build, and many assume specific dates, property IDs or data, so read a script before running it.
 
-| Folder | Purpose | Examples |
+| Folder | Purpose | Scripts |
 |---|---|---|
-| `mongo/seed/` | Insert menus, permissions, widgets, dashboards and sample bookings/rooms/guests | `Add-GroupMaster-MenuItem.js`, `Copy-MenuPermissions-ForUser.js`, `MongoDB_Complete_Dashboard_Setup.js` |
-| `mongo/fixes/` | One-off data repairs | `Fix_Bookings_ID_Inconsistency.js`, `MongoDB_Menu_Home_Fix.js` |
-| `mongo/debug/` | Read-only queries and checks | `Debug_RoomPlanner.js`, `check-user-id.js` |
+| `mongo/seed/` | Insert widgets, sample bookings, rooms and guests, and backfill fields | `Seed-WidgetLibrary.js`, `Seed_RoomPlanner_TestBookings_And_Guests.js`, `seed-bookings-data.js`, `add-bookings-next-7-days.js`, `create-bookings-exact-date.js`, `Backfill-Booking-StatusId.js` |
+| `mongo/debug/` | Read-only queries and checks | `debug-bookings-kpi.js`, `test-bookings-today.js` |
 
-For a new menu page, copy `mongo/seed/Add-GroupMaster-MenuItem.js` and `mongo/seed/Copy-MenuPermissions-ForUser.js`. More booking scripts are in `Database/Scripts/`.
+The menu seed scripts (`Add-*-MenuItem.js`, `Copy-MenuPermissions-ForUser.js`) were removed in commit 8c1b959. Recover them from git history if you need the pattern for a new menu page.
 
 ---
 

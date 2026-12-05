@@ -67,8 +67,7 @@ This session focused on connecting dashboard widgets to **live backend data** fr
 - ✅ Created 105+ bookings for next 7 days (March 18-24)
 - ✅ Bookings Today KPI now shows **25** ✅
 - **Scripts Created**:
-  - `Database/Scripts/final-fix-utc-bookings.js`
-  - `Database/Scripts/add-bookings-next-7-days.js`
+  - `scripts/mongo/seed/add-bookings-next-7-days.js`
 
 ---
 

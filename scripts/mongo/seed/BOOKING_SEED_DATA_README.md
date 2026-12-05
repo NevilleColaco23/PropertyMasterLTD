@@ -20,7 +20,7 @@ This script generates **5000 test bookings** for the Property Master system:
 ### Method 1: MongoDB Shell
 ```bash
 # Navigate to the script directory
-cd Database/Scripts
+cd scripts/mongo/seed
 
 # Run the script in MongoDB shell
 mongosh your_database_name seed-bookings-data.js

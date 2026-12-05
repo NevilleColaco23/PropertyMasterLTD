@@ -98,11 +98,11 @@ Controller actions carry attributes such as `[LogList]`, `[LogCreate]` and `[Act
         └── not configured (local development, the current free-tier Azure setup) ──► written directly to MongoDB
 ```
 
-RabbitMQ was the original broker. Its publisher code (`WebApi/Messaging Queue/RabbitMqPublisher.cs`) and a test endpoint are still in the repository but are not registered or used. See [RABBITMQ_TEMPORARILY_DISABLED.md](docs/history/RABBITMQ_TEMPORARILY_DISABLED.md). The old [messaging diagram](<Project.Documentation/Messaging Queue/Messaging Queue Architecture.png>) shows that retired design.
+RabbitMQ was the original broker; its code has been removed. See [RABBITMQ_TEMPORARILY_DISABLED.md](docs/history/RABBITMQ_TEMPORARILY_DISABLED.md). The old [messaging diagram](<Project.Documentation/Messaging Queue/Messaging Queue Architecture.png>) shows that retired design.
 
 ### Email
 
-Email does not go through Service Bus. `EmailQueueService` writes a row to the MongoDB `EmailOutbox` collection and signals `EmailOutboxProcessor`, a background service inside the API, which sends it through the Resend REST API. See [Email System](#email-system). The `EmailWorker/` project is the older, separate worker for this job; it is no longer part of the deployed flow.
+Email does not go through Service Bus. `EmailQueueService` writes a row to the MongoDB `EmailOutbox` collection and signals `EmailOutboxProcessor`, a background service inside the API, which sends it through the Resend REST API. See [Email System](#email-system).
 
 ## Technology Stack
 
@@ -110,14 +110,14 @@ Email does not go through Service Bus. `EmailQueueService` writes a row to the M
 |---|---|
 | Backend | .NET 6 / ASP.NET Core 6 (WebApi, Application, Domain, Infrastructure). Tests, functions and the legacy worker use .NET 8; `Messaging.Shared` targets both. |
 | Patterns | MediatR 10, AutoMapper 11, FluentValidation 11, generic repository / unit of work / specification |
-| Data | MongoDB (MongoDB.Driver 2.19) on Atlas, `AspNetCore.Identity.MongoDbCore` for identity. Entity Framework Core 6 is still referenced by some older repositories; MongoDB is the data store. |
+| Data | MongoDB (MongoDB.Driver 2.19) on Atlas, `AspNetCore.Identity.MongoDbCore` for identity. |
 | Auth | JWT bearer, Google.Apis.Auth, optional Azure Key Vault configuration |
 | Messaging | Azure Service Bus (`Azure.Messaging.ServiceBus` 7.18), Azure Functions (isolated worker, Service Bus trigger), `Messaging.Shared` contracts |
 | Email | Resend REST API, called from a background service in the API |
 | Logging | Serilog (console), optional Loggly sink |
 | API docs | Swashbuckle (Swagger / OpenAPI), API versioning (`v1`) |
 | Real time | SignalR (`ChatHub`) |
-| Frontend | Angular 21, TypeScript 5.9, RxJS 7.8, Angular Material and CDK 21, angular-gridster2, Chart.js 4 with ng2-charts, FontAwesome 7. SSR files are scaffolded but not enabled. |
+| Frontend | Angular 21, TypeScript 5.9, RxJS 7.8, Angular Material and CDK 21, angular-gridster2, Chart.js 4 with ng2-charts. Client-side rendering only (no SSR). |
 | Testing | xUnit and Moq (backend), Jasmine and Karma (frontend) |
 | Infrastructure | Azure App Service (Linux, F1 by default), Azure Static Web Apps (Free), Terraform (`azurerm`), MongoDB Atlas |
 | CI/CD | GitHub Actions |
@@ -135,17 +135,15 @@ Email does not go through Service Bus. `EmailQueueService` writes a row to the M
 ├── WebApi/                    ASP.NET Core 6 API
 │   ├── API/V1/                Controllers (thin: send MediatR commands and queries)
 │   ├── Email/                 Outbox processor and Resend sender
-│   └── Messaging Queue/       Service Bus publisher (and the unused RabbitMQ publisher)
+│   └── Messaging Queue/       Service Bus publisher
 ├── classfiles/                Shared libraries
-│   ├── Domain/  Application/  Infrastructure/  MongoDBBackend/  SampleData/
+│   ├── Domain/  Application/  Infrastructure/  MongoDBBackend/
 ├── Messaging.Shared/          Event models, queue names, publisher interfaces
 ├── AccessLogFunction/         Azure Function: Service Bus queue → MongoDB
 ├── ActivityLogFunction/       Azure Function: Service Bus queue → MongoDB
-├── EmailWorker/               Older email worker (superseded by the in-API outbox processor)
 ├── APIUnitProject.Tests/      xUnit + Moq unit tests (net8.0)
 ├── terraform/                 Azure infrastructure
-├── scripts/                   stamp-version.mjs and the MongoDB scripts (scripts/mongo/seed, fixes, debug)
-├── Database/                  Data backups and booking scripts
+├── scripts/                   stamp-version.mjs and the MongoDB scripts (scripts/mongo/seed, debug)
 ├── docs/                      Guides, screenshots, and history/ (older implementation notes)
 ├── Project.Documentation/     Design notes, how-tos and diagrams
 ├── .github/workflows/         ci.yml, deploy-API.yml, deploy-angular-frontend.yml
@@ -180,7 +178,6 @@ C# namespaces still use the old `MyWarehouse.*` prefix.
 
 **Users and security**
 - Sign-up with email activation, JWT login, Google sign-in and an optional guest login.
-- Partner, product and transaction APIs.
 
 **Platform**
 - API versioning with Swagger, health and version endpoints, SignalR, structured logging and CORS configuration.
@@ -360,7 +357,6 @@ Base URL: `https://localhost:44346/api/v1` locally (or `http://localhost:5000/ap
 | Posts, Groups, FeedSettings | `/posts`, `/groups`, `/feed-settings` | team feed |
 | Menu, MenuPermissions | `/menu`, `/menupermissions` | data-driven navigation and permissions |
 | Users | `/users` | user lists |
-| Partner, Product, Transaction | `/partners`, `/products`, `/transactions` | business data |
 | Messages | `/Messages` | snackbar messages |
 | Health and version | `/health`, `/api/Health`, `/api/v1/version` | status |
 
