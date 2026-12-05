@@ -13,7 +13,6 @@ public interface IUnitOfWork : IDisposable
     public IMenuPermissionRepository? MenuPermissions { get; }
     public IBookingsRepository? Bookings { get; }
     public ISystemMessagesRepository? SystemMessages { get; }
-    public IEmailOutboxRepository? EmailOutbox { get; }
     public IAuditLogRepository? AuditLogs { get; }
     public IPostsRepository? Posts { get; }
     public IGroupRepository? Groups { get; }

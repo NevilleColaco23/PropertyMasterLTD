@@ -255,7 +255,7 @@ Settings follow the .NET convention: nested keys use `:` in JSON and user secret
 | `FrontendSettings:BaseUrl` | Base URL used in activation-email links. Empty in the repo; set by Terraform in Azure and by `appsettings.Development.json` locally. |
 | `GuestSettings:Username` / `Password` / `DemoPropertyId` | Guest login. The endpoint answers 503 until the username and password are set. |
 | `Resend:ApiKey`, `Email:From` | Email delivery. Without an API key, queued emails are not sent. |
-| `ServiceBus:ConnectionString`, `AccessLogQueueName`, `EmailQueueName` | Optional. When the connection string is empty, activity logs are written directly to MongoDB. |
+| `ServiceBus:ConnectionString`, `AccessLogQueueName` | Optional. When the connection string is empty, activity logs are written directly to MongoDB. |
 | `SwaggerSettings:UseSwagger` | Turns Swagger on or off |
 
 **Where values live**

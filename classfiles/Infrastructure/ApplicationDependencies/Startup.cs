@@ -32,7 +32,6 @@ internal static class Startup
         services.AddScoped<IMenuPermissionRepository, MenuPermissionRepositoryMongo>();
         services.AddScoped<IBookingsRepository, BookingsRepositoryMongo>();
         services.AddScoped<ISystemMessagesRepository, SystemMessagesRepositoryMongo>();
-        services.AddScoped<IEmailOutboxRepository, EmailOutboxRepositoryMongo>();
         services.AddScoped<IAuditLogRepository, AuditLogRepositoryMongo>();
         services.AddScoped<IUserActivityRepository, UserActivityRepositoryMongo>();
         services.AddScoped<IPostsRepository, PostsRepositoryMongo>();

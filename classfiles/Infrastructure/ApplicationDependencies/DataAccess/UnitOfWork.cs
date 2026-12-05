@@ -14,13 +14,12 @@ internal class UnitOfWork : IUnitOfWork
     public IMenuPermissionRepository MenuPermissions { get; }
     public IBookingsRepository Bookings { get; }
     public ISystemMessagesRepository SystemMessages { get; }
-    public IEmailOutboxRepository EmailOutbox { get; }
     public IAuditLogRepository AuditLogs { get; }
     public IPostsRepository Posts { get; }
     public IGroupRepository Groups { get; }
     public IFeedSettingsRepository FeedSettings { get; }
 
-    public UnitOfWork(IPropertyRepository properties, IRoomRepository rooms, IPropertyAuditRepository propertyAudits, IRoomAuditRepository roomAudits, IUsersRepository users, IMenuRepository menus, IMenuPermissionRepository menusPermissions, IBookingsRepository bookings, ISystemMessagesRepository systemMessages, IEmailOutboxRepository emailOutbox, IAuditLogRepository auditLogs, IPostsRepository posts, IGroupRepository groups, IFeedSettingsRepository feedSettings)
+    public UnitOfWork(IPropertyRepository properties, IRoomRepository rooms, IPropertyAuditRepository propertyAudits, IRoomAuditRepository roomAudits, IUsersRepository users, IMenuRepository menus, IMenuPermissionRepository menusPermissions, IBookingsRepository bookings, ISystemMessagesRepository systemMessages, IAuditLogRepository auditLogs, IPostsRepository posts, IGroupRepository groups, IFeedSettingsRepository feedSettings)
     {
         Properties = properties;
         Rooms = rooms;
@@ -31,7 +30,6 @@ internal class UnitOfWork : IUnitOfWork
         MenuPermissions = menusPermissions;
         Bookings = bookings;
         SystemMessages = systemMessages;
-        EmailOutbox = emailOutbox;
         AuditLogs = auditLogs;
         Posts = posts;
         Groups = groups;
