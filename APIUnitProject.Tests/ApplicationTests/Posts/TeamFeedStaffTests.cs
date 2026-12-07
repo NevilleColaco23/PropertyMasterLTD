@@ -1,9 +1,9 @@
 using Moq;
-using MyWarehouse.Application.Posts;
-using MyWarehouse.Application.Posts.GetFeedPeople;
-using MyWarehouse.Application.Posts.GetPostsList;
-using MyWarehouse.Application.StaffMaster;
-using MyWarehouse.Domain.Posts;
+using PropertyMaster.Application.Posts;
+using PropertyMaster.Application.Posts.GetFeedPeople;
+using PropertyMaster.Application.Posts.GetPostsList;
+using PropertyMaster.Application.StaffMaster;
+using PropertyMaster.Domain.Posts;
 
 namespace APIUnitProject.Tests.ApplicationTests.Posts
 {

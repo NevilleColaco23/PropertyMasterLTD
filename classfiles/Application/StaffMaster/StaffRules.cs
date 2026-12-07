@@ -1,10 +1,10 @@
 using System.Text.RegularExpressions;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.Application.Common.Exceptions;
-using MyWarehouse.Application.Guests;
+using PropertyMaster.Application.Common.Exceptions;
+using PropertyMaster.Application.Guests;
 
-namespace MyWarehouse.Application.StaffMaster
+namespace PropertyMaster.Application.StaffMaster
 {
     /// <summary>What a user may do on the Staff pages, and for which properties.</summary>
     /// <param name="CanEditLists">May change the shared Departments and Positions lists (the demo login may not).</param>

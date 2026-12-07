@@ -1,4 +1,4 @@
-namespace MyWarehouse.Application.Bookings.Commands
+namespace PropertyMaster.Application.Bookings.Commands
 {
     /// <summary>Body of the undo check-in / undo check-out calls.</summary>
     public class UndoRequest

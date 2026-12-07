@@ -1,10 +1,10 @@
 using MongoDB.Driver;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Dashboard.DTOs;
-using MyWarehouse.Domain.Dashboard;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Dashboard.DTOs;
+using PropertyMaster.Domain.Dashboard;
 using System.Text.Json;
 
-namespace MyWarehouse.Application.Dashboard.Commands
+namespace PropertyMaster.Application.Dashboard.Commands
 {
     /// <summary>
     /// Handler for SaveDashboardConfigurationCommand

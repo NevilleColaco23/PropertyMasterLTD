@@ -1,6 +1,6 @@
 using MongoDB.Bson;
-using MyWarehouse.Application.Bookings;
-using MyWarehouse.Application.Bookings.Commands;
+using PropertyMaster.Application.Bookings;
+using PropertyMaster.Application.Bookings.Commands;
 using Xunit;
 
 namespace APIUnitProject.Tests.ApplicationTests
@@ -114,5 +114,12 @@ namespace APIUnitProject.Tests.ApplicationTests
         [Fact]
         public void Restore_CoversEveryFieldACheckInWrites()
             => Assert.Equal(PreCheckInSnapshot.Fields.OrderBy(f => f), PreCheckInSnapshot.Restore(new BsonDocument()).Keys.OrderBy(f => f));
+
+        // Booking activity logs look the name up by id; without a usable id there is nothing to look up
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        public async Task UserNameAsync_WithoutAUsableId_IsNull_WithoutTouchingTheDatabase(int userId)
+            => Assert.Null(await BookingLog.UserNameAsync(null!, userId, default));
     }
 }

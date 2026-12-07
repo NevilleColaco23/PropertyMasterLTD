@@ -1,8 +1,8 @@
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Bson.Serialization.Conventions;
-using MyWarehouse.Application.Common.Bookings;
-using MyWarehouse.Application.Models;
+using PropertyMaster.Application.Common.Bookings;
+using PropertyMaster.Application.Models;
 using Xunit;
 
 namespace APIUnitProject.Tests.ApplicationTests

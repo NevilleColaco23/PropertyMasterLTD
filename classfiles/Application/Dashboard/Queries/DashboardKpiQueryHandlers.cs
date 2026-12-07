@@ -1,8 +1,8 @@
 using MongoDB.Driver;
 using MongoDB.Bson;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
 
-namespace MyWarehouse.Application.Dashboard.Queries
+namespace PropertyMaster.Application.Dashboard.Queries
 {
     /// <summary>Counts the active, not-deleted rooms (Room collection) of the given properties.</summary>
     internal static class ActiveRoomCount
@@ -38,9 +38,12 @@ namespace MyWarehouse.Application.Dashboard.Queries
         {
             var collection = _database.GetCollection<BsonDocument>(MongoCollections.PropertyCollection);
 
+            // Only the requested (accessible) properties: an empty list counts nothing
+            var inScope = Builders<BsonDocument>.Filter.In("_id", request.PropertyIds ?? new List<int>());
+
             // Count total properties (not deleted)
             var totalProperties = await collection.CountDocumentsAsync(
-                Builders<BsonDocument>.Filter.Ne("IsDeleted", true),
+                Builders<BsonDocument>.Filter.And(inScope, Builders<BsonDocument>.Filter.Ne("IsDeleted", true)),
                 cancellationToken: cancellationToken
             );
 
@@ -48,6 +51,7 @@ namespace MyWarehouse.Application.Dashboard.Queries
             var lastMonthStart = DateTime.UtcNow.AddMonths(-1);
             var propertiesLastMonth = await collection.CountDocumentsAsync(
                 Builders<BsonDocument>.Filter.And(
+                    inScope,
                     Builders<BsonDocument>.Filter.Ne("IsDeleted", true),
                     Builders<BsonDocument>.Filter.Lt("CreatedAt", lastMonthStart)
                 ),
@@ -87,8 +91,9 @@ namespace MyWarehouse.Application.Dashboard.Queries
         {
             var collection = _database.GetCollection<BsonDocument>(MongoCollections.PropertyCollection);
 
-            // Get all active properties
+            // The requested (accessible) properties that are active: an empty list counts nothing
             var filter = Builders<BsonDocument>.Filter.And(
+                Builders<BsonDocument>.Filter.In("_id", request.PropertyIds ?? new List<int>()),
                 Builders<BsonDocument>.Filter.Ne("IsDeleted", true),
                 Builders<BsonDocument>.Filter.Eq("Active", true)
             );

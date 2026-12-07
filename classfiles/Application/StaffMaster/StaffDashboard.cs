@@ -1,7 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
 
-namespace MyWarehouse.Application.StaffMaster
+namespace PropertyMaster.Application.StaffMaster
 {
     // ---------- Staff dashboard widgets (Staff by Shift, Team Overview, New Starters) ----------
 

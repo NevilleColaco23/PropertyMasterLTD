@@ -1,9 +1,9 @@
 using System.Text.Json.Serialization;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Dependencies.Services;
-using MyWarehouse.Application.Posts;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Application.Posts;
 
-namespace MyWarehouse.Application.Groups.UpdateGroup;
+namespace PropertyMaster.Application.Groups.UpdateGroup;
 
 public class UpdateGroupCommand : IRequest<bool>
 {

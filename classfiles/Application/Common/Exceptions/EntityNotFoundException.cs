@@ -1,4 +1,4 @@
-﻿namespace MyWarehouse.Application.Common.Exceptions;
+﻿namespace PropertyMaster.Application.Common.Exceptions;
 
 public class EntityNotFoundException : Exception
 {

@@ -1,10 +1,10 @@
-﻿using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Property.PropertyQueries;
+﻿using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Property.PropertyQueries;
 using System.Data;
-using MyWarehouse.Application.Users.GetUsersByUserid;
+using PropertyMaster.Application.Users.GetUsersByUserid;
 
-namespace MyWarehouse.Application.Users.GetUsers
+namespace PropertyMaster.Application.Users.GetUsers
 {
     public class GetUsersByUseridQuery : ListQueryModel<GetUsersbyUserIdDto>
     {

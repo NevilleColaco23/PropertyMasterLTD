@@ -1,7 +1,7 @@
 using MediatR;
-using MyWarehouse.Domain.Bookings;
+using PropertyMaster.Domain.Bookings;
 
-namespace MyWarehouse.Application.Bookings.Commands
+namespace PropertyMaster.Application.Bookings.Commands
 {
     /// <summary>
     /// Command to move a booking to a different room

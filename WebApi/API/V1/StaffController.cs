@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
-using MyWarehouse.Application.StaffMaster;
-using MyWarehouse.Application.UserActivity.Attributes;
+using PropertyMaster.Application.StaffMaster;
+using PropertyMaster.Application.UserActivity.Attributes;
 
-namespace MyWarehouse.WebApi.API.V1
+namespace PropertyMaster.WebApi.API.V1
 {
     /// <summary>
     /// Staff Master, and the shared Departments and Positions lists it picks from. Needs the "Staff" menu in the user's

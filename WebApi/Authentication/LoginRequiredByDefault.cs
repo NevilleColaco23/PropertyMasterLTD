@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 
-namespace MyWarehouse.Infrastructure.Authentication;
+namespace PropertyMaster.Infrastructure.Authentication;
 
 /// <summary>
 /// Every endpoint (controllers, hubs, minimal APIs) needs a signed-in user unless it is marked [AllowAnonymous].

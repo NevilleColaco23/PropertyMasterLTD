@@ -50,7 +50,6 @@ export class DashboardService {
         catchError((error: HttpErrorResponse) => {
           // If 404, dashboard doesn't exist yet - return null instead of error
           if (error.status === 404) {
-            console.log('No dashboard found for user, will use defaults');
             return of(null);
           }
           // For other errors, rethrow
@@ -338,11 +337,9 @@ export class DashboardService {
       userId
     };
 
-    console.log(`📤 API Call: Move Booking ${bookingId} to Room ${newRoomNumber}`);
 
     return this.http.put(url, body).pipe(
       map((response: any) => {
-        console.log('✅ Move Booking Response:', response);
         return response;
       }),
       catchError((error: HttpErrorResponse) => {
@@ -376,14 +373,9 @@ export class DashboardService {
       reason
     };
 
-    console.log(`📤 API Call: Update Booking ${bookingId} Dates`, {
-      checkIn: newCheckInDate.toDateString(),
-      checkOut: newCheckOutDate.toDateString()
-    });
 
     return this.http.put(url, body).pipe(
       map((response: any) => {
-        console.log('✅ Update Booking Dates Response:', response);
         return response;
       }),
       catchError((error: HttpErrorResponse) => {
@@ -435,11 +427,9 @@ export class DashboardService {
       cancellationReason
     };
 
-    console.log(`📤 API Call: Cancel Booking ${bookingId}`);
 
     return this.http.put(url, body).pipe(
       map((response: any) => {
-        console.log('✅ Cancel Booking Response:', response);
         return response;
       }),
       catchError((error: HttpErrorResponse) => {

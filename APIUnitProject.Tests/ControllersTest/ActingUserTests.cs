@@ -4,8 +4,8 @@ using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
-using MyWarehouse.Application.Bookings.Commands;
-using MyWarehouse.WebApi.API.V1;
+using PropertyMaster.Application.Bookings.Commands;
+using PropertyMaster.WebApi.API.V1;
 using Xunit;
 
 namespace APIUnitProject.Tests.ControllersTest

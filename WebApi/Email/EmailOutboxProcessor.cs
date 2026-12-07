@@ -1,7 +1,7 @@
 using MongoDB.Driver;
-using MyWarehouse.Infrastructure.Services;
+using PropertyMaster.Infrastructure.Services;
 
-namespace MyWarehouse.WebApi.Email
+namespace PropertyMaster.WebApi.Email
 {
     /// <summary>
     /// Background service inside the API that sends rows from the MongoDB "EmailOutbox" collection

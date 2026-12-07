@@ -1,6 +1,6 @@
 using System;
 
-namespace MyWarehouse.Application.UserActivity.Attributes
+namespace PropertyMaster.Application.UserActivity.Attributes
 {
     /// <summary>
     /// Attribute to automatically log user activities on controller actions

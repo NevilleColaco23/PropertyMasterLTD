@@ -1,6 +1,6 @@
 ﻿using Microsoft.AspNetCore.Identity;
 
-namespace MyWarehouse.Infrastructure.Identity.Model;
+namespace PropertyMaster.Infrastructure.Identity.Model;
 
 public class ApplicationUser : IdentityUser
 {

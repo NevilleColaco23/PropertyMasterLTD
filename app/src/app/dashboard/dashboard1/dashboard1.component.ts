@@ -48,6 +48,7 @@ import { CancelBookingDialogComponent, CancelBookingDialogData } from '../cancel
 import { QuickBookingDialogComponent, QuickBookingData } from '../quick-booking-dialog/quick-booking-dialog.component';
 import { GridsterConfigService } from '../../services/gridster-config.service';
 import { NotificationService } from '../../services/notification.service';
+import { BarInput, BookingBar, MAINTENANCE_COLOR, bookingBar, bookingColor, dayKey, findPlannerRoom, normalizeBookingType, plannerDays } from './room-planner-layout';
 import { PostsService } from '../../profile/posts.service';
 import { FeedSettingsService } from '../../profile/feed-settings.service';
 
@@ -72,31 +73,8 @@ export interface DashboardGridsterItem {
   [key: string]: any; // Allow additional gridster properties
 }
 
-// Interface for booking bars in Room Planner
-export interface BookingBar {
-  bookingId: string;
-  guestName: string;
-  type: string;
-  color: string;
-  startDate: Date;
-  endDate: Date;
-  startCol: number; // Grid column start (1-based)
-  span: number; // Number of days to span
-  continuesFromPreviousMonth?: boolean; // Indicates if booking starts in previous month
-  continuesNextMonth?: boolean; // Indicates if booking extends into next month
-  propertyName?: string;
-  checkInDate?: Date;
-  checkOutDate?: Date;
-  reason?: string; // maintenance blocks only: why the room is blocked
-  guestDetails?: {
-    guestId: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-    phoneNumber: string;
-    nationality: string;
-  };
-}
+// The planner's bar type lives with its layout calculations
+export type { BookingBar } from './room-planner-layout';
 
 @Component({
   selector: 'app-dashboard1',
@@ -228,7 +206,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    console.log('Dashboard1 component initialized - Phase 5: Gridster + Real Data');
     this.loadUserDashboards();
     this.loadWidgetLibrary();
 
@@ -278,7 +255,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
 
     this.dashboardService.getUserDashboards(userId).subscribe({
       next: (dashboards) => {
-        console.log('User dashboards loaded:', dashboards);
         this.userDashboards = dashboards;
 
         if (dashboards.length > 0) {
@@ -291,7 +267,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
           this.loadDashboard(defaultDashboard.id!);
         } else {
           // No saved dashboards, load default widgets
-          console.log('No saved dashboards found, loading default widgets');
           // Wrap in setTimeout to avoid ExpressionChangedAfterItHasBeenCheckedError
           setTimeout(() => {
             this.selectedDashboard = null;
@@ -327,7 +302,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     const dashboard = this.userDashboards.find(d => d.id === dashboardId);
 
     if (dashboard) {
-      console.log('Loading dashboard:', dashboard.dashboardName);
       this.dashboardConfig = dashboard;
       this.renderWidgets(dashboard);
       this.refreshAllWidgetData();
@@ -363,7 +337,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
   loadWidgetLibrary(): void {
     this.dashboardService.getWidgetLibrary({ activeOnly: true }).subscribe({
       next: (widgets) => {
-        console.log('Widget library loaded:', widgets);
         this.widgetLibrary = widgets;
       },
       error: (error) => {
@@ -396,7 +369,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     // Save the initial state for revert functionality
     this.backupDashboardState();
 
-    console.log('Rendered dashboard items:', this.dashboardItems.length);
   }
 
   /**
@@ -451,7 +423,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       }
     ];
 
-    console.log('Loaded default widgets:', this.dashboardItems.length);
   }
 
   // ========================================
@@ -462,9 +433,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Refresh data for all widgets on dashboard
    */
   refreshAllWidgetData(): void {
-    console.log('🔄 Refreshing data for all widgets. Total widgets:', this.dashboardItems.length);
     this.dashboardItems.forEach((item, index) => {
-      console.log(`📊 Loading data for widget ${index + 1}/${this.dashboardItems.length}:`, item.widgetType, item.widgetId);
       this.loadWidgetRealData(item);
     });
   }
@@ -473,7 +442,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Refresh data for a single widget
    */
   refreshWidget(item: DashboardGridsterItem): void {
-    console.log('🔄 Refreshing widget:', item.widgetType, item.widgetId);
 
     // Set loading state
     item.isRefreshing = true;
@@ -495,7 +463,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Handle chart filter changes (time period selection)
    */
   onChartFilterChange(filter: { daysBack: number; groupBy: 'day' | 'week' | 'month' }, item: DashboardGridsterItem): void {
-    console.log(`📊 Chart filter changed:`, filter);
 
     // Update widget settings
     item.settings = {
@@ -554,11 +521,9 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Load KPI widget real data from API
    */
   loadKpiWidgetData(item: DashboardGridsterItem, userId: number): void {
-    console.log(`🔢 Loading KPI data for widget: ${item.widgetId}, userId: ${userId}`);
 
     // Get selected property IDs from localStorage
     const propertyIds = this.getSelectedPropertyIds();
-    console.log(`📍 Selected property IDs: ${propertyIds.length > 0 ? propertyIds.join(', ') : 'none (all properties)'}`);
 
     this.dashboardService.getKpiValue(item.widgetId, userId, propertyIds).pipe(
       catchError(error => {
@@ -573,7 +538,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         });
       })
     ).subscribe(response => {
-      console.log(`✅ KPI data loaded for ${item.widgetId}:`, response);
       item.data = {
         title: this.getKpiTitle(item.widgetId),
         value: response.value,
@@ -583,10 +547,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         trendValue: response.trendValue,
         trendDirection: response.trendDirection
       } as KpiCardData;
-      console.log(`📦 Assigned data to item.data:`, item.data);
-      console.log(`📦 Full item object:`, item);
       this.cdr.detectChanges();  // Trigger change detection
-      console.log(`🔄 Change detection triggered for ${item.widgetId}`);
     });
   }
 
@@ -604,12 +565,10 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Load Recent Bookings view for list widget
    */
   private loadListWidgetBookings(item: DashboardGridsterItem, userId: number): void {
-    console.log('📦 loadListWidgetBookings called for userId:', userId);
     const requestedView = 'bookings'; // Track what we're requesting
 
     // Get selected property IDs from localStorage
     const propertyIds = this.getSelectedPropertyIds();
-    console.log(`📍 Loading bookings for properties: ${propertyIds.length > 0 ? propertyIds.join(', ') : 'all'}`);
 
     this.dashboardService.getRecentBookings(userId, 10, propertyIds).pipe(
       catchError(error => {
@@ -617,11 +576,9 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         return of([]);
       })
     ).subscribe(bookings => {
-      console.log('✅ Bookings received:', bookings?.length || 0, 'bookings');
 
       // Only update if still on bookings view (prevent race condition)
       if (item.currentListView !== requestedView) {
-        console.log('⚠️ View changed during API call, ignoring bookings response');
         return;
       }
 
@@ -638,9 +595,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
             metadata: booking.metadata
           }))
         } as ListWidgetData;
-        console.log('✅ Set widget data to Recent Bookings with', bookings.length, 'items');
       } else {
-        console.log('⚠️ No bookings found, using fallback data');
         item.data = this.getDefaultListWidget();
       }
       this.cdr.detectChanges();
@@ -651,7 +606,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Load Recent Activity view for list widget
    */
   private loadListWidgetActivity(item: DashboardGridsterItem, userId: number): void {
-    console.log('📋 loadListWidgetActivity called for userId:', userId);
     const requestedView = 'activity'; // Track what we're requesting
 
     this.dashboardService.getRecentActivity(userId, 10).pipe(
@@ -660,11 +614,9 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         return of([]);
       })
     ).subscribe(activities => {
-      console.log('✅ Activities received:', activities?.length || 0, 'activities');
 
       // Only update if still on activity view (prevent race condition)
       if (item.currentListView !== requestedView) {
-        console.log('⚠️ View changed during API call, ignoring activity response');
         return;
       }
 
@@ -681,9 +633,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
             metadata: act.metadata
           }))
         } as ListWidgetData;
-        console.log('✅ Set widget data to Recent Activity with', activities.length, 'items');
       } else {
-        console.log('⚠️ No activities found, using fallback data');
         item.data = this.getDefaultListWidget();
       }
       this.cdr.detectChanges();
@@ -694,17 +644,14 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Handle list widget view toggle (bookings ↔ activity)
    */
   onListViewChange(view: 'bookings' | 'activity', item: DashboardGridsterItem): void {
-    console.log('📋 List View Change Event Received! View:', view, 'Widget:', item.widgetId);
 
     // Update the current view immediately (before API call)
     item.currentListView = view;
 
     const userId = 1; // TODO: Get from auth service
     if (view === 'bookings') {
-      console.log('→ Loading Recent Bookings...');
       this.loadListWidgetBookings(item, userId);
     } else {
-      console.log('→ Loading Recent Activity...');
       this.loadListWidgetActivity(item, userId);
     }
   }
@@ -713,7 +660,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Load chart widget data (placeholder for now)
    */
   loadChartWidgetData(item: DashboardGridsterItem, userId: number): void {
-    console.log(`📊 Loading chart data for widget: ${item.widgetId}, userId: ${userId}`);
 
     // Determine days back based on widget settings or default to 30
     const daysBack = item.settings?.daysBack || 30;
@@ -721,7 +667,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
 
     // Get selected property IDs from localStorage
     const propertyIds = this.getSelectedPropertyIds();
-    console.log(`📍 Loading chart for properties: ${propertyIds.length > 0 ? propertyIds.join(', ') : 'all'}`);
 
     this.dashboardService.getBookingTrends(userId, daysBack, groupBy, propertyIds).pipe(
       catchError(error => {
@@ -730,7 +675,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         return of(this.getDefaultChartWidget());
       })
     ).subscribe(trendsData => {
-      console.log(`✅ Chart data loaded:`, trendsData);
       item.data = trendsData;
       this.cdr.detectChanges();  // Trigger change detection
     });
@@ -746,7 +690,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
 
     // Get selected property IDs from localStorage
     const propertyIds = this.getSelectedPropertyIds();
-    console.log(`📍 Loading calendar for properties: ${propertyIds.length > 0 ? propertyIds.join(', ') : 'all'}`);
 
     this.dashboardService.getCalendarEvents(userId, startDate, endDate, propertyIds).pipe(
       catchError(error => {
@@ -810,7 +753,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       this.backupDashboardState();
     }
 
-    console.log('Edit mode:', this.editMode);
   }
 
   /**
@@ -880,7 +822,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     this.loadWidgetRealData(newItem);
 
     this.notificationService.success(`${widget.name} added to dashboard`);
-    console.log('Widget added:', widget.widgetId, 'at position:', position);
   }
 
   /**
@@ -894,7 +835,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       this.dashboardItems.splice(index, 1);
       this.hasUnsavedChanges = true;
       this.notificationService.info(`${widgetName} removed`);
-      console.log('Widget removed:', item.widgetId);
     }
   }
 
@@ -963,11 +903,9 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       }
     };
 
-    console.log('Saving dashboard...', request);
 
     this.dashboardService.saveDashboard(request).subscribe({
       next: (id) => {
-        console.log('Dashboard saved with ID:', id);
         this.notificationService.success(`Dashboard "${dashboardName}" saved successfully!`);
         this.hasUnsavedChanges = false;
         this.editMode = false;
@@ -1126,7 +1064,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     this.refreshAllWidgetData();
 
     this.notificationService.success('Dashboard reverted to last saved state');
-    console.log('Dashboard reverted to last saved state');
   }
 
   /**
@@ -1134,7 +1071,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    */
   private backupDashboardState(): void {
     this.savedDashboardState = JSON.parse(JSON.stringify(this.dashboardItems));
-    console.log('Dashboard state backed up:', this.savedDashboardState.length, 'items');
   }
 
   /**
@@ -1143,7 +1079,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
   itemChange(item: any, itemComponent: any): void {
     if (this.editMode) {
       this.hasUnsavedChanges = true;
-      console.log('Item changed:', item);
     }
   }
 
@@ -1375,7 +1310,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Handle tab change event
    */
   onTabChange(event: MatTabChangeEvent): void {
-    console.log(`Tab changed to index: ${event.index}, label: ${event.tab.textLabel}`);
     this.selectedTabIndex = event.index;
 
     // Remember the tab in the URL (replacing the history entry, so Back leaves the dashboard rather than stepping
@@ -1407,12 +1341,10 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Initialize Room Planner - Load available properties and pre-load data in background
    */
   private initializeRoomPlanner(): void {
-    console.log('🏨 Initializing Room Planner in background...');
 
     // Pre-load room planner data in background (non-blocking)
     setTimeout(() => {
       if (!this.roomPlannerDataLoaded) {
-        console.log('🏨 Pre-loading Room Planner data in background...');
         this.loadRoomPlannerData();
       }
     }, 1000); // Small delay to not interfere with dashboard loading
@@ -1434,12 +1366,10 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       .map(([id, name]) => ({ id, name }))
       .sort((a, b) => a.name.localeCompare(b.name));
 
-    console.log('✅ Available planner properties extracted from rooms:', this.availablePlannerProperties);
 
     // Set first property as default if not already set
     if (this.availablePlannerProperties.length > 0 && !this.selectedPlannerPropertyId) {
       this.selectedPlannerPropertyId = this.availablePlannerProperties[0].id;
-      console.log('📍 Default planner property selected:', this.selectedPlannerPropertyId);
     }
   }
 
@@ -1447,7 +1377,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Handle planner property selection change
    */
   onPlannerPropertyChange(propertyId: number): void {
-    console.log('🏨 Planner property changed to:', propertyId);
     this.selectedPlannerPropertyId = propertyId;
     this.loadRoomPlannerData();
   }
@@ -1465,7 +1394,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     // Use selected property from dropdown if available
     if (this.selectedPlannerPropertyId) {
       propertyIds = [this.selectedPlannerPropertyId];
-      console.log(`🏨 Loading Room Planner for selected property: ${this.selectedPlannerPropertyId}`);
     } else {
       // Fallback to all selected properties or default to Property 1
       propertyIds = this.getSelectedPropertyIds();
@@ -1473,7 +1401,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         console.warn('⚠️ No properties selected, defaulting to Property ID 1 for Room Planner');
         propertyIds = [1];
       }
-      console.log(`🏨 Loading Room Planner for properties: ${JSON.stringify(propertyIds)}`);
     }
 
     // Load rooms and bookings
@@ -1637,25 +1564,14 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Generate days for the current planner month
    */
   private generatePlannerDays(): void {
-    const year = this.currentPlannerMonth.getFullYear();
-    const month = this.currentPlannerMonth.getMonth();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-    this.plannerDays = [];
-    for (let day = 1; day <= daysInMonth; day++) {
-      const date = new Date(year, month, day);
-      this.plannerDays.push({
-        date: date,
-        dayOfWeek: date.toLocaleDateString('en-US', { weekday: 'short' })
-      });
-    }
+    this.plannerDays = plannerDays(this.currentPlannerMonth);
   }
+
 
   /**
    * Load rooms for the selected properties
    */
   private loadRoomsForPlanner(propertyIds: number[], userId: number): void {
-    console.log('🏨 Loading rooms from backend API...');
 
     // Call the real API
     this.dashboardService.getRoomsByProperty(userId, propertyIds, true).pipe(
@@ -1665,7 +1581,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         return of([]);
       })
     ).subscribe(rooms => {
-      console.log(`✅ Rooms loaded from API: ${rooms.length} rooms`);
 
       // Map API response to component format
       this.rooms = rooms.map(room => ({
@@ -1693,7 +1608,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       const startDate = new Date(this.currentPlannerMonth.getFullYear(), this.currentPlannerMonth.getMonth(), 1);
       const endDate = new Date(this.currentPlannerMonth.getFullYear(), this.currentPlannerMonth.getMonth() + 1, 0);
 
-      console.log('🔍 Loading bookings with guest details...');
       this.dashboardService.getBookingsWithGuests(userId, startDate, endDate, propertyIds).pipe(
         catchError(error => {
           console.error('❌ Error loading bookings with guests:', error);
@@ -1701,7 +1615,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
           return of([]);
         })
       ).subscribe(bookings => {
-        console.log(`✅ Bookings with guests loaded: ${bookings.length} bookings`);
 
         // Maintenance blocks are stored separately from bookings; draw them on the same grid
         this.dashboardService.getRoomBlocks(startDate, endDate, propertyIds).pipe(
@@ -1727,7 +1640,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    */
   private processBlocksForPlanner(blocks: RoomBlock[]): void {
     blocks.forEach(block => {
-      const room = this.rooms.find(r => r.roomNumber === block.roomNumber && (!r.propertyId || r.propertyId === block.propertyId));
+      const room = findPlannerRoom(this.rooms, block.roomNumber, block.propertyId);
       if (!room) return;
 
       const startDate = new Date(block.startDate);
@@ -1737,9 +1650,9 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       // Day cells: block days only (the end day is when the room is back in service), never over a booking
       const day = new Date(startDate);
       while (day < endDate) {
-        const key = `${room.id}-${day.toISOString().split('T')[0]}`;
+        const key = dayKey(room.id, day);
         if (!this.roomBookings.has(key)) {
-          this.roomBookings.set(key, { type: 'maintenance', guestName: label, bookingId: block.blockId, color: '#64748b' });
+          this.roomBookings.set(key, { type: 'maintenance', guestName: label, bookingId: block.blockId, color: MAINTENANCE_COLOR });
         }
         day.setDate(day.getDate() + 1);
       }
@@ -1748,7 +1661,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         bookingId: block.blockId,
         guestName: label,
         type: 'maintenance',
-        color: '#64748b',
+        color: MAINTENANCE_COLOR,
         startDate,
         endDate,
         propertyName: room.propertyName,
@@ -1766,10 +1679,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     this.roomBookings.clear();
     this.roomBookingBars.clear();
 
-    console.log(`📊 ===== PROCESSING BOOKINGS FOR PLANNER =====`);
-    console.log(`📊 Received ${bookings.length} bookings from API`);
-    console.log(`📊 Current rooms loaded: ${this.rooms.length}`);
-    console.log(`📊 Current planner month: ${this.currentPlannerMonth.toLocaleDateString()}`);
 
     if (bookings.length === 0) {
       console.warn(`⚠️ No bookings received from API!`);
@@ -1780,33 +1689,22 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       return;
     }
 
-    // Log first booking structure for debugging
-    console.log(`📊 First booking structure:`, bookings[0]);
-
-    // Log available room numbers
-    console.log(`📊 Available room numbers:`, this.rooms.map(r => r.roomNumber));
 
     let processedCount = 0;
     let skippedCount = 0;
 
     bookings.forEach((booking, index) => {
-      // Find the room by room number
-      const room = this.rooms.find(r => r.roomNumber === booking.roomNumber);
+      // Find the room by room number, within the booking's property (room codes are per property)
+      const room = findPlannerRoom(this.rooms, booking.roomNumber, booking.propertyId);
 
       if (room) {
         const startDate = new Date(booking.checkInDate);
         const endDate = new Date(booking.checkOutDate);
 
-        console.log(`📌 [${index + 1}/${bookings.length}] Processing Booking:`);
-        console.log(`   - Booking ID: ${booking.bookingId}`);
-        console.log(`   - Room: ${booking.roomNumber} (matched room ID: ${room.id})`);
-        console.log(`   - Dates: ${startDate.toDateString()} - ${endDate.toDateString()}`);
-        console.log(`   - Status: ${booking.status}`);
-        console.log(`   - Guest: ${booking.guestFirstName} ${booking.guestLastName}`);
 
         // Determine booking type/status
-        const bookingType = this.normalizeBookingType(booking.status);
-        const color = this.getBookingColor(bookingType);
+        const bookingType = normalizeBookingType(booking.status);
+        const color = bookingColor(bookingType);
 
         // Construct guest name
         const guestName = (booking.guestFirstName !== 'Unavailable' && booking.guestLastName !== 'Unavailable')
@@ -1816,7 +1714,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         // Add booking for each day in the range (for backward compatibility with cell-based view)
         let currentDate = new Date(startDate);
         while (currentDate <= endDate) {
-          const key = `${room.id}-${currentDate.toISOString().split('T')[0]}`;
+          const key = dayKey(room.id, currentDate);
           this.roomBookings.set(key, {
             type: bookingType,
             guestName: guestName,
@@ -1857,144 +1755,29 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       }
     });
 
-    console.log(`✅ ===== BOOKING PROCESSING COMPLETE =====`);
-    console.log(`✅ Successfully processed: ${processedCount} bookings`);
-    console.log(`⚠️ Skipped (room not found): ${skippedCount} bookings`);
-    console.log(`✅ Created ${this.roomBookingBars.size} room booking bars`);
-    console.log(`✅ Total booking entries in map: ${this.roomBookings.size}`);
-
-    // Log booking bars for each room
-    this.roomBookingBars.forEach((bars, roomId) => {
-      const room = this.rooms.find(r => r.id === roomId);
-      console.log(`   Room ${room?.roomNumber}: ${bars.length} booking bar(s)`);
-    });
   }
 
-  /**
-   * Map whatever status the data holds ("Confirmed", "checked-in", "Booked", ...) to one of the planner's
-   * bar styles. Unrecognised values render as "occupied" instead of an uncoloured (white) bar.
-   */
   private normalizeBookingType(status: string | null | undefined): string {
-    const s = (status || '').toLowerCase().replace(/[\s_-]/g, '');
-    switch (s) {
-      case 'checkin':
-      case 'checkedin':
-        return 'checkin';
-      case 'checkout':
-      case 'checkedout':
-        return 'checkout';
-      case 'unconfirmed':
-      case 'pending':
-        return 'unconfirmed';
-      case 'maintenance':
-        return 'maintenance';
-      default:
-        return 'occupied';
-    }
+    return normalizeBookingType(status);
   }
 
-  /**
-   * Get color for booking type
-   */
   private getBookingColor(status: string): string {
-    switch (status?.toLowerCase()) {
-      case 'confirmed': return '#4caf50';
-      case 'checkin': return '#2196f3';
-      case 'checkout': return '#ff9800';
-      case 'cancelled': return '#f44336';
-      case 'pending':
-      case 'unconfirmed': return '#9333ea';
-      default: return '#4caf50';
-    }
+    return bookingColor(status);
   }
 
   /**
-   * Add a booking bar for a room (NEW METHOD)
+   * Add a booking bar for a room, placed on the current month's grid
    */
-  private addBookingBar(roomId: number, booking: {
-    bookingId: string;
-    guestName: string;
-    type: string;
-    color: string;
-    startDate: Date;
-    endDate: Date;
-    propertyName?: string;
-    checkInDate?: Date;
-    checkOutDate?: Date;
-    reason?: string;
-    guestDetails?: {
-      guestId: string;
-      firstName: string;
-      lastName: string;
-      email: string;
-      phoneNumber: string;
-      nationality: string;
-    };
-  }): void {
-    const monthStart = new Date(this.currentPlannerMonth.getFullYear(), this.currentPlannerMonth.getMonth(), 1);
-    const monthEnd = new Date(this.currentPlannerMonth.getFullYear(), this.currentPlannerMonth.getMonth() + 1, 0);
-
-    // Set to end of day (23:59:59.999) to include the full last day
-    monthEnd.setHours(23, 59, 59, 999);
-
-    // Calculate start column (1-based)
-    const bookingStart = new Date(Math.max(booking.startDate.getTime(), monthStart.getTime()));
-    const bookingEnd = new Date(Math.min(booking.endDate.getTime(), monthEnd.getTime()));
-
-    // Detect if booking continues from previous month or to next month
-    const continuesFromPreviousMonth = booking.startDate.getTime() < monthStart.getTime();
-    const continuesNextMonth = booking.endDate.getTime() > monthEnd.getTime();
-
-    // Calculate day difference from month start (1-based, so add 1)
-    const dayDiff = Math.floor((bookingStart.getTime() - monthStart.getTime()) / (1000 * 60 * 60 * 24));
-    const startCol = dayDiff + 1; // 1-based column index
-
-    // Calculate span (number of days) - adding 1 to include both start and end dates
-    // For bookings extending past month end, ensure we include the last day
-    const daysInMonth = monthEnd.getDate();
-    const span = Math.min(
-      Math.floor((bookingEnd.getTime() - bookingStart.getTime()) / (1000 * 60 * 60 * 24)) + 1,
-      daysInMonth - dayDiff // Maximum span to last day of month
-    );
-
-    console.log(`📍 Booking Bar Position Calculation:`);
-    console.log(`   - Month Start: ${monthStart.toDateString()}`);
-    console.log(`   - Month End: ${monthEnd.toDateString()}`);
-    console.log(`   - Days in Month: ${daysInMonth}`);
-    console.log(`   - Booking Start: ${bookingStart.toDateString()}`);
-    console.log(`   - Booking End: ${bookingEnd.toDateString()}`);
-    console.log(`   - Original Booking Start: ${booking.startDate.toDateString()}`);
-    console.log(`   - Original Booking End: ${booking.endDate.toDateString()}`);
-    console.log(`   - Continues From Previous Month: ${continuesFromPreviousMonth ? 'YES ← ✅' : 'NO'}`);
-    console.log(`   - Continues Next Month: ${continuesNextMonth ? 'YES ✅ →' : 'NO'}`);
-    console.log(`   - Day Diff: ${dayDiff}`);
-    console.log(`   - Start Column: ${startCol} (1-based)`);
-    console.log(`   - Span: ${span} days`);
-    console.log(`   - Grid Column CSS: ${startCol} / span ${span}`);
-
-    if (span > 0) {
-      const bar: BookingBar = {
-        ...booking,
-        startCol,
-        span,
-        continuesFromPreviousMonth, // NEW: Flag for previous month continuation
-        continuesNextMonth // Flag for next month continuation
-      };
-
-      if (!this.roomBookingBars.has(roomId)) {
-        this.roomBookingBars.set(roomId, []);
-      }
-      this.roomBookingBars.get(roomId)!.push(bar);
-
-      const continuationFlags = [];
-      if (continuesFromPreviousMonth) continuationFlags.push('← Continues from previous month');
-      if (continuesNextMonth) continuationFlags.push('Continues to next month →');
-      const continuationMessage = continuationFlags.length > 0 ? ` (${continuationFlags.join(' | ')})` : '';
-
-      console.log(`✅ Booking bar created: Column ${startCol}, spanning ${span} day(s)${continuationMessage}`);
-    } else {
-      console.warn(`⚠️ Invalid span (${span}), booking bar not created`);
+  private addBookingBar(roomId: number, booking: BarInput): void {
+    const bar = bookingBar(this.currentPlannerMonth, booking);
+    if (!bar) {
+      console.warn('⚠️ Booking is outside the planner month, booking bar not created');
+      return;
     }
+    if (!this.roomBookingBars.has(roomId)) {
+      this.roomBookingBars.set(roomId, []);
+    }
+    this.roomBookingBars.get(roomId)!.push(bar);
   }
 
   /**
@@ -2025,7 +1808,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    */
   onBookingBarClick(room: any, bar: BookingBar, event: Event): void {
     event.stopPropagation(); // Prevent day cell click
-    console.log('Booking bar clicked:', room.roomNumber, bar);
 
     // Open dialog with comprehensive booking and guest details
     const dialogData: BookingDetailsData = {
@@ -2061,7 +1843,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
 
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
-        console.log('Dialog result:', result);
 
         this.handleBookingDialogResult(result);
       }
@@ -2108,7 +1889,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Get room status for a specific date
    */
   getRoomStatus(roomId: number, date: Date): string {
-    const key = `${roomId}-${date.toISOString().split('T')[0]}`;
+    const key = dayKey(roomId, date);
     const booking = this.roomBookings.get(key);
 
     if (booking) {
@@ -2123,7 +1904,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    */
   getRoomTooltip(roomId: number, date: Date): string {
     const status = this.getRoomStatus(roomId, date);
-    const key = `${roomId}-${date.toISOString().split('T')[0]}`;
+    const key = dayKey(roomId, date);
     const booking = this.roomBookings.get(key);
 
     switch (status) {
@@ -2144,7 +1925,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Get booking info for display
    */
   getBookingInfo(roomId: number, date: Date): any {
-    const key = `${roomId}-${date.toISOString().split('T')[0]}`;
+    const key = dayKey(roomId, date);
     return this.roomBookings.get(key);
   }
 
@@ -2180,7 +1961,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Handle room day click
    */
   onRoomDayClick(room: any, date: Date): void {
-    console.log('Room day clicked:', room.roomNumber, date);
 
     // Get booking info for this room and date
     const bookingInfo = this.getBookingInfo(room.id, date);
@@ -2211,7 +1991,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     // Handle dialog result
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
-        console.log('Dialog result:', result);
 
         this.handleBookingDialogResult(result);
       }
@@ -2357,7 +2136,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Handle "More Details" button click from widgets
    */
   onWidgetMoreDetails(item: DashboardGridsterItem): void {
-    console.log('📋 More Details clicked for widget:', item.widgetId, item.widgetType);
 
     // Handle different widget types
     switch (item.widgetType) {
@@ -2389,17 +2167,14 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         break;
       case 'total-properties':
         // Navigate to properties list
-        console.log('Navigate to properties list');
         // TODO: Implement when properties report is ready
         break;
       case 'total-rooms':
         // Navigate to rooms list
-        console.log('Navigate to rooms list');
         // TODO: Implement when rooms report is ready
         break;
       case 'occupancy-rate':
         // Navigate to occupancy report
-        console.log('Navigate to occupancy report');
         // TODO: Implement when occupancy report is ready
         break;
       default:
@@ -2416,7 +2191,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       this.navigateToBookingsReport('recent');
     } else {
       // Navigate to activity log
-      console.log('Navigate to activity log');
       // TODO: Implement when activity log page is ready
     }
   }
@@ -2441,7 +2215,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       groupBy: settings.groupBy || 'day'
     };
 
-    console.log('📊 Navigating to bookings report with chart filters:', queryParams);
     this.router.navigate(['/propertyLanding/bookingsReport'], { queryParams });
   }
 
@@ -2457,7 +2230,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Handle calendar day click event
    */
   onCalendarDayClick(event: { date: Date; events: any[] }): void {
-    console.log('📅 Calendar day clicked:', event.date, 'Events:', event.events.length);
 
     // Navigate to bookings report filtered for the specific day
     const selectedDate = event.date.toISOString().split('T')[0]; // YYYY-MM-DD format
@@ -2466,7 +2238,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       filter: 'calendar-day'
     };
 
-    console.log('🔗 Navigating to bookings report for date:', selectedDate);
     this.router.navigate(['/propertyLanding/bookingsReport'], { queryParams });
   }
 
@@ -2505,7 +2276,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         break;
     }
 
-    console.log('🔗 Navigating to bookings report with params:', queryParams);
     this.router.navigate(['/propertyLanding/bookingsReport'], { queryParams });
   }
 
@@ -2522,7 +2292,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       event.preventDefault();
       return;
     }
-    console.log('🎯 Drag started:', bar.guestName, 'from room', roomId);
 
     this.draggedBooking = bar;
     this.draggedFromRoomId = roomId;
@@ -2557,7 +2326,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     // Update drop target
     if (this.dropTargetRoomId !== roomId) {
       this.dropTargetRoomId = roomId;
-      console.log('📍 Drop target updated:', roomId);
     }
   }
 
@@ -2582,15 +2350,9 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       return;
     }
 
-    console.log('📦 Drop event:', {
-      booking: this.draggedBooking.bookingId,
-      fromRoom: this.draggedFromRoomId,
-      toRoom: roomId
-    });
 
     // Check if dropped on same room
     if (roomId === this.draggedFromRoomId) {
-      console.log('ℹ️ Dropped on same room, no action needed');
       this.clearDragState();
       return;
     }
@@ -2648,7 +2410,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Handle drag end
    */
   onBookingDragEnd(event: DragEvent): void {
-    console.log('🏁 Drag ended');
 
     // Remove dragging class
     const element = event.target as HTMLElement;
@@ -2700,7 +2461,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Perform booking move to another room (with explicitly passed data to avoid race conditions)
    */
   private performBookingMoveWithData(booking: BookingBar, fromRoomId: number, toRoomId: number): void {
-    console.log('🚀 Moving booking:', booking.bookingId, 'to room:', toRoomId);
 
     const sourceRoom = this.rooms.find(r => r.id === fromRoomId);
     const targetRoom = this.rooms.find(r => r.id === toRoomId);
@@ -2711,9 +2471,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       return;
     }
 
-    console.log('🔍 Source Room:', sourceRoom);
-    console.log('🔍 Target Room:', targetRoom);
-    console.log('🔍 Target Room Number:', targetRoom.roomNumber);
 
     // Show loading state (using setTimeout to avoid change detection error)
     setTimeout(() => {
@@ -2724,7 +2481,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       const userId = this.getCurrentUserId();
       this.dashboardService.moveBooking(booking.bookingId, targetRoom.roomNumber, userId).subscribe({
         next: (response) => {
-          console.log('✅ Backend confirmed booking move:', response);
 
           // Update UI on success
           this.updateBookingInUIAfterMove(booking, fromRoomId, toRoomId);
@@ -2767,8 +2523,8 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     let currentDate = new Date(booking.startDate);
     const endDate = new Date(booking.endDate);
     while (currentDate <= endDate) {
-      const sourceKey = `${fromRoomId}-${currentDate.toISOString().split('T')[0]}`;
-      const targetKey = `${toRoomId}-${currentDate.toISOString().split('T')[0]}`;
+      const sourceKey = dayKey(fromRoomId, currentDate);
+      const targetKey = dayKey(toRoomId, currentDate);
 
       const bookingData = this.roomBookings.get(sourceKey);
       if (bookingData) {
@@ -2793,7 +2549,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     event.stopPropagation(); // Prevent drag start
     event.preventDefault();
 
-    console.log('📏 Resize started:', direction, bar.guestName);
 
     this.resizingBooking = bar;
     this.resizingRoomId = roomId;
@@ -2829,7 +2584,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     const dayWidth = 60; // This should match CSS grid column width
     const daysDelta = Math.round(deltaX / dayWidth);
 
-    console.log('📏 Resize delta:', daysDelta, 'days');
 
     let newSpan = this.resizeOriginalSpan;
     let newStartCol = this.resizeOriginalStartCol;
@@ -2869,7 +2623,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
   onResizeEnd = (event: MouseEvent): void => {
     if (!this.isResizing || !this.resizingBooking || !this.resizingRoomId) return;
 
-    console.log('🏁 Resize ended');
 
     // Remove global listeners
     document.removeEventListener('mousemove', this.onResizeMove);
@@ -2900,11 +2653,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       const newEndDate = new Date(newStartDate);
       newEndDate.setDate(newStartDate.getDate() + this.resizingBooking.span - 1);
 
-      console.log('📅 New dates:', {
-        start: newStartDate.toDateString(),
-        end: newEndDate.toDateString(),
-        span: this.resizingBooking.span
-      });
 
       // Check availability for new dates
       const isAvailable = this.checkRoomAvailabilityForResize(
@@ -2974,7 +2722,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     newEndDate: Date,
     action: 'extend' | 'shorten'
   ): void {
-    console.log('🚀 Resizing booking:', booking.bookingId, action);
 
     // Show loading state
     this.loadingRoomPlanner = true;
@@ -2988,7 +2735,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       userId
     ).subscribe({
       next: (response) => {
-        console.log('✅ Backend confirmed booking resize:', response);
 
         // Update UI on success
         this.updateBookingDatesInUI(booking, roomId, newStartDate, newEndDate);
@@ -3034,7 +2780,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     // Add new entries
     let currentDate = new Date(newStartDate);
     while (currentDate <= newEndDate) {
-      const key = `${roomId}-${currentDate.toISOString().split('T')[0]}`;
+      const key = dayKey(roomId, currentDate);
       this.roomBookings.set(key, {
         type: booking.type,
         guestName: booking.guestName,
@@ -3071,7 +2817,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     event.preventDefault();
     event.stopPropagation();
 
-    console.log('🖱️ Right-click on booking:', bar.guestName);
 
     const room = this.rooms.find(r => r.id === roomId);
     if (!room) return;
@@ -3124,7 +2869,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Handle context menu action selection
    */
   private handleContextMenuAction(result: BookingContextMenuResult, bar: BookingBar, roomId: number): void {
-    console.log('⚡ Context menu action:', result.action, 'for booking:', result.bookingId);
 
     switch (result.action) {
       case 'check-in':
@@ -3239,7 +2983,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    * Perform booking cancellation
    */
   private performBookingCancellation(bar: BookingBar, roomId: number, reason: string): void {
-    console.log('🚀 Cancelling booking:', bar.bookingId);
 
     // Show loading state
     this.loadingRoomPlanner = true;
@@ -3248,7 +2991,6 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     const userId = this.getCurrentUserId();
     this.dashboardService.cancelBooking(bar.bookingId, userId, reason).subscribe({
       next: (response) => {
-        console.log('✅ Backend confirmed booking cancellation:', response);
 
         // Update UI on success
         this.removeBookingFromUI(bar, roomId);
@@ -3278,7 +3020,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     let currentDate = new Date(bar.startDate);
     const endDate = new Date(bar.endDate);
     while (currentDate <= endDate) {
-      const key = `${roomId}-${currentDate.toISOString().split('T')[0]}`;
+      const key = dayKey(roomId, currentDate);
       this.roomBookings.delete(key);
       currentDate.setDate(currentDate.getDate() + 1);
     }

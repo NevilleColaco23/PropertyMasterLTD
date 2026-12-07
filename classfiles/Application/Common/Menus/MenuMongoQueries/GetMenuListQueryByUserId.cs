@@ -1,9 +1,9 @@
 ﻿using MongoDB.Bson;
 using MongoDBBackend;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
 using System.Data;
 
-namespace MyWarehouse.Application.Common.Menus.MenuQueries
+namespace PropertyMaster.Application.Common.Menus.MenuQueries
 {
     internal class GetMenuListQueryByUserId : INamedQuery
     {

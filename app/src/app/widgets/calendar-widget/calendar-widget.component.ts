@@ -486,19 +486,16 @@ export class CalendarWidgetComponent implements OnInit {
   }
 
   onRefresh(): void {
-    console.log('🔄 Calendar Widget Refresh clicked!');
     this.refresh.emit({ timestamp: new Date() });
   }
 
   onMoreDetails(): void {
-    console.log('📋 Calendar Widget More Details clicked!');
     this.moreDetails.emit();
   }
 
   onDayClick(dayData: any): void {
     // Only emit for current month days with events
     if (dayData.isCurrentMonth && dayData.events.length > 0) {
-      console.log('📅 Calendar day clicked:', dayData.date, 'Events:', dayData.events.length);
       this.dayClick.emit({
         date: dayData.date,
         events: dayData.events

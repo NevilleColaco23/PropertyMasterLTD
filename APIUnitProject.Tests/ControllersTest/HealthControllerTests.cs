@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using MyWarehouse.WebApi.API;
+using PropertyMaster.WebApi.API;
 
 namespace APIUnitProject.Tests.ControllersTest
 {

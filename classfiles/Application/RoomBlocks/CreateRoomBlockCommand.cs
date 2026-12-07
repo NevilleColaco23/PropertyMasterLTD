@@ -2,7 +2,7 @@ using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
 
-namespace MyWarehouse.Application.RoomBlocks
+namespace PropertyMaster.Application.RoomBlocks
 {
     public class CreateRoomBlockCommand : IRequest<RoomBlockDto>
     {
@@ -31,9 +31,9 @@ namespace MyWarehouse.Application.RoomBlocks
             var start = DateTime.SpecifyKind(request.StartDate.Date, DateTimeKind.Utc);
             var end = DateTime.SpecifyKind(request.EndDate.Date, DateTimeKind.Utc);
 
-            // The room must exist
+            // The room must exist in that property (room codes like "101" repeat across properties)
             var rooms = _database.GetCollection<BsonDocument>(MongoCollections.RoomCollection);
-            var room = await rooms.Find(Builders<BsonDocument>.Filter.Eq("RoomCode", request.RoomNumber))
+            var room = await rooms.Find(PropertyMaster.Application.Bookings.RoomOfProperty.Filter(request.PropertyId, request.RoomNumber))
                 .FirstOrDefaultAsync(cancellationToken);
             if (room == null)
                 throw new InvalidOperationException($"Room '{request.RoomNumber}' not found");

@@ -1,8 +1,8 @@
 using MongoDB.Driver;
-using MyWarehouse.Domain.Property;
+using PropertyMaster.Domain.Property;
 using Microsoft.Extensions.Logging;
 
-namespace MyWarehouse.Infrastructure.Services;
+namespace PropertyMaster.Infrastructure.Services;
 
 /// <summary>
 /// Service to manage the shared demo property for new users

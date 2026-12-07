@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace MyWarehouse.Infrastructure.CORS;
+namespace PropertyMaster.Infrastructure.CORS;
 
 /// <summary>
 /// Decides whether a browser origin may call the API.

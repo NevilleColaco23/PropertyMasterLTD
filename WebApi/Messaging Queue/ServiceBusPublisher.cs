@@ -4,7 +4,7 @@ using Messaging.Shared;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 
-namespace MyWarehouse.WebApi.Messaging_Queue
+namespace PropertyMaster.WebApi.Messaging_Queue
 {
     public class ServiceBusPublisher : IServiceBusPublisher, IAsyncDisposable
     {

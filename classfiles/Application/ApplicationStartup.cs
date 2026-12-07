@@ -1,10 +1,10 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
-using MyWarehouse.Application.Common.Behaviors;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
-using MyWarehouse.Application.Services;
+using PropertyMaster.Application.Common.Behaviors;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Application.Services;
 using System.Reflection;
 
-namespace MyWarehouse.Application;
+namespace PropertyMaster.Application;
 
 public static class ApplicationStartup
 {
@@ -17,14 +17,15 @@ public static class ApplicationStartup
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ExceptionLoggingBehavior<,>));
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(RequestValidationBehavior<,>));
 
-        services.AddScoped<MyWarehouse.Application.Reports.IReportAccessService, MyWarehouse.Application.Reports.ReportAccessService>();
-        services.AddScoped<MyWarehouse.Application.Guests.IGuestMasterAccess, MyWarehouse.Application.Guests.GuestMasterAccess>();
-        services.AddScoped<MyWarehouse.Application.Posts.IPostFileStore, MyWarehouse.Application.Posts.MongoPostFileStore>();
-        services.AddScoped<MyWarehouse.Application.StaffMaster.IStaffMasterAccess, MyWarehouse.Application.StaffMaster.StaffMasterAccess>();
-        services.AddScoped<MyWarehouse.Application.StaffMaster.IStaffDirectory, MyWarehouse.Application.StaffMaster.StaffDirectory>();
-        services.AddScoped<MyWarehouse.Application.Notifications.INotificationStore, MyWarehouse.Application.Notifications.MongoNotificationStore>();
-        services.AddScoped<MyWarehouse.Application.UserAccounts.ISystemAdminStore, MyWarehouse.Application.UserAccounts.MongoSystemAdminStore>();
-        services.AddScoped<MyWarehouse.Application.Rooms.IRoomsMasterAccess, MyWarehouse.Application.Rooms.RoomsMasterAccess>();
+        services.AddScoped<PropertyMaster.Application.Reports.IReportAccessService, PropertyMaster.Application.Reports.ReportAccessService>();
+        services.AddScoped<PropertyMaster.Application.Guests.IGuestMasterAccess, PropertyMaster.Application.Guests.GuestMasterAccess>();
+        services.AddScoped<PropertyMaster.Application.Posts.IPostFileStore, PropertyMaster.Application.Posts.MongoPostFileStore>();
+        services.AddScoped<PropertyMaster.Application.StaffMaster.IStaffMasterAccess, PropertyMaster.Application.StaffMaster.StaffMasterAccess>();
+        services.AddScoped<PropertyMaster.Application.StaffMaster.IStaffDirectory, PropertyMaster.Application.StaffMaster.StaffDirectory>();
+        services.AddScoped<PropertyMaster.Application.Notifications.INotificationStore, PropertyMaster.Application.Notifications.MongoNotificationStore>();
+        services.AddScoped<PropertyMaster.Application.UserAccounts.ISystemAdminStore, PropertyMaster.Application.UserAccounts.MongoSystemAdminStore>();
+        services.AddScoped<PropertyMaster.Application.Rooms.IRoomsMasterAccess, PropertyMaster.Application.Rooms.RoomsMasterAccess>();
+        services.AddScoped<PropertyMaster.Application.Common.MenuPermissions.IMenuPageAccess, PropertyMaster.Application.Common.MenuPermissions.MongoMenuPageAccess>();
 
         // Register AutoMapper
         services.AddAutoMapper(typeof(ApplicationStartup));

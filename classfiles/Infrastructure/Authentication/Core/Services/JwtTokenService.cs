@@ -1,10 +1,10 @@
 ﻿using Microsoft.IdentityModel.Tokens;
-using MyWarehouse.Infrastructure.Authentication.Core.Model;
-using MyWarehouse.Infrastructure.Authentication.Settings;
+using PropertyMaster.Infrastructure.Authentication.Core.Model;
+using PropertyMaster.Infrastructure.Authentication.Settings;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 
-namespace MyWarehouse.Infrastructure.Authentication.Core.Services;
+namespace PropertyMaster.Infrastructure.Authentication.Core.Services;
 
 public class JwtTokenService : ITokenService
 {

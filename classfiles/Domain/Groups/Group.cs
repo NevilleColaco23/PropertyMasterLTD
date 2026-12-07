@@ -1,7 +1,7 @@
 using MongoDB.Bson.Serialization.Attributes;
-using MyWarehouse.Domain.Common;
+using PropertyMaster.Domain.Common;
 
-namespace MyWarehouse.Domain.Groups;
+namespace PropertyMaster.Domain.Groups;
 
 /// <summary>
 /// A named group of users that posts can be targeted to (e.g. "Front Office", "Management").

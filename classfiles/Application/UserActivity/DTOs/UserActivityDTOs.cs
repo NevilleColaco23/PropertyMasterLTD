@@ -1,8 +1,8 @@
-using MyWarehouse.Domain.UserActivity;
+using PropertyMaster.Domain.UserActivity;
 using System;
 using System.Collections.Generic;
 
-namespace MyWarehouse.Application.UserActivity.DTOs
+namespace PropertyMaster.Application.UserActivity.DTOs
 {
     /// <summary>
     /// DTO for user activity display
@@ -26,7 +26,6 @@ namespace MyWarehouse.Application.UserActivity.DTOs
 
         public Dictionary<string, object>? Metadata { get; set; }
         public DateTime Timestamp { get; set; }
-        public string IPAddress { get; set; }
         public bool IsSuccess { get; set; }
         public string ErrorMessage { get; set; }
         public long? DurationMs { get; set; }
@@ -55,44 +54,6 @@ namespace MyWarehouse.Application.UserActivity.DTOs
                 return $"{(int)(timeSpan.TotalDays / 365)} year{((int)(timeSpan.TotalDays / 365) != 1 ? "s" : "")} ago";
             }
         }
-    }
-
-    /// <summary>
-    /// DTO for paginated activity results
-    /// </summary>
-    public class PagedActivitiesDTO
-    {
-        public List<UserActivityDTO> Activities { get; set; } = new();
-        public long TotalCount { get; set; }
-        public int Page { get; set; }
-        public int PageSize { get; set; }
-        public int TotalPages => (int)Math.Ceiling((double)TotalCount / PageSize);
-        public bool HasNextPage => Page < TotalPages;
-        public bool HasPreviousPage => Page > 1;
-    }
-
-    /// <summary>
-    /// DTO for activity statistics
-    /// </summary>
-    public class ActivityStatisticsDTO
-    {
-        public long TotalActivities { get; set; }
-        public int UniqueUsers { get; set; }
-        public Dictionary<string, int> ActivityTypeBreakdown { get; set; } = new();
-        public List<TopUserActivityDTO> TopUsers { get; set; } = new();
-        public DateTime? FromDate { get; set; }
-        public DateTime? ToDate { get; set; }
-        public string Period { get; set; }
-    }
-
-    /// <summary>
-    /// DTO for top active users
-    /// </summary>
-    public class TopUserActivityDTO
-    {
-        public string Username { get; set; }
-        public int ActivityCount { get; set; }
-        public string MostCommonActivity { get; set; }
     }
 
     /// <summary>

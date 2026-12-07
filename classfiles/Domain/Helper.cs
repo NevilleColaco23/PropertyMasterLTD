@@ -1,6 +1,6 @@
 ﻿using System.Security.Cryptography;
 
-namespace MyWarehouse.Domain
+namespace PropertyMaster.Domain
 {
     public static class Helper
     {

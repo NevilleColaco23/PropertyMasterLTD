@@ -1,4 +1,4 @@
-﻿namespace MyWarehouse.Application.Common.Mapping;
+﻿namespace PropertyMaster.Application.Common.Mapping;
 
 /// <summary>
 /// Interface for DTOs, expressing that the DTO maps from a certain domain entity.

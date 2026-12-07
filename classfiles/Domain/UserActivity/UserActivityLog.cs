@@ -1,9 +1,9 @@
 using MongoDB.Bson.Serialization.Attributes;
-using MyWarehouse.Domain.Common;
+using PropertyMaster.Domain.Common;
 using System;
 using System.Collections.Generic;
 
-namespace MyWarehouse.Domain.UserActivity
+namespace PropertyMaster.Domain.UserActivity
 {
     /// <summary>
     /// Entity representing a user activity log entry

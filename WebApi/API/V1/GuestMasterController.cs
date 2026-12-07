@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
-using MyWarehouse.Application.Guests;
-using MyWarehouse.Application.UserActivity.Attributes;
+using PropertyMaster.Application.Guests;
+using PropertyMaster.Application.UserActivity.Attributes;
 
-namespace MyWarehouse.WebApi.API.V1
+namespace PropertyMaster.WebApi.API.V1
 {
     /// <summary>
     /// Guest Master: guest details with photo and documents. Needs the Guest Master menu in the user's Menu Access

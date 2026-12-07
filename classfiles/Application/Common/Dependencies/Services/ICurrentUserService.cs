@@ -1,4 +1,4 @@
-﻿namespace MyWarehouse.Application.Dependencies.Services;
+﻿namespace PropertyMaster.Application.Dependencies.Services;
 
 public interface ICurrentUserService
 {

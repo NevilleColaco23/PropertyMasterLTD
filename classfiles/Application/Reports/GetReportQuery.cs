@@ -2,7 +2,7 @@ using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
 
-namespace MyWarehouse.Application.Reports
+namespace PropertyMaster.Application.Reports
 {
     /// <summary>Runs one of the reports in <see cref="ReportCalculators.Catalog"/> over a date range for the chosen properties.</summary>
     public class GetReportQuery : IRequest<ReportResult>

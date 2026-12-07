@@ -1,10 +1,9 @@
-﻿using MyWarehouse.Infrastructure.Logging.Helper;
-using MyWarehouse.Infrastructure.Logging.Settings;
-using MyWarehouse.Infrastructure;
+﻿using PropertyMaster.Infrastructure.Logging.Helper;
+using PropertyMaster.Infrastructure;
 using Serilog;
 using Serilog.Events;
 
-namespace MyWarehouse.Infrastructure.Logging;
+namespace PropertyMaster.Infrastructure.Logging;
 
 [ExcludeFromCodeCoverage]
 internal static class LoggingStartup
@@ -32,13 +31,6 @@ internal static class LoggingStartup
                 .MinimumLevel.Override("Microsoft", LogEventLevel.Information)
                 .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
                 .WriteTo.Console(restrictedToMinimumLevel: LogEventLevel.Information);
-            }
-
-            var logglySettings = context.Configuration.GetMyOptions<LogglySettings>();
-            if (logglySettings.WriteToLoggly.GetValueOrDefault() == true)
-            {
-                loggerCfg.WriteTo.Loggly(
-                    customerToken: logglySettings.CustomerToken);
             }
         });
     }

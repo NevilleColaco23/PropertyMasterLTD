@@ -1,7 +1,7 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Domain.Groups;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Domain.Groups;
 
-namespace MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories
+namespace PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories
 {
     public interface IGroupRepository : IRepository<Group, int>
     {

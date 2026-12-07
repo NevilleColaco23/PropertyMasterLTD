@@ -4,9 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
-using MyWarehouse.Application.Services;
-using MyWarehouse.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Mongo;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Application.Services;
+using PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Mongo;
 
 var host = new HostBuilder()
     .ConfigureFunctionsWorkerDefaults()

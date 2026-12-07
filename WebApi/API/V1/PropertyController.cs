@@ -1,12 +1,13 @@
-﻿using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.Partners.CreatePartner;
-using MyWarehouse.Application.Property.CreateProperty;
-using MyWarehouse.Application.Property.GetProperty;
-using MyWarehouse.Application.Property.UpdateProperty;
-using MyWarehouse.Application.Property.DeleteProperty;
-using MyWarehouse.Application.UserActivity.Attributes;
+﻿using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Property.CreateProperty;
+using PropertyMaster.Application.Property.GetProperty;
+using PropertyMaster.Application.Property.UpdateProperty;
+using PropertyMaster.Application.Property.DeleteProperty;
+using PropertyMaster.Application.UserActivity.Attributes;
+using PropertyMaster.Application.Common.MenuPermissions;
+using PropertyMaster.WebApi.API.V1;
 
-namespace MyWarehouse.Infrastructure.API.V1;
+namespace PropertyMaster.Infrastructure.API.V1;
 
 [Authorize]
 [ApiController]
@@ -15,8 +16,23 @@ namespace MyWarehouse.Infrastructure.API.V1;
 public class PropertyController : ControllerBase
 {
     private readonly IMediator _mediator;
+    private readonly IPageAccessGuard _pageAccess;
 
-    public PropertyController(IMediator mediator) => _mediator = mediator;
+    public PropertyController(IMediator mediator, IPageAccessGuard pageAccess)
+    {
+        _mediator = mediator;
+        _pageAccess = pageAccess;
+    }
+
+    /// <summary>
+    /// Property Master access for the signed-in user: system admins, or the Property Master menu permission
+    /// ("read" to list, "write" to create, change or delete); never the guest demo login.
+    /// </summary>
+    private Task<PageAccess> PropertyMasterAccess() =>
+        _pageAccess.ForAsync(User, this.ActingUserId(0), AppPages.PropertyMaster, HttpContext.RequestAborted);
+
+    private ObjectResult Denied() =>
+        StatusCode(StatusCodes.Status403Forbidden, new { message = "You do not have access to Property Master." });
 
     /// <summary>
     /// Get ALL properties - Used by Property Master admin page
@@ -26,18 +42,18 @@ public class PropertyController : ControllerBase
     [LogList("Properties")]
     public async Task<ActionResult<IListResponseModel<GetPropertyDto>>> GetList([FromQuery] GetPropertyListQuery query)
     {
+        if (!(await PropertyMasterAccess()).CanView)
+            return Denied();
+
         try
         {
-            Console.WriteLine($"=== PropertyController.GetList (ALL PROPERTIES) ===");
             var result = await _mediator.Send(query);
-            Console.WriteLine($"Properties returned: {result.Results?.Count() ?? 0}");
             return Ok(result);
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"=== ERROR in PropertyController.GetList ===");
-            Console.WriteLine($"Exception: {ex.Message}");
-            return BadRequest(new { error = ex.Message, innerError = ex.InnerException?.Message });
+            Console.Error.WriteLine($"PropertyController.GetList failed: {ex}");
+            return BadRequest(new { error = "The properties could not be loaded." });
         }
     }
 
@@ -51,16 +67,13 @@ public class PropertyController : ControllerBase
     {
         try
         {
-            Console.WriteLine($"=== PropertyController.GetAccessibleProperties (USER ACCESS FILTERED) ===");
             var result = await _mediator.Send(query);
-            Console.WriteLine($"Properties returned: {result.Results?.Count() ?? 0}");
             return Ok(result);
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"=== ERROR in PropertyController.GetAccessibleProperties ===");
-            Console.WriteLine($"Exception: {ex.Message}");
-            return BadRequest(new { error = ex.Message, innerError = ex.InnerException?.Message });
+            Console.Error.WriteLine($"PropertyController.GetAccessibleProperties failed: {ex}");
+            return BadRequest(new { error = "Your properties could not be loaded." });
         }
     }
 
@@ -68,6 +81,9 @@ public class PropertyController : ControllerBase
     [LogView("Property")]
     public async Task<ActionResult<GetPropertyDto>> GetById(int id)
     {
+        if (!(await PropertyMasterAccess()).CanView)
+            return Denied();
+
         var result = await _mediator.Send(new GetPropertyListQuery());
         var property = result.Results?.FirstOrDefault(p => p.Id == id);
 
@@ -81,6 +97,9 @@ public class PropertyController : ControllerBase
     [LogCreate("Property")]
     public async Task<ActionResult<int>> Create(CreatePropertyCommand command)
     {
+        if (!(await PropertyMasterAccess()).CanEdit)
+            return Denied();
+
         var id = await _mediator.Send(command);
         return CreatedAtAction(nameof(GetById), new { id }, id);
     }
@@ -89,6 +108,9 @@ public class PropertyController : ControllerBase
     [LogUpdate("Property")]
     public async Task<ActionResult> Update(int id, [FromBody] UpdatePropertyCommand command)
     {
+        if (!(await PropertyMasterAccess()).CanEdit)
+            return Denied();
+
         if (id != command.Id)
             return BadRequest("ID mismatch");
 
@@ -100,6 +122,9 @@ public class PropertyController : ControllerBase
     [LogDelete("Property")]
     public async Task<ActionResult> Delete(int id)
     {
+        if (!(await PropertyMasterAccess()).CanEdit)
+            return Denied();
+
         await _mediator.Send(new DeletePropertyCommand { Id = id });
         return NoContent();
     }
@@ -110,24 +135,10 @@ public class PropertyController : ControllerBase
     /// </summary>
     [HttpPost("selection/log")]
     [LogCreate("Property Selection", Description = "User selected property context")]
-    public async Task<ActionResult> LogPropertySelection([FromBody] PropertySelectionLogRequest request)
+    public ActionResult LogPropertySelection([FromBody] PropertySelectionLogRequest request)
     {
-        try
-        {
-            Console.WriteLine($"=== PropertyController.LogPropertySelection ===");
-            Console.WriteLine($"Property IDs: {string.Join(", ", request.PropertyIds ?? new List<int>())}");
-            Console.WriteLine($"Property Names: {request.PropertyNames}");
-
-            // The ActivityLoggingActionFilter will handle the logging automatically
-            // We just need to return success
-            return Ok(new { success = true, message = "Property selection logged" });
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"=== ERROR in PropertyController.LogPropertySelection ===");
-            Console.WriteLine($"Exception: {ex.Message}");
-            return BadRequest(new { error = ex.Message });
-        }
+        // The ActivityLoggingActionFilter does the logging; this action only has to succeed
+        return Ok(new { success = true, message = "Property selection logged" });
     }
 }
 

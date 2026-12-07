@@ -1,4 +1,4 @@
-﻿namespace MyWarehouse.Infrastructure.Common.Validation;
+﻿namespace PropertyMaster.Infrastructure.Common.Validation;
 
 /// <summary>
 /// Validates a property as required if a boolean flag has a specific value.

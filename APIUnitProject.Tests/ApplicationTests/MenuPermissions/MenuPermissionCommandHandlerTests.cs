@@ -1,11 +1,11 @@
 using Moq;
-using MyWarehouse.Application.Common.Audit;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
-using MyWarehouse.Application.Common.MenuPermissions;
-using MyWarehouse.Application.Dependencies.Services;
+using PropertyMaster.Application.Common.Audit;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Application.Common.MenuPermissions;
+using PropertyMaster.Application.Dependencies.Services;
 using MediatR;
-using PermissionEntity = MyWarehouse.Domain.Common.Menus.MenusPermissions;
+using PermissionEntity = PropertyMaster.Domain.Common.Menus.MenusPermissions;
 
 namespace APIUnitProject.Tests.ApplicationTests.MenuPermissions
 {

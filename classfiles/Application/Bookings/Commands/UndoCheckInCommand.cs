@@ -1,10 +1,10 @@
 using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.Application.Bookings;
-using MyWarehouse.Domain.Bookings;
+using PropertyMaster.Application.Bookings;
+using PropertyMaster.Domain.Bookings;
 
-namespace MyWarehouse.Application.Bookings.Commands
+namespace PropertyMaster.Application.Bookings.Commands
 {
     /// <summary>Takes a booking back from "checked in" to "confirmed" (a check-in done by mistake).</summary>
     public class UndoCheckInCommand : IRequest<bool>

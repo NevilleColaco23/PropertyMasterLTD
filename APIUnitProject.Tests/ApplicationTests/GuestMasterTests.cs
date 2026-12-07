@@ -6,9 +6,9 @@ using Microsoft.AspNetCore.Mvc;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using Moq;
-using MyWarehouse.Application.Common.Exceptions;
-using MyWarehouse.Application.Guests;
-using MyWarehouse.WebApi.API.V1;
+using PropertyMaster.Application.Common.Exceptions;
+using PropertyMaster.Application.Guests;
+using PropertyMaster.WebApi.API.V1;
 
 namespace APIUnitProject.Tests.ApplicationTests
 {

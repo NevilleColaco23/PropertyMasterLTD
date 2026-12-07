@@ -48,7 +48,6 @@ Property Master is a property and hotel management system: bookings and a room p
 - **Data-driven menus**: the navigation and its permissions come from MongoDB.
 - **Activity logging**: attribute-driven, published to Azure Service Bus and stored by Azure Functions (or written straight to MongoDB when Service Bus is not configured).
 - **Email**: a MongoDB outbox drained by a background service inside the API, delivered through Resend.
-- **Real time**: a SignalR hub at `/chatHub`.
 - **Infrastructure as code and CI/CD**: Terraform for Azure, GitHub Actions for tests and deployment. The running version is shown on the login page.
 
 ## Screenshots
@@ -83,7 +82,7 @@ Property Master is a property and hotel management system: bookings and a room p
  MongoDB  (Atlas)
 ```
 
-The projects depend on each other in one direction: `Domain` ← `MongoDBBackend` ← `Application` ← `Infrastructure` ← `WebApi`. `Messaging.Shared` holds the event contracts and queue names used by the API and the functions.
+The projects depend on each other in one direction: `Domain` and `MongoDBBackend` ← `Application` ← `Infrastructure` ← `WebApi`. `Messaging.Shared` holds the event contracts and queue names used by the API and the functions.
 
 ### Activity logging and messaging
 
@@ -93,16 +92,16 @@ Controller actions carry attributes such as `[LogList]`, `[LogCreate]` and `[Act
  Controller action
         │  ActivityLoggingActionFilter builds a UserActivityEvent
         │
-        ├── Service Bus configured ──► queue "app-queue" ──► AccessLogFunction / ActivityLogFunction ──► MongoDB
+        ├── Service Bus configured ──► queue "app-queue" ──► AccessLogFunction ──► MongoDB
         │
         └── not configured (local development, the current free-tier Azure setup) ──► written directly to MongoDB
 ```
 
-RabbitMQ was the original broker. Its publisher code (`WebApi/Messaging Queue/RabbitMqPublisher.cs`) and a test endpoint are still in the repository but are not registered or used. See [RABBITMQ_TEMPORARILY_DISABLED.md](docs/history/RABBITMQ_TEMPORARILY_DISABLED.md). The old [messaging diagram](<Project.Documentation/Messaging Queue/Messaging Queue Architecture.png>) shows that retired design.
+RabbitMQ was the original broker; its code has been removed.
 
 ### Email
 
-Email does not go through Service Bus. `EmailQueueService` writes a row to the MongoDB `EmailOutbox` collection and signals `EmailOutboxProcessor`, a background service inside the API, which sends it through the Resend REST API. See [Email System](#email-system). The `EmailWorker/` project is the older, separate worker for this job; it is no longer part of the deployed flow.
+Email does not go through Service Bus. `EmailQueueService` writes a row to the MongoDB `EmailOutbox` collection and signals `EmailOutboxProcessor`, a background service inside the API, which sends it through the Resend REST API. See [Email System](#email-system).
 
 ## Technology Stack
 
@@ -110,14 +109,13 @@ Email does not go through Service Bus. `EmailQueueService` writes a row to the M
 |---|---|
 | Backend | .NET 6 / ASP.NET Core 6 (WebApi, Application, Domain, Infrastructure). Tests, functions and the legacy worker use .NET 8; `Messaging.Shared` targets both. |
 | Patterns | MediatR 10, AutoMapper 11, FluentValidation 11, generic repository / unit of work / specification |
-| Data | MongoDB (MongoDB.Driver 2.19) on Atlas, `AspNetCore.Identity.MongoDbCore` for identity. Entity Framework Core 6 is still referenced by some older repositories; MongoDB is the data store. |
+| Data | MongoDB (MongoDB.Driver 2.19) on Atlas, `AspNetCore.Identity.MongoDbCore` for identity. |
 | Auth | JWT bearer, Google.Apis.Auth, optional Azure Key Vault configuration |
 | Messaging | Azure Service Bus (`Azure.Messaging.ServiceBus` 7.18), Azure Functions (isolated worker, Service Bus trigger), `Messaging.Shared` contracts |
 | Email | Resend REST API, called from a background service in the API |
-| Logging | Serilog (console), optional Loggly sink |
+| Logging | Serilog (console) |
 | API docs | Swashbuckle (Swagger / OpenAPI), API versioning (`v1`) |
-| Real time | SignalR (`ChatHub`) |
-| Frontend | Angular 21, TypeScript 5.9, RxJS 7.8, Angular Material and CDK 21, angular-gridster2, Chart.js 4 with ng2-charts, FontAwesome 7. SSR files are scaffolded but not enabled. |
+| Frontend | Angular 21, TypeScript 5.9, RxJS 7.8, Angular Material and CDK 21, angular-gridster2, Chart.js 4 with ng2-charts. Client-side rendering only (no SSR). |
 | Testing | xUnit and Moq (backend), Jasmine and Karma (frontend) |
 | Infrastructure | Azure App Service (Linux, F1 by default), Azure Static Web Apps (Free), Terraform (`azurerm`), MongoDB Atlas |
 | CI/CD | GitHub Actions |
@@ -135,25 +133,21 @@ Email does not go through Service Bus. `EmailQueueService` writes a row to the M
 ├── WebApi/                    ASP.NET Core 6 API
 │   ├── API/V1/                Controllers (thin: send MediatR commands and queries)
 │   ├── Email/                 Outbox processor and Resend sender
-│   └── Messaging Queue/       Service Bus publisher (and the unused RabbitMQ publisher)
+│   └── Messaging Queue/       Service Bus publisher
 ├── classfiles/                Shared libraries
-│   ├── Domain/  Application/  Infrastructure/  MongoDBBackend/  SampleData/
+│   ├── Domain/  Application/  Infrastructure/  MongoDBBackend/
 ├── Messaging.Shared/          Event models, queue names, publisher interfaces
 ├── AccessLogFunction/         Azure Function: Service Bus queue → MongoDB
-├── ActivityLogFunction/       Azure Function: Service Bus queue → MongoDB
-├── EmailWorker/               Older email worker (superseded by the in-API outbox processor)
 ├── APIUnitProject.Tests/      xUnit + Moq unit tests (net8.0)
 ├── terraform/                 Azure infrastructure
 ├── scripts/                   stamp-version.mjs and the MongoDB scripts (scripts/mongo/seed, fixes, debug)
-├── Database/                  Data backups and booking scripts
-├── docs/                      Guides, screenshots, and history/ (older implementation notes)
-├── Project.Documentation/     Design notes, how-tos and diagrams
+├── docs/                      Guides, design notes, working notes and screenshots
 ├── .github/workflows/         ci.yml, deploy-API.yml, deploy-angular-frontend.yml
 ├── CLAUDE.md                  Guidance for Claude Code
 └── testAngularAPI.sln
 ```
 
-C# namespaces still use the old `MyWarehouse.*` prefix.
+C# namespaces use the `PropertyMaster.*` prefix; the assembly names (`MyWarehouse.WebApi.dll` etc.) are unchanged.
 
 ## Features
 
@@ -180,10 +174,9 @@ C# namespaces still use the old `MyWarehouse.*` prefix.
 
 **Users and security**
 - Sign-up with email activation, JWT login, Google sign-in and an optional guest login.
-- Partner, product and transaction APIs.
 
 **Platform**
-- API versioning with Swagger, health and version endpoints, SignalR, structured logging and CORS configuration.
+- API versioning with Swagger, health and version endpoints, structured logging and CORS configuration.
 
 ## Getting Started
 
@@ -240,11 +233,11 @@ The dev frontend calls `https://localhost:44346/api/v1` (`app/src/app/environmen
 
 ### 5. Optional: the Azure Functions
 
-`AccessLogFunction` and `ActivityLogFunction` need a real Service Bus namespace. Create `local.settings.json` from the example in each folder (see [AccessLogFunction/README.md](AccessLogFunction/README.md) and [ActivityLogFunction/README.md](ActivityLogFunction/README.md)), then run `func start`.
+`AccessLogFunction` needs a real Service Bus namespace. Create `local.settings.json` from the example in its folder (see [AccessLogFunction/README.md](AccessLogFunction/README.md)), then run `func start`.
 
 ### Docker
 
-`WebApi/Dockerfile` builds the API image. `WebApi/docker-compose.yml` is out of date: it still starts RabbitMQ and the removed `AccessLogWorker`, so it does not work as written.
+`WebApi/Dockerfile` builds the API image (it was written for Railway; the deployed API runs on Azure App Service without Docker).
 
 ## Configuration
 
@@ -260,9 +253,8 @@ Settings follow the .NET convention: nested keys use `:` in JSON and user secret
 | `FrontendSettings:BaseUrl` | Base URL used in activation-email links. Empty in the repo; set by Terraform in Azure and by `appsettings.Development.json` locally. |
 | `GuestSettings:Username` / `Password` / `DemoPropertyId` | Guest login. The endpoint answers 503 until the username and password are set. |
 | `Resend:ApiKey`, `Email:From` | Email delivery. Without an API key, queued emails are not sent. |
-| `ServiceBus:ConnectionString`, `AccessLogQueueName`, `EmailQueueName` | Optional. When the connection string is empty, activity logs are written directly to MongoDB. |
+| `ServiceBus:ConnectionString`, `AccessLogQueueName` | Optional. When the connection string is empty, activity logs are written directly to MongoDB. |
 | `SwaggerSettings:UseSwagger` | Turns Swagger on or off |
-| `LogglySettings` | Optional Loggly logging (off by default) |
 
 **Where values live**
 
@@ -302,9 +294,9 @@ db.EmailOutbox.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }])
 |---|---|
 | Nothing is sent | `Resend:ApiKey` is not set (the API logs a warning) |
 | "You can only send to your own email" | The sending domain is not verified in Resend |
-| Rows stay `Failed` | Check `lastError` on the row and the API log stream |
+| Rows stay `Failed` | Check `LastError` on the row and the API log stream |
 
-More detail: [EMAIL_ACTIVATION_SYSTEM.md](<Project.Documentation/document files/EMAIL_ACTIVATION_SYSTEM.md>).
+More detail: [docs/email.md](docs/email.md).
 
 ## Deployment
 
@@ -322,7 +314,7 @@ Terraform state is stored remotely in a private Azure Storage blob (versioning a
 | `deploy-API.yml` | Push to `master` | Runs the backend tests, then builds and deploys the API to Azure App Service. |
 | `deploy-angular-frontend.yml` | Push to `master`; pull requests into `master` (preview) | Runs the frontend build and tests, then deploys to Azure Static Web Apps. |
 
-Merging to `master` deploys to production, so work on a branch and open a pull request. Required GitHub secrets and variables are described in [GITHUB_ACTIONS_IMPLEMENTATION_DETAILS.md](<Project.Documentation/Github Actions/GITHUB_ACTIONS_IMPLEMENTATION_DETAILS.md>) and [terraform/README.md](terraform/README.md).
+Merging to `master` deploys to production, so work on a branch and open a pull request. Required GitHub secrets and variables are described in [docs/ci-cd.md](docs/ci-cd.md) and [terraform/README.md](terraform/README.md).
 
 ### Versioning
 
@@ -355,16 +347,14 @@ Base URL: `https://localhost:44346/api/v1` locally (or `http://localhost:5000/ap
 | Bookings | `/Bookings` | list, create, move room, update dates |
 | Guests | `/Guests` | guest search and lookup |
 | Dashboard | `/dashboard` | dashboards, widgets, defaults |
-| Activity | `/Activity` | recent and per-user, type or entity activity |
-| ActivityAnalytics | `/activity/analytics` | summary, top users, distribution and more |
+| Activity | `/Activity` | the signed-in user's own activity (summary, widget feed) |
 | Posts, Groups, FeedSettings | `/posts`, `/groups`, `/feed-settings` | team feed |
 | Menu, MenuPermissions | `/menu`, `/menupermissions` | data-driven navigation and permissions |
 | Users | `/users` | user lists |
-| Partner, Product, Transaction | `/partners`, `/products`, `/transactions` | business data |
 | Messages | `/Messages` | snackbar messages |
 | Health and version | `/health`, `/api/Health`, `/api/v1/version` | status |
 
-The SignalR hub is at `/chatHub`. The full, current list (about 100 operations) is in Swagger.
+The full, current list (about 100 operations) is in Swagger.
 
 ## Testing
 
@@ -383,8 +373,6 @@ npm test            # watch mode
 npm run test:ci     # one run in headless Chrome (what CI uses)
 ```
 
-> **Known issue:** the Angular specs are out of date, so the frontend unit-test step in CI is non-blocking for now. The backend tests, the solution build and the frontend build do block.
-
 CI (`.github/workflows/ci.yml`) runs all of this on every pull request.
 
 ## Documentation
@@ -392,21 +380,20 @@ CI (`.github/workflows/ci.yml`) runs all of this on every pull request.
 | Topic | Where |
 |---|---|
 | Azure infrastructure and first-time setup | [terraform/README.md](terraform/README.md) |
-| CI/CD workflows, secrets and variables | [GITHUB_ACTIONS_IMPLEMENTATION_DETAILS.md](<Project.Documentation/Github Actions/GITHUB_ACTIONS_IMPLEMENTATION_DETAILS.md>) |
-| Azure Functions (local settings, running) | [AccessLogFunction](AccessLogFunction/README.md), [ActivityLogFunction](ActivityLogFunction/README.md) |
-| Service Bus migration notes | [README_AzureServiceBus_Migration - 25Jul.md](<Project.Documentation/Managing user secret locally and azure/README_AzureServiceBus_Migration - 25Jul.md>) |
-| Why RabbitMQ was disabled | [RABBITMQ_TEMPORARILY_DISABLED.md](docs/history/RABBITMQ_TEMPORARILY_DISABLED.md) |
-| Email activation system | [EMAIL_ACTIVATION_SYSTEM.md](<Project.Documentation/document files/EMAIL_ACTIVATION_SYSTEM.md>) |
-| Activity logging system | [ACTIVITY_LOGGING_SYSTEM_DOCUMENTATION.md](docs/history/ACTIVITY_LOGGING_SYSTEM_DOCUMENTATION.md) |
-| Demo property and guest access | [DEMO_PROPERTY_SYSTEM.md](<Project.Documentation/document files/DEMO_PROPERTY_SYSTEM.md>) |
-| Property selection and multi-property | [MULTIPLE_PROPERTY_SELECTION_IMPLEMENTATION.md](<Project.Documentation/document files/MULTIPLE_PROPERTY_SELECTION_IMPLEMENTATION.md>) |
-| Dashboards and widgets | [ADD_NEW_WIDGETS_GUIDE.md](docs/history/ADD_NEW_WIDGETS_GUIDE.md), [ADDING_NEW_DASHBOARDS_GUIDE.md](docs/history/ADDING_NEW_DASHBOARDS_GUIDE.md), [DASHBOARD_WIDGETS_STATUS.md](docs/DASHBOARD_WIDGETS_STATUS.md) |
-| Room planner | [ROOM_PLANNER_IMPLEMENTATION.md](docs/history/ROOM_PLANNER_IMPLEMENTATION.md) |
+| CI/CD workflows, secrets and variables | [docs/ci-cd.md](docs/ci-cd.md) |
+| Azure Function (local settings, running) | [AccessLogFunction](AccessLogFunction/README.md) |
+| Email and account activation | [docs/email.md](docs/email.md) |
+| Activity logging | [docs/activity-logging.md](docs/activity-logging.md) |
+| Demo property and guest access | [docs/demo-property.md](docs/demo-property.md) |
+| Property selection and multi-property | [docs/property-selection.md](docs/property-selection.md), [docs/property-selection-to-bookings.md](docs/property-selection-to-bookings.md) |
+| Dashboards and widgets | [docs/dashboard-widgets.md](docs/dashboard-widgets.md), [docs/adding-widgets.md](docs/adding-widgets.md) |
+| Room planner | [docs/room-planner.md](docs/room-planner.md) |
+| GuestsController design (DIAD) | [docs/design/guests-controller-diad.md](docs/design/guests-controller-diad.md) |
 | MongoDB scripts (seed, fixes, debug) | [scripts/README.md](scripts/README.md) |
-| Older implementation notes | [docs/history/](docs/history/) |
+| Working notes (commands, todo, why-decisions) | [docs/notes/](docs/notes/) |
 | Working in this repository with Claude Code | [CLAUDE.md](CLAUDE.md) |
 
-The notes under `docs/history/` describe how features were built at the time. Where they disagree with this README, trust this README and the code.
+Older implementation notes were removed in December 2026; they are in the git history. Where a doc disagrees with the code, trust the code.
 
 ## Contributing
 
@@ -469,7 +456,6 @@ The deployed version is automatic (`1.0.N`, shown on the login page). The notes 
 ## Roadmap
 
 - [ ] Repair the Angular unit specs and make them blocking in CI
-- [ ] Fix or remove the out-of-date `WebApi/docker-compose.yml`
 - [ ] Azure Blob Storage for file uploads
 - [ ] Advanced search
 - [ ] Payment gateway integration

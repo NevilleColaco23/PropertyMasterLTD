@@ -92,16 +92,6 @@ jobs:
       - name: Build
         run: npm run build
 
-      # TODO: make this step blocking. It is non-blocking for now because the
-      # Angular specs are out of date: they do not compile, and most of the
-      # rest fail ("should create" specs without providers). While it is
-      # non-blocking, a failure here does not stop CI or a deploy. Once the
-      # specs are repaired, delete the 'continue-on-error' line below.
+      # Blocking: a failing spec fails CI and stops the frontend deploy.
       - name: Unit tests (ChromeHeadless)
-        id: unit_tests
-        continue-on-error: true
         run: npm run test:ci
-
-      - name: Flag failing unit tests
-        if: ${{ steps.unit_tests.outcome == 'failure' }}
-        run: echo "::warning title=Frontend unit tests are failing::The 'Unit tests' step failed but is non-blocking until the Angular specs are repaired. See the step log."

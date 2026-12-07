@@ -10,7 +10,6 @@ COPY classfiles/Application/*.csproj classfiles/Application/
 COPY classfiles/Infrastructure/*.csproj classfiles/Infrastructure/
 COPY classfiles/Domain/*.csproj classfiles/Domain/
 COPY classfiles/MongoDBBackend/*.csproj classfiles/MongoDBBackend/
-COPY classfiles/SampleData/*.csproj classfiles/SampleData/
 
 # Restore dependencies
 RUN dotnet restore WebApi/WebApi.csproj

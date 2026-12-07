@@ -1,7 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Bson.IO;
 using MongoDB.Bson.Serialization;
-using MyWarehouse.Domain.Common.Serialization;
+using PropertyMaster.Domain.Common.Serialization;
 
 namespace APIUnitProject.Tests.DomainTests.Common
 {

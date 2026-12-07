@@ -1,8 +1,8 @@
 using MongoDB.Driver;
 using MongoDB.Bson;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
 
-namespace MyWarehouse.Application.Dashboard.Queries
+namespace PropertyMaster.Application.Dashboard.Queries
 {
     /// <summary>
     /// Handler for GetRecentActivityQuery
@@ -51,13 +51,13 @@ namespace MyWarehouse.Application.Dashboard.Queries
             catch
             {
                 // If ActivityLog doesn't exist, create sample activities from recent changes
-                activities = await GetActivitiesFromRecentChanges(request.UserId, request.Limit, cancellationToken);
+                activities = await GetActivitiesFromRecentChanges(request.UserId, request.Limit, request.PropertyIds ?? new List<int>(), cancellationToken);
             }
 
             return activities;
         }
 
-        private async Task<List<ActivityItemResponse>> GetActivitiesFromRecentChanges(int userId, int limit, CancellationToken cancellationToken)
+        private async Task<List<ActivityItemResponse>> GetActivitiesFromRecentChanges(int userId, int limit, List<int> propertyIds, CancellationToken cancellationToken)
         {
             var activities = new List<ActivityItemResponse>();
 
@@ -88,8 +88,11 @@ namespace MyWarehouse.Application.Dashboard.Queries
             try
             {
                 var bookingsCollection = _database.GetCollection<BsonDocument>("Bookings");
+                // Only bookings of the user's accessible properties (an empty list matches none)
                 var recentBookings = await bookingsCollection
-                    .Find(BookingWidgetFilters.NotCancelled())
+                    .Find(Builders<BsonDocument>.Filter.And(
+                        BookingWidgetFilters.NotCancelled(),
+                        Builders<BsonDocument>.Filter.In("propertyId", propertyIds)))
                     .SortByDescending(b => b["bookingDate"])
                     .Limit(limit / 2)
                     .ToListAsync(cancellationToken);
@@ -240,11 +243,10 @@ namespace MyWarehouse.Application.Dashboard.Queries
                     });
                 }
 
-                Console.WriteLine($"📅 Calendar widget: Found {bookings.Count} bookings, created {events.Count} events");
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"❌ Calendar widget error: {ex.Message}");
+                Console.Error.WriteLine($"Calendar events query failed: {ex}");
                 // If Bookings collection doesn't exist or query fails, return empty list
                 events = new List<CalendarEventResponse>();
             }
@@ -348,11 +350,10 @@ namespace MyWarehouse.Application.Dashboard.Queries
                     };
                 }
 
-                Console.WriteLine($"📊 Chart widget: Generated trends for {request.DaysBack} days, total bookings: {bookings.Count}");
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"❌ Chart widget error: {ex.Message}");
+                Console.Error.WriteLine($"Booking trends query failed: {ex}");
 
                 // Return sample data if error
                 response.Labels = new List<string> { "No Data" };
@@ -463,22 +464,12 @@ namespace MyWarehouse.Application.Dashboard.Queries
                 var mongoQuery = new GetRecentBookingsMongoQuery(request.UserId, request.Limit, request.PropertyIds);
                 var pipelineStages = mongoQuery.BsonPipeline.Select(stage => (BsonDocument)stage).ToArray();
 
-                Console.WriteLine($"🔧 Executing aggregation with {pipelineStages.Length} stages");
-
                 var bookingDocs = await bookingsCollection
                     .Aggregate<BsonDocument>(pipelineStages)
                     .ToListAsync(cancellationToken);
 
-                Console.WriteLine($"✅ Aggregation returned {bookingDocs.Count} booking documents");
-
                 foreach (var doc in bookingDocs)
                 {
-                    // DEBUG: Log first document to see what fields are returned
-                    if (bookings.Count == 0)
-                    {
-                        Console.WriteLine($"🔍 First booking fields: {string.Join(", ", doc.Names)}");
-                        Console.WriteLine($"🔍 guestName value: '{doc.GetValue("guestName", "NOT_FOUND").AsString}'");
-                    }
 
                     // Use correct camelCase field names from MongoDB
                     var mongoBookingId = doc.GetValue("bookingId", "").AsString;
@@ -493,9 +484,6 @@ namespace MyWarehouse.Application.Dashboard.Queries
 
                     // Guest name is already joined via MongoDB $lookup aggregation
                     var guestName = doc.GetValue("guestName", "").AsString?.Trim() ?? "";
-
-                    // DEBUG: Log guest name value
-                    Console.WriteLine($"🔍 Booking {mongoBookingId}: guestName='{guestName}' (length: {guestName.Length})");
 
                     // Derive status from isConfirmed and dates
                     var now = DateTime.UtcNow;
@@ -540,16 +528,10 @@ namespace MyWarehouse.Application.Dashboard.Queries
                     if (!string.IsNullOrWhiteSpace(guestName) && guestName != "Unavailable")
                     {
                         title += $" - {guestName}";
-                        Console.WriteLine($"✅ Added guest name to title: '{title}'");
                     }
                     else if (guestName == "Unavailable")
                     {
                         title += " - Guest: Unavailable";
-                        Console.WriteLine($"⚠️ Guest unavailable for booking {mongoBookingId}");
-                    }
-                    else
-                    {
-                        Console.WriteLine($"❌ Guest name was empty/whitespace for booking {mongoBookingId}");
                     }
 
                     bookings.Add(new RecentBookingResponse
@@ -572,7 +554,7 @@ namespace MyWarehouse.Application.Dashboard.Queries
             catch (Exception ex)
             {
                 // Log error and return empty list
-                Console.WriteLine($"Error fetching recent bookings: {ex.Message}");
+                Console.Error.WriteLine($"Recent bookings query failed: {ex}");
             }
 
             return bookings;

@@ -1,8 +1,8 @@
 using MongoDB.Bson;
 using MongoDB.Bson.IO;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
 
-namespace MyWarehouse.Application.Common.Dependencies.DataAccess.Extensions
+namespace PropertyMaster.Application.Common.Dependencies.DataAccess.Extensions
 {
     /// <summary>
     /// Extension methods for debugging MongoDB queries

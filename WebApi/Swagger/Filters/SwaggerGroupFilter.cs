@@ -1,7 +1,7 @@
 ﻿using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
-namespace MyWarehouse.Infrastructure.Swagger.Filters;
+namespace PropertyMaster.Infrastructure.Swagger.Filters;
 
 /// <summary>
 /// Overrides the grouping name of actions in controllers which are decorated with <see cref="SwaggerGroupAttribute"/>.

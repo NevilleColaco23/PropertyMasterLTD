@@ -44,7 +44,6 @@ export class AuthService {
 
   constructor(private _http: HttpClient, private router: Router) {
     this.signInState = this._signInState.asObservable();
-    console.log('PRODUCTION:', environment.production);
 
     // Only access localStorage in the browser
     if (this.isBrowser) {
@@ -103,8 +102,6 @@ public signUp(data: SignUpDto){
 }
 
   private signIn(data: AuthenticationSuccessData) {
-    console.log('Received authentication data:', data);
-    console.log('Signing in user:', `${data.tokenType} ${data.accessToken}`);
     const expiresAt = new Date();
     expiresAt.setTime(Date.now() + (data.expiresIn * 1000));
 
@@ -140,7 +137,6 @@ public signUp(data: SignUpDto){
 
     // If the token has expired, proactively sign out
     if (now >= expiresAt) {
-      console.log('Token has expired locally. Signing out...');
       // We are calling signOut without subscribing here, as we want immediate action.
       // The HTTP Interceptor will handle the navigation if a subsequent API call is made.
       // For immediate redirection, you might need to adjust the signOut() signature
@@ -156,7 +152,6 @@ public signUp(data: SignUpDto){
   private signOutInternalAndRedirect() {
     this.signOut().subscribe({
         next: () => {
-            console.log('Proactive logout successful.');
             this.router.navigate(['/login']);
         },
         error: (err) => {
@@ -238,7 +233,6 @@ public signUp(data: SignUpDto){
       return;
     }
 
-    console.log('🔐 Started token expiration monitoring');
 
     // Check immediately
     this.checkTokenExpiration();
@@ -256,7 +250,6 @@ public signUp(data: SignUpDto){
     if (this.tokenExpirationTimer) {
       this.tokenExpirationTimer.unsubscribe();
       this.tokenExpirationTimer = undefined;
-      console.log('🔓 Stopped token expiration monitoring');
     }
   }
 
@@ -299,7 +292,6 @@ public signUp(data: SignUpDto){
 
     this.signOut().subscribe({
       next: () => {
-        console.log('🚪 Auto logout successful');
         if (message) {
           // Store message to show after redirect
           sessionStorage.setItem('logout_message', message);

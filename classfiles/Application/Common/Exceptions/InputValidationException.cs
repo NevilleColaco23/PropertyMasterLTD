@@ -1,9 +1,8 @@
 ﻿using FluentValidation.Results;
 using System.Text.Json;
 
-namespace MyWarehouse.Application.Common.Exceptions;
+namespace PropertyMaster.Application.Common.Exceptions;
 
-// TODO: Replace throwing exceptions for validation with an app-wide result model that contains operation result.
 public class InputValidationException : Exception
 {
     public IDictionary<string, string[]> Errors { get; }

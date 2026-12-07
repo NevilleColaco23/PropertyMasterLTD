@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { CreateUser } from './create-user';
+import { CreateUserComponent as CreateUser } from './create-user';
 
 describe('CreateUser', () => {
   let component: CreateUser;

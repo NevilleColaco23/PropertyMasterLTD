@@ -8,7 +8,7 @@ using System.Runtime.CompilerServices;
 
 [assembly: InternalsVisibleTo("MyWarehouse.Infrastructure.UnitTests")]
 
-namespace MyWarehouse.Infrastructure;
+namespace PropertyMaster.Infrastructure;
 
 // This class implements a rather crude modular configuration of subcomponents, without any ceremony or meta-structure.
 // Proper abstractions can be added later if modularization would seem to benefit from them.
@@ -27,13 +27,11 @@ public static class InfrastructureStartup
     {
         Identity.Startup.ConfigureServices(services, configuration);
         Authentication.Startup.ConfigureServices(services, configuration);
-        Persistence.Startup.ConfigureServices(services, configuration, env);
         ApplicationDependencies.Startup.ConfigureServices(services, configuration);
     }
 
     public static void UseMyInfrastructure(this IApplicationBuilder app, IConfiguration configuration, IWebHostEnvironment env)
     {
         Authentication.Startup.Configure(app);
-        //Persistence.Startup.Configure(app, configuration);
     }
 }

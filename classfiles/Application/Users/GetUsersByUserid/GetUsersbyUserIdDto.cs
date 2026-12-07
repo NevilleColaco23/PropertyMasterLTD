@@ -1,9 +1,9 @@
 ﻿using MongoDB.Bson.Serialization.Attributes;
 using MongoDB.Libmongocrypt;
-using MyWarehouse.Application.Common.Mapping;
-using MyWarehouse.Domain.Users;
+using PropertyMaster.Application.Common.Mapping;
+using PropertyMaster.Domain.Users;
 
-namespace MyWarehouse.Application.Users.GetUsersByUserid
+namespace PropertyMaster.Application.Users.GetUsersByUserid
 {
     public class GetUsersbyUserIdDto : IMapFrom<Domain.Users.Users>
     {

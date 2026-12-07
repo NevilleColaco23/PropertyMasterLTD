@@ -1,8 +1,8 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Common.Exceptions;
-using MyWarehouse.Application.Dependencies.Services;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Exceptions;
+using PropertyMaster.Application.Dependencies.Services;
 
-namespace MyWarehouse.Application.Posts.PostFiles;
+namespace PropertyMaster.Application.Posts.PostFiles;
 
 /// <summary>Uploads a photo or PDF for a post the user is about to make in the selected property.</summary>
 public sealed record UploadPostFileCommand(int? PropertyId, string FileName, byte[] Data) : IRequest<PostFileInfo>;

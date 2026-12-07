@@ -1,4 +1,4 @@
-namespace MyWarehouse.Domain.UserActivity
+namespace PropertyMaster.Domain.UserActivity
 {
     /// <summary>
     /// Enum representing different types of user activities tracked in the system

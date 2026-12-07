@@ -1,6 +1,6 @@
-﻿using MyWarehouse.Application.Common.Exceptions;
+﻿using PropertyMaster.Application.Common.Exceptions;
 
-namespace MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
+namespace PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
 
 public class ListQueryModel<TDto> : IRequest<IListResponseModel<TDto>>
 {

@@ -1,6 +1,6 @@
 ﻿using MongoDB.Bson.Serialization.Attributes;
 
-namespace MyWarehouse.Domain.Common.Menus
+namespace PropertyMaster.Domain.Common.Menus
 {
     public class Menus : IEntity<int>
     {

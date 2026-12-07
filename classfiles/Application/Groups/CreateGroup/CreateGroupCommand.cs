@@ -1,10 +1,10 @@
 using System.Text.Json.Serialization;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Dependencies.Services;
-using MyWarehouse.Application.Posts;
-using MyWarehouse.Domain.Groups;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Application.Posts;
+using PropertyMaster.Domain.Groups;
 
-namespace MyWarehouse.Application.Groups.CreateGroup;
+namespace PropertyMaster.Application.Groups.CreateGroup;
 
 /// <summary>Creates a group in the selected property. The same team in another property is created there separately.</summary>
 public class CreateGroupCommand : IRequest<int>

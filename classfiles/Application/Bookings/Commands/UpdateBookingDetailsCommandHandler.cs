@@ -1,10 +1,10 @@
 using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.Application.Bookings;
-using MyWarehouse.Application.Dependencies.Services;
+using PropertyMaster.Application.Bookings;
+using PropertyMaster.Application.Dependencies.Services;
 
-namespace MyWarehouse.Application.Bookings.Commands
+namespace PropertyMaster.Application.Bookings.Commands
 {
     /// <summary>
     /// Saves the details staff add to a quick booking and (optionally) confirms it. The booking's log gets one line

@@ -1,7 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
 
-namespace MyWarehouse.Application.UserAccounts;
+namespace PropertyMaster.Application.UserAccounts;
 
 /// <summary>One system admin: who, and who made them one and when.</summary>
 public sealed record SystemAdminEntry(int UserId, DateTime GrantedAt, int GrantedBy, string? Note);

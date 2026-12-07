@@ -1,7 +1,7 @@
 ﻿
 using Microsoft.Extensions.Configuration;
 
-namespace MyWarehouse.Infrastructure
+namespace PropertyMaster.Infrastructure
 {
     /// <summary>
     /// Class containing helper functions to read from config files.

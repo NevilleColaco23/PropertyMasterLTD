@@ -6,8 +6,8 @@ using Microsoft.AspNetCore.Mvc;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using Moq;
-using MyWarehouse.Application.UserAccounts;
-using MyWarehouse.WebApi.API.V1;
+using PropertyMaster.Application.UserAccounts;
+using PropertyMaster.WebApi.API.V1;
 using Xunit;
 
 namespace APIUnitProject.Tests.ApplicationTests

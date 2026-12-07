@@ -1,7 +1,7 @@
 using MongoDB.Bson.Serialization.Attributes;
-using MyWarehouse.Domain.Common;
+using PropertyMaster.Domain.Common;
 
-namespace MyWarehouse.Domain.Posts;
+namespace PropertyMaster.Domain.Posts;
 
 public enum PostType
 {

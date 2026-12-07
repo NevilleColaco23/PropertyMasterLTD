@@ -7,10 +7,10 @@ using Microsoft.Extensions.Configuration;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using Moq;
-using MyWarehouse.Application.Guests;
-using MyWarehouse.Application.Rooms;
-using MyWarehouse.Domain.Property;
-using MyWarehouse.WebApi.API.V1;
+using PropertyMaster.Application.Guests;
+using PropertyMaster.Application.Rooms;
+using PropertyMaster.Domain.Property;
+using PropertyMaster.WebApi.API.V1;
 using Xunit;
 
 namespace APIUnitProject.Tests.ApplicationTests

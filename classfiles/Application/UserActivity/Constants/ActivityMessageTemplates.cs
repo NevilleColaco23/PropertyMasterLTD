@@ -1,4 +1,4 @@
-namespace MyWarehouse.Application.UserActivity.Constants
+namespace PropertyMaster.Application.UserActivity.Constants
 {
     /// <summary>
     /// Centralized activity log message templates and patterns.

@@ -1,6 +1,6 @@
 using MediatR;
 
-namespace MyWarehouse.Application.Bookings.Commands
+namespace PropertyMaster.Application.Bookings.Commands
 {
     /// <summary>
     /// Command to create a new booking

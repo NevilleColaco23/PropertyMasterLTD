@@ -1,6 +1,6 @@
-﻿using MyWarehouse.Application.Common.Mapping;
+﻿using PropertyMaster.Application.Common.Mapping;
 
-namespace MyWarehouse.Application.Property.GetProperty;
+namespace PropertyMaster.Application.Property.GetProperty;
 
 public class GetPropertyDto : IMapFrom<Domain.Property.Property>
 {

@@ -1,7 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
 
-namespace MyWarehouse.Application.Bookings
+namespace PropertyMaster.Application.Bookings
 {
     /// <summary>
     /// The booking's "log" column: a plain array of readable lines, one per action on the booking, oldest first.
@@ -43,18 +43,29 @@ namespace MyWarehouse.Application.Bookings
         public static async Task<string> UserLabelAsync(IMongoDatabase database, int userId, CancellationToken cancellationToken)
         {
             if (userId <= 0) return Unknown;
+            return UserLabel(userId, await UserNameAsync(database, userId, cancellationToken));
+        }
+
+        /// <summary>
+        /// The user's UserName from the Users collection, or null when there is no such user (or the lookup fails:
+        /// it never fails the action it is logging).
+        /// </summary>
+        public static async Task<string?> UserNameAsync(IMongoDatabase database, int userId, CancellationToken cancellationToken)
+        {
+            if (userId <= 0) return null;
             try
             {
                 var user = await database.GetCollection<BsonDocument>(MongoCollections.UsersCollection)
                     .Find(Builders<BsonDocument>.Filter.Eq("_id", userId))
                     .Project(Builders<BsonDocument>.Projection.Include("UserName"))
                     .FirstOrDefaultAsync(cancellationToken);
-                var name = user != null && user.TryGetValue("UserName", out var n) && n.IsString ? n.AsString : null;
-                return UserLabel(userId, name);
+                return user != null && user.TryGetValue("UserName", out var n) && n.IsString && !string.IsNullOrWhiteSpace(n.AsString)
+                    ? n.AsString.Trim()
+                    : null;
             }
             catch (Exception)
             {
-                return UserLabel(userId, null);
+                return null;
             }
         }
     }

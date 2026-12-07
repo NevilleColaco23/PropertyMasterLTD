@@ -1,6 +1,6 @@
-using MyWarehouse.Application.Common.Exceptions;
-using MyWarehouse.Application.Posts;
-using MyWarehouse.Domain.Posts;
+using PropertyMaster.Application.Common.Exceptions;
+using PropertyMaster.Application.Posts;
+using PropertyMaster.Domain.Posts;
 
 namespace APIUnitProject.Tests.ApplicationTests.Posts
 {

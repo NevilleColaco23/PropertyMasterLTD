@@ -278,13 +278,11 @@ export class ListWidgetComponent implements OnInit, OnChanges {
     // Limit displayed items
     this.updateDisplayItems();
 
-    console.log('🎯 List Widget Init - currentView:', this.currentView, 'title:', this.getViewTitle());
   }
 
   ngOnChanges(changes: SimpleChanges): void {
     // Detect when data input changes
     if (changes['data'] && !changes['data'].firstChange) {
-      console.log('📊 List Widget data changed! Updating display items...');
       this.updateDisplayItems();
     }
   }
@@ -292,17 +290,14 @@ export class ListWidgetComponent implements OnInit, OnChanges {
   private updateDisplayItems(): void {
     if (this.data && this.data.items) {
       this.displayItems = this.data.items.slice(0, this.maxItems);
-      console.log('✅ Display items updated:', this.displayItems.length, 'items');
     }
   }
 
   toggleView(direction: 'left' | 'right'): void {
-    console.log('🔄 Toggle View clicked! Current view:', this.currentView, '→ Switching to:', this.currentView === 'bookings' ? 'activity' : 'bookings');
 
     // Toggle between bookings and activity
     this.currentView = this.currentView === 'bookings' ? 'activity' : 'bookings';
 
-    console.log('✅ View changed to:', this.currentView, 'Emitting event...');
     this.viewChange.emit(this.currentView);
   }
 
@@ -330,12 +325,10 @@ export class ListWidgetComponent implements OnInit, OnChanges {
   }
 
   onRefresh(): void {
-    console.log('🔄 List Widget Refresh clicked! Current view:', this.currentView);
     this.refresh.emit({ timestamp: new Date() });
   }
 
   onMoreDetails(): void {
-    console.log('📋 List Widget More Details clicked! Current view:', this.currentView);
     this.moreDetails.emit();
   }
 }

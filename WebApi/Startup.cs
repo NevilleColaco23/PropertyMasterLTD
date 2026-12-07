@@ -1,19 +1,18 @@
-using MyWarehouse.Infrastructure.Logging;
-using MyWarehouse.Infrastructure.ErrorHandling;
-using MyWarehouse.Infrastructure.CORS;
-using MyWarehouse.Infrastructure;
-using MyWarehouse.Application;
-using MyWarehouse.Infrastructure.Authentication;
-using MyWarehouse.Infrastructure.Swagger;
-using MyWarehouse.Infrastructure.Versioning;
+using PropertyMaster.Infrastructure.Logging;
+using PropertyMaster.Infrastructure.ErrorHandling;
+using PropertyMaster.Infrastructure.CORS;
+using PropertyMaster.Infrastructure;
+using PropertyMaster.Application;
+using PropertyMaster.Infrastructure.Authentication;
+using PropertyMaster.Infrastructure.Swagger;
+using PropertyMaster.Infrastructure.Versioning;
 using MongoDB.Driver;
 using MongoDB.Bson.Serialization.Conventions;
-using MyWarehouse.Infrastructure.SignalR;
-using MyWarehouse.Infrastructure.Services;
+using PropertyMaster.Infrastructure.Services;
 using System.Net.Mail;
 using System.Net;
  
-namespace MyWarehouse.Infrastructure;
+namespace PropertyMaster.Infrastructure;
 
 [ExcludeFromCodeCoverage]
 public class Startup
@@ -41,11 +40,6 @@ public class Startup
             WebRootPath = Environment.WebRootPath,
             WebRootFileProvider = Environment.WebRootFileProvider
         });
-
-        //services.AddFluentEmail("youremail@example.com", "Your Name").AddRazorRenderer().AddSmtpSender(new SmtpClient("smtp.example.com") { UseDefaultCredentials = false, Credentials = new NetworkCredential("yourusername", "yourpassword"), EnableSsl = true, Port = 587 });
-        var serviceProvider = services.BuildServiceProvider();
-        // Build the service provider
-        MyWarehouse.Infrastructure.ResourceLocator.RegisterServiceProvider(serviceProvider);
 
         services.AddMyApi();
         services.AddMyApiAuthDeps();
@@ -81,24 +75,25 @@ public class Startup
         // Emails are sent from inside the API (no Service Bus / EmailWorker): outbox row in MongoDB
         // -> signal -> EmailOutboxProcessor -> Resend REST API, with retries.
         services.AddSingleton<IEmailOutboxSignal, EmailOutboxSignal>();
-        services.AddHttpClient<MyWarehouse.WebApi.Email.IOutboxEmailSender, MyWarehouse.WebApi.Email.ResendHttpEmailSender>();
-        services.AddHostedService<MyWarehouse.WebApi.Email.EmailOutboxProcessor>();
+        services.AddHttpClient<PropertyMaster.WebApi.Email.IOutboxEmailSender, PropertyMaster.WebApi.Email.ResendHttpEmailSender>();
+        services.AddHostedService<PropertyMaster.WebApi.Email.EmailOutboxProcessor>();
 
         // Register Demo Property Services for new user onboarding
         services.AddScoped<DemoPropertySeeder>();
         services.AddScoped<IDemoPropertyService, DemoPropertyService>();
         // Guest demo: lets [DemoGuestChangesDemoPropertyOnly] find which property a booking / block / guest belongs to
-        services.AddScoped<MyWarehouse.WebApi.API.V1.IDemoWriteTargets, MyWarehouse.WebApi.API.V1.MongoDemoWriteTargets>();
+        services.AddScoped<PropertyMaster.WebApi.API.V1.IDemoWriteTargets, PropertyMaster.WebApi.API.V1.MongoDemoWriteTargets>();
         // Which properties a user may read (the bookings report and export): from the database, never from the client
-        services.AddScoped<MyWarehouse.WebApi.API.V1.IUserPropertyScope, MyWarehouse.WebApi.API.V1.MongoUserPropertyScope>();
+        services.AddScoped<PropertyMaster.WebApi.API.V1.IUserPropertyScope, PropertyMaster.WebApi.API.V1.MongoUserPropertyScope>();
+        // Who may use an admin page's API (Menu Access Mapping, Property Master): system admins or the page's menu permission
+        services.AddScoped<PropertyMaster.WebApi.API.V1.IPageAccessGuard, PropertyMaster.WebApi.API.V1.PageAccessGuard>();
 
         services.AddMyInfrastructureDependencies(Configuration, Environment);
         services.AddMyApplicationDependencies();
-        services.AddSignalR();
 
         // Register Azure Service Bus configuration and publisher
         services.Configure<Messaging.Shared.ServiceBusOptions>(Configuration.GetSection("ServiceBus"));
-        services.AddSingleton<Messaging.Shared.IServiceBusPublisher, MyWarehouse.WebApi.Messaging_Queue.ServiceBusPublisher>();
+        services.AddSingleton<Messaging.Shared.IServiceBusPublisher, PropertyMaster.WebApi.Messaging_Queue.ServiceBusPublisher>();
     }
 
     public void Configure(IApplicationBuilder app)
@@ -125,11 +120,7 @@ public class Startup
         app.UseMySwagger(Configuration);
         app.UseMyInfrastructure(Configuration, Environment);
         app.UseMyApi();
-        app.UseEndpoints(endpoints =>
-        {
-            endpoints.MapHub<ChatHub>("/chatHub");
-            // /health is already mapped in UseMyApi(); mapping it twice makes the request ambiguous (HTTP 500).
-        });
+        // /health is already mapped in UseMyApi(); mapping it twice makes the request ambiguous (HTTP 500).
 
     }
 }

@@ -1,7 +1,7 @@
 using MediatR;
-using MyWarehouse.Application.Dashboard.DTOs;
+using PropertyMaster.Application.Dashboard.DTOs;
 
-namespace MyWarehouse.Application.Dashboard.Queries
+namespace PropertyMaster.Application.Dashboard.Queries
 {
     /// <summary>
     /// Query to get bookings with guest details for room planner

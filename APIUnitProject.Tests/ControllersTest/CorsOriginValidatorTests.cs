@@ -1,4 +1,4 @@
-using MyWarehouse.Infrastructure.CORS;
+using PropertyMaster.Infrastructure.CORS;
 using Xunit;
 
 namespace APIUnitProject.Tests.ControllersTest

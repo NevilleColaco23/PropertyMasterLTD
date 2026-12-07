@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { LoginForm } from './login-form';
+import { LoginFormComponent as LoginForm } from './login-form';
 
 describe('LoginForm', () => {
   let component: LoginForm;

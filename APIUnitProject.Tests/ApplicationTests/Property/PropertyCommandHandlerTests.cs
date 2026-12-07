@@ -1,16 +1,16 @@
 using Moq;
-using MyWarehouse.Application.Common.Audit;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
-using MyWarehouse.Application.Dependencies.Services;
-using MyWarehouse.Application.Property.CreateProperty;
-using MyWarehouse.Application.Property.DeleteProperty;
-using MyWarehouse.Application.Property.UpdateProperty;
-using PropEntity = MyWarehouse.Domain.Property.Property;
-using RoomEntity = MyWarehouse.Domain.Property.Room;
-using PropertyAuditEntity = MyWarehouse.Domain.Property.PropertyAudit;
-using CreateRoomDto = MyWarehouse.Application.Property.CreateProperty.RoomDto;
-using UpdateRoomDto = MyWarehouse.Application.Property.UpdateProperty.RoomDto;
+using PropertyMaster.Application.Common.Audit;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Application.Property.CreateProperty;
+using PropertyMaster.Application.Property.DeleteProperty;
+using PropertyMaster.Application.Property.UpdateProperty;
+using PropEntity = PropertyMaster.Domain.Property.Property;
+using RoomEntity = PropertyMaster.Domain.Property.Room;
+using PropertyAuditEntity = PropertyMaster.Domain.Property.PropertyAudit;
+using CreateRoomDto = PropertyMaster.Application.Property.CreateProperty.RoomDto;
+using UpdateRoomDto = PropertyMaster.Application.Property.UpdateProperty.RoomDto;
 
 namespace APIUnitProject.Tests.ApplicationTests.PropertyHandlers
 {

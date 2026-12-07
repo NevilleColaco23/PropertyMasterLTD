@@ -1,9 +1,9 @@
 using System.Text.RegularExpressions;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.Application.Common.Exceptions;
+using PropertyMaster.Application.Common.Exceptions;
 
-namespace MyWarehouse.Application.Guests
+namespace PropertyMaster.Application.Guests
 {
     public sealed record GuestListItem(long GuestId, string FirstName, string LastName, string Email, string PhoneNumber,
         string Nationality, bool NeedsDetails, string? PhotoId, bool HasIdDocument);

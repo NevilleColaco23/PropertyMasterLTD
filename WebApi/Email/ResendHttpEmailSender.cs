@@ -2,7 +2,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 
-namespace MyWarehouse.WebApi.Email
+namespace PropertyMaster.WebApi.Email
 {
     public interface IOutboxEmailSender
     {

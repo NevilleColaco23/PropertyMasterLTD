@@ -60,8 +60,7 @@ private errorHandling = inject(ErrorHandlingService);
   constructor(private http: HttpClient) {}
 
   goToLogin() {
-  console.log('Going to login...');
-    this.router.navigateByUrl('/').then(ok => console.log('navigateByUrl ok?', ok));
+    this.router.navigateByUrl('/');
  
   }
 

@@ -1,8 +1,8 @@
 ﻿using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
-using MyWarehouse.Domain.Common;
+using PropertyMaster.Domain.Common;
 
-namespace MyWarehouse.Domain.Property
+namespace PropertyMaster.Domain.Property
 {
     public class Property : IEntity<int>
     {

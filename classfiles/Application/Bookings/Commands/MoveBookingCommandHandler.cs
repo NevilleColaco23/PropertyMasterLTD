@@ -1,12 +1,12 @@
 using MediatR;
 using MongoDB.Driver;
-using MyWarehouse.Application.RoomBlocks;
-using MyWarehouse.Application.Bookings;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
-using MyWarehouse.Application.Bookings.Services;
-using BookingEntity = MyWarehouse.Domain.Bookings.Bookings;
+using PropertyMaster.Application.RoomBlocks;
+using PropertyMaster.Application.Bookings;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Application.Bookings.Services;
+using BookingEntity = PropertyMaster.Domain.Bookings.Bookings;
 
-namespace MyWarehouse.Application.Bookings.Commands
+namespace PropertyMaster.Application.Bookings.Commands
 {
     /// <summary>
     /// Handler for moving a booking to a different room
@@ -31,10 +31,6 @@ namespace MyWarehouse.Application.Bookings.Commands
         {
             try
             {
-                Console.WriteLine($"🚀 ===== MOVE BOOKING COMMAND =====");
-                Console.WriteLine($"📋 Booking ID: {request.BookingId}");
-                Console.WriteLine($"🏠 New Room: {request.NewRoomNumber}");
-                Console.WriteLine($"👤 User ID: {request.UserId}");
 
                 // 1. Get the booking (query as BsonDocument to avoid _id deserialization issues)
                 var bookingsCollection = _database.GetCollection<BookingEntity>(MongoCollections.BookingsCollection);
@@ -48,27 +44,22 @@ namespace MyWarehouse.Application.Bookings.Commands
 
                 if (booking == null)
                 {
-                    Console.WriteLine($"❌ Booking not found: {request.BookingId}");
                     throw new InvalidOperationException($"Booking with ID '{request.BookingId}' not found");
                 }
 
-                Console.WriteLine($"✅ Found booking - Current Room: {booking.RoomNumber}");
-
-                // 2. Validate new room exists and is available
+                // 2. Validate new room exists in the booking's property and is available
                 var roomsCollection = _database.GetCollection<MongoDB.Bson.BsonDocument>(MongoCollections.RoomCollection);
-                var roomFilter = Builders<MongoDB.Bson.BsonDocument>.Filter.Eq("RoomCode", request.NewRoomNumber);
+                var roomFilter = RoomOfProperty.Filter(booking.PropertyId, request.NewRoomNumber);
                 var room = await roomsCollection.Find(roomFilter).FirstOrDefaultAsync(cancellationToken);
 
                 if (room == null)
                 {
-                    Console.WriteLine($"❌ Target room not found: {request.NewRoomNumber}");
                     throw new InvalidOperationException($"Room '{request.NewRoomNumber}' not found");
                 }
 
-                Console.WriteLine($"✅ Target room found and validated");
-
                 // 3. Check if target room is available for the booking dates
                 var conflictFilter = Builders<BookingEntity>.Filter.And(
+                    Builders<BookingEntity>.Filter.Eq(b => b.PropertyId, booking.PropertyId), // same room of the same property
                     Builders<BookingEntity>.Filter.Eq(b => b.RoomNumber, request.NewRoomNumber),
                     Builders<BookingEntity>.Filter.Ne(b => b.BookingId, request.BookingId), // Exclude current booking
                     Builders<BookingEntity>.Filter.Ne(b => b.Status, "cancelled"), // cancelled bookings don't block the room
@@ -85,8 +76,6 @@ namespace MyWarehouse.Application.Bookings.Commands
 
                 if (conflictingBooking != null)
                 {
-                    Console.WriteLine($"❌ Room {request.NewRoomNumber} is not available for dates {booking.CheckInDate:yyyy-MM-dd} to {booking.CheckOutDate:yyyy-MM-dd}");
-                    Console.WriteLine($"❌ Conflicting booking: {conflictingBooking.BookingId}");
                     throw new InvalidOperationException($"Room '{request.NewRoomNumber}' is not available for the booking dates");
                 }
 
@@ -96,8 +85,6 @@ namespace MyWarehouse.Application.Bookings.Commands
                 {
                     throw new InvalidOperationException($"Room '{request.NewRoomNumber}' is {RoomBlockAvailability.Describe(block)} for the booking dates");
                 }
-
-                Console.WriteLine($"✅ No conflicts found - Room is available");
 
                 // 4. Update the booking
                 var oldRoomNumber = booking.RoomNumber;
@@ -117,12 +104,8 @@ namespace MyWarehouse.Application.Bookings.Commands
 
                 if (updateResult.ModifiedCount == 0)
                 {
-                    Console.WriteLine($"❌ Failed to update booking in database");
                     throw new InvalidOperationException("Failed to update booking");
                 }
-
-                Console.WriteLine($"✅ Booking moved successfully from Room {oldRoomNumber} to Room {request.NewRoomNumber}");
-                Console.WriteLine($"✅ Modified {updateResult.ModifiedCount} document(s)");
 
                 // Log activity
                 await _activityLogger.LogBookingMove(
@@ -130,7 +113,6 @@ namespace MyWarehouse.Application.Bookings.Commands
                     oldRoomNumber: oldRoomNumber,
                     newRoomNumber: request.NewRoomNumber,
                     userId: request.UserId,
-                    username: "User", // TODO: Get actual username from user service
                     isSuccess: true
                 );
 
@@ -138,18 +120,13 @@ namespace MyWarehouse.Application.Bookings.Commands
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"❌ ===== MOVE BOOKING ERROR =====");
-                Console.WriteLine($"❌ Error: {ex.Message}");
-                Console.WriteLine($"❌ Stack Trace: {ex.StackTrace}");
-
                 // Log failed operation
                 await _activityLogger.LogFailedOperation(
                     operationType: "BookingMove",
                     bookingId: request.BookingId,
                     errorMessage: ex.Message,
                     stackTrace: ex.StackTrace,
-                    userId: request.UserId,
-                    username: "User"
+                    userId: request.UserId
                 );
 
                 throw;

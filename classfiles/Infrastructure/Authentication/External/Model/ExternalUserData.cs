@@ -1,4 +1,4 @@
-﻿namespace MyWarehouse.Infrastructure.Authentication.External.Model;
+﻿namespace PropertyMaster.Infrastructure.Authentication.External.Model;
 
 public record ExternalUserData
 {

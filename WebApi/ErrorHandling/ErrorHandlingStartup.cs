@@ -1,6 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 
-namespace MyWarehouse.Infrastructure.ErrorHandling;
+namespace PropertyMaster.Infrastructure.ErrorHandling;
 
 [ExcludeFromCodeCoverage]
 internal static class ErrorHandlingStartup

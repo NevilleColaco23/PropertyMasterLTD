@@ -1,10 +1,10 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
-using MyWarehouse.Domain.UserActivity;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Domain.UserActivity;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-namespace MyWarehouse.Application.UserActivity.Services
+namespace PropertyMaster.Application.UserActivity.Services
 {
     /// <summary>
     /// Service for logging user activities

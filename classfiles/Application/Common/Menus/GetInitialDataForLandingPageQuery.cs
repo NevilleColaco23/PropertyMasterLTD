@@ -1,10 +1,10 @@
-﻿using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Common.Menus.MenuQueries;
+﻿using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Menus.MenuQueries;
 using System.Data;
-using MyWarehouse.Application.Common.Menus.DTO;
+using PropertyMaster.Application.Common.Menus.DTO;
 
-namespace MyWarehouse.Application.Common.Menus
+namespace PropertyMaster.Application.Common.Menus
 {
     public class GetInitialDataForLandingPageQuery : ListQueryModel<GetMenuPermissionMappingListDTO>
     {
@@ -14,10 +14,10 @@ namespace MyWarehouse.Application.Common.Menus
     public class GetInitialDataForLandingPageQueryHandler : IRequestHandler<GetInitialDataForLandingPageQuery, IListResponseModel<GetMenuPermissionMappingListDTO>>
     {
         private readonly IUnitOfWork _unitOfWork;
-        private readonly MyWarehouse.Application.UserAccounts.ISystemAdminStore? _systemAdmins;
+        private readonly PropertyMaster.Application.UserAccounts.ISystemAdminStore? _systemAdmins;
 
         public GetInitialDataForLandingPageQueryHandler(IUnitOfWork unitOfWork,
-            MyWarehouse.Application.UserAccounts.ISystemAdminStore? systemAdmins = null)
+            PropertyMaster.Application.UserAccounts.ISystemAdminStore? systemAdmins = null)
         {
             _unitOfWork = unitOfWork;
             _systemAdmins = systemAdmins;
@@ -32,10 +32,10 @@ namespace MyWarehouse.Application.Common.Menus
             , new GetMenuListQueryByUserId(request.userId));
 
             // System-admin-only menus (User Account Master) are hidden from everyone else, whatever Menu Access Mapping says
-            if (menuList != null && menuList.Any(m => MyWarehouse.Application.UserAccounts.SystemAdminMenus.IsAdminOnly(m.path))
+            if (menuList != null && menuList.Any(m => PropertyMaster.Application.UserAccounts.SystemAdminMenus.IsAdminOnly(m.path))
                 && !(_systemAdmins != null && await _systemAdmins.IsSystemAdminAsync(request.userId, cancellationToken)))
             {
-                menuList = menuList.Where(m => !MyWarehouse.Application.UserAccounts.SystemAdminMenus.IsAdminOnly(m.path)).ToList();
+                menuList = menuList.Where(m => !PropertyMaster.Application.UserAccounts.SystemAdminMenus.IsAdminOnly(m.path)).ToList();
             }
 
             var response = new ListResponseModel<GetMenuPermissionMappingListDTO>

@@ -1,14 +1,15 @@
 ﻿using MongoDB.Bson.Serialization.Attributes;
-using MyWarehouse.Domain.Common;
-using MyWarehouse.Domain.Common.Serialization;
-using MyWarehouse.Domain.Partners;
-using MyWarehouse.Domain.Products;
+using PropertyMaster.Domain.Common;
+using PropertyMaster.Domain.Common.Serialization;
 using System.Diagnostics.CodeAnalysis;
 
-namespace MyWarehouse.Domain.Users
+namespace PropertyMaster.Domain.Users
 {
     public class Users : IEntity<int>
     {
+        // Maximum length for the email and password hash fields.
+        public const int MaxFieldLength = 100;
+
         public int Id { get; set; }
 
         [BsonElement("UserName")]
@@ -78,13 +79,13 @@ namespace MyWarehouse.Domain.Users
         }
 
         [MemberNotNull(nameof(Email), nameof(NormalizedEmail))]
-        public void UpdateEmail(string value) //TODO: to check if email exists and email format
+        public void UpdateEmail(string value)
         {
             if (string.IsNullOrWhiteSpace(value))
                 throw new ArgumentException("Email cannot be empty.");
 
-            if (value.Length > PartnerInvariants.NameMaxLength)
-                throw new ArgumentException($"Length of value ({value.Length}) exceeds maximum name length ({ProductInvariants.NameMaxLength}).");
+            if (value.Length > MaxFieldLength)
+                throw new ArgumentException($"Length of value ({value.Length}) exceeds maximum name length ({MaxFieldLength}).");
 
             Email = value;
             NormalizedEmail = value.ToUpperInvariant();
@@ -96,8 +97,8 @@ namespace MyWarehouse.Domain.Users
             if (string.IsNullOrWhiteSpace(value))
                 throw new ArgumentException("Password cannot be empty.");
 
-            if (value.Length > PartnerInvariants.NameMaxLength)
-                throw new ArgumentException($"Length of value ({value.Length}) exceeds maximum name length ({ProductInvariants.NameMaxLength}).");
+            if (value.Length > MaxFieldLength)
+                throw new ArgumentException($"Length of value ({value.Length}) exceeds maximum name length ({MaxFieldLength}).");
 
             PasswordHash = value;
         }

@@ -1,6 +1,6 @@
-using MyWarehouse.Domain.Bookings;
+using PropertyMaster.Domain.Bookings;
 
-namespace MyWarehouse.Application.Bookings.Commands
+namespace PropertyMaster.Application.Bookings.Commands
 {
     /// <summary>
     /// The rules for checking a guest out, kept free of database code so they can be tested on their own.

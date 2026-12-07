@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace MyWarehouse.Application.Reports
+namespace PropertyMaster.Application.Reports
 {
     /// <summary>
     /// The report maths, kept free of the database so it can be unit tested.

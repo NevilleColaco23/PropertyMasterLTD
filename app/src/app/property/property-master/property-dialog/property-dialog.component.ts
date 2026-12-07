@@ -82,16 +82,10 @@ export class PropertyDialogComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    console.log('Property Dialog opened in mode:', this.data.mode);
 
     // Debug: Log existing property data
     if (this.data.mode === 'edit' && this.data.existingProperty) {
-      console.log('📝 Edit mode - Existing property data:', this.data.existingProperty);
-      console.log('🖼️ Existing logo URL:', this.data.existingProperty.companyLogoURL);
-      console.log('🏠 Existing rooms:', this.data.existingProperty.rooms);
 
-      // Verify logoPreviewUrl was set
-      console.log('🎨 logoPreviewUrl set to:', this.logoPreviewUrl);
     }
   }
 
@@ -123,8 +117,6 @@ export class PropertyDialogComponent implements OnInit {
       };
       reader.readAsDataURL(file);
 
-      console.log('📁 Image selected:', file.name, 'Size:', (file.size / 1024).toFixed(2), 'KB');
-      console.log('⏳ Image will be uploaded to Cloudinary when you click "Create Property"');
     }
   }
 
@@ -148,7 +140,6 @@ export class PropertyDialogComponent implements OnInit {
   }
 
   onImageLoad(event: Event): void {
-    console.log('✅ Image loaded successfully:', this.logoPreviewUrl);
     this.imageLoadError = false;
   }
 
@@ -210,7 +201,6 @@ export class PropertyDialogComponent implements OnInit {
 
         // If user selected a logo, upload it to Cloudinary first
         if (this.selectedLogoFile) {
-          console.log('📤 Uploading image to Cloudinary...');
           this.uploadToCloudinary();
         } else {
           // No new image selected, proceed with form submission
@@ -237,14 +227,10 @@ export class PropertyDialogComponent implements OnInit {
     this.cloudinaryService.uploadImageWithProgress(this.selectedLogoFile, 'property-logos').subscribe({
       next: (progressData) => {
         this.uploadProgress = progressData.progress;
-        console.log(`📊 Upload progress: ${progressData.progress}%`);
         this.cdr.detectChanges();
 
         // When upload is completed
         if (progressData.status === 'completed' && progressData.response) {
-          console.log('✅ Cloudinary upload successful:', progressData.response);
-          console.log('🖼️ Image URL:', progressData.response.secure_url);
-          console.log('🆔 Public ID:', progressData.response.public_id);
 
           // Store the Cloudinary URL in the form
           this.propertyForm.patchValue({ companyLogoURL: progressData.response.secure_url });
@@ -278,16 +264,6 @@ export class PropertyDialogComponent implements OnInit {
     // Use the Cloudinary URL from the form (or empty string if no image)
     const logoURL = formValue.companyLogoURL || '';
 
-    console.log('💾 Submitting property with logo URL:', logoURL);
-    console.log('🏠 Property ID:', this.data.existingProperty?.id);
-    console.log('📝 Mode:', this.data.mode);
-    console.log('📦 Full result object:', {
-      name: formValue.name.trim(),
-      isActive: formValue.isActive,
-      companyLogoURL: logoURL,
-      rooms: this.rooms,
-      propertyId: this.data.existingProperty?.id
-    });
 
     this.dialogRef.close({
       name: formValue.name.trim(),

@@ -1,4 +1,4 @@
-﻿namespace MyWarehouse.Infrastructure.Authentication.Models.Dtos;
+﻿namespace PropertyMaster.Infrastructure.Authentication.Models.Dtos;
 
 /// <summary>
 /// Standard token response for login.

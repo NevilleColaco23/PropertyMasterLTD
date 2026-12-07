@@ -1,6 +1,6 @@
-﻿using MyWarehouse.Infrastructure.Authentication.External.Model;
+﻿using PropertyMaster.Infrastructure.Authentication.External.Model;
 
-namespace MyWarehouse.Infrastructure.Authentication.Models.Dtos;
+namespace PropertyMaster.Infrastructure.Authentication.Models.Dtos;
 
 public record ExternalLoginDto
 {

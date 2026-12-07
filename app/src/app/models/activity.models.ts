@@ -15,7 +15,6 @@ export interface UserActivityDTO {
   displayMessage?: string; // 🆕 Human-readable message for reports
   metadata?: { [key: string]: any };
   timestamp: Date;
-  ipAddress?: string;
   isSuccess: boolean;
   errorMessage?: string;
   durationMs?: number;
@@ -31,32 +30,6 @@ export interface ActivitySummaryDTO {
   totalPreviousMonth: number;
   recentActivities: UserActivityDTO[];
   activityTypeCount: { [key: string]: number };
-}
-
-export interface PagedActivitiesDTO {
-  activities: UserActivityDTO[];
-  totalCount: number;
-  page: number;
-  pageSize: number;
-  totalPages: number;
-  hasNextPage: boolean;
-  hasPreviousPage: boolean;
-}
-
-export interface ActivityStatisticsDTO {
-  totalActivities: number;
-  uniqueUsers: number;
-  activityTypeBreakdown: { [key: string]: number };
-  topUsers: TopUserActivityDTO[];
-  fromDate?: Date;
-  toDate?: Date;
-  period: string;
-}
-
-export interface TopUserActivityDTO {
-  username: string;
-  activityCount: number;
-  mostCommonActivity: string;
 }
 
 /**

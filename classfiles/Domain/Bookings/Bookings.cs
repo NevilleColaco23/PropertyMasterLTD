@@ -1,8 +1,8 @@
 ﻿using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
-using MyWarehouse.Domain.Common;
+using PropertyMaster.Domain.Common;
 
-namespace MyWarehouse.Domain.Bookings
+namespace PropertyMaster.Domain.Bookings
 {
     public static class BookingStatuses
     {

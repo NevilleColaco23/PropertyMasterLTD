@@ -1,9 +1,9 @@
-﻿using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.Common.Menus;
-using MyWarehouse.Application.Common.Menus.DTO;
-using MyWarehouse.Application.Common.Messages;
+﻿using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Common.Menus;
+using PropertyMaster.Application.Common.Menus.DTO;
+using PropertyMaster.Application.Common.Messages;
 
-namespace MyWarehouse.WebApi.API.V1
+namespace PropertyMaster.WebApi.API.V1
 {
     [ApiController]
     [ApiVersion("1.0")]

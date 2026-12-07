@@ -1,8 +1,8 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.Application.StaffMaster;
+using PropertyMaster.Application.StaffMaster;
 
-namespace MyWarehouse.Application.UserAccounts;
+namespace PropertyMaster.Application.UserAccounts;
 
 // ----- What the screen shows -----
 

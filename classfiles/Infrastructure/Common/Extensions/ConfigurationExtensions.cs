@@ -2,7 +2,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
-namespace MyWarehouse.Infrastructure;
+namespace PropertyMaster.Infrastructure;
 
 public static class ConfigurationExtensions
 {

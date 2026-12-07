@@ -1,7 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
 
-namespace MyWarehouse.Application.Reports
+namespace PropertyMaster.Application.Reports
 {
     /// <summary>Which reports a user may open. Access is the user's Menu Access Mapping for each report's own menu.</summary>
     public interface IReportAccessService

@@ -1,4 +1,4 @@
-﻿namespace MyWarehouse.Infrastructure.Authentication.Settings;
+﻿namespace PropertyMaster.Infrastructure.Authentication.Settings;
 
 public class AuthenticationSettings
 {

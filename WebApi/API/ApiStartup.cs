@@ -1,9 +1,9 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text.Json;
-using MyWarehouse.Infrastructure.Filters;
+using PropertyMaster.Infrastructure.Filters;
 
-namespace MyWarehouse.Infrastructure.Authentication;
+namespace PropertyMaster.Infrastructure.Authentication;
 
 [ExcludeFromCodeCoverage]
 internal static class ApiStartup

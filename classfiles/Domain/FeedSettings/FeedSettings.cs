@@ -1,7 +1,7 @@
 using MongoDB.Bson.Serialization.Attributes;
-using MyWarehouse.Domain.Common;
+using PropertyMaster.Domain.Common;
 
-namespace MyWarehouse.Domain.SystemSettings;
+namespace PropertyMaster.Domain.SystemSettings;
 
 /// <summary>
 /// Per-user configurable settings for the "Team Feed" (e.g. how many recent posts to show).

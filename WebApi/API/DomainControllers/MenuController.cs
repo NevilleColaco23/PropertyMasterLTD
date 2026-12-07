@@ -1,8 +1,8 @@
-﻿using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.Common.Menus;
-using MyWarehouse.Application.Common.Menus.DTO;
+﻿using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Common.Menus;
+using PropertyMaster.Application.Common.Menus.DTO;
 
-namespace MyWarehouse.WebApi.API.DomainControllers
+namespace PropertyMaster.WebApi.API.DomainControllers
 {
     [Authorize]
     [ApiController]

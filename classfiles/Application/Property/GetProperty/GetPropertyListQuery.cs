@@ -1,10 +1,10 @@
-﻿using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Property.PropertyQueries;
+﻿using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Property.PropertyQueries;
 using System.Data;
-using MyWarehouse.Application.Dependencies.Services;
+using PropertyMaster.Application.Dependencies.Services;
 
-namespace MyWarehouse.Application.Property.GetProperty
+namespace PropertyMaster.Application.Property.GetProperty
 {
     /// <summary>
     /// Returns ALL properties - Used by Property Master admin page

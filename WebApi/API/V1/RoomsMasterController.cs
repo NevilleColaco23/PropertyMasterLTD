@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
-using MyWarehouse.Application.Guests;
-using MyWarehouse.Application.Rooms;
-using MyWarehouse.Application.UserActivity.Attributes;
+using PropertyMaster.Application.Guests;
+using PropertyMaster.Application.Rooms;
+using PropertyMaster.Application.UserActivity.Attributes;
 
-namespace MyWarehouse.WebApi.API.V1
+namespace PropertyMaster.WebApi.API.V1
 {
     /// <summary>
     /// Rooms Master: the rooms of one property (code, name, type, sleeps, nightly rate, active). Needs the "Rooms Master"

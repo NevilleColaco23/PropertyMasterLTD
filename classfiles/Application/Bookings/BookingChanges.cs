@@ -2,7 +2,7 @@ using System.Collections;
 using System.Globalization;
 using MongoDB.Bson;
 
-namespace MyWarehouse.Application.Bookings
+namespace PropertyMaster.Application.Bookings
 {
     /// <summary>
     /// Turns "these booking fields went from A to B" into readable text for the booking's log, e.g.

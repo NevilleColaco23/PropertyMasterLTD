@@ -1,9 +1,9 @@
-using MyWarehouse.Application.Common.Exceptions;
-using MyWarehouse.Application.Groups.CreateGroup;
-using MyWarehouse.Application.Groups.DeleteGroup;
-using MyWarehouse.Application.Groups.GetGroupsList;
-using MyWarehouse.Application.Groups.SetGroupMembers;
-using MyWarehouse.Application.Groups.UpdateGroup;
+using PropertyMaster.Application.Common.Exceptions;
+using PropertyMaster.Application.Groups.CreateGroup;
+using PropertyMaster.Application.Groups.DeleteGroup;
+using PropertyMaster.Application.Groups.GetGroupsList;
+using PropertyMaster.Application.Groups.SetGroupMembers;
+using PropertyMaster.Application.Groups.UpdateGroup;
 
 namespace APIUnitProject.Tests.ApplicationTests.Posts
 {

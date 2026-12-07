@@ -1,7 +1,7 @@
 using MongoDB.Bson;
-using MyWarehouse.Domain.Bookings;
+using PropertyMaster.Domain.Bookings;
 using Xunit;
-using BookingEntity = MyWarehouse.Domain.Bookings.Bookings;
+using BookingEntity = PropertyMaster.Domain.Bookings.Bookings;
 
 namespace APIUnitProject.Tests.DomainTests
 {
@@ -73,6 +73,6 @@ namespace APIUnitProject.Tests.DomainTests
 
         [Fact]
         public void TheCollectionName_IsBookingStatuses()
-            => Assert.Equal("BookingStatuses", MyWarehouse.Application.MongoCollections.BookingStatusesCollection);
+            => Assert.Equal("BookingStatuses", PropertyMaster.Application.MongoCollections.BookingStatusesCollection);
     }
 }

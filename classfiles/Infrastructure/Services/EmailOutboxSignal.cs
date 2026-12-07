@@ -1,4 +1,4 @@
-namespace MyWarehouse.Infrastructure.Services
+namespace PropertyMaster.Infrastructure.Services
 {
     /// <summary>
     /// Lets EmailQueueService wake the outbox processor right after a row is saved,

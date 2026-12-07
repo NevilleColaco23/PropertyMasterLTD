@@ -1,6 +1,6 @@
 ﻿using System.Security.Cryptography;
 
-namespace MyWarehouse.WebApi
+namespace PropertyMaster.WebApi
 {
     public static class Helper
     {

@@ -1,8 +1,8 @@
 using MongoDB.Driver;
 using Microsoft.Extensions.Logging;
-using MyWarehouse.Domain.Property;
+using PropertyMaster.Domain.Property;
 
-namespace MyWarehouse.Infrastructure.Services;
+namespace PropertyMaster.Infrastructure.Services;
 
 /// <summary>
 /// Service to seed demo property data from MongoDB configuration/admin panel
@@ -163,7 +163,7 @@ public class DemoPropertySeeder
         // Create rooms in the Room collection, unless the demo property already has some there.
         // Negative ids (below any existing numeric id), like the demo property and bookings, so they never
         // collide with ids from the Room counter.
-        var roomCollection = _mongoDatabase.GetCollection<MongoDB.Bson.BsonDocument>(MyWarehouse.Application.MongoCollections.RoomCollection);
+        var roomCollection = _mongoDatabase.GetCollection<MongoDB.Bson.BsonDocument>(PropertyMaster.Application.MongoCollections.RoomCollection);
         var roomFilter = MongoDB.Driver.Builders<MongoDB.Bson.BsonDocument>.Filter;
         var hasRooms = await roomCollection
             .Find(roomFilter.And(roomFilter.Eq("PropertyId", DEMO_PROPERTY_ID), roomFilter.Ne("IsDeleted", true)))

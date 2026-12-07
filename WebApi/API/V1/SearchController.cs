@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
-using MyWarehouse.Application.Guests;
-using MyWarehouse.Application.Search;
+using PropertyMaster.Application.Guests;
+using PropertyMaster.Application.Search;
 
-namespace MyWarehouse.WebApi.API.V1
+namespace PropertyMaster.WebApi.API.V1
 {
     /// <summary>
     /// The top bar's search for guests and bookings (pages are searched in the browser). Guests come only from the

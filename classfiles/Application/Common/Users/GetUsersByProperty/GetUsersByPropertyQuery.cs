@@ -1,7 +1,7 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Common.Users.DTO;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Users.DTO;
 
-namespace MyWarehouse.Application.Common.Users.GetUsersByProperty
+namespace PropertyMaster.Application.Common.Users.GetUsersByProperty
 {
     /// <summary>
     /// Returns active users who have access to the given property, for use in

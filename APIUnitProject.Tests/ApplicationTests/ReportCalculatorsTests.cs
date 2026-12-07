@@ -1,4 +1,4 @@
-using MyWarehouse.Application.Reports;
+using PropertyMaster.Application.Reports;
 using Xunit;
 
 namespace APIUnitProject.Tests.ApplicationTests

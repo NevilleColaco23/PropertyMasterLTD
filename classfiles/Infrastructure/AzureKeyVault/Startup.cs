@@ -1,10 +1,10 @@
 ﻿using Azure.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
-using MyWarehouse.Infrastructure.AzureKeyVault.Settings;
+using PropertyMaster.Infrastructure.AzureKeyVault.Settings;
 using System.Diagnostics.CodeAnalysis;
 
-namespace MyWarehouse.Infrastructure.AzureKeyVault;
+namespace PropertyMaster.Infrastructure.AzureKeyVault;
 
 [ExcludeFromCodeCoverage]
 internal static class Startup

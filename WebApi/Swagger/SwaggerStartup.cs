@@ -1,11 +1,11 @@
 ﻿using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
-using MyWarehouse.Infrastructure;
-using MyWarehouse.Infrastructure.Swagger.Configuration;
-using MyWarehouse.Infrastructure.Swagger.Filters;
+using PropertyMaster.Infrastructure;
+using PropertyMaster.Infrastructure.Swagger.Configuration;
+using PropertyMaster.Infrastructure.Swagger.Filters;
 using Swashbuckle.AspNetCore.SwaggerUI;
 
-namespace MyWarehouse.Infrastructure.Swagger;
+namespace PropertyMaster.Infrastructure.Swagger;
 
 [ExcludeFromCodeCoverage]
 internal static class SwaggerStartup

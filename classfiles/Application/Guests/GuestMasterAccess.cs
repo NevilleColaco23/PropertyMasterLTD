@@ -1,8 +1,8 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.Application.Common.PropertyAccess;
+using PropertyMaster.Application.Common.PropertyAccess;
 
-namespace MyWarehouse.Application.Guests
+namespace PropertyMaster.Application.Guests
 {
     /// <summary>What a user may do on the Guest Master page, and for which properties.</summary>
     public sealed record GuestAccess(bool CanView, bool CanEdit, IReadOnlyList<int> PropertyIds)

@@ -1,6 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { APP_CONFIG } from '../../../configuration/app.config.token';
 
-import { ActivateAccount } from './activate-account';
+import { ActivateAccountComponent as ActivateAccount } from './activate-account.component';
 
 describe('ActivateAccount', () => {
   let component: ActivateAccount;
@@ -8,7 +12,13 @@ describe('ActivateAccount', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [ActivateAccount]
+      imports: [ActivateAccount],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: APP_CONFIG, useValue: { apiUrl: '' } }
+      ]
     })
     .compileComponents();
 

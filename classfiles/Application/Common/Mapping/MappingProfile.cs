@@ -3,7 +3,7 @@ using System;
 using System.Linq;
 using System.Reflection;
 
-namespace MyWarehouse.Application.Common.Mapping
+namespace PropertyMaster.Application.Common.Mapping
 {
     /// <summary>
     /// AutoMapper profile configuring automatic mapping for DTOs that implement IMapFrom<> interface.

@@ -1,9 +1,9 @@
-﻿using MyWarehouse.Application.Common.Bookings.BookingsQuery;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
+﻿using PropertyMaster.Application.Common.Bookings.BookingsQuery;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
 using System.Data;
 
-namespace MyWarehouse.Application.Common.Messages
+namespace PropertyMaster.Application.Common.Messages
 {
     public class GetSystemMessagesForSnackbarQuery : ListQueryModel<GetSystemMessagesDTO>
     {

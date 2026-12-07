@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 using MongoDB.Bson;
 using MongoDB.Driver;
 
-namespace MyWarehouse.Application.Notifications;
+namespace PropertyMaster.Application.Notifications;
 
 /// <summary>What a notification is about.</summary>
 public static class NotificationKinds

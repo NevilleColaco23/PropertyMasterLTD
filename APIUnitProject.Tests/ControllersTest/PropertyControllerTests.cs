@@ -1,12 +1,13 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.Property.CreateProperty;
-using MyWarehouse.Application.Property.DeleteProperty;
-using MyWarehouse.Application.Property.GetProperty;
-using MyWarehouse.Application.Property.UpdateProperty;
-using MyWarehouse.Infrastructure.API.V1;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Property.CreateProperty;
+using PropertyMaster.Application.Property.DeleteProperty;
+using PropertyMaster.Application.Property.GetProperty;
+using PropertyMaster.Application.Property.UpdateProperty;
+using PropertyMaster.Infrastructure.API.V1;
+using PropertyMaster.Application.Common.MenuPermissions;
 
 namespace APIUnitProject.Tests.ControllersTest
 {
@@ -18,7 +19,7 @@ namespace APIUnitProject.Tests.ControllersTest
         public PropertyControllerTests()
         {
             _mockMediator = new Mock<IMediator>();
-            _controller = new PropertyController(_mockMediator.Object);
+            _controller = TestAccess.SignedIn(new PropertyController(_mockMediator.Object, TestAccess.Guard(PageAccess.Full).Object));
         }
 
         [Fact]
@@ -139,6 +140,52 @@ namespace APIUnitProject.Tests.ControllersTest
             // Assert
             Assert.IsType<NoContentResult>(result);
             _mockMediator.Verify(m => m.Send(It.Is<DeletePropertyCommand>(c => c.Id == 3), default), Times.Once);
+        }
+
+        [Fact]
+        public async Task GetList_MediatorThrows_DoesNotSendTheExceptionText()
+        {
+            var query = new GetPropertyListQuery();
+            _mockMediator.Setup(m => m.Send(query, default)).ThrowsAsync(new InvalidOperationException("secret connection detail"));
+
+            var result = await _controller.GetList(query);
+
+            var bad = Assert.IsType<BadRequestObjectResult>(result.Result);
+            Assert.DoesNotContain("secret", System.Text.Json.JsonSerializer.Serialize(bad.Value));
+        }
+
+        [Fact]
+        public async Task WithoutPropertyMasterAccess_NothingIsReadOrChanged()
+        {
+            var controller = TestAccess.SignedIn(new PropertyController(_mockMediator.Object, TestAccess.Guard(PageAccess.None).Object));
+
+            var list = await controller.GetList(new GetPropertyListQuery());
+            var one = await controller.GetById(1);
+            var create = await controller.Create(new CreatePropertyCommand(isActive: true) { Name = "New Property" });
+            var update = await controller.Update(1, new UpdatePropertyCommand { Id = 1 });
+            var delete = await controller.Delete(1);
+
+            Assert.Equal(403, Assert.IsType<ObjectResult>(list.Result).StatusCode);
+            Assert.Equal(403, Assert.IsType<ObjectResult>(one.Result).StatusCode);
+            Assert.Equal(403, Assert.IsType<ObjectResult>(create.Result).StatusCode);
+            Assert.Equal(403, Assert.IsType<ObjectResult>(update).StatusCode);
+            Assert.Equal(403, Assert.IsType<ObjectResult>(delete).StatusCode);
+            _mockMediator.VerifyNoOtherCalls();
+        }
+
+        [Fact]
+        public async Task WithReadAccessOnly_PropertiesCanBeListedButNotDeleted()
+        {
+            var controller = TestAccess.SignedIn(new PropertyController(_mockMediator.Object, TestAccess.Guard(new PageAccess(true, false)).Object));
+            var query = new GetPropertyListQuery();
+            _mockMediator.Setup(m => m.Send(query, default)).ReturnsAsync(new Mock<IListResponseModel<GetPropertyDto>>().Object);
+
+            var list = await controller.GetList(query);
+            var delete = await controller.Delete(1);
+
+            Assert.IsType<OkObjectResult>(list.Result);
+            Assert.Equal(403, Assert.IsType<ObjectResult>(delete).StatusCode);
+            _mockMediator.Verify(m => m.Send(It.IsAny<DeletePropertyCommand>(), It.IsAny<CancellationToken>()), Times.Never);
         }
     }
 }

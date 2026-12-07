@@ -1,10 +1,10 @@
 using System.Text.Json.Serialization;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Dependencies.Services;
-using MyWarehouse.Application.Notifications;
-using MyWarehouse.Domain.Posts;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Application.Notifications;
+using PropertyMaster.Domain.Posts;
 
-namespace MyWarehouse.Application.Posts.AddComment;
+namespace PropertyMaster.Application.Posts.AddComment;
 
 public class AddCommentCommand : IRequest<int>
 {

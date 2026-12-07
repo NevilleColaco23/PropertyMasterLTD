@@ -1,9 +1,9 @@
 ﻿using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.OpenApi.Models;
-using MyWarehouse.Infrastructure.Swagger.Configuration;
+using PropertyMaster.Infrastructure.Swagger.Configuration;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
-namespace MyWarehouse.Infrastructure.Swagger.Filters;
+namespace PropertyMaster.Infrastructure.Swagger.Filters;
 
 /// <summary>
 /// Configure Swagger to send Bearer token when calling actions that require authorization via Authorize

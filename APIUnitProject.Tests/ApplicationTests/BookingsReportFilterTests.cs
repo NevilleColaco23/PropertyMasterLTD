@@ -1,5 +1,5 @@
 using MongoDB.Bson;
-using MyWarehouse.Application.Common.Bookings.BookingsQuery;
+using PropertyMaster.Application.Common.Bookings.BookingsQuery;
 using Xunit;
 
 namespace APIUnitProject.Tests.ApplicationTests

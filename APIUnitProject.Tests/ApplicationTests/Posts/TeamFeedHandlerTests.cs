@@ -1,13 +1,13 @@
 using Moq;
-using MyWarehouse.Application.Common.Exceptions;
-using MyWarehouse.Application.Posts;
-using MyWarehouse.Application.Posts.AcknowledgePost;
-using MyWarehouse.Application.Posts.AddComment;
-using MyWarehouse.Application.Posts.CreatePost;
-using MyWarehouse.Application.Posts.DeletePost;
-using MyWarehouse.Application.Posts.GetPostsList;
-using MyWarehouse.Application.Posts.PostFiles;
-using MyWarehouse.Domain.Posts;
+using PropertyMaster.Application.Common.Exceptions;
+using PropertyMaster.Application.Posts;
+using PropertyMaster.Application.Posts.AcknowledgePost;
+using PropertyMaster.Application.Posts.AddComment;
+using PropertyMaster.Application.Posts.CreatePost;
+using PropertyMaster.Application.Posts.DeletePost;
+using PropertyMaster.Application.Posts.GetPostsList;
+using PropertyMaster.Application.Posts.PostFiles;
+using PropertyMaster.Domain.Posts;
 
 namespace APIUnitProject.Tests.ApplicationTests.Posts
 {

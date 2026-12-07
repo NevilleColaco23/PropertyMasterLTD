@@ -1,8 +1,8 @@
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Driver;
-using MyWarehouse.Application.Common.Exceptions;
-using MyWarehouse.Application.StaffMaster;
+using PropertyMaster.Application.Common.Exceptions;
+using PropertyMaster.Application.StaffMaster;
 
 namespace APIUnitProject.Tests.ApplicationTests
 {
@@ -72,7 +72,7 @@ namespace APIUnitProject.Tests.ApplicationTests
             var user = BsonDocument.Parse("{ _id: 7, PropertyAccessList: [ { Id: 1, IsActive: true }, { Id: 2, IsActive: false } ] }");
             BsonDocument[] Permission(string level) => new[] { new BsonDocument { ["MenuID"] = 70, ["AccessLevel"] = level, ["isActive"] = true } };
 
-            var read = MyWarehouse.Application.Guests.GuestMasterAccess.Decide(menus, Permission("read"), user);
+            var read = PropertyMaster.Application.Guests.GuestMasterAccess.Decide(menus, Permission("read"), user);
             Assert.True(read.CanView);
             Assert.False(read.CanEdit);
             Assert.Equal(new[] { 1 }, read.PropertyIds);

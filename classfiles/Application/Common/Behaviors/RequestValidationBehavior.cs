@@ -1,7 +1,7 @@
 ﻿using FluentValidation;
 using MediatR;
-using MyWarehouse.Application.Common.Exceptions;
-namespace MyWarehouse.Application.Common.Behaviors;
+using PropertyMaster.Application.Common.Exceptions;
+namespace PropertyMaster.Application.Common.Behaviors;
 
 public class RequestValidationBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
     where TRequest : IRequest<TResponse>

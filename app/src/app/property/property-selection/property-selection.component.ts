@@ -74,7 +74,6 @@ export class PropertySelectionComponent implements OnInit {
     }
   });
 
-  this.toppings.valueChanges.subscribe(v => console.log('selection changed', v));
 }
 
   get selectedLabel(): string {
@@ -128,14 +127,12 @@ export class PropertySelectionComponent implements OnInit {
    applySelection(): void {
     const selected = this.toppings.value ?? [];
 
-    console.log('Raw selected properties:', selected);
 
     // Extract property IDs and save to localStorage
     const propertyIds = selected
       .map(p => p.id)
       .filter(id => id !== null && id !== undefined);
 
-    console.log('Extracted property IDs:', propertyIds);
 
     localStorage.setItem('selectedPropertyIds', JSON.stringify(propertyIds));
 
@@ -156,19 +153,16 @@ export class PropertySelectionComponent implements OnInit {
       ? ActivityMessages.PROPERTY_SELECTED(propertyNames)
       : ActivityMessages.PROPERTIES_BULK_SELECTED(selected.length, propertyNames);
 
-    console.log('🏠 About to log property selection:', message);
     const headers = this.activityMessage.createHeaders(message);
 
     // Make API call to log the selection
     const url = `${this.config.apiUrl}/property/selection/log`;
-    console.log('🌐 Calling API:', url);
 
     this.http.post(url, {
       propertyIds: propertyIds,
       propertyNames: propertyNames
     }, { headers }).subscribe({
       next: () => {
-        console.log('✅ Property selection logged successfully:', message);
         this.navigateAfterSelection();
       },
       error: (err) => {
@@ -188,12 +182,10 @@ export class PropertySelectionComponent implements OnInit {
     const redirectUrl = sessionStorage.getItem('redirect_after_property_selection');
 
     if (redirectUrl) {
-      console.log('🔄 Redirecting to stored URL:', redirectUrl);
       sessionStorage.removeItem('redirect_after_property_selection');
       this.router.navigateByUrl(redirectUrl);
     } else {
       // Default navigation to property landing
-      console.log('🏠 Navigating to default property landing');
       this.router.navigate(['/propertyLanding']);
     }
   }

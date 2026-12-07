@@ -4,6 +4,5 @@ namespace Messaging.Shared
     public static class ServiceBusQueueNames
     {
         public const string AccessLog = "app-queue";
-        public const string Email     = "email-queue";
     }
 }

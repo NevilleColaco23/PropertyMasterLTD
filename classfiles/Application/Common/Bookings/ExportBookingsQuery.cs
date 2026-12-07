@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text;
-using MyWarehouse.Application.Common.Bookings.BookingsQuery;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Bookings.BookingsQuery;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
 
-namespace MyWarehouse.Application.Common.Bookings
+namespace PropertyMaster.Application.Common.Bookings
 {
     /// <summary>
     /// Every booking that matches the Bookings Report filters (not just one page), as CSV with the chosen columns.

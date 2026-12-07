@@ -1,6 +1,6 @@
 using MongoDB.Bson.Serialization.Attributes;
 
-namespace MyWarehouse.Application.Common.Users.DTO
+namespace PropertyMaster.Application.Common.Users.DTO
 {
     /// <summary>
     /// Lightweight user projection (including property access) used to resolve which

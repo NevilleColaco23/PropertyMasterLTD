@@ -2,11 +2,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using MyWarehouse.Application.Common.PropertyAccess;
-using MyWarehouse.Application.Guests;
+using PropertyMaster.Application.Common.PropertyAccess;
+using PropertyMaster.Application.Guests;
 using System.Text.RegularExpressions;
 
-namespace MyWarehouse.WebApi.API.V1
+namespace PropertyMaster.WebApi.API.V1
 {
     /// <summary>
     /// Guests for the booking screens. Every guest belongs to one property (its propertyId); the caller says which
@@ -139,8 +139,8 @@ namespace MyWarehouse.WebApi.API.V1
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"GuestsController.Search error: {ex.Message}");
-                return StatusCode(500, new { error = ex.Message });
+                Console.Error.WriteLine($"GuestsController.Search failed: {ex}");
+                return StatusCode(500, new { error = "The guest search failed." });
             }
         }
 

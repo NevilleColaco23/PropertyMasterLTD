@@ -2,14 +2,14 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Moq;
-using MyWarehouse.Infrastructure.API.V1;
-using MyWarehouse.Infrastructure.Authentication.Core.Model;
-using MyWarehouse.Infrastructure.Authentication.Core.Services;
-using MyWarehouse.Infrastructure.Authentication.Dtos;
-using MyWarehouse.Infrastructure.Authentication.External.Model;
-using MyWarehouse.Infrastructure.Authentication.External.Services;
-using MyWarehouse.Infrastructure.Authentication.Models.Dtos;
-using MyWarehouse.WebApi.Authentication.Dtos;
+using PropertyMaster.Infrastructure.API.V1;
+using PropertyMaster.Infrastructure.Authentication.Core.Model;
+using PropertyMaster.Infrastructure.Authentication.Core.Services;
+using PropertyMaster.Infrastructure.Authentication.Dtos;
+using PropertyMaster.Infrastructure.Authentication.External.Model;
+using PropertyMaster.Infrastructure.Authentication.External.Services;
+using PropertyMaster.Infrastructure.Authentication.Models.Dtos;
+using PropertyMaster.WebApi.Authentication.Dtos;
 using System.ComponentModel;
 
 namespace APIUnitProject.Tests.ControllersTest

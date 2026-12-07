@@ -1,6 +1,6 @@
-using MyWarehouse.Domain.Bookings;
+using PropertyMaster.Domain.Bookings;
 
-namespace MyWarehouse.Application.Bookings.Commands
+namespace PropertyMaster.Application.Bookings.Commands
 {
     /// <summary>Which bookings can have a check-in / check-out undone. Free of database code so it can be tested alone.</summary>
     public static class UndoRules

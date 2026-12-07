@@ -1,6 +1,6 @@
 using MediatR;
 
-namespace MyWarehouse.Application.Dashboard.Queries
+namespace PropertyMaster.Application.Dashboard.Queries
 {
     /// <summary>
     /// Query to get rooms for the room planner

@@ -6,9 +6,9 @@ using Microsoft.Extensions.Configuration;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using Moq;
-using MyWarehouse.Application.Guests;
-using MyWarehouse.Application.Search;
-using MyWarehouse.WebApi.API.V1;
+using PropertyMaster.Application.Guests;
+using PropertyMaster.Application.Search;
+using PropertyMaster.WebApi.API.V1;
 
 namespace APIUnitProject.Tests.ControllersTest
 {

@@ -1,6 +1,6 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
 
-namespace MyWarehouse.Application.Dashboard.Queries
+namespace PropertyMaster.Application.Dashboard.Queries
 {
     /// <summary>
     /// Query to get total properties count
@@ -8,6 +8,9 @@ namespace MyWarehouse.Application.Dashboard.Queries
     public class GetTotalPropertiesQuery : IRequest<KpiValueResponse>
     {
         public int UserId { get; set; }
+
+        /// <summary>The properties to count. The controller fills this with the user's accessible properties; empty counts nothing.</summary>
+        public List<int> PropertyIds { get; set; } = new List<int>();
     }
 
     /// <summary>
@@ -16,6 +19,9 @@ namespace MyWarehouse.Application.Dashboard.Queries
     public class GetTotalRoomsQuery : IRequest<KpiValueResponse>
     {
         public int UserId { get; set; }
+
+        /// <summary>The properties to count. The controller fills this with the user's accessible properties; empty counts nothing.</summary>
+        public List<int> PropertyIds { get; set; } = new List<int>();
     }
 
     /// <summary>

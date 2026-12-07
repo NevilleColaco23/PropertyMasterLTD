@@ -1,12 +1,12 @@
-using MyWarehouse.Application.Groups.CreateGroup;
-using MyWarehouse.Application.Groups.DeleteGroup;
-using MyWarehouse.Application.Groups.GetGroupsList;
-using MyWarehouse.Application.Groups.SetGroupMembers;
-using MyWarehouse.Application.Groups.UpdateGroup;
-using MyWarehouse.Application.UserActivity.Attributes;
-using MyWarehouse.WebApi.API.V1;
+using PropertyMaster.Application.Groups.CreateGroup;
+using PropertyMaster.Application.Groups.DeleteGroup;
+using PropertyMaster.Application.Groups.GetGroupsList;
+using PropertyMaster.Application.Groups.SetGroupMembers;
+using PropertyMaster.Application.Groups.UpdateGroup;
+using PropertyMaster.Application.UserActivity.Attributes;
+using PropertyMaster.WebApi.API.V1;
 
-namespace MyWarehouse.Infrastructure.API.V1;
+namespace PropertyMaster.Infrastructure.API.V1;
 
 /// <summary>Team Feed groups. Each group belongs to the property selected in the app (X-Selected-Property header).</summary>
 [Authorize]

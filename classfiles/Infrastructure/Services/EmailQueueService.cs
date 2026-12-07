@@ -4,7 +4,7 @@ using Messaging.Shared;
 using Messaging.Shared.Models;
 using MongoDB.Bson;
 
-namespace MyWarehouse.Infrastructure.Services
+namespace PropertyMaster.Infrastructure.Services
 {
     public interface IEmailQueueService
     {

@@ -1,18 +1,18 @@
 ﻿
 using Microsoft.AspNetCore.Mvc;
-using MyWarehouse.Application.Common.Bookings;
-using MyWarehouse.Application.Bookings.Commands;
-using MyWarehouse.Application.Bookings.Queries;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.Partners.CreatePartner;
-using MyWarehouse.Application.UserActivity.Attributes;
+using PropertyMaster.Application.Common.Bookings;
+using PropertyMaster.Application.Bookings.Commands;
+using PropertyMaster.Application.Bookings.Queries;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.UserActivity.Attributes;
 
-namespace MyWarehouse.WebApi.API.V1
+namespace PropertyMaster.WebApi.API.V1
 {
     [ApiController]
     [ApiVersion("1.0")]
     [Route("api/v{v:apiversion}/Bookings")]
     [DemoGuestChangesDemoPropertyOnly]
+    [UserPropertyOnly]
     public class BookingsController : ControllerBase
     {
         private readonly IMediator _mediator;
@@ -103,7 +103,8 @@ namespace MyWarehouse.WebApi.API.V1
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { success = false, message = "An error occurred while creating the booking", error = ex.Message });
+                Console.Error.WriteLine($"BookingsController: creating the booking failed: {ex}");
+                return StatusCode(500, new { success = false, message = "An error occurred while creating the booking" });
             }
         }
 
@@ -143,7 +144,8 @@ namespace MyWarehouse.WebApi.API.V1
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { success = false, message = "An error occurred while saving the booking", error = ex.Message });
+                Console.Error.WriteLine($"BookingsController: saving the booking failed: {ex}");
+                return StatusCode(500, new { success = false, message = "An error occurred while saving the booking" });
             }
         }
 
@@ -171,7 +173,8 @@ namespace MyWarehouse.WebApi.API.V1
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { success = false, message = "An error occurred while moving the booking", error = ex.Message });
+                Console.Error.WriteLine($"BookingsController: moving the booking failed: {ex}");
+                return StatusCode(500, new { success = false, message = "An error occurred while moving the booking" });
             }
         }
 
@@ -205,7 +208,8 @@ namespace MyWarehouse.WebApi.API.V1
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { success = false, message = "An error occurred while updating booking dates", error = ex.Message });
+                Console.Error.WriteLine($"BookingsController: updating booking dates failed: {ex}");
+                return StatusCode(500, new { success = false, message = "An error occurred while updating booking dates" });
             }
         }
 
@@ -327,7 +331,8 @@ namespace MyWarehouse.WebApi.API.V1
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { success = false, message = "An error occurred while cancelling the booking", error = ex.Message });
+                Console.Error.WriteLine($"BookingsController: cancelling the booking failed: {ex}");
+                return StatusCode(500, new { success = false, message = "An error occurred while cancelling the booking" });
             }
         }
     }

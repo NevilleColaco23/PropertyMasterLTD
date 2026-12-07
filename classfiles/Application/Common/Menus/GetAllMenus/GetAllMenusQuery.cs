@@ -1,8 +1,8 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using MyWarehouse.Application.Common.Menus.DTO;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
+using PropertyMaster.Application.Common.Menus.DTO;
 
-namespace MyWarehouse.Application.Common.Menus
+namespace PropertyMaster.Application.Common.Menus
 {
     public class GetAllMenusQuery : ListQueryModel<GetAllMenusDTO>
     {

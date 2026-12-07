@@ -1,12 +1,12 @@
 using MediatR;
 using MongoDB.Driver;
-using MyWarehouse.Application.RoomBlocks;
-using MyWarehouse.Application.Bookings;
-using MyWarehouse.Application.Services;
-using MyWarehouse.Application.Bookings.Services;
-using BookingEntity = MyWarehouse.Domain.Bookings.Bookings;
+using PropertyMaster.Application.RoomBlocks;
+using PropertyMaster.Application.Bookings;
+using PropertyMaster.Application.Services;
+using PropertyMaster.Application.Bookings.Services;
+using BookingEntity = PropertyMaster.Domain.Bookings.Bookings;
 
-namespace MyWarehouse.Application.Bookings.Commands
+namespace PropertyMaster.Application.Bookings.Commands
 {
     /// <summary>
     /// Handler for creating a new booking
@@ -40,9 +40,9 @@ namespace MyWarehouse.Application.Bookings.Commands
 
                 var bookingsCollection = _database.GetCollection<BookingEntity>(MongoCollections.BookingsCollection);
 
-                // Validate the room exists
+                // Validate the room exists in the booking's property (room codes like "101" repeat across properties)
                 var roomsCollection = _database.GetCollection<MongoDB.Bson.BsonDocument>(MongoCollections.RoomCollection);
-                var roomFilter = Builders<MongoDB.Bson.BsonDocument>.Filter.Eq("RoomCode", request.RoomNumber);
+                var roomFilter = RoomOfProperty.Filter(request.PropertyId, request.RoomNumber);
                 var room = await roomsCollection.Find(roomFilter).FirstOrDefaultAsync(cancellationToken);
 
                 if (room == null)
@@ -54,13 +54,14 @@ namespace MyWarehouse.Application.Bookings.Commands
                 var guest = await _database.GetCollection<MongoDB.Bson.BsonDocument>(MongoCollections.GuestsCollection)
                     .Find(Builders<MongoDB.Bson.BsonDocument>.Filter.Eq("guestId", MongoDB.Bson.BsonValue.Create(request.GuestId)))
                     .FirstOrDefaultAsync(cancellationToken);
-                if (guest == null || !MyWarehouse.Application.Guests.GuestScope.BelongsTo(guest, new[] { request.PropertyId }))
+                if (guest == null || !PropertyMaster.Application.Guests.GuestScope.BelongsTo(guest, new[] { request.PropertyId }))
                 {
                     throw new InvalidOperationException("Guest not found for this property");
                 }
 
                 // Check for overlapping bookings on the same room
                 var conflictFilter = Builders<BookingEntity>.Filter.And(
+                    Builders<BookingEntity>.Filter.Eq(b => b.PropertyId, request.PropertyId), // same room of the same property
                     Builders<BookingEntity>.Filter.Eq(b => b.RoomNumber, request.RoomNumber),
                     Builders<BookingEntity>.Filter.Ne(b => b.Status, "cancelled"), // cancelled bookings don't block the room
                     Builders<BookingEntity>.Filter.Lt(b => b.CheckInDate, request.CheckOutDate),
@@ -127,7 +128,6 @@ namespace MyWarehouse.Application.Bookings.Commands
                     checkInDate: booking.CheckInDate,
                     checkOutDate: booking.CheckOutDate,
                     userId: request.UserId,
-                    username: "User",
                     isSuccess: true
                 );
 
@@ -140,8 +140,7 @@ namespace MyWarehouse.Application.Bookings.Commands
                     bookingId: string.Empty,
                     errorMessage: ex.Message,
                     stackTrace: ex.StackTrace,
-                    userId: request.UserId,
-                    username: "User"
+                    userId: request.UserId
                 );
 
                 throw;

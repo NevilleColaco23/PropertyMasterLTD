@@ -1,11 +1,11 @@
 ﻿using Microsoft.AspNetCore.Mvc.Versioning;
 using Microsoft.Extensions.Options;
-using MyWarehouse.Infrastructure.Versioning.SwaggerConfiguration;
+using PropertyMaster.Infrastructure.Versioning.SwaggerConfiguration;
 using Swashbuckle.AspNetCore.Swagger;
 using Swashbuckle.AspNetCore.SwaggerGen;
 using Swashbuckle.AspNetCore.SwaggerUI;
 
-namespace MyWarehouse.Infrastructure.Versioning;
+namespace PropertyMaster.Infrastructure.Versioning;
 
 // This module is only semantically meaningful; versioning can't be fully modularized.
 // If the AddApiVersioning() extension method here isn't called, the versioned Route attribute

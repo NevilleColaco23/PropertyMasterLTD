@@ -1,12 +1,12 @@
 using MediatR;
 using MongoDB.Driver;
-using MyWarehouse.Domain.Bookings;
-using MyWarehouse.Application.Bookings;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
-using MyWarehouse.Application.Bookings.Services;
-using BookingEntity = MyWarehouse.Domain.Bookings.Bookings;
+using PropertyMaster.Domain.Bookings;
+using PropertyMaster.Application.Bookings;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Application.Bookings.Services;
+using BookingEntity = PropertyMaster.Domain.Bookings.Bookings;
 
-namespace MyWarehouse.Application.Bookings.Commands
+namespace PropertyMaster.Application.Bookings.Commands
 {
     /// <summary>
     /// Handler for canceling a booking
@@ -31,10 +31,6 @@ namespace MyWarehouse.Application.Bookings.Commands
         {
             try
             {
-                Console.WriteLine($"🚫 ===== CANCEL BOOKING COMMAND =====");
-                Console.WriteLine($"📋 Booking ID: {request.BookingId}");
-                Console.WriteLine($"👤 User ID: {request.UserId}");
-                Console.WriteLine($"📝 Reason: {request.CancellationReason ?? "Not provided"}");
 
                 // 1. Get the booking (query with projection to avoid _id deserialization issues)
                 var bookingsCollection = _database.GetCollection<BookingEntity>(MongoCollections.BookingsCollection);
@@ -48,19 +44,12 @@ namespace MyWarehouse.Application.Bookings.Commands
 
                 if (booking == null)
                 {
-                    Console.WriteLine($"❌ Booking not found: {request.BookingId}");
                     throw new InvalidOperationException($"Booking with ID '{request.BookingId}' not found");
                 }
-
-                Console.WriteLine($"✅ Found booking:");
-                Console.WriteLine($"   - Room: {booking.RoomNumber}");
-                Console.WriteLine($"   - Dates: {booking.CheckInDate:yyyy-MM-dd} to {booking.CheckOutDate:yyyy-MM-dd}");
-                Console.WriteLine($"   - Current Status: {(booking.IsConfirmed ? "Confirmed" : "Not Confirmed")}");
 
                 // 2. Check if already cancelled
                 if (string.Equals(booking.Status, BookingStatuses.Cancelled, StringComparison.OrdinalIgnoreCase))
                 {
-                    Console.WriteLine($"⚠️ Booking is already cancelled");
                     throw new InvalidOperationException($"Booking '{request.BookingId}' is already cancelled");
                 }
 
@@ -92,7 +81,6 @@ namespace MyWarehouse.Application.Bookings.Commands
 
                 if (updateResult.ModifiedCount == 0)
                 {
-                    Console.WriteLine($"❌ Failed to cancel booking in database");
                     throw new InvalidOperationException("Failed to cancel booking");
                 }
 
@@ -104,9 +92,6 @@ namespace MyWarehouse.Application.Bookings.Commands
                 booking.CancellationReason = reason;
                 booking.LastModified = cancelledAt;
 
-                Console.WriteLine($"✅ Booking cancelled successfully");
-                Console.WriteLine($"✅ Modified {updateResult.ModifiedCount} document(s)");
-
                 // Log activity
                 await _activityLogger.LogBookingCancellation(
                     bookingId: request.BookingId,
@@ -115,7 +100,6 @@ namespace MyWarehouse.Application.Bookings.Commands
                     checkOutDate: booking.CheckOutDate,
                     cancellationReason: request.CancellationReason,
                     userId: request.UserId,
-                    username: "User",
                     isSuccess: true
                 );
 
@@ -126,18 +110,13 @@ namespace MyWarehouse.Application.Bookings.Commands
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"❌ ===== CANCEL BOOKING ERROR =====");
-                Console.WriteLine($"❌ Error: {ex.Message}");
-                Console.WriteLine($"❌ Stack Trace: {ex.StackTrace}");
-
                 // Log failed operation
                 await _activityLogger.LogFailedOperation(
                     operationType: "BookingCancellation",
                     bookingId: request.BookingId,
                     errorMessage: ex.Message,
                     stackTrace: ex.StackTrace,
-                    userId: request.UserId,
-                    username: "User"
+                    userId: request.UserId
                 );
 
                 throw;

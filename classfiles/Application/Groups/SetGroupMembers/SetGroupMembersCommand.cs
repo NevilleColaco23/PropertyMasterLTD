@@ -1,10 +1,10 @@
 using System.Text.Json.Serialization;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Common.Exceptions;
-using MyWarehouse.Application.Dependencies.Services;
-using MyWarehouse.Application.Posts;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Exceptions;
+using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Application.Posts;
 
-namespace MyWarehouse.Application.Groups.SetGroupMembers;
+namespace PropertyMaster.Application.Groups.SetGroupMembers;
 
 /// <summary>Replaces a group's members. Every member must have access to the group's property.</summary>
 public class SetGroupMembersCommand : IRequest<bool>

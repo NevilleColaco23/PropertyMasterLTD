@@ -1,8 +1,8 @@
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Dependencies.Services;
-using MyWarehouse.Application.Posts;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Application.Posts;
 
-namespace MyWarehouse.Application.Groups.GetGroupsList;
+namespace PropertyMaster.Application.Groups.GetGroupsList;
 
 /// <summary>The groups of the selected property, with their members.</summary>
 public class GetGroupsListQuery : IRequest<List<GroupDto>>

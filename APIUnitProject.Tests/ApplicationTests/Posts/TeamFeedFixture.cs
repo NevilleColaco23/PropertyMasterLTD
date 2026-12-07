@@ -1,13 +1,13 @@
 using System.Linq.Expressions;
 using Moq;
-using MyWarehouse.Application.Common.Dependencies.DataAccess;
-using MyWarehouse.Application.Common.Dependencies.DataAccess.Repositories;
-using MyWarehouse.Application.Dependencies.Services;
-using MyWarehouse.Application.Posts;
-using MyWarehouse.Domain.Groups;
-using MyWarehouse.Domain.Posts;
-using MyWarehouse.Domain.Users;
-using UserEntity = MyWarehouse.Domain.Users.Users;
+using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Application.Posts;
+using PropertyMaster.Domain.Groups;
+using PropertyMaster.Domain.Posts;
+using PropertyMaster.Domain.Users;
+using UserEntity = PropertyMaster.Domain.Users.Users;
 
 namespace APIUnitProject.Tests.ApplicationTests.Posts
 {

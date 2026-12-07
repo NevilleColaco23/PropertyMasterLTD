@@ -1,16 +1,16 @@
-using MyWarehouse.Application.Posts;
-using MyWarehouse.Application.Posts.AcknowledgeComment;
-using MyWarehouse.Application.Posts.AcknowledgePost;
-using MyWarehouse.Application.Posts.AddComment;
-using MyWarehouse.Application.Posts.CreatePost;
-using MyWarehouse.Application.Posts.DeletePost;
-using MyWarehouse.Application.Posts.GetFeedPeople;
-using MyWarehouse.Application.Posts.GetPostsList;
-using MyWarehouse.Application.Posts.PostFiles;
-using MyWarehouse.Application.UserActivity.Attributes;
-using MyWarehouse.WebApi.API.V1;
+using PropertyMaster.Application.Posts;
+using PropertyMaster.Application.Posts.AcknowledgeComment;
+using PropertyMaster.Application.Posts.AcknowledgePost;
+using PropertyMaster.Application.Posts.AddComment;
+using PropertyMaster.Application.Posts.CreatePost;
+using PropertyMaster.Application.Posts.DeletePost;
+using PropertyMaster.Application.Posts.GetFeedPeople;
+using PropertyMaster.Application.Posts.GetPostsList;
+using PropertyMaster.Application.Posts.PostFiles;
+using PropertyMaster.Application.UserActivity.Attributes;
+using PropertyMaster.WebApi.API.V1;
 
-namespace MyWarehouse.Infrastructure.API.V1;
+namespace PropertyMaster.Infrastructure.API.V1;
 
 /// <summary>
 /// The Team Feed. Everything is scoped to the property selected in the app (X-Selected-Property header): a post is
