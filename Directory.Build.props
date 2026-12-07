@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- C# 14 (the .NET 10 default) binds array.Contains to a span method inside expression trees,
+         which can fail at runtime in MongoDB LINQ queries. Stay on 13 until the driver is upgraded. -->
+    <LangVersion>13.0</LangVersion>
+  </PropertyGroup>
+</Project>

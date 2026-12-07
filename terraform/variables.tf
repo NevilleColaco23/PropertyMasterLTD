@@ -22,9 +22,9 @@ variable "name_prefix" {
 }
 
 variable "dotnet_version" {
-  description = "Runtime for the API. WebApi currently targets net6.0 (end of support); move to 8.0 when the project is upgraded."
+  description = "Runtime for the API. Must match the target framework of WebApi."
   type        = string
-  default     = "6.0"
+  default     = "10.0"
 }
 
 variable "app_service_sku" {

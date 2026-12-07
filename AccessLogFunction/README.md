@@ -1,6 +1,6 @@
 # AccessLogFunction
 
-Azure Function (.NET 8, isolated worker). It is triggered by each message on a Service Bus queue, reads the `UserActivityEvent` (defined in `Messaging.Shared`) and saves it to MongoDB. The API publishes those events from its activity-logging filter when Service Bus is configured.
+Azure Function (.NET 10, isolated worker). It is triggered by each message on a Service Bus queue, reads the `UserActivityEvent` (defined in `Messaging.Shared`) and saves it to MongoDB. The API publishes those events from its activity-logging filter when Service Bus is configured.
 
 ## Local settings
 
