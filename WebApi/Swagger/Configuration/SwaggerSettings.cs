@@ -1,5 +1,4 @@
-﻿using MessagePack.Formatters;
-
+﻿
 namespace PropertyMaster.Infrastructure.Swagger.Configuration;
 
 class SwaggerSettings
