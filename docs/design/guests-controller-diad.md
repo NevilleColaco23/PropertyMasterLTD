@@ -381,7 +381,7 @@ flowchart TD
 | `IMongoClient` | `MongoDB.Driver` | Singleton | Underlying connection |
 | `BsonDocument`, `BsonRegularExpression`, `BsonValue` | `MongoDB.Bson` | — | Query building & document reading |
 | `Regex.Escape()` | `System.Text.RegularExpressions` | — | Sanitise user input |
-| JWT Bearer Auth | ASP.NET Core / .NET 8 | — | Validates `[Authorize]` |
+| JWT Bearer Auth | ASP.NET Core / .NET 10 | — | Validates `[Authorize]` |
 | `ExceptionMappingFilter` | Internal | Global filter | Exception → HTTP status mapping |
 
 ### Angular Dependencies

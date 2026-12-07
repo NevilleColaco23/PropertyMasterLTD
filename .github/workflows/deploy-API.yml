@@ -64,13 +64,13 @@ jobs:
       - name: Set up .NET Core
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '6.0.x'
+          dotnet-version: '10.0.x'
 
       - name: Build with dotnet
         run: dotnet build ./WebApi/WebApi.csproj --configuration Release -p:InformationalVersion=${{ env.APP_VERSION }}
 
       - name: dotnet publish
-        run: dotnet publish ./WebApi/WebApi.csproj -c Release -f net6.0 -p:InformationalVersion=${{ env.APP_VERSION }} -o "${{env.DOTNET_ROOT}}/myapp"
+        run: dotnet publish ./WebApi/WebApi.csproj -c Release -f net10.0 -p:InformationalVersion=${{ env.APP_VERSION }} -o "${{env.DOTNET_ROOT}}/myapp"
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4

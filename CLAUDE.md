@@ -15,12 +15,12 @@ Solution: `testAngularAPI.sln` (repo root).
 dotnet build WebApi/WebApi.csproj
 dotnet run --project WebApi
 
-# Tests (xUnit + Moq, net8.0). They reference WebApi/WebApi.csproj
+# Tests (xUnit + Moq, net10.0). They reference WebApi/WebApi.csproj
 dotnet test APIUnitProject.Tests
 dotnet test APIUnitProject.Tests --filter "FullyQualifiedName~BookingsControllerTests"
 dotnet test APIUnitProject.Tests --filter "FullyQualifiedName~BookingsControllerTests.GetBookings_ReturnsOkWithMediatorResult"
 
-# Background services (net8.0).
+# Background services (net10.0).
 # AccessLogFunction is an Azure Function; run it with `func start` from its folder
 # (first copy local.settings.example.json to local.settings.json there; see its README)
 
@@ -63,7 +63,7 @@ Project dependency chain (everything is in `classfiles/` except `WebApi/`, `Mess
 
 ## Deployment
 
-All GitHub Actions workflows (`.github/workflows/`) trigger on pushes to **`master`** (production) and can also be run manually from the Actions tab. They used to trigger on a separate `Azure_web_App_Deployment` branch, which is retired. They deploy the API to Azure App Service (`dotnet publish WebApi -f net6.0`) and the Angular app to Azure Static Web Apps. The Azure infrastructure is defined in `terraform/` (see its README). Railway was used for hosting earlier and is no longer used; its config and guides were removed.
+All GitHub Actions workflows (`.github/workflows/`) trigger on pushes to **`master`** (production) and can also be run manually from the Actions tab. They used to trigger on a separate `Azure_web_App_Deployment` branch, which is retired. They deploy the API to Azure App Service (`dotnet publish WebApi -f net10.0`) and the Angular app to Azure Static Web Apps. The Azure infrastructure is defined in `terraform/` (see its README). Railway was used for hosting earlier and is no longer used; its config and guides were removed.
 
 ## Working rules
 

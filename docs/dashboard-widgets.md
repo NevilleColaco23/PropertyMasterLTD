@@ -104,7 +104,7 @@ This session focused on connecting dashboard widgets to **live backend data** fr
 
 ## 🔧 Technical Implementation Details
 
-### **Backend (C# / .NET 6)**
+### **Backend (C# / .NET 10)**
 - **Pattern**: CQRS with MediatR
 - **Database**: MongoDB (BsonDocument queries)
 - **API**: RESTful endpoints with Swagger documentation

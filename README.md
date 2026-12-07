@@ -1,13 +1,13 @@
 # 🏨 Property Master
 
 [![CI](https://github.com/NevilleColaco23/PropertyMasterLTD/actions/workflows/ci.yml/badge.svg)](https://github.com/NevilleColaco23/PropertyMasterLTD/actions/workflows/ci.yml)
-[![.NET 6](https://img.shields.io/badge/.NET-6.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
+[![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Angular 21](https://img.shields.io/badge/Angular-21-DD0031?logo=angular)](https://angular.dev/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb)](https://www.mongodb.com/)
 [![Azure Service Bus](https://img.shields.io/badge/Azure-Service%20Bus%20%2B%20Functions-0078D4?logo=microsoftazure)](https://azure.microsoft.com/)
 [![Terraform](https://img.shields.io/badge/IaC-Terraform-7B42BC?logo=terraform)](terraform/README.md)
 
-Property Master is a property and hotel management system: bookings and a room planner, properties and rooms, guests, configurable dashboards, an activity feed with analytics, and a team feed. It is an Angular 21 single-page app on a .NET 6 API built with Clean Architecture and CQRS, storing data in MongoDB. Activity logging is asynchronous through Azure Service Bus and Azure Functions, email goes out through Resend, and everything is hosted on Azure (App Service and Static Web Apps), provisioned with Terraform and deployed with GitHub Actions.
+Property Master is a property and hotel management system: bookings and a room planner, properties and rooms, guests, configurable dashboards, an activity feed with analytics, and a team feed. It is an Angular 21 single-page app on a .NET 10 API built with Clean Architecture and CQRS, storing data in MongoDB. Activity logging is asynchronous through Azure Service Bus and Azure Functions, email goes out through Resend, and everything is hosted on Azure (App Service and Static Web Apps), provisioned with Terraform and deployed with GitHub Actions.
 
 **Live**
 
@@ -72,7 +72,7 @@ Property Master is a property and hotel management system: bookings and a room p
  Angular 21 SPA  (Azure Static Web Apps)
         │   HTTPS + JWT, X-Selected-Property header
         ▼
- WebApi  (.NET 6, Azure App Service)
+ WebApi  (.NET 10, Azure App Service)
    Controllers ──► MediatR commands / queries
                      │
                      ├─ Application     handlers, validators, pipeline behaviors, mapping
@@ -107,7 +107,7 @@ Email does not go through Service Bus. `EmailQueueService` writes a row to the M
 
 | Area | Technology |
 |---|---|
-| Backend | .NET 6 / ASP.NET Core 6 (WebApi, Application, Domain, Infrastructure). Tests, functions and the legacy worker use .NET 8; `Messaging.Shared` targets both. |
+| Backend | .NET 10 / ASP.NET Core 10 (WebApi, Application, Domain, Infrastructure). Tests and functions use .NET 10 too. |
 | Patterns | MediatR 10, AutoMapper 11, FluentValidation 11, generic repository / unit of work / specification |
 | Data | MongoDB (MongoDB.Driver 2.19) on Atlas, `AspNetCore.Identity.MongoDbCore` for identity. |
 | Auth | JWT bearer, Google.Apis.Auth, optional Azure Key Vault configuration |
@@ -130,7 +130,7 @@ Email does not go through Service Bus. `EmailQueueService` writes a row to the M
 │   │                          dashboard/, bookings/, widgets/, profile/, shared/, services/, dialogs/
 │   ├── public/staticwebapp.config.json   SPA fallback for Azure Static Web Apps
 │   └── karma.ci.conf.js       Headless Chrome configuration used by CI
-├── WebApi/                    ASP.NET Core 6 API
+├── WebApi/                    ASP.NET Core 10 API
 │   ├── API/V1/                Controllers (thin: send MediatR commands and queries)
 │   ├── Email/                 Outbox processor and Resend sender
 │   └── Messaging Queue/       Service Bus publisher
@@ -138,7 +138,7 @@ Email does not go through Service Bus. `EmailQueueService` writes a row to the M
 │   ├── Domain/  Application/  Infrastructure/  MongoDBBackend/
 ├── Messaging.Shared/          Event models, queue names, publisher interfaces
 ├── AccessLogFunction/         Azure Function: Service Bus queue → MongoDB
-├── APIUnitProject.Tests/      xUnit + Moq unit tests (net8.0)
+├── APIUnitProject.Tests/      xUnit + Moq unit tests (net10.0)
 ├── terraform/                 Azure infrastructure
 ├── scripts/                   stamp-version.mjs and the MongoDB scripts (scripts/mongo/seed, fixes, debug)
 ├── docs/                      Guides, design notes, working notes and screenshots
@@ -182,7 +182,7 @@ C# namespaces use the `PropertyMaster.*` prefix; the assembly names (`MyWarehous
 
 ### Prerequisites
 
-- **.NET 6 SDK** and **.NET 8 SDK** (the API is .NET 6; the tests, functions and worker are .NET 8)
+- **.NET 10 SDK**
 - **Node.js 20.19 or newer** (CI uses 24) with npm
 - **MongoDB**: a local instance or a MongoDB Atlas cluster
 - Optional: **Azure Functions Core Tools v4** and Azurite (to run the functions), **Docker**, **Terraform** and the **Azure CLI** (to manage the infrastructure)

@@ -10,9 +10,9 @@ Production is deployed from the **`master`** branch. (An older, separate deploym
 
 | Service Component | Tech Stack | Hosting / Infrastructure | GitHub Workflow File |
 | :--- | :--- | :--- | :--- |
-| **Tests (CI)** | .NET 6/8 + Angular 21 | GitHub-hosted runners | `.github/workflows/ci.yml` |
+| **Tests (CI)** | .NET 10 + Angular 21 | GitHub-hosted runners | `.github/workflows/ci.yml` |
 | **Frontend UI** | Angular 21 | **Azure Static Web Apps** | `.github/workflows/deploy-angular-frontend.yml` |
-| **Main Web API** | .NET 6 ASP.NET Core | **Azure App Service** (`propertymaster-api`) | `.github/workflows/deploy-API.yml` |
+| **Main Web API** | .NET 10 ASP.NET Core | **Azure App Service** (`propertymaster-api`) | `.github/workflows/deploy-API.yml` |
 
 The Azure resources (App Service, Static Web App, app settings, budgets) are created by Terraform (see `terraform/`). The workflows only build and deploy code.
 
@@ -27,7 +27,7 @@ Email is sent from inside the API (Resend), so there is no separate worker deplo
 * **Inputs (when called):** `backend` and `frontend`, as the strings `'true'` or `'false'`, to choose which job runs.
 
 #### Backend job (`windows-latest`)
-1. Set up .NET 6 and 8.
+1. Set up .NET 10.
 2. `dotnet restore testAngularAPI.sln` and `dotnet build` in Release (`ShouldRunNpmInstall=false`, so the Angular `.esproj` does not run `npm install`).
 3. `dotnet test APIUnitProject.Tests`; the `.trx` results are uploaded as the `backend-test-results` artifact.
 
@@ -46,7 +46,7 @@ Uses the App Service **publish profile**, stored as the repository secret `AZURE
 #### ⚙️ Pipeline Steps
 1. **Checkout** with full history (the version number is counted from git).
 2. **Work out the version** with `scripts/stamp-version.mjs`.
-3. **Setup .NET 6**, `dotnet build` and `dotnet publish -c Release -f net6.0`.
+3. **Setup .NET 10**, `dotnet build` and `dotnet publish -c Release -f net10.0`.
 4. **Upload** the published output as an artifact.
 5. **Deploy** it with `azure/webapps-deploy@v3`.
 

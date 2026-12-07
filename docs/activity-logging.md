@@ -34,7 +34,7 @@ The Angular side: `property-context.interceptor.ts` adds `X-Selected-Property` t
 | `ServiceBus:ConnectionString` | Path |
 |---|---|
 | empty (production and local default) | `UserActivityService.LogActivityAsync` writes straight to `UserActivityLogs`. |
-| set | The filter publishes a `UserActivityEvent` (`Messaging.Shared`) to the `ServiceBus:AccessLogQueueName` queue (default `app-queue`). `AccessLogFunction` (Azure Function, .NET 8 isolated) saves it to `UserActivityLogs`. |
+| set | The filter publishes a `UserActivityEvent` (`Messaging.Shared`) to the `ServiceBus:AccessLogQueueName` queue (default `app-queue`). `AccessLogFunction` (Azure Function, .NET 10 isolated) saves it to `UserActivityLogs`. |
 
 The Service Bus event carries fewer fields than a direct write: no module, user agent, session, duration, success flag or selected property.
 
