@@ -31,6 +31,7 @@ namespace PropertyMaster.Application.Bookings.Commands
 
         public async Task<BookingEntity> Handle(CreateBookingCommand request, CancellationToken cancellationToken)
         {
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 if (request.CheckOutDate <= request.CheckInDate)
@@ -128,6 +129,8 @@ namespace PropertyMaster.Application.Bookings.Commands
                     checkInDate: booking.CheckInDate,
                     checkOutDate: booking.CheckOutDate,
                     userId: request.UserId,
+                    propertyId: booking.PropertyId,
+                    durationMs: stopwatch.ElapsedMilliseconds,
                     isSuccess: true
                 );
 
@@ -140,7 +143,9 @@ namespace PropertyMaster.Application.Bookings.Commands
                     bookingId: string.Empty,
                     errorMessage: ex.Message,
                     stackTrace: ex.StackTrace,
-                    userId: request.UserId
+                    userId: request.UserId,
+                    propertyId: request.PropertyId,
+                    durationMs: stopwatch.ElapsedMilliseconds
                 );
 
                 throw;

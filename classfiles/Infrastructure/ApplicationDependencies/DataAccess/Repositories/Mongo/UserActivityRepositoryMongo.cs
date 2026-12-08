@@ -72,13 +72,41 @@ namespace PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repos
             _collection.Indexes.CreateOne(new CreateIndexModel<UserActivityLog>(activityTypeIndex));
         }
 
+        /// <summary>How often an insert is retried after its id turned out to be taken.</summary>
+        public const int MaxInsertAttempts = 3;
+
         public async Task<int> LogActivityAsync(UserActivityLog activity)
         {
-            // Generate ID using counter service
-            activity.Id = await _counterService.GetNextSequenceValue(Application.MongoCollections.UserActivityLogsCollection);
+            const string counterName = Application.MongoCollections.UserActivityLogsCollection;
 
-            await _collection.InsertOneAsync(activity);
-            return activity.Id;
+            for (var attempt = 1; ; attempt++)
+            {
+                activity.Id = await _counterService.GetNextSequenceValue(counterName);
+                try
+                {
+                    await _collection.InsertOneAsync(activity);
+                    return activity.Id;
+                }
+                catch (MongoWriteException ex) when (ex.WriteError?.Category == ServerErrorCategory.DuplicateKey && attempt < MaxInsertAttempts)
+                {
+                    // The counter is behind the collection (records added by a script, a restore, an older build):
+                    // move it past the highest id in use and try again. Existing records are never touched.
+                    var highestId = await HighestIdAsync();
+                    _logger?.LogWarning("Activity log id {Id} was already taken; moving the counter to {HighestId} and retrying",
+                        activity.Id, highestId);
+                    await _counterService.EnsureAtLeastAsync(counterName, highestId);
+                }
+            }
+        }
+
+        private async Task<int> HighestIdAsync()
+        {
+            // Only the _id is read, so an old record with an unexpected shape can't break this
+            return await _collection.Find(FilterDefinition<UserActivityLog>.Empty)
+                .SortByDescending(x => x.Id)
+                .Limit(1)
+                .Project(x => x.Id)
+                .FirstOrDefaultAsync(); // 0 for an empty collection
         }
 
         public async Task<List<UserActivityLog>> GetRecentActivitiesAsync(int count = 50, int skip = 0)

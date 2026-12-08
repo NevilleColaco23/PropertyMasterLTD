@@ -32,7 +32,6 @@ namespace PropertyMaster.WebApi.API.V1
 
         /// <param name="reportKey">revenue, occupancy, arrivals-departures, outstanding-payments or cancellations</param>
         [HttpGet("{reportKey}")]
-        [LogList("Reports")]
         public async Task<ActionResult<ReportResult>> GetReport(string reportKey, [FromQuery] GetReportQuery query, CancellationToken cancellationToken)
         {
             if (!ReportCalculators.Catalog.ContainsKey(reportKey))

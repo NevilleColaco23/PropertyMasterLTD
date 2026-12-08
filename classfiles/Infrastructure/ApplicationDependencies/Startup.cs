@@ -41,6 +41,8 @@ internal static class Startup
 
         services.AddTransient<IDateTime, DateTimeService>();
         services.AddScoped<IAuditService, AuditService>();
+        services.AddHttpContextAccessor();
+        services.AddScoped<IActivityLogWriter, ActivityLogWriter>();  // every activity-log write goes through this
         services.AddScoped<UserActivityService>();
         services.AddScoped<ActivityDisplayMessageBuilder>();  // ⭐ Centralized message builder
         services.AddScoped<BookingActivityLogger>();  // ⭐ Booking operations activity logger

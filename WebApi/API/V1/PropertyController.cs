@@ -39,7 +39,6 @@ public class PropertyController : ControllerBase
     /// Returns every property in the database for management purposes
     /// </summary>
     [HttpGet]
-    [LogList("Properties")]
     public async Task<ActionResult<IListResponseModel<GetPropertyDto>>> GetList([FromQuery] GetPropertyListQuery query)
     {
         if (!(await PropertyMasterAccess()).CanView)
@@ -62,7 +61,6 @@ public class PropertyController : ControllerBase
     /// Filters based on User.PropertyAccessList
     /// </summary>
     [HttpGet("accessible")]
-    [LogList("Properties", Description = "User accessed their property list")]
     public async Task<ActionResult<IListResponseModel<GetPropertyDto>>> GetAccessibleProperties([FromQuery] GetUserAccessiblePropertiesQuery query)
     {
         try
@@ -78,7 +76,6 @@ public class PropertyController : ControllerBase
     }
 
     [HttpGet("{id}")]
-    [LogView("Property")]
     public async Task<ActionResult<GetPropertyDto>> GetById(int id)
     {
         if (!(await PropertyMasterAccess()).CanView)

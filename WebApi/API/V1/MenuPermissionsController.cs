@@ -32,7 +32,6 @@ namespace PropertyMaster.WebApi.API.V1
             StatusCode(StatusCodes.Status403Forbidden, new { message = "You do not have access to Menu Access Mapping." });
 
         [HttpGet]
-        [LogList("Menu Permissions")]
         public async Task<ActionResult<IListResponseModel<GetMenuPermissionDTO>>> GetMenuPermissions([FromQuery] GetMenuPermissionsQuery query)
         {
             if (!(await Access()).CanView)
@@ -41,7 +40,6 @@ namespace PropertyMaster.WebApi.API.V1
         }
 
         [HttpGet("{id}")]
-        [LogView("Menu Permission")]
         public async Task<ActionResult<GetMenuPermissionDTO>> GetMenuPermissionById(int id)
         {
             if (!(await Access()).CanView)

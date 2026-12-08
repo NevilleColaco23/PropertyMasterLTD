@@ -57,7 +57,6 @@ namespace PropertyMaster.WebApi.API.V1
         [HttpGet("user/{userId}")]
         [ProducesResponseType(typeof(DashboardConfigurationDTO), 200)]
         [ProducesResponseType(404)]
-        [LogView("Dashboard", Description = "User viewed their dashboard configuration")]
         public async Task<ActionResult<DashboardConfigurationDTO>> GetUserDashboard(int userId, [FromQuery] bool defaultOnly = true)
         {
             var result = SignedInUserId > 0
@@ -81,7 +80,6 @@ namespace PropertyMaster.WebApi.API.V1
         /// <returns>List of dashboard configurations</returns>
         [HttpGet("user/{userId}/all")]
         [ProducesResponseType(typeof(List<DashboardConfigurationDTO>), 200)]
-        [LogList("Dashboards", Description = "User viewed all their dashboards")]
         public async Task<ActionResult<List<DashboardConfigurationDTO>>> GetAllUserDashboards(int userId)
         {
             if (SignedInUserId <= 0)
@@ -208,7 +206,6 @@ namespace PropertyMaster.WebApi.API.V1
         /// <returns>List of available widgets</returns>
         [HttpGet("widgets")]
         [ProducesResponseType(typeof(List<WidgetLibraryItemDTO>), 200)]
-        [LogList("Widgets", Description = "User browsed widget library")]
         public async Task<ActionResult<List<WidgetLibraryItemDTO>>> GetWidgetLibrary(
             [FromQuery] string? category = null,
             [FromQuery] bool activeOnly = true)
@@ -230,7 +227,6 @@ namespace PropertyMaster.WebApi.API.V1
         /// <returns>List of dashboard templates</returns>
         [HttpGet("templates")]
         [ProducesResponseType(typeof(List<DashboardTemplateDTO>), 200)]
-        [LogList("Dashboard Templates", Description = "User browsed dashboard templates")]
         public async Task<ActionResult<List<DashboardTemplateDTO>>> GetDashboardTemplates(
             [FromQuery] int? roleId = null,
             [FromQuery] bool publicOnly = true)
@@ -500,7 +496,6 @@ namespace PropertyMaster.WebApi.API.V1
         /// <returns>List of rooms with details</returns>
         [HttpGet("rooms")]
         [ProducesResponseType(typeof(List<PropertyMaster.Application.Dashboard.DTOs.GetRoomListDTO>), 200)]
-        [LogList("Rooms", Description = "User viewed room planner data")]
         public async Task<ActionResult<List<PropertyMaster.Application.Dashboard.DTOs.GetRoomListDTO>>> GetRoomsByProperty(
             [FromQuery] int userId,
             [FromQuery] List<int>? propertyIds = null,
@@ -529,7 +524,6 @@ namespace PropertyMaster.WebApi.API.V1
         /// <returns>List of bookings with guest details</returns>
         [HttpGet("bookings-with-guests")]
         [ProducesResponseType(typeof(List<BookingWithGuestDTO>), 200)]
-        [LogList("Bookings with Guests", Description = "User viewed bookings with guest details")]
         public async Task<ActionResult<List<BookingWithGuestDTO>>> GetBookingsWithGuests(
             [FromQuery] int userId,
             [FromQuery] DateTime? startDate = null,

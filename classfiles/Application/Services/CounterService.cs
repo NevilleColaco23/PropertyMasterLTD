@@ -25,5 +25,14 @@ namespace PropertyMaster.Application.Services
             var counter = await _counterCollection.FindOneAndUpdateAsync(filter, update, options);
             return counter.Sequence;
         }
+
+        public async Task EnsureAtLeastAsync(string entityName, int value)
+        {
+            // $max is atomic and only ever raises the value, so racing callers can't move the counter back
+            await _counterCollection.UpdateOneAsync(
+                Builders<KeyCounter>.Filter.Eq(c => c.EntityName, entityName),
+                Builders<KeyCounter>.Update.Max(c => c.Sequence, value),
+                new UpdateOptions { IsUpsert = true });
+        }
     }
 }

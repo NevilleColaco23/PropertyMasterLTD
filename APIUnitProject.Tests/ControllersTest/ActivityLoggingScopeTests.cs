@@ -1,0 +1,210 @@
+using System.Net;
+using System.Reflection;
+using Messaging.Shared;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Moq;
+using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Application.UserActivity.Attributes;
+using PropertyMaster.Application.UserActivity.Services;
+using PropertyMaster.Domain.UserActivity;
+using PropertyMaster.Infrastructure.Filters;
+using PropertyMaster.Infrastructure.Services;
+using PropertyMaster.WebApi.API.V1;
+using AccountController = PropertyMaster.Infrastructure.API.V1.AccountController;
+
+namespace APIUnitProject.Tests.ControllersTest
+{
+    /// <summary>
+    /// What the activity log records: changes, logins, exports and guest document views, but not ordinary list,
+    /// detail, dashboard or report reads, and booking create/move/date change/cancel only once (in their handlers).
+    /// </summary>
+    public class ActivityLoggingScopeTests
+    {
+        private static readonly IEnumerable<MethodInfo> Actions = typeof(BookingsController).Assembly.GetTypes()
+            .Where(t => typeof(ControllerBase).IsAssignableFrom(t) && !t.IsAbstract)
+            .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly));
+
+        private static ActivityLogAttribute? LogAttribute(Type controller, string action) =>
+            controller.GetMethod(action)!.GetCustomAttribute<ActivityLogAttribute>(inherit: true);
+
+        // ---------- which endpoints carry an attribute ----------
+
+        [Fact]
+        public void NoListOrViewEndpointIsLogged_ExceptGuestDocuments()
+        {
+            var logged = Actions
+                .Where(m => m.GetCustomAttribute<LogListAttribute>() != null || m.GetCustomAttribute<LogViewAttribute>() != null)
+                .Select(m => $"{m.DeclaringType!.Name}.{m.Name}")
+                .ToList();
+
+            Assert.Equal(new[] { $"{nameof(GuestMasterController)}.{nameof(GuestMasterController.Document)}" }, logged);
+        }
+
+        [Fact]
+        public void NoGetEndpointIsLogged_ExceptExportsAndGuestDocuments()
+        {
+            var logged = Actions
+                .Where(m => m.GetCustomAttribute<HttpGetAttribute>() != null && m.GetCustomAttribute<ActivityLogAttribute>(inherit: true) != null)
+                .Select(m => $"{m.DeclaringType!.Name}.{m.Name}")
+                .OrderBy(n => n)
+                .ToList();
+
+            Assert.Equal(new[]
+            {
+                $"{nameof(BookingsController)}.{nameof(BookingsController.ExportBookings)}",
+                $"{nameof(GuestMasterController)}.{nameof(GuestMasterController.Document)}"
+            }, logged);
+        }
+
+        [Theory]
+        [InlineData(nameof(BookingsController.CreateBooking))]
+        [InlineData(nameof(BookingsController.MoveBookingToRoom))]
+        [InlineData(nameof(BookingsController.UpdateBookingDates))]
+        [InlineData(nameof(BookingsController.CancelBooking))]
+        public void BookingActionsLoggedByTheirHandler_HaveNoFilterAttribute(string action)
+        {
+            Assert.Null(LogAttribute(typeof(BookingsController), action));
+        }
+
+        [Fact]
+        public void ExportsGuestDocumentsAndLoginsAreStillLogged()
+        {
+            Assert.IsType<LogExportAttribute>(LogAttribute(typeof(BookingsController), nameof(BookingsController.ExportBookings)));
+            Assert.Equal("Guest Document", Assert.IsType<LogViewAttribute>(LogAttribute(typeof(GuestMasterController), nameof(GuestMasterController.Document))).EntityType);
+            Assert.NotNull(LogAttribute(typeof(AccountController), nameof(AccountController.Login)));
+            Assert.NotNull(LogAttribute(typeof(AccountController), nameof(AccountController.ExternalLogin)));
+            Assert.NotNull(LogAttribute(typeof(AccountController), nameof(AccountController.GuestLogin)));
+        }
+
+        // ---------- what the filter actually writes ----------
+
+        private readonly List<UserActivityLog> _written = new();
+
+        private async Task RunFilter(Type controller, string action, IActionResult result)
+        {
+            var writer = new Mock<IActivityLogWriter>();
+            writer.Setup(w => w.WriteAsync(It.IsAny<UserActivityLog>(), It.IsAny<CancellationToken>()))
+                .Callback<UserActivityLog, CancellationToken>((log, _) => _written.Add(log))
+                .Returns(Task.CompletedTask);
+
+            var filter = new ActivityLoggingActionFilter(
+                new UserActivityService(writer.Object),
+                new ActivityDisplayMessageBuilder(new Mock<IPropertyRepository>().Object),
+                new Mock<IServiceBusPublisher>().Object,
+                Options.Create(new ServiceBusOptions())); // no connection string: the filter writes through the writer
+
+            var method = controller.GetMethod(action)!;
+            var http = new DefaultHttpContext();
+            http.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.5");
+            http.Request.Headers["X-Selected-Property"] = "12";
+            var descriptor = new ControllerActionDescriptor
+            {
+                MethodInfo = method,
+                ControllerTypeInfo = controller.GetTypeInfo(),
+                ActionName = action,
+                ControllerName = controller.Name.Replace("Controller", ""),
+                RouteValues = new Dictionary<string, string?> { ["controller"] = controller.Name.Replace("Controller", ""), ["action"] = action },
+                EndpointMetadata = method.GetCustomAttributes(inherit: true).ToList()
+            };
+            var actionContext = new ActionContext(http, new RouteData(), descriptor);
+            var filters = new List<IFilterMetadata>();
+            var executing = new ActionExecutingContext(actionContext, filters, new Dictionary<string, object?>(), controller: new object());
+
+            await filter.OnActionExecutionAsync(executing,
+                () => Task.FromResult(new ActionExecutedContext(actionContext, filters, new object()) { Result = result }));
+        }
+
+        [Fact]
+        public async Task Filter_ListEndpoint_WritesNothing()
+        {
+            await RunFilter(typeof(BookingsController), nameof(BookingsController.GetBookings), new OkObjectResult(new { }));
+            Assert.Empty(_written);
+        }
+
+        [Fact]
+        public async Task Filter_GuestDocumentView_WritesOneRecord()
+        {
+            await RunFilter(typeof(GuestMasterController), nameof(GuestMasterController.Document), new FileContentResult(new byte[] { 1 }, "image/png"));
+
+            var log = Assert.Single(_written);
+            Assert.Equal(ActivityType.View, log.ActivityType);
+            Assert.Equal("Guest Document", log.EntityType);
+            Assert.Equal(12, log.PropertyId);
+            Assert.Equal("203.0.113.5", log.IPAddress);
+            Assert.True(log.IsSuccess);
+        }
+
+        [Fact]
+        public async Task Filter_BookingsExport_WritesOneRecord()
+        {
+            await RunFilter(typeof(BookingsController), nameof(BookingsController.ExportBookings), new FileContentResult(new byte[] { 1 }, "text/csv"));
+
+            var log = Assert.Single(_written);
+            Assert.Equal(ActivityType.Export, log.ActivityType);
+            Assert.Equal("Bookings", log.EntityType);
+            Assert.Equal(12, log.PropertyId);
+        }
+
+        // ---------- the writer ----------
+
+        private static (ActivityLogWriter writer, Mock<IUserActivityRepository> repository, DefaultHttpContext http) Writer()
+        {
+            var repository = new Mock<IUserActivityRepository>();
+            var http = new DefaultHttpContext();
+            http.Connection.RemoteIpAddress = IPAddress.Parse("198.51.100.9");
+            http.Request.Headers["User-Agent"] = "test-agent";
+            http.Request.Headers["X-Selected-Property"] = "4";
+            var accessor = new HttpContextAccessor { HttpContext = http };
+            return (new ActivityLogWriter(repository.Object, accessor, NullLogger<ActivityLogWriter>.Instance), repository, http);
+        }
+
+        [Fact]
+        public async Task Writer_FillsRequestDetailsTheCallerLeftEmpty()
+        {
+            var (writer, repository, _) = Writer();
+            var log = new UserActivityLog { Action = "Moved booking", DisplayMessage = "jane moved booking" };
+
+            await writer.WriteAsync(log);
+
+            repository.Verify(r => r.LogActivityAsync(log), Times.Once);
+            Assert.Equal("198.51.100.9", log.IPAddress);
+            Assert.Equal("test-agent", log.UserAgent);
+            Assert.Equal(4, log.PropertyId);
+            Assert.Equal("Server", log.Origin);
+            Assert.NotEqual(default, log.Timestamp);
+        }
+
+        [Fact]
+        public async Task Writer_KeepsWhatTheCallerSet()
+        {
+            var (writer, _, http) = Writer();
+            http.Request.Headers["X-Activity-Message"] = "Moved the Smith booking";
+            var log = new UserActivityLog { Action = "Moved booking", DisplayMessage = "jane moved booking", PropertyId = 12, IPAddress = "10.0.0.1" };
+
+            await writer.WriteAsync(log);
+
+            Assert.Equal(12, log.PropertyId);
+            Assert.Equal("10.0.0.1", log.IPAddress);
+            Assert.Equal("jane moved booking", log.DisplayMessage);
+            Assert.Equal("Moved the Smith booking", log.Metadata!["ClientDisplayMessage"]);
+        }
+
+        [Fact]
+        public async Task Writer_RepositoryFailure_DoesNotThrow()
+        {
+            var (writer, repository, _) = Writer();
+            repository.Setup(r => r.LogActivityAsync(It.IsAny<UserActivityLog>())).ThrowsAsync(new TimeoutException("database unreachable"));
+
+            var ex = await Record.ExceptionAsync(() => writer.WriteAsync(new UserActivityLog { Action = "x" }));
+
+            Assert.Null(ex);
+        }
+    }
+}

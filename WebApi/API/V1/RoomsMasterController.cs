@@ -51,7 +51,6 @@ namespace PropertyMaster.WebApi.API.V1
         }
 
         [HttpGet]
-        [LogList("Room")]
         public async Task<IActionResult> List([FromQuery] int propertyId, CancellationToken ct)
         {
             var access = await Access(ct);

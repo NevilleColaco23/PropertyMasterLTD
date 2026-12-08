@@ -29,6 +29,8 @@ namespace PropertyMaster.Application.Bookings.Commands
 
         public async Task<BookingEntity> Handle(CancelBookingCommand request, CancellationToken cancellationToken)
         {
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+            int? propertyId = null; // known once the booking is loaded, for the failure log
             try
             {
 
@@ -46,6 +48,7 @@ namespace PropertyMaster.Application.Bookings.Commands
                 {
                     throw new InvalidOperationException($"Booking with ID '{request.BookingId}' not found");
                 }
+                propertyId = booking.PropertyId;
 
                 // 2. Check if already cancelled
                 if (string.Equals(booking.Status, BookingStatuses.Cancelled, StringComparison.OrdinalIgnoreCase))
@@ -100,6 +103,8 @@ namespace PropertyMaster.Application.Bookings.Commands
                     checkOutDate: booking.CheckOutDate,
                     cancellationReason: request.CancellationReason,
                     userId: request.UserId,
+                    propertyId: booking.PropertyId,
+                    durationMs: stopwatch.ElapsedMilliseconds,
                     isSuccess: true
                 );
 
@@ -116,7 +121,9 @@ namespace PropertyMaster.Application.Bookings.Commands
                     bookingId: request.BookingId,
                     errorMessage: ex.Message,
                     stackTrace: ex.StackTrace,
-                    userId: request.UserId
+                    userId: request.UserId,
+                    propertyId: propertyId,
+                    durationMs: stopwatch.ElapsedMilliseconds
                 );
 
                 throw;

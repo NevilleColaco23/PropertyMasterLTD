@@ -34,7 +34,6 @@ namespace PropertyMaster.WebApi.API.V1
         /// login): the PropertyIds sent by the property selector can narrow that, never widen it.
         /// </summary>
         [HttpGet("GetBookings")]
-        [LogList("Bookings")]
         public async Task<ActionResult<IListResponseModel<GetBookingsListDTO>>> GetBookings([FromQuery] GetBookingsListQuery query,
             [FromServices] IUserPropertyScope scope)
         {
@@ -66,7 +65,6 @@ namespace PropertyMaster.WebApi.API.V1
         /// <param name="request">Booking details</param>
         /// <returns>The created booking</returns>
         [HttpPost("CreateBooking")]
-        [LogCreate("Bookings")]
         public async Task<ActionResult> CreateBooking([FromBody] CreateBookingRequest request)
         {
             try
@@ -156,7 +154,6 @@ namespace PropertyMaster.WebApi.API.V1
         /// <param name="request">Request containing new room number and user ID</param>
         /// <returns>Updated booking details</returns>
         [HttpPut("{bookingId}/move-room")]
-        [LogUpdate("Bookings", "Move Room")]
         public async Task<ActionResult> MoveBookingToRoom(
             [FromRoute] string bookingId,
             [FromBody] MoveBookingRequest request)
@@ -185,7 +182,6 @@ namespace PropertyMaster.WebApi.API.V1
         /// <param name="request">Request containing new dates and user ID</param>
         /// <returns>Updated booking details</returns>
         [HttpPut("{bookingId}/update-dates")]
-        [LogUpdate("Bookings", "Update Dates")]
         public async Task<ActionResult> UpdateBookingDates(
             [FromRoute] string bookingId,
             [FromBody] UpdateBookingDatesRequest request)
@@ -314,7 +310,6 @@ namespace PropertyMaster.WebApi.API.V1
         /// <param name="request">Request containing user ID and optional cancellation reason</param>
         /// <returns>Cancelled booking details</returns>
         [HttpPut("{bookingId}/cancel")]
-        [LogUpdate("Bookings", "Cancel")]
         public async Task<ActionResult> CancelBooking(
             [FromRoute] string bookingId,
             [FromBody] CancelBookingRequest request)

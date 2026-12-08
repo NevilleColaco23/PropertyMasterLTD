@@ -29,6 +29,8 @@ namespace PropertyMaster.Application.Bookings.Commands
 
         public async Task<BookingEntity> Handle(MoveBookingCommand request, CancellationToken cancellationToken)
         {
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+            int? propertyId = null; // known once the booking is loaded, for the failure log
             try
             {
 
@@ -46,6 +48,7 @@ namespace PropertyMaster.Application.Bookings.Commands
                 {
                     throw new InvalidOperationException($"Booking with ID '{request.BookingId}' not found");
                 }
+                propertyId = booking.PropertyId;
 
                 // 2. Validate new room exists in the booking's property and is available
                 var roomsCollection = _database.GetCollection<MongoDB.Bson.BsonDocument>(MongoCollections.RoomCollection);
@@ -113,6 +116,8 @@ namespace PropertyMaster.Application.Bookings.Commands
                     oldRoomNumber: oldRoomNumber,
                     newRoomNumber: request.NewRoomNumber,
                     userId: request.UserId,
+                    propertyId: booking.PropertyId,
+                    durationMs: stopwatch.ElapsedMilliseconds,
                     isSuccess: true
                 );
 
@@ -126,7 +131,9 @@ namespace PropertyMaster.Application.Bookings.Commands
                     bookingId: request.BookingId,
                     errorMessage: ex.Message,
                     stackTrace: ex.StackTrace,
-                    userId: request.UserId
+                    userId: request.UserId,
+                    propertyId: propertyId,
+                    durationMs: stopwatch.ElapsedMilliseconds
                 );
 
                 throw;

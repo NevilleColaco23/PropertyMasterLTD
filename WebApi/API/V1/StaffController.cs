@@ -43,7 +43,6 @@ namespace PropertyMaster.WebApi.API.V1
         /// <param name="propertyIds">The properties selected in the app; only their staff are listed (and only those the user has access to)</param>
         /// <param name="status">active, inactive, or empty for all</param>
         [HttpGet]
-        [LogList("Staff")]
         public async Task<IActionResult> List([FromQuery] string? search, [FromQuery] int? departmentId, [FromQuery] int? positionId,
             [FromQuery] string? status, [FromQuery] int page, [FromQuery] int pageSize = 25, [FromQuery] List<int>? propertyIds = null,
             CancellationToken ct = default)
@@ -71,7 +70,6 @@ namespace PropertyMaster.WebApi.API.V1
         }
 
         [HttpGet("{staffId:long}")]
-        [LogView("Staff")]
         public async Task<IActionResult> Details(long staffId, CancellationToken ct)
         {
             var access = await Access(ct);
