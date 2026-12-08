@@ -95,6 +95,7 @@ Both use only the signed-in user (from the token), never a user id from the requ
 ## Storage
 
 - Collection `UserActivityLogs`. The ids come from the `UserActivityLogs` counter in `KeyCounter` (`EntityName: "UserActivityLogs"`). Until December 2026 `BookingActivityLogger` took its ids from a second counter (`_id: "UserActivityLog"`), so some booking records clashed with existing ids and were never saved; that counter document is no longer used.
+- If the counter is ever behind the collection (records added by a script, a restored backup, an older build), the insert fails with a duplicate `_id`. `UserActivityRepositoryMongo` then raises the counter to the highest `_id` in use (`ICounterService.EnsureAtLeastAsync`, an atomic `$max`, so it never goes down) and tries again, up to 3 attempts. Existing records are never changed. `AccessLogFunction` uses the same repository, so it is covered too.
 - Indexes, created by `UserActivityRepositoryMongo` on startup:
   - `Timestamp`
   - `UserId` + `Timestamp`
