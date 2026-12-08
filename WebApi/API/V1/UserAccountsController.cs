@@ -45,7 +45,6 @@ namespace PropertyMaster.WebApi.API.V1
 
         /// <summary>Every user in the system, with their properties, and every property for the picker.</summary>
         [HttpGet]
-        [LogList("User Account")]
         public async Task<IActionResult> List(CancellationToken ct)
         {
             if (!await IsAdmin(ct)) return Denied();

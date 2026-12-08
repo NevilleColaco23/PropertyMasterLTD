@@ -30,13 +30,11 @@ public class PostsController : ControllerBase
     public PostsController(IMediator mediator) => _mediator = mediator;
 
     [HttpGet]
-    [LogList("Posts")]
     public async Task<ActionResult<List<PostDto>>> GetList([FromQuery] int? limit = null)
         => Ok(await _mediator.Send(new GetPostsListQuery { PropertyId = this.SelectedPropertyId(), Limit = limit ?? 100 }));
 
     /// <summary>The people of the selected property: who can be @mentioned and added to its groups.</summary>
     [HttpGet("people")]
-    [LogList("Team Feed People")]
     public async Task<ActionResult<List<FeedMember>>> GetPeople()
         => Ok(await _mediator.Send(new GetFeedPeopleQuery { PropertyId = this.SelectedPropertyId() }));
 

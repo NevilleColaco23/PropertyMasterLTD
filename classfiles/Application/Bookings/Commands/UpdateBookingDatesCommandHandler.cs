@@ -29,6 +29,8 @@ namespace PropertyMaster.Application.Bookings.Commands
 
         public async Task<BookingEntity> Handle(UpdateBookingDatesCommand request, CancellationToken cancellationToken)
         {
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+            int? propertyId = null; // known once the booking is loaded, for the failure log
             try
             {
 
@@ -52,6 +54,7 @@ namespace PropertyMaster.Application.Bookings.Commands
                 {
                     throw new InvalidOperationException($"Booking with ID '{request.BookingId}' not found");
                 }
+                propertyId = booking.PropertyId;
 
                 // 3. Check for conflicts with other bookings in the same room
                 var conflictFilter = Builders<BookingEntity>.Filter.And(
@@ -132,6 +135,8 @@ namespace PropertyMaster.Application.Bookings.Commands
                     oldPrice: (decimal)oldTotalPrice,
                     newPrice: (decimal)newTotalPrice,
                     userId: request.UserId,
+                    propertyId: booking.PropertyId,
+                    durationMs: stopwatch.ElapsedMilliseconds,
                     isSuccess: true
                 );
 
@@ -145,7 +150,9 @@ namespace PropertyMaster.Application.Bookings.Commands
                     bookingId: request.BookingId,
                     errorMessage: ex.Message,
                     stackTrace: ex.StackTrace,
-                    userId: request.UserId
+                    userId: request.UserId,
+                    propertyId: propertyId,
+                    durationMs: stopwatch.ElapsedMilliseconds
                 );
 
                 throw;

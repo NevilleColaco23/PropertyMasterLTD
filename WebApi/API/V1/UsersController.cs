@@ -28,7 +28,6 @@ namespace PropertyMaster.WebApi.API.V1
         /// screen (system admins, or its menu permission), never the guest demo login.
         /// </summary>
         [HttpGet("getall")]
-        [LogList("Users")]
         public async Task<ActionResult<IEnumerable<GetUserDTO>>> GetAllUsers()
         {
             var access = await _pageAccess.ForAsync(User, this.ActingUserId(0), AppPages.MenuAccessMapping, HttpContext.RequestAborted);
@@ -45,7 +44,6 @@ namespace PropertyMaster.WebApi.API.V1
         /// signed-in user has access to themselves.
         /// </summary>
         [HttpGet("by-property/{propertyId}")]
-        [LogList("Users")]
         public async Task<ActionResult<List<GetUserDTO>>> GetByProperty(int propertyId)
         {
             var allowed = await _propertyScope.PropertyIdsAsync(User, this.ActingUserId(0), HttpContext.RequestAborted);

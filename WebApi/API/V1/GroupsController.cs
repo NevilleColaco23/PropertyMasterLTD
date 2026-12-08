@@ -20,7 +20,6 @@ public class GroupsController : ControllerBase
     public GroupsController(IMediator mediator) => _mediator = mediator;
 
     [HttpGet]
-    [LogList("Groups")]
     public async Task<ActionResult<List<GroupDto>>> GetList()
         => Ok(await _mediator.Send(new GetGroupsListQuery { PropertyId = this.SelectedPropertyId() }));
 

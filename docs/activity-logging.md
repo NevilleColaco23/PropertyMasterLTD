@@ -2,12 +2,24 @@
 
 What users do in the app is recorded in the MongoDB `UserActivityLogs` collection and shown in the dashboard's Activity Stream widget.
 
+## What is logged
+
+| Logged | Not logged |
+|---|---|
+| Creates, updates and deletes | Ordinary list and search-result reads |
+| Logins (password, external provider, guest), sign-up, email confirmation | Detail views (property, guest, staff, menu permission) |
+| Exports (`Bookings/ExportBookings`) | Dashboards, widget library, templates, room planner data |
+| Guest ID document views (`GuestMaster/{guestId}/documents/{fileId}`) | Reports |
+| Booking create, move, date change, cancel, and their failures (once each, see below) | |
+
+Reads were logged once per page load and filled the log with noise, so the `LogList`/`LogView` attributes were taken off those endpoints. The attribute classes still exist, and records already stored are unchanged. Viewing a guest's ID document stays logged because it shows personal data. `ActivityLoggingScopeTests` fails if a list or view attribute is put back on a read endpoint.
+
 ## How an action is logged
 
 Controller actions opt in with an attribute (`classfiles/Application/UserActivity/Attributes/ActivityLogAttribute.cs`):
 
 ```csharp
-[LogList("Bookings")]
+[LogExport("Bookings")]
 [LogCreate("Property", Description = "Created new property")]
 [ActivityLog(ActivityType.Export, "Bookings", "Exported bookings")]   // the general form
 ```
@@ -29,20 +41,47 @@ The shortcuts are `LogCreate`, `LogUpdate`, `LogDelete`, `LogView`, `LogList`, `
 
 The Angular side: `property-context.interceptor.ts` adds `X-Selected-Property` to every request, and services that know better wording set `X-Activity-Message` (see `activity-message.service.ts`).
 
-## Where the entry goes
+## Where the entry goes: one writer
+
+Every activity-log record is saved by `IActivityLogWriter` (`classfiles/Application/UserActivity/Services/IActivityLogWriter.cs`, implemented by `classfiles/Infrastructure/Services/ActivityLogWriter.cs`). `UserActivityService` (used by the filter) and `BookingActivityLogger` both write through it; nothing else writes to `UserActivityLogs`.
+
+The writer:
+
+- fills in what the caller left empty from the current request: IP address, user agent, session (or the request's trace id), the selected property from `X-Selected-Property` (also kept in the metadata as `selected_PropertyId`), and origin "Server";
+- uses an `X-Activity-Message` header as the display message when the caller has none (origin "Client"); when the caller has its own message, the client's is kept in the metadata as `ClientDisplayMessage`;
+- saves through `IUserActivityRepository`, so every record's id comes from the one `UserActivityLogs` counter;
+- never throws. A record that can't be written is reported in the application log, and the action being logged still succeeds.
 
 | `ServiceBus:ConnectionString` | Path |
 |---|---|
-| empty (production and local default) | `UserActivityService.LogActivityAsync` writes straight to `UserActivityLogs`. |
-| set | The filter publishes a `UserActivityEvent` (`Messaging.Shared`) to the `ServiceBus:AccessLogQueueName` queue (default `app-queue`). `AccessLogFunction` (Azure Function, .NET 10 isolated) saves it to `UserActivityLogs`. |
+| empty (production and local default) | Filter → `UserActivityService` → `IActivityLogWriter` → `UserActivityLogs`. |
+| set | The filter publishes a `UserActivityEvent` (`Messaging.Shared`) to the `ServiceBus:AccessLogQueueName` queue (default `app-queue`). `AccessLogFunction` (Azure Function, .NET 10 isolated) saves it to `UserActivityLogs`. Booking records still go through the writer to MongoDB. |
 
-The Service Bus event carries fewer fields than a direct write: no module, user agent, session, duration, success flag or selected property.
+Production has no Service Bus namespace (Terraform sets no connection string), so the writer path is what runs. To use the queue, see [AccessLogFunction/README.md](../AccessLogFunction/README.md).
 
-Production has no Service Bus namespace (Terraform sets no connection string), so the direct write is what runs. To use the queue, see [AccessLogFunction/README.md](../AccessLogFunction/README.md).
+### To do: move the Service Bus code into the writer
+
+The Service Bus publish still lives in `ActivityLoggingActionFilter`; it is the one write path that does not go through `IActivityLogWriter`. Before Service Bus is used, that code must move into the writer, so that every record, booking records included, takes the same path. The `UserActivityEvent` must then carry **all** the fields a direct write saves. Today it has no:
+
+- module, user agent, session id or duration
+- success flag, error message or stack trace
+- selected property (`PropertyId`) or origin
+
+`AccessLogFunction` must save those fields too. Until then, turning Service Bus on would drop them from the filter's records.
 
 ## Booking actions
 
-Booking create, room move, date change and cancellation are logged from their command handlers by `BookingActivityLogger` (`classfiles/Application/Bookings/Services/`), which writes to `UserActivityLogs` directly with booking-specific messages. The user's name is looked up from the user id. Failed attempts are logged too.
+Booking create, room move, date change and cancellation are logged once each, from their command handlers, by `BookingActivityLogger` (`classfiles/Application/Bookings/Services/`). Their endpoints (`Bookings/CreateBooking`, `{id}/move-room`, `{id}/update-dates`, `{id}/cancel`) carry no activity-log attribute: they used to have one too, and every action was logged twice. The other booking changes (details, check-in, check-out, reprice, undo) have no handler logging and keep their `LogUpdate` attribute.
+
+A booking record has:
+
+- a booking-specific message, e.g. "jane moved booking K3X9… from Room 101 to Room 204", and metadata with `BookingId`, `OperationType` (`BookingCreate`, `BookingMove`, `BookingDateUpdate`, `BookingCancellation`) and the old/new values;
+- entity type `Booking`, module `Bookings`, origin "Server", the handler's duration, and the booking's own property id;
+- the IP address, user agent and session, added by the writer.
+
+The user's name is looked up from the user id (falling back to "Unknown User"). A failed attempt writes one record with `IsSuccess = false`, the error and its stack trace. If writing the record fails, the booking action is not affected (`BookingActivityLoggingTests`).
+
+Booking records don't have the filter's generic request metadata (`route_*`, `query_*`, `param_*`, `response_*`), and nothing measures the controller's own time on top of the handler's.
 
 ## Reading the log
 
@@ -55,7 +94,7 @@ Both use only the signed-in user (from the token), never a user id from the requ
 
 ## Storage
 
-- Collection `UserActivityLogs`. The ids come from the `UserActivityLogs` counter in `KeyCounter`.
+- Collection `UserActivityLogs`. The ids come from the `UserActivityLogs` counter in `KeyCounter` (`EntityName: "UserActivityLogs"`). Until December 2026 `BookingActivityLogger` took its ids from a second counter (`_id: "UserActivityLog"`), so some booking records clashed with existing ids and were never saved; that counter document is no longer used.
 - Indexes, created by `UserActivityRepositoryMongo` on startup:
   - `Timestamp`
   - `UserId` + `Timestamp`
@@ -65,6 +104,7 @@ Both use only the signed-in user (from the token), never a user id from the requ
 
 ## Adding logging to a new endpoint
 
-1. Put the matching attribute on the controller action, for example `[LogUpdate("Room")]`.
+1. Put the matching attribute on the controller action, for example `[LogUpdate("Room")]`. Don't log plain reads (lists, detail views, dashboards, reports); log a read only when it exposes sensitive data, like the guest document view.
+   If the handler logs the action itself, don't add an attribute as well, or it is logged twice. Code that logs outside the filter must write through `IActivityLogWriter` (or `UserActivityService`), never to the collection directly.
 2. If the result's id property isn't `Id` or `{EntityType}Id`, set `EntityIdProperty`.
 3. For a clearer message, send `X-Activity-Message` from the Angular service, or add a template to `ActivityMessageTemplates`.

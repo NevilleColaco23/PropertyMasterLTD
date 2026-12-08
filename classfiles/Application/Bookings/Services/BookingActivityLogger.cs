@@ -1,22 +1,30 @@
 using MongoDB.Driver;
+using PropertyMaster.Application.UserActivity.Services;
 using PropertyMaster.Domain.UserActivity;
 
 namespace PropertyMaster.Application.Bookings.Services
 {
     /// <summary>
-    /// Service for logging booking-related activities to UserActivityLogs collection
-    /// Tracks moves, date changes, cancellations, and other booking operations
+    /// Logs booking create, move, date change and cancel (and their failures) with booking-specific messages.
+    /// These are the only activity-log records for those four actions: their endpoints carry no activity-log
+    /// attribute, so the action filter doesn't log them a second time. Records are written through
+    /// <see cref="IActivityLogWriter"/>, which adds the IP address, user agent and session.
     /// </summary>
     public class BookingActivityLogger
     {
         /// <summary>Written when the user can't be worked out.</summary>
         public const string UnknownUser = "Unknown User";
 
-        private readonly IMongoDatabase _database;
+        /// <summary>The module the records are filed under (what the action filter used for these endpoints).</summary>
+        public const string Module = "Bookings";
 
-        public BookingActivityLogger(IMongoDatabase database)
+        private readonly IMongoDatabase _database;
+        private readonly IActivityLogWriter _writer;
+
+        public BookingActivityLogger(IMongoDatabase database, IActivityLogWriter writer)
         {
             _database = database;
+            _writer = writer;
         }
 
         /// <summary>
@@ -29,17 +37,19 @@ namespace PropertyMaster.Application.Bookings.Services
             int userId,
             string? username = null,
             bool isSuccess = true,
-            string? errorMessage = null)
+            string? errorMessage = null,
+            int? propertyId = null,
+            long? durationMs = null)
         {
-            var activityLog = new UserActivityLog
+            await SaveActivityLog(userId, username, name => new UserActivityLog
             {
                 UserId = userId,
-                Username = username ?? string.Empty,
+                Username = name,
                 ActivityType = ActivityType.Update,
                 EntityType = "Booking",
                 EntityId = null, // BookingId is string, not int
                 Action = $"Moved booking {bookingId}",
-                DisplayMessage = $"{username} moved booking {bookingId} from Room {oldRoomNumber} to Room {newRoomNumber}",
+                DisplayMessage = $"{name} moved booking {bookingId} from Room {oldRoomNumber} to Room {newRoomNumber}",
                 Metadata = new Dictionary<string, object>
                 {
                     { "BookingId", bookingId },
@@ -47,12 +57,11 @@ namespace PropertyMaster.Application.Bookings.Services
                     { "NewRoomNumber", newRoomNumber },
                     { "OperationType", "BookingMove" }
                 },
-                Timestamp = DateTime.UtcNow,
                 IsSuccess = isSuccess,
-                ErrorMessage = errorMessage
-            };
-
-            await SaveActivityLog(activityLog);
+                ErrorMessage = errorMessage,
+                PropertyId = propertyId,
+                DurationMs = durationMs
+            });
         }
 
         /// <summary>
@@ -66,29 +75,30 @@ namespace PropertyMaster.Application.Bookings.Services
             int userId,
             string? username = null,
             bool isSuccess = true,
-            string? errorMessage = null)
+            string? errorMessage = null,
+            int? propertyId = null,
+            long? durationMs = null)
         {
-            var activityLog = new UserActivityLog
+            await SaveActivityLog(userId, username, name => new UserActivityLog
             {
                 UserId = userId,
-                Username = username ?? string.Empty,
+                Username = name,
                 ActivityType = ActivityType.Create,
                 EntityType = "Booking",
                 EntityId = null,
                 Action = $"Created booking {bookingId}",
-                DisplayMessage = $"{username} created booking {bookingId} for Room {roomNumber} ({checkInDate:MMM dd} - {checkOutDate:MMM dd})",
+                DisplayMessage = $"{name} created booking {bookingId} for Room {roomNumber} ({checkInDate:MMM dd} - {checkOutDate:MMM dd})",
                 Metadata = new Dictionary<string, object>
                 {
                     { "BookingId", bookingId },
                     { "RoomNumber", roomNumber },
                     { "OperationType", "BookingCreate" }
                 },
-                Timestamp = DateTime.UtcNow,
                 IsSuccess = isSuccess,
-                ErrorMessage = errorMessage
-            };
-
-            await SaveActivityLog(activityLog);
+                ErrorMessage = errorMessage,
+                PropertyId = propertyId,
+                DurationMs = durationMs
+            });
         }
 
         /// <summary>
@@ -105,17 +115,19 @@ namespace PropertyMaster.Application.Bookings.Services
             int userId,
             string? username = null,
             bool isSuccess = true,
-            string? errorMessage = null)
+            string? errorMessage = null,
+            int? propertyId = null,
+            long? durationMs = null)
         {
-            var activityLog = new UserActivityLog
+            await SaveActivityLog(userId, username, name => new UserActivityLog
             {
                 UserId = userId,
-                Username = username ?? string.Empty,
+                Username = name,
                 ActivityType = ActivityType.Update,
                 EntityType = "Booking",
                 EntityId = null,
                 Action = $"Updated dates for booking {bookingId}",
-                DisplayMessage = $"{username} changed booking {bookingId} dates from {oldCheckIn:MMM dd} - {oldCheckOut:MMM dd} to {newCheckIn:MMM dd} - {newCheckOut:MMM dd}",
+                DisplayMessage = $"{name} changed booking {bookingId} dates from {oldCheckIn:MMM dd} - {oldCheckOut:MMM dd} to {newCheckIn:MMM dd} - {newCheckOut:MMM dd}",
                 Metadata = new Dictionary<string, object>
                 {
                     { "BookingId", bookingId },
@@ -128,12 +140,11 @@ namespace PropertyMaster.Application.Bookings.Services
                     { "PriceDifference", newPrice - oldPrice },
                     { "OperationType", "BookingDateUpdate" }
                 },
-                Timestamp = DateTime.UtcNow,
                 IsSuccess = isSuccess,
-                ErrorMessage = errorMessage
-            };
-
-            await SaveActivityLog(activityLog);
+                ErrorMessage = errorMessage,
+                PropertyId = propertyId,
+                DurationMs = durationMs
+            });
         }
 
         /// <summary>
@@ -148,17 +159,19 @@ namespace PropertyMaster.Application.Bookings.Services
             int userId,
             string? username = null,
             bool isSuccess = true,
-            string? errorMessage = null)
+            string? errorMessage = null,
+            int? propertyId = null,
+            long? durationMs = null)
         {
-            var activityLog = new UserActivityLog
+            await SaveActivityLog(userId, username, name => new UserActivityLog
             {
                 UserId = userId,
-                Username = username ?? string.Empty,
+                Username = name,
                 ActivityType = ActivityType.Delete, // Cancellation is a soft delete
                 EntityType = "Booking",
                 EntityId = null,
                 Action = $"Cancelled booking {bookingId}",
-                DisplayMessage = $"{username} cancelled booking {bookingId} for Room {roomNumber} ({checkInDate:MMM dd} - {checkOutDate:MMM dd})",
+                DisplayMessage = $"{name} cancelled booking {bookingId} for Room {roomNumber} ({checkInDate:MMM dd} - {checkOutDate:MMM dd})",
                 Metadata = new Dictionary<string, object>
                 {
                     { "BookingId", bookingId },
@@ -168,12 +181,11 @@ namespace PropertyMaster.Application.Bookings.Services
                     { "CancellationReason", cancellationReason ?? "No reason provided" },
                     { "OperationType", "BookingCancellation" }
                 },
-                Timestamp = DateTime.UtcNow,
                 IsSuccess = isSuccess,
-                ErrorMessage = errorMessage
-            };
-
-            await SaveActivityLog(activityLog);
+                ErrorMessage = errorMessage,
+                PropertyId = propertyId,
+                DurationMs = durationMs
+            });
         }
 
         /// <summary>
@@ -185,63 +197,70 @@ namespace PropertyMaster.Application.Bookings.Services
             string errorMessage,
             string? stackTrace,
             int userId,
-            string? username = null)
+            string? username = null,
+            int? propertyId = null,
+            long? durationMs = null)
         {
-            var activityLog = new UserActivityLog
+            await SaveActivityLog(userId, username, name => new UserActivityLog
             {
                 UserId = userId,
-                Username = username ?? string.Empty,
+                Username = name,
                 ActivityType = ActivityType.Update,
                 EntityType = "Booking",
                 EntityId = null,
                 Action = $"Failed {operationType}",
-                DisplayMessage = $"{username} attempted {operationType} on booking {bookingId} but it failed",
+                DisplayMessage = $"{name} attempted {operationType} on booking {bookingId} but it failed",
                 Metadata = new Dictionary<string, object>
                 {
                     { "BookingId", bookingId },
                     { "OperationType", operationType },
                     { "FailureReason", errorMessage }
                 },
-                Timestamp = DateTime.UtcNow,
                 IsSuccess = false,
                 ErrorMessage = errorMessage,
-                StackTrace = stackTrace
-            };
-
-            await SaveActivityLog(activityLog);
+                StackTrace = stackTrace,
+                PropertyId = propertyId,
+                DurationMs = durationMs
+            });
         }
 
         /// <summary>
-        /// Saves the activity log to MongoDB
+        /// Saves the activity log through the shared writer. Never throws: a log that can't be written must not
+        /// fail the booking (the handlers call this inside their try block).
         /// </summary>
-        private async Task SaveActivityLog(UserActivityLog activityLog)
+        private async Task SaveActivityLog(int userId, string? username, Func<string, UserActivityLog> build)
         {
             try
             {
-                // Callers pass the user id; the name is looked up the same way as for the booking's log column
-                if (string.IsNullOrWhiteSpace(activityLog.Username))
-                    activityLog.Username = await BookingLog.UserNameAsync(_database, activityLog.UserId, CancellationToken.None) ?? UnknownUser;
+                // Callers pass the user id; the name is looked up the same way as for the booking's log column,
+                // before the message is built, so the message starts with it
+                var name = string.IsNullOrWhiteSpace(username)
+                    ? await UserNameOrUnknownAsync(userId)
+                    : username;
 
-                var collection = _database.GetCollection<UserActivityLog>(MongoCollections.UserActivityLogsCollection);
-                
-                // Get next ID using KeyCounter
-                var keyCounterCollection = _database.GetCollection<MongoDB.Bson.BsonDocument>(MongoCollections.KeyCounterCollection);
-                var filter = Builders<MongoDB.Bson.BsonDocument>.Filter.Eq("_id", "UserActivityLog");
-                var update = Builders<MongoDB.Bson.BsonDocument>.Update.Inc("seq", 1);
-                var options = new FindOneAndUpdateOptions<MongoDB.Bson.BsonDocument>
-                {
-                    IsUpsert = true,
-                    ReturnDocument = ReturnDocument.After
-                };
-                var result = await keyCounterCollection.FindOneAndUpdateAsync(filter, update, options);
-                activityLog.Id = result["seq"].AsInt32;
+                var activityLog = build(name);
+                activityLog.Module = Module;
+                activityLog.Origin = "Server";
+                activityLog.Timestamp = DateTime.UtcNow;
 
-                await collection.InsertOneAsync(activityLog);
+                await _writer.WriteAsync(activityLog);
             }
             catch (Exception ex)
             {
                 // Don't throw - logging failures should not break the main operation
                 Console.Error.WriteLine($"BookingActivityLogger: failed to log activity: {ex}");
+            }
+        }
+
+        private async Task<string> UserNameOrUnknownAsync(int userId)
+        {
+            try
+            {
+                return await BookingLog.UserNameAsync(_database, userId, CancellationToken.None) ?? UnknownUser;
+            }
+            catch
+            {
+                return UnknownUser; // a failed name lookup still leaves a record
             }
         }
     }

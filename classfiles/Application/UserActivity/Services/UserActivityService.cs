@@ -1,4 +1,3 @@
-using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
 using PropertyMaster.Domain.UserActivity;
 using System;
 using System.Collections.Generic;
@@ -7,15 +6,15 @@ using System.Threading.Tasks;
 namespace PropertyMaster.Application.UserActivity.Services
 {
     /// <summary>
-    /// Service for logging user activities
+    /// Service for logging user activities. Every record goes through <see cref="IActivityLogWriter"/>.
     /// </summary>
     public class UserActivityService
     {
-        private readonly IUserActivityRepository _repository;
+        private readonly IActivityLogWriter _writer;
 
-        public UserActivityService(IUserActivityRepository repository)
+        public UserActivityService(IActivityLogWriter writer)
         {
-            _repository = repository;
+            _writer = writer;
         }
 
         /// <summary>
@@ -64,7 +63,8 @@ namespace PropertyMaster.Application.UserActivity.Services
                 Origin = origin ?? "Server"
             };
 
-            return await _repository.LogActivityAsync(activity);
+            await _writer.WriteAsync(activity);
+            return activity.Id; // set when the record was saved, 0 when it couldn't be
         }
 
         /// <summary>

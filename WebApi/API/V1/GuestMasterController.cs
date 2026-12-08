@@ -41,7 +41,6 @@ namespace PropertyMaster.WebApi.API.V1
             StatusCode(StatusCodes.Status403Forbidden, new { message = "You do not have access to do this in Guest Master." });
 
         [HttpGet]
-        [LogList("Guests")]
         /// <param name="filter">needsDetails, noIdDocument, or empty for all</param>
         /// <param name="propertyIds">The properties selected in the app; only their guests are listed (and only those the user has access to)</param>
         public async Task<IActionResult> List([FromQuery] string? search, [FromQuery] string? filter, [FromQuery] int page,
@@ -55,7 +54,6 @@ namespace PropertyMaster.WebApi.API.V1
         }
 
         [HttpGet("{guestId:long}")]
-        [LogView("Guest")]
         public async Task<IActionResult> Details(long guestId, CancellationToken ct)
         {
             var access = await Access(ct);
