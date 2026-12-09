@@ -438,6 +438,23 @@ const WIDGETS = [
         IsActive: true
     },
 
+    // The signed-in user's own last 50 actions, newest first, grouped by day. No DataSource: the component reads
+    // GET activity/widget?count=50, which only ever returns the caller's own activity (and no IP addresses).
+    {
+        WidgetId: "activity-log",
+        WidgetType: "activity-log",
+        Name: "My Activity Log",
+        Description: "Your last 50 actions: what you did, when, and whether it worked.",
+        Icon: "receipt_long",
+        Category: "Activity",
+        DefaultSettings: {},
+        DefaultSize: { width: 6, height: 6 },
+        MinSize: { width: 4, height: 4 },
+        MaxSize: { width: 12, height: 12 },
+        RequiredPermissions: [],
+        IsActive: true
+    },
+
     // ---- TEMPLATE: copy, fill in, add above this comment --------------------------------------------------------
     // After adding a widget here, ALSO describe it in the Dashboard Help: add an entry to WIDGET_GUIDE in
     // app/src/app/dashboard/dashboard-help/dashboard-help.content.ts (a backend test fails until you do).

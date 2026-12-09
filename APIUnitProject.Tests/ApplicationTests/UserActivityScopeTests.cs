@@ -4,6 +4,7 @@ using MongoDB.Driver;
 using Moq;
 using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
 using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Application.UserActivity.DTOs;
 using PropertyMaster.Application.UserActivity.Handlers;
 using PropertyMaster.Application.UserActivity.Queries;
 using PropertyMaster.Domain.UserActivity;
@@ -124,6 +125,37 @@ namespace APIUnitProject.Tests.ApplicationTests
 
             Assert.Empty(used);
             Assert.Empty(result);
+        }
+
+        [Fact]
+        public async Task WidgetData_ActivityLogWidget_GetsTheNewest50WithTypeModuleAndOutcome()
+        {
+            var now = DateTime.UtcNow;
+            var logs = Enumerable.Range(1, 80).Select(i => Log(i, Me, now.AddMinutes(-i))).ToList();
+            logs[0].ActivityType = ActivityType.Update;
+            logs[0].Module = "Bookings";
+            logs[0].IsSuccess = false;
+            var handler = new GetActivityWidgetDataQueryHandler(Repository(new(), logs).Object, CurrentUser(Me.ToString()).Object);
+
+            var result = await handler.Handle(new GetActivityWidgetDataQuery(50), default);
+
+            Assert.Equal(50, result.Count);
+            Assert.Equal(logs[0].Timestamp, result[0].Timestamp);     // newest first
+            Assert.Equal(logs[49].Timestamp, result[49].Timestamp);   // and nothing older than the 50th
+            Assert.Equal("Update", result[0].ActivityType);
+            Assert.Equal("Bookings", result[0].Module);
+            Assert.False(result[0].IsSuccess);
+        }
+
+        [Fact]
+        public void WidgetData_CarriesNoTrackingData()
+        {
+            var fields = typeof(ActivityWidgetDTO).GetProperties().Select(p => p.Name).ToList();
+
+            Assert.DoesNotContain("IPAddress", fields);
+            Assert.DoesNotContain("UserAgent", fields);
+            Assert.DoesNotContain("SessionId", fields);
+            Assert.DoesNotContain("Metadata", fields);
         }
 
         [Fact]

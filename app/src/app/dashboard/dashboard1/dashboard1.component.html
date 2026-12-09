@@ -237,6 +237,11 @@
                 <app-activity-stream-widget [settings]="item.settings" style="display: block; height: 100%; width: 100%;"></app-activity-stream-widget>
               }
 
+              <!-- My Activity Log Widget: the user's own last 50 actions -->
+              @if (item.widgetType === 'activity-log') {
+                <app-activity-log-widget [settings]="item.settings" style="display: block; height: 100%; width: 100%;"></app-activity-log-widget>
+              }
+
               <!-- Needs Confirmation Widget -->
               @if (item.widgetType === 'departures-today') {
                 <app-departures-today-widget [settings]="item.settings" style="display: block; height: 100%; width: 100%;"></app-departures-today-widget>

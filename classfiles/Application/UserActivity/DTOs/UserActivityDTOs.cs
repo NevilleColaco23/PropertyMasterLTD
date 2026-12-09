@@ -92,6 +92,17 @@ namespace PropertyMaster.Application.UserActivity.DTOs
         /// </summary>
         public string Action { get; set; }
 
+        /// <summary>The kind of activity (Create, Update, Delete, Login, Export, View...), for the row's icon.</summary>
+        public string ActivityType { get; set; }
+
+        /// <summary>The area of the app it happened in (e.g. "Bookings"), when known.</summary>
+        public string? Module { get; set; }
+
+        /// <summary>Whether it worked; failed attempts (e.g. a booking move that was refused) are logged too.</summary>
+        public bool IsSuccess { get; set; }
+
+        // Deliberately no IP address, user agent or session: widgets show the user's own actions, not tracking data.
+
         /// <summary>
         /// Time ago formatted string (e.g., "5 minutes ago")
         /// </summary>

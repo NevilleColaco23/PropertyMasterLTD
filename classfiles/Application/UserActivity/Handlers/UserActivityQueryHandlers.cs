@@ -179,7 +179,10 @@ namespace PropertyMaster.Application.UserActivity.Handlers
                 {
                     DisplayMessage = activity.DisplayMessage,
                     Timestamp = activity.Timestamp,
-                    Action = activity.Action
+                    Action = activity.Action,
+                    ActivityType = activity.ActivityType.ToString(),
+                    Module = activity.Module,
+                    IsSuccess = activity.IsSuccess
                 })
                 .ToList();
         }

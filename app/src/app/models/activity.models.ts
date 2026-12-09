@@ -38,8 +38,12 @@ export interface ActivitySummaryDTO {
  */
 export interface ActivityWidgetDTO {
   displayMessage: string;
-  timestamp: Date;
+  timestamp: Date | string;
   action: string;
+  /** Create, Update, Delete, Login, Export, View... */
+  activityType?: string;
+  module?: string | null;
+  isSuccess?: boolean;
   timeAgo?: string;
 }
 

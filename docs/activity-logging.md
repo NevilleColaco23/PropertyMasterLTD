@@ -88,7 +88,7 @@ Booking records don't have the filter's generic request metadata (`route_*`, `qu
 | Endpoint | Returns |
 |---|---|
 | `GET /api/v1/activity/summary?recentCount=10` | The signed-in user's activity summary |
-| `GET /api/v1/activity/widget?count=15` | The signed-in user's recent entries for the Activity Stream widget |
+| `GET /api/v1/activity/widget?count=15` | The signed-in user's recent entries (at most 100): message, time, action, activity type, module and success. The **My Activity Log** dashboard widget (`activity-log`) asks for the latest 50. |
 
 Both use only the signed-in user (from the token), never a user id from the request, and they don't return IP addresses. The guest login is one shared account, so guest visitors see each other's guest activity.
 
