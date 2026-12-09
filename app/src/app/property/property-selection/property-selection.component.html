@@ -17,6 +17,19 @@
           <mat-spinner diameter="40"></mat-spinner>
           <p>Loading properties...</p>
         </div>
+      } @else if (loadFailed) {
+        <div class="empty-state" role="alert">
+          <mat-icon class="empty-icon">cloud_off</mat-icon>
+          <h1 id="selection-title">Couldn't load your properties</h1>
+          <p>Something went wrong while loading the properties linked to your account. Please try again in a moment.</p>
+          <div class="empty-actions">
+            <button mat-flat-button color="primary" (click)="loadProperties()">
+              <mat-icon>refresh</mat-icon>
+              Try again
+            </button>
+            <button mat-stroked-button (click)="signOut()">Sign Out</button>
+          </div>
+        </div>
       } @else if (toppingList.length === 0) {
         <div class="empty-state">
           <mat-icon class="empty-icon">home_work</mat-icon>

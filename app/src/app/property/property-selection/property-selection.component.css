@@ -289,6 +289,13 @@ h1 {
   line-height: 1.5;
 }
 
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
 @media (max-width: 600px) {
   .topbar {
     padding: 8px 12px;

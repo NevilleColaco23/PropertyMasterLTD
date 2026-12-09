@@ -41,10 +41,26 @@ export class PropertySelectionComponent implements OnInit {
 
   constructor( private router: Router) {  }
 
+  /** The properties couldn't be loaded (as opposed to the user having none): shows "try again", not "no properties". */
+  loadFailed = false;
+
   ngOnInit(): void {
+    this.loadProperties();
+  }
+
+  /** Loads the user's properties; also the "Try again" button after a failed load. */
+  loadProperties(): void {
+  this.isLoading = true;
+  this.loadFailed = false;
+  this.cdr.markForCheck();
   this.loaderService.getDropdownOptions().subscribe({
     next: (data) => {
-      this.toppingList = data || [];
+      // The service's error handler turns a failed request into null rather than an error
+      if (data == null) {
+        this.showLoadError();
+        return;
+      }
+      this.toppingList = data;
       this.isLoading = false;
 
       // A remembered choice is ticked again (only properties the user can still open). Straight after signing in
@@ -69,12 +85,18 @@ export class PropertySelectionComponent implements OnInit {
     },
     error: err => {
       console.error(err);
-      this.isLoading = false;
-      this.cdr.markForCheck();
+      this.showLoadError();
     }
   });
 
 }
+
+  private showLoadError(): void {
+    this.toppingList = [];
+    this.loadFailed = true;
+    this.isLoading = false;
+    this.cdr.markForCheck();
+  }
 
   get selectedLabel(): string {
     const vals = this.toppings.value ?? [];
