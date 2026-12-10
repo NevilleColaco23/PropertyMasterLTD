@@ -29,6 +29,7 @@ import { ListWidgetComponent, ListWidgetData, ListItem } from '../../widgets/lis
 import { ChartWidgetComponent, ChartWidgetData } from '../../widgets/chart-widget/chart-widget.component';
 import { CalendarWidgetComponent, CalendarWidgetData, CalendarEvent } from '../../widgets/calendar-widget/calendar-widget.component';
 import { ActivityStreamWidgetComponent } from '../../widgets/activity-stream-widget/activity-stream-widget.component';
+import { ActivityLogWidgetComponent } from '../../widgets/activity-log-widget/activity-log-widget.component';
 import { NeedsConfirmationWidgetComponent } from '../../widgets/needs-confirmation-widget/needs-confirmation-widget.component';
 import { ArrivalsTodayWidgetComponent } from '../../widgets/arrivals-today-widget/arrivals-today-widget.component';
 import { DeparturesTodayWidgetComponent } from '../../widgets/departures-today-widget/departures-today-widget.component';
@@ -101,6 +102,7 @@ export type { BookingBar } from './room-planner-layout';
     ChartWidgetComponent,
     CalendarWidgetComponent,
     ActivityStreamWidgetComponent,
+    ActivityLogWidgetComponent,
     NeedsConfirmationWidgetComponent,
     ArrivalsTodayWidgetComponent,
     StaffWidgetComponent,
@@ -502,6 +504,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
         // Activity stream widget loads its own data directly from ActivityService
         item.data = true; // Mark as loaded so it doesn't show loading spinner
         break;
+      case 'activity-log':
       case 'needs-confirmation':
       case 'arrivals-today':
       case 'departures-today':

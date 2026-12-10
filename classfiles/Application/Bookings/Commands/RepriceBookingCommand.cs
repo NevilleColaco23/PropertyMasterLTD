@@ -1,6 +1,7 @@
 using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using PropertyMaster.Application.UserActivity.Services;
 using PropertyMaster.Domain.Bookings;
 
 namespace PropertyMaster.Application.Bookings.Commands 
@@ -130,7 +131,13 @@ namespace PropertyMaster.Application.Bookings.Commands
     {
         private readonly IMongoDatabase _database;
 
-        public RepriceBookingCommandHandler(IMongoDatabase database) => _database = database;
+        private readonly ActivityDetails? _activity;
+
+        public RepriceBookingCommandHandler(IMongoDatabase database, ActivityDetails? activity = null)
+        {
+            _database = database;
+            _activity = activity;
+        }
 
         public async Task<RepriceResult> Handle(RepriceBookingCommand request, CancellationToken cancellationToken)
         {
@@ -139,6 +146,7 @@ namespace PropertyMaster.Application.Bookings.Commands
             var bookings = _database.GetCollection<BsonDocument>(MongoCollections.BookingsCollection);
             var booking = await bookings.Find(f.Eq("bookingId", request.BookingId)).FirstOrDefaultAsync(cancellationToken)
                 ?? throw new InvalidOperationException($"Booking '{request.BookingId}' not found");
+            await BookingActivity.DescribeAsync(_activity, _database, booking, "repriced", "reprice", cancellationToken);
 
             var status = booking.TryGetValue("status", out var s) && s.IsString ? s.AsString : null;
             var checkIn = booking.GetValue("checkInDate", DateTime.MinValue).ToUniversalTime();
@@ -162,7 +170,9 @@ namespace PropertyMaster.Application.Bookings.Commands
                 update = update.Set("paymentStatusId", result.MarkedPaid ? BookingStatuses.PaidPaymentStatusId : PendingPaymentStatusId);
 
             var who = await BookingLog.UserLabelAsync(_database, r.UserId, cancellationToken);
-            update = update.Push(BookingLog.Field, BookingLog.Entry("Repriced", who, Describe(r, oldTotal, newTotal, nights, result, markedPaid)));
+            var detail = Describe(r, oldTotal, newTotal, nights, result, markedPaid);
+            if (_activity != null) _activity.Changes = detail;
+            update = update.Push(BookingLog.Field, BookingLog.Entry("Repriced", who, detail));
 
             // Only if the price wasn't changed (or the booking cancelled) since we read it
             var saved = await bookings.UpdateOneAsync(

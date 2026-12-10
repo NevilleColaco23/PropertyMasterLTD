@@ -122,7 +122,7 @@ namespace PropertyMaster.WebApi.API.V1
         /// Save the details staff add to a booking and optionally confirm it
         /// </summary>
         [HttpPut("{bookingId}/details")]
-        [LogUpdate("Bookings", "Update Details")]
+        [LogUpdate("Bookings", "Update Details", LogOnFailure = true)]
         public async Task<ActionResult> UpdateBookingDetails(
             [FromRoute] string bookingId,
             [FromBody] UpdateBookingDetailsRequest request)
@@ -213,7 +213,7 @@ namespace PropertyMaster.WebApi.API.V1
         /// Check a guest in: saves their details and ID, confirms the booking, records any payment, sets status "checkedin".
         /// </summary>
         [HttpPut("{bookingId}/checkin")]
-        [LogUpdate("Bookings", "CheckIn")]
+        [LogUpdate("Bookings", "CheckIn", LogOnFailure = true)]
         public async Task<ActionResult> CheckInBooking(
             [FromRoute] string bookingId,
             [FromBody] CheckInBookingRequest request)
@@ -234,7 +234,7 @@ namespace PropertyMaster.WebApi.API.V1
         /// Check a guest out: records any payment, sets status "checkedout", and shortens the stay if they leave early.
         /// </summary>
         [HttpPut("{bookingId}/checkout")]
-        [LogUpdate("Bookings", "CheckOut")]
+        [LogUpdate("Bookings", "CheckOut", LogOnFailure = true)]
         public async Task<ActionResult> CheckOutBooking(
             [FromRoute] string bookingId,
             [FromBody] CheckOutBookingRequest request)
@@ -256,7 +256,7 @@ namespace PropertyMaster.WebApi.API.V1
         /// status follows (a higher price on a Paid booking leaves the difference owed) and the change goes in the history.
         /// </summary>
         [HttpPut("{bookingId}/reprice")]
-        [LogUpdate("Bookings", "Reprice")]
+        [LogUpdate("Bookings", "Reprice", LogOnFailure = true)]
         public async Task<ActionResult> RepriceBooking([FromRoute] string bookingId, [FromBody] RepriceBookingRequest request)
         {
             try
@@ -273,7 +273,7 @@ namespace PropertyMaster.WebApi.API.V1
 
         /// <summary>Undo a check-in (a mistake): the booking goes back to confirmed.</summary>
         [HttpPut("{bookingId}/undo-checkin")]
-        [LogUpdate("Bookings", "UndoCheckIn")]
+        [LogUpdate("Bookings", "UndoCheckIn", LogOnFailure = true)]
         public async Task<ActionResult> UndoCheckIn([FromRoute] string bookingId, [FromBody] UndoRequest request)
         {
             try
@@ -289,7 +289,7 @@ namespace PropertyMaster.WebApi.API.V1
 
         /// <summary>Undo a check-out (a mistake): the guest is back in the house, and an early check-out's stay is restored when the room is free.</summary>
         [HttpPut("{bookingId}/undo-checkout")]
-        [LogUpdate("Bookings", "UndoCheckOut")]
+        [LogUpdate("Bookings", "UndoCheckOut", LogOnFailure = true)]
         public async Task<ActionResult> UndoCheckOut([FromRoute] string bookingId, [FromBody] UndoRequest request)
         {
             try

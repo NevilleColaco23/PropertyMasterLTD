@@ -256,8 +256,20 @@ export const WIDGET_GUIDE: WidgetGuideEntry[] = [
   },
   {
     id: 'activity-stream', name: 'Activity Stream', type: 'activity-stream', category: 'Activity', icon: 'history',
-    purpose: 'Your own recent activity in the system: the pages you viewed and the records you created or updated.',
+    purpose: 'Your own recent activity in the system: sign-ins, the records you created, changed or deleted, exports and guest documents you opened.',
     howTo: ['Use the period buttons (for example Today or Yesterday) to show one period. Click the same button again to clear it.', 'It refreshes by itself about once a minute.']
+  },
+  {
+    id: 'activity-log', name: 'My Activity Log', type: 'activity-log', category: 'Activity', icon: 'receipt_long',
+    purpose: 'Your own last 50 actions, newest first and grouped by day: bookings made, moved or cancelled, records you changed, exports, guest documents you opened and sign-ins.',
+    howTo: [
+      'Booking actions name the booking, its guest and room, and list what changed underneath: the old value crossed out, the new one in green.',
+      'Click a booking row to open that booking.',
+      'Hover over the time to see the full date and time.',
+      'A red "Failed" label marks something that was tried but did not go through, for example a check-in with details missing or a room move onto a booked room. The reason is shown underneath.',
+      'Only your own actions are shown. Opening lists and pages is not logged, so it does not appear here.',
+      'Press the refresh icon to load your latest actions.'
+    ]
   },
   {
     id: 'needs-confirmation', name: 'Needs Confirmation', type: 'needs-confirmation', category: 'Bookings', icon: 'pending_actions',
@@ -357,6 +369,7 @@ const TYPE_GUIDE: Record<string, string> = {
   list: 'A short list of recent items.',
   calendar: 'A calendar of upcoming dates.',
   'activity-stream': 'A live stream of recent activity.',
+  'activity-log': 'Your own latest actions, grouped by day.',
   'data-list': 'A short list of records. Click a row to open it, and use the refresh icon to update it.'
 };
 

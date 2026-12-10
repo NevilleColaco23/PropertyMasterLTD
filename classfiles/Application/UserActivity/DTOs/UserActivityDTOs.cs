@@ -92,6 +92,29 @@ namespace PropertyMaster.Application.UserActivity.DTOs
         /// </summary>
         public string Action { get; set; }
 
+        /// <summary>The kind of activity (Create, Update, Delete, Login, Export, View...), for the row's icon.</summary>
+        public string ActivityType { get; set; }
+
+        /// <summary>The area of the app it happened in (e.g. "Bookings"), when known.</summary>
+        public string? Module { get; set; }
+
+        /// <summary>Whether it worked; failed attempts (e.g. a booking move that was refused) are logged too.</summary>
+        public bool IsSuccess { get; set; }
+
+        /// <summary>Why it failed, e.g. "Guest name is required" (what the user was shown). Null when it worked.</summary>
+        public string? ErrorMessage { get; set; }
+
+        /// <summary>What changed, old → new, e.g. "Price: (none) → 3000; Payment status: Pending → Paid". Null when not recorded.</summary>
+        public string? Changes { get; set; }
+
+        /// <summary>The kind of record acted on, e.g. "Booking".</summary>
+        public string? EntityType { get; set; }
+
+        /// <summary>The id of the record acted on (a booking id), so the widget can open it. Null when not recorded.</summary>
+        public string? EntityRef { get; set; }
+
+        // Deliberately no IP address, user agent or session: widgets show the user's own actions, not tracking data.
+
         /// <summary>
         /// Time ago formatted string (e.g., "5 minutes ago")
         /// </summary>

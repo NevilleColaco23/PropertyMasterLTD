@@ -43,6 +43,7 @@ internal static class Startup
         services.AddScoped<IAuditService, AuditService>();
         services.AddHttpContextAccessor();
         services.AddScoped<IActivityLogWriter, ActivityLogWriter>();  // every activity-log write goes through this
+        services.AddScoped<ActivityDetails>();  // what the current request's action did, for its activity-log record
         services.AddScoped<UserActivityService>();
         services.AddScoped<ActivityDisplayMessageBuilder>();  // ⭐ Centralized message builder
         services.AddScoped<BookingActivityLogger>();  // ⭐ Booking operations activity logger

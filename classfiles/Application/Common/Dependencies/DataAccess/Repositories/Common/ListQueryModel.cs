@@ -19,7 +19,10 @@ public class ListQueryModel<TDto> : IRequest<IListResponseModel<TDto>>
     /// <summary>
     /// The expression used for sorting.
     /// </summary>
-    public string OrderBy { get; set; } = "id";
+    // Nullable so an empty "OrderBy=" is not an implicitly required field (a 400 since .NET 7 on this generic class);
+    // never null when read: null becomes the default
+    public string? OrderBy { get => _orderBy; set => _orderBy = value ?? "id"; }
+    private string _orderBy = "id";
 
     /// <summary>
     /// The expression used for filtering the results.
@@ -29,7 +32,9 @@ public class ListQueryModel<TDto> : IRequest<IListResponseModel<TDto>>
     private const int DEFAULT_PAGESIZE = 20;
     private const int MAX_PAGESIZE = 100;
     public int ActiveSortDirection { get; set; } = -1;
-    public string SearchItem { get; set; } = string.Empty;
+    // Nullable for the same reason: the Angular services send "SearchItem=" when there is no search; null becomes ""
+    public string? SearchItem { get => _searchItem; set => _searchItem = value ?? string.Empty; }
+    private string _searchItem = string.Empty;
 
     public void ThrowOrderByIncorrectException(Exception? innerException)
     {

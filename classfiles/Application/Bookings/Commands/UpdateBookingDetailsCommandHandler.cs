@@ -3,6 +3,7 @@ using MongoDB.Bson;
 using MongoDB.Driver;
 using PropertyMaster.Application.Bookings;
 using PropertyMaster.Application.Dependencies.Services;
+using PropertyMaster.Application.UserActivity.Services;
 
 namespace PropertyMaster.Application.Bookings.Commands
 {
@@ -23,11 +24,13 @@ namespace PropertyMaster.Application.Bookings.Commands
 
         private readonly IMongoDatabase _database;
         private readonly ICurrentUserService _currentUser;
+        private readonly ActivityDetails? _activity;
 
-        public UpdateBookingDetailsCommandHandler(IMongoDatabase database, ICurrentUserService currentUser)
+        public UpdateBookingDetailsCommandHandler(IMongoDatabase database, ICurrentUserService currentUser, ActivityDetails? activity = null)
         {
             _database = database;
             _currentUser = currentUser;
+            _activity = activity;
         }
 
         public async Task<bool> Handle(UpdateBookingDetailsCommand request, CancellationToken cancellationToken)
@@ -40,6 +43,9 @@ namespace PropertyMaster.Application.Bookings.Commands
             var booking = await bookings.Find(bookingFilter).FirstOrDefaultAsync(cancellationToken);
             if (booking == null)
                 throw new InvalidOperationException($"Booking '{request.BookingId}' not found");
+            await BookingActivity.DescribeAsync(_activity, _database, booking,
+                d.IsConfirmed ? "confirmed" : "updated the details of",
+                d.IsConfirmed ? "confirm" : "update the details of", cancellationToken);
 
             if (string.IsNullOrWhiteSpace(guest.FirstName))
                 throw new InvalidOperationException("Guest name is required");
@@ -89,6 +95,7 @@ namespace PropertyMaster.Application.Bookings.Commands
             var guestChanges = BookingChanges.GuestChanged(guestBefore, guestAfter);
             if (guestChanges.Length > 0) detail.Add(guestChanges);
             if (detail.Count == 0) detail.Add("no changes");
+            if (_activity != null) _activity.Changes = string.Join("; ", detail);
 
             var who = await BookingLog.UserLabelAsync(_database, _currentUser.UserId, cancellationToken);
             var now = DateTime.UtcNow;

@@ -38,8 +38,20 @@ export interface ActivitySummaryDTO {
  */
 export interface ActivityWidgetDTO {
   displayMessage: string;
-  timestamp: Date;
+  timestamp: Date | string;
   action: string;
+  /** Create, Update, Delete, Login, Export, View... */
+  activityType?: string;
+  module?: string | null;
+  isSuccess?: boolean;
+  /** Why it failed (what the user was shown), only on failed rows */
+  errorMessage?: string | null;
+  /** What changed, old → new, joined with "; " (e.g. "Price: (none) → 3000; Payment status: Pending → Paid") */
+  changes?: string | null;
+  /** The kind of record acted on, e.g. "Booking" */
+  entityType?: string | null;
+  /** The id of the record acted on (a booking id), when known */
+  entityRef?: string | null;
   timeAgo?: string;
 }
 

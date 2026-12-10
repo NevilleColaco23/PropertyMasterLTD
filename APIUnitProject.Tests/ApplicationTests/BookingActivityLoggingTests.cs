@@ -3,6 +3,7 @@ using MongoDB.Driver;
 using Moq;
 using PropertyMaster.Application;
 using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Application.Bookings;
 using PropertyMaster.Application.Bookings.Commands;
 using PropertyMaster.Application.Bookings.Services;
 using PropertyMaster.Application.Services;
@@ -237,6 +238,66 @@ namespace APIUnitProject.Tests.ApplicationTests
             Assert.Equal(BookingActivityLogger.UnknownUser, log.Username);
         }
 
+        // ---------- which booking, and what changed ----------
+
+        private void SetUpGuestBooking(string status = "confirmed")
+        {
+            _mongo.BookingDocuments.Add(new BsonDocument
+            {
+                { "bookingId", BookingId }, { "guestId", 5L }, { "roomNumber", "101" }, { "status", status }, { "propertyId", PropertyId }
+            });
+            _mongo.Guests.Add(new BsonDocument { { "guestId", 5L }, { "firstName", "John" }, { "lastName", "Smith" } });
+        }
+
+        [Fact]
+        public async Task LoggedBookingAction_NamesTheGuest_AndRecordsWhatChanged()
+        {
+            SetUpGuestBooking();
+
+            await Logger().LogBookingMove(BookingId, "101", "204", UserId);
+
+            var log = Assert.Single(_written);
+            Assert.Equal($"jane moved booking {BookingId} (John Smith) from Room 101 to Room 204", log.DisplayMessage);
+            Assert.Equal("Room: 101 → 204", log.Metadata![ActivityDetails.ChangesKey]);
+            Assert.Equal(BookingId, log.Metadata[ActivityDetails.EntityRefKey]);
+        }
+
+        [Fact]
+        public async Task LoggedDateChange_RecordsOldAndNewDatesAndPrice()
+        {
+            await Logger().LogBookingDateUpdate(BookingId,
+                new DateTime(2026, 12, 10), new DateTime(2026, 12, 12), new DateTime(2026, 12, 11), new DateTime(2026, 12, 14),
+                200m, 300m, UserId);
+
+            var changes = (string)Assert.Single(_written).Metadata![ActivityDetails.ChangesKey];
+            Assert.Contains("Check-in date: 10 Dec 2026 → 11 Dec 2026", changes);
+            Assert.Contains("Check-out date: 12 Dec 2026 → 14 Dec 2026", changes);
+            Assert.Contains("Price: 200 → 300", changes);
+        }
+
+        [Fact]
+        public async Task FilterLoggedBookingAction_HandlerDescribesTheBookingAndTheChanges()
+        {
+            SetUpGuestBooking(status: "checkedin");
+            var details = new ActivityDetails();
+
+            await new UndoCheckInCommandHandler(_mongo.Database, details).Handle(new UndoCheckInCommand(BookingId, UserId), CancellationToken.None);
+
+            Assert.True(details.IsDescribed);
+            Assert.Equal($"undid the check-in of booking {BookingId} (John Smith, Room 101)", details.Sentence(isSuccess: true));
+            Assert.Equal($"tried to undo the check-in of booking {BookingId} (John Smith, Room 101)", details.Sentence(isSuccess: false));
+            Assert.Equal(BookingId, details.EntityRef);
+            Assert.Contains("Status: checkedin → confirmed", details.Changes);
+        }
+
+        [Fact]
+        public void BookingTarget_LeavesOutWhatIsNotKnown()
+        {
+            Assert.Equal("booking B1 (John Smith, Room 101)", BookingActivity.Target("B1", "John Smith", "101"));
+            Assert.Equal("booking B1 (Room 101)", BookingActivity.Target("B1", null, "101"));
+            Assert.Equal("booking B1", BookingActivity.Target("B1", " ", null));
+        }
+
         /// <summary>
         /// Just enough of IMongoDatabase for the booking handlers: finds return the documents set up per collection
         /// (Bookings returns its queue in order, then nothing), updates report one modified document.
@@ -247,6 +308,7 @@ namespace APIUnitProject.Tests.ApplicationTests
             public readonly List<BsonDocument> Rooms = new();
             public readonly List<BsonDocument> Guests = new();
             public readonly List<BsonDocument> Users = new();
+            public readonly List<BsonDocument> BookingDocuments = new();   // the BsonDocument view of Bookings (check-in, undo, ...)
             public bool FailUsers;
 
             public IMongoDatabase Database { get; }
@@ -283,8 +345,11 @@ namespace APIUnitProject.Tests.ApplicationTests
                         _ when name == MongoCollections.RoomCollection => Rooms.Take(1),
                         _ when name == MongoCollections.GuestsCollection => Guests.Take(1),
                         _ when name == MongoCollections.UsersCollection => Users.Take(1),
+                        _ when name == MongoCollections.BookingsCollection => BookingDocuments.Take(1),
                         _ => Enumerable.Empty<BsonDocument>()
                     }));
+                c.Setup(x => x.UpdateOneAsync(It.IsAny<FilterDefinition<BsonDocument>>(), It.IsAny<UpdateDefinition<BsonDocument>>(), It.IsAny<UpdateOptions>(), It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(new UpdateResult.Acknowledged(1, 1, null));
                 return c.Object;
             }
 

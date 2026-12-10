@@ -4,6 +4,7 @@ using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
 using PropertyMaster.Application.Dependencies.Services;
 using PropertyMaster.Application.UserActivity.DTOs;
 using PropertyMaster.Application.UserActivity.Queries;
+using PropertyMaster.Application.UserActivity.Services;
 using PropertyMaster.Domain.UserActivity;
 using System;
 using System.Collections.Generic;
@@ -179,9 +180,28 @@ namespace PropertyMaster.Application.UserActivity.Handlers
                 {
                     DisplayMessage = activity.DisplayMessage,
                     Timestamp = activity.Timestamp,
-                    Action = activity.Action
+                    Action = activity.Action,
+                    ActivityType = activity.ActivityType.ToString(),
+                    Module = activity.Module,
+                    IsSuccess = activity.IsSuccess,
+                    ErrorMessage = activity.IsSuccess ? null : Shorten(activity.ErrorMessage, 300),
+                    Changes =MetadataText(activity, ActivityDetails.ChangesKey),
+                    EntityType = activity.EntityType,
+                    // Older booking records name the booking under other keys
+                    EntityRef = MetadataText(activity, ActivityDetails.EntityRefKey)
+                                ?? MetadataText(activity, "BookingId")
+                                ?? MetadataText(activity, "route_bookingId")
                 })
                 .ToList();
         }
+
+        private static string? Shorten(string? text, int max)
+            => string.IsNullOrWhiteSpace(text) ? null : text.Length <= max ? text.Trim() : text[..max].TrimEnd() + "…";
+
+        private static string? MetadataText(UserActivityLog activity, string key)
+            => activity.Metadata != null && activity.Metadata.TryGetValue(key, out var value)
+               && value?.ToString() is { Length: > 0 } text
+                ? text
+                : null;
     }
 }

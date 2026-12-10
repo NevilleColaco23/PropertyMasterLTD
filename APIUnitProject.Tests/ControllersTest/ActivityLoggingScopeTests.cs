@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -87,16 +88,21 @@ namespace APIUnitProject.Tests.ControllersTest
 
         private readonly List<UserActivityLog> _written = new();
 
-        private async Task RunFilter(Type controller, string action, IActionResult result)
+        private async Task RunFilter(Type controller, string action, IActionResult result,
+            Action<ActivityDetails>? handlerDescribes = null, string? propertyName = null)
         {
             var writer = new Mock<IActivityLogWriter>();
             writer.Setup(w => w.WriteAsync(It.IsAny<UserActivityLog>(), It.IsAny<CancellationToken>()))
                 .Callback<UserActivityLog, CancellationToken>((log, _) => _written.Add(log))
                 .Returns(Task.CompletedTask);
 
+            var properties = new Mock<IPropertyRepository>();
+            if (propertyName != null)
+                properties.Setup(p => p.GetByIdAsync(12)).ReturnsAsync(new PropertyMaster.Domain.Property.Property(propertyName, true));
+
             var filter = new ActivityLoggingActionFilter(
                 new UserActivityService(writer.Object),
-                new ActivityDisplayMessageBuilder(new Mock<IPropertyRepository>().Object),
+                new ActivityDisplayMessageBuilder(properties.Object),
                 new Mock<IServiceBusPublisher>().Object,
                 Options.Create(new ServiceBusOptions())); // no connection string: the filter writes through the writer
 
@@ -104,6 +110,8 @@ namespace APIUnitProject.Tests.ControllersTest
             var http = new DefaultHttpContext();
             http.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.5");
             http.Request.Headers["X-Selected-Property"] = "12";
+            var details = new ActivityDetails();   // what the request's handler fills in (one per request)
+            http.RequestServices = new ServiceCollection().AddSingleton(details).BuildServiceProvider();
             var descriptor = new ControllerActionDescriptor
             {
                 MethodInfo = method,
@@ -117,8 +125,82 @@ namespace APIUnitProject.Tests.ControllersTest
             var filters = new List<IFilterMetadata>();
             var executing = new ActionExecutingContext(actionContext, filters, new Dictionary<string, object?>(), controller: new object());
 
-            await filter.OnActionExecutionAsync(executing,
-                () => Task.FromResult(new ActionExecutedContext(actionContext, filters, new object()) { Result = result }));
+            await filter.OnActionExecutionAsync(executing, () =>
+            {
+                handlerDescribes?.Invoke(details);   // the action runs here, as the handler would
+                return Task.FromResult(new ActionExecutedContext(actionContext, filters, new object()) { Result = result });
+            });
+        }
+
+        [Fact]
+        public async Task Filter_BookingUpdate_NamesTheBookingAndRecordsTheChanges()
+        {
+            await RunFilter(typeof(BookingsController), nameof(BookingsController.CheckInBooking), new OkObjectResult(new { }),
+                d =>
+                {
+                    d.Describe("checked in", "check in", "Booking", "K7Q2M9XP4A", "booking K7Q2M9XP4A (John Smith, Room 101)");
+                    d.Changes = "Status: confirmed → checkedin; Price: (none) → 3000";
+                },
+                propertyName: "The Grand Meredian");
+
+            var log = Assert.Single(_written);
+            Assert.EndsWith("checked in booking K7Q2M9XP4A (John Smith, Room 101) in The Grand Meredian", log.DisplayMessage);
+            Assert.Equal("Checked in booking K7Q2M9XP4A", log.Action);
+            Assert.Equal("Booking", log.EntityType);
+            Assert.Equal("Status: confirmed → checkedin; Price: (none) → 3000", log.Metadata![ActivityDetails.ChangesKey]);
+            Assert.Equal("K7Q2M9XP4A", log.Metadata[ActivityDetails.EntityRefKey]);
+            Assert.Equal(12, log.PropertyId);
+            Assert.True(log.IsSuccess);
+        }
+
+        [Theory]
+        [InlineData(nameof(BookingsController.UpdateBookingDetails))]
+        [InlineData(nameof(BookingsController.CheckInBooking))]
+        [InlineData(nameof(BookingsController.CheckOutBooking))]
+        [InlineData(nameof(BookingsController.RepriceBooking))]
+        [InlineData(nameof(BookingsController.UndoCheckIn))]
+        [InlineData(nameof(BookingsController.UndoCheckOut))]
+        public void BookingEdits_LogTheirFailuresToo(string action)
+            => Assert.True(LogAttribute(typeof(BookingsController), action)?.LogOnFailure, $"{action} should log failed attempts");
+
+        [Fact]
+        public async Task Filter_FailedBookingEdit_WritesOneFailedRecord_WithTheReason_AndNoChanges()
+        {
+            await RunFilter(typeof(BookingsController), nameof(BookingsController.CheckInBooking),
+                new BadRequestObjectResult(new { success = false, message = "Guest name is required" }),
+                d =>
+                {
+                    d.Describe("checked in", "check in", "Booking", "K7Q2M9XP4A", "booking K7Q2M9XP4A (John Smith, Room 101)");
+                    d.Changes = "Status: confirmed → checkedin";   // worked out, but never saved
+                });
+
+            var log = Assert.Single(_written);
+            Assert.False(log.IsSuccess);
+            Assert.Contains(" tried to check in booking K7Q2M9XP4A (John Smith, Room 101) in Property #12", log.DisplayMessage);
+            Assert.Equal("Guest name is required", log.ErrorMessage);
+            Assert.False(log.Metadata!.ContainsKey(ActivityDetails.ChangesKey));
+            Assert.Equal("K7Q2M9XP4A", log.Metadata[ActivityDetails.EntityRefKey]);
+        }
+
+        [Fact]
+        public void ErrorText_TakesTheMessageOutOfTheResponse()
+        {
+            Assert.Equal("Guest name is required", ActivityLoggingActionFilter.ErrorText(new { success = false, message = "Guest name is required" }));
+            Assert.Equal("Not allowed", ActivityLoggingActionFilter.ErrorText("Not allowed"));
+            Assert.Equal("Bad dates", ActivityLoggingActionFilter.ErrorText(new ProblemDetails { Title = "Invalid", Detail = "Bad dates" }));
+            Assert.Null(ActivityLoggingActionFilter.ErrorText(null));
+        }
+
+        [Fact]
+        public async Task Filter_ActionThatDoesNotDescribeItself_KeepsTheGenericMessage_WithOneIn()
+        {
+            await RunFilter(typeof(BookingsController), nameof(BookingsController.CheckInBooking), new OkObjectResult(new { }),
+                propertyName: "The Grand Meredian");
+
+            var log = Assert.Single(_written);
+            Assert.EndsWith(" in The Grand Meredian", log.DisplayMessage);
+            Assert.DoesNotContain("in in", log.DisplayMessage);
+            Assert.False(log.Metadata!.ContainsKey(ActivityDetails.ChangesKey));
         }
 
         [Fact]
