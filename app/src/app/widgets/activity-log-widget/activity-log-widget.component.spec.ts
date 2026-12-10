@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { ActivityService } from '../../services/activity.service';
 import { ActivityWidgetDTO } from '../../models/activity.models';
-import { ActivityLogWidgetComponent, groupByDay } from './activity-log-widget.component';
+import { ActivityLogWidgetComponent, groupByDay, parseChanges } from './activity-log-widget.component';
 
 describe('ActivityLogWidgetComponent', () => {
   let fixture: ComponentFixture<ActivityLogWidgetComponent>;
@@ -19,7 +20,7 @@ describe('ActivityLogWidgetComponent', () => {
     response = () => of([]);
     await TestBed.configureTestingModule({
       imports: [ActivityLogWidgetComponent],
-      providers: [{
+      providers: [provideRouter([]), {
         provide: ActivityService,
         useValue: { getWidgetData: (count: number) => { requestedCount = count; return response(); } }
       }]
@@ -90,5 +91,48 @@ describe('ActivityLogWidgetComponent', () => {
 
     expect(days.map(d => d.label)).toEqual(['Today', 'Yesterday', 'Tue 8 Dec']);
     expect(days.map(d => d.items.length)).toEqual([2, 1, 1]);
+  });
+
+  it('shows what changed, one line per field, old and new', () => {
+    response = () => of([entry(1, {
+      displayMessage: 'jane checked in booking K7Q2M9XP4A (John Smith, Room 101)',
+      changes: 'Status: confirmed → checkedin; Price: (none) → 3000; early check-out, stay shortened'
+    })]);
+    const page = create();
+
+    const lines = page.querySelectorAll('.al-changes li');
+    expect(lines.length).toBe(3);
+    expect(lines[0].querySelector('.al-field')?.textContent).toContain('Status');
+    expect(lines[0].querySelector('.al-old')?.textContent).toContain('confirmed');
+    expect(lines[0].querySelector('.al-new')?.textContent).toContain('checkedin');
+    expect(lines[2].textContent).toContain('early check-out, stay shortened');
+    expect(page.querySelector('.al-message')?.textContent).toContain('John Smith, Room 101');
+  });
+
+  it('opens the booking a row is about', () => {
+    response = () => of([entry(1, { entityType: 'Booking', entityRef: 'K7Q2M9XP4A' })]);
+    const page = create();
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+
+    (page.querySelector('.al-row.linked') as HTMLElement).click();
+
+    expect(navigate).toHaveBeenCalledWith(['/propertyLanding/bookingsReport/edit', 'K7Q2M9XP4A']);
+  });
+
+  it('does not make rows about other records clickable', () => {
+    response = () => of([entry(1, { entityType: 'Dashboard', entityRef: '4' })]);
+    const page = create();
+
+    expect(page.querySelector('.al-row.linked')).toBeNull();
+  });
+
+  it('parses change text', () => {
+    expect(parseChanges(null)).toEqual([]);
+    expect(parseChanges('no changes')).toEqual([]);
+    expect(parseChanges('Room: 101 → 204')).toEqual([{ field: 'Room', from: '101', to: '204' }]);
+    expect(parseChanges('Status: cancelled; Reason: Guest asked')).toEqual([
+      { field: 'Status', from: null, to: 'cancelled' },
+      { field: 'Reason', from: null, to: 'Guest asked' }
+    ]);
   });
 });

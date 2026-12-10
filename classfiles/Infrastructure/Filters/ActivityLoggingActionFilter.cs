@@ -107,6 +107,20 @@ namespace PropertyMaster.Infrastructure.Filters
                     // ⭐ NEW: Determine origin (Client if message provided, otherwise Server)
                     var origin = !string.IsNullOrEmpty(displayMessage) ? "Client" : "Server";
 
+                    // What the action said it did (which record, what changed), when it described itself
+                    var details = context.HttpContext.RequestServices?.GetService(typeof(ActivityDetails)) as ActivityDetails;
+                    if (details?.IsDescribed == true)
+                    {
+                        entityType = details.EntityType ?? entityType;
+                        action = details.ActionText();
+                        metadata[ActivityDetails.EntityRefKey] = details.EntityRef ?? string.Empty;
+                        if (!string.IsNullOrWhiteSpace(details.Changes))
+                            metadata[ActivityDetails.ChangesKey] = details.Changes;
+
+                        if (string.IsNullOrEmpty(displayMessage))
+                            displayMessage = await _messageBuilder.BuildDescribedMessageAsync(details, isSuccess, username, metadata);
+                    }
+
                     // ⭐ PRIORITY 2: If no client message, build one server-side
                     if (string.IsNullOrEmpty(displayMessage))
                     {

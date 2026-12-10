@@ -1,3 +1,4 @@
+using MongoDB.Bson;
 using MongoDB.Driver;
 using PropertyMaster.Application.UserActivity.Services;
 using PropertyMaster.Domain.UserActivity;
@@ -41,7 +42,7 @@ namespace PropertyMaster.Application.Bookings.Services
             int? propertyId = null,
             long? durationMs = null)
         {
-            await SaveActivityLog(userId, username, name => new UserActivityLog
+            await SaveActivityLog(userId, username, bookingId, (name, booking) => new UserActivityLog
             {
                 UserId = userId,
                 Username = name,
@@ -49,13 +50,14 @@ namespace PropertyMaster.Application.Bookings.Services
                 EntityType = "Booking",
                 EntityId = null, // BookingId is string, not int
                 Action = $"Moved booking {bookingId}",
-                DisplayMessage = $"{name} moved booking {bookingId} from Room {oldRoomNumber} to Room {newRoomNumber}",
+                DisplayMessage = $"{name} moved {booking} from Room {oldRoomNumber} to Room {newRoomNumber}",
                 Metadata = new Dictionary<string, object>
                 {
                     { "BookingId", bookingId },
                     { "OldRoomNumber", oldRoomNumber },
                     { "NewRoomNumber", newRoomNumber },
-                    { "OperationType", "BookingMove" }
+                    { "OperationType", "BookingMove" },
+                    { ActivityDetails.ChangesKey, $"Room: {oldRoomNumber} → {newRoomNumber}" }
                 },
                 IsSuccess = isSuccess,
                 ErrorMessage = errorMessage,
@@ -79,7 +81,7 @@ namespace PropertyMaster.Application.Bookings.Services
             int? propertyId = null,
             long? durationMs = null)
         {
-            await SaveActivityLog(userId, username, name => new UserActivityLog
+            await SaveActivityLog(userId, username, bookingId, (name, booking) => new UserActivityLog
             {
                 UserId = userId,
                 Username = name,
@@ -87,7 +89,7 @@ namespace PropertyMaster.Application.Bookings.Services
                 EntityType = "Booking",
                 EntityId = null,
                 Action = $"Created booking {bookingId}",
-                DisplayMessage = $"{name} created booking {bookingId} for Room {roomNumber} ({checkInDate:MMM dd} - {checkOutDate:MMM dd})",
+                DisplayMessage = $"{name} created {booking} for Room {roomNumber} ({checkInDate:MMM dd} - {checkOutDate:MMM dd})",
                 Metadata = new Dictionary<string, object>
                 {
                     { "BookingId", bookingId },
@@ -119,7 +121,7 @@ namespace PropertyMaster.Application.Bookings.Services
             int? propertyId = null,
             long? durationMs = null)
         {
-            await SaveActivityLog(userId, username, name => new UserActivityLog
+            await SaveActivityLog(userId, username, bookingId, (name, booking) => new UserActivityLog
             {
                 UserId = userId,
                 Username = name,
@@ -127,7 +129,7 @@ namespace PropertyMaster.Application.Bookings.Services
                 EntityType = "Booking",
                 EntityId = null,
                 Action = $"Updated dates for booking {bookingId}",
-                DisplayMessage = $"{name} changed booking {bookingId} dates from {oldCheckIn:MMM dd} - {oldCheckOut:MMM dd} to {newCheckIn:MMM dd} - {newCheckOut:MMM dd}",
+                DisplayMessage = $"{name} changed {booking} dates from {oldCheckIn:MMM dd} - {oldCheckOut:MMM dd} to {newCheckIn:MMM dd} - {newCheckOut:MMM dd}",
                 Metadata = new Dictionary<string, object>
                 {
                     { "BookingId", bookingId },
@@ -138,7 +140,10 @@ namespace PropertyMaster.Application.Bookings.Services
                     { "OldPrice", oldPrice },
                     { "NewPrice", newPrice },
                     { "PriceDifference", newPrice - oldPrice },
-                    { "OperationType", "BookingDateUpdate" }
+                    { "OperationType", "BookingDateUpdate" },
+                    { ActivityDetails.ChangesKey, BookingChanges.Describe(
+                        new Dictionary<string, object?> { ["checkInDate"] = Day(oldCheckIn), ["checkOutDate"] = Day(oldCheckOut), ["totalPrice"] = oldPrice },
+                        new Dictionary<string, object?> { ["checkInDate"] = Day(newCheckIn), ["checkOutDate"] = Day(newCheckOut), ["totalPrice"] = newPrice }) }
                 },
                 IsSuccess = isSuccess,
                 ErrorMessage = errorMessage,
@@ -163,7 +168,7 @@ namespace PropertyMaster.Application.Bookings.Services
             int? propertyId = null,
             long? durationMs = null)
         {
-            await SaveActivityLog(userId, username, name => new UserActivityLog
+            await SaveActivityLog(userId, username, bookingId, (name, booking) => new UserActivityLog
             {
                 UserId = userId,
                 Username = name,
@@ -171,7 +176,7 @@ namespace PropertyMaster.Application.Bookings.Services
                 EntityType = "Booking",
                 EntityId = null,
                 Action = $"Cancelled booking {bookingId}",
-                DisplayMessage = $"{name} cancelled booking {bookingId} for Room {roomNumber} ({checkInDate:MMM dd} - {checkOutDate:MMM dd})",
+                DisplayMessage = $"{name} cancelled {booking} for Room {roomNumber} ({checkInDate:MMM dd} - {checkOutDate:MMM dd})",
                 Metadata = new Dictionary<string, object>
                 {
                     { "BookingId", bookingId },
@@ -179,7 +184,10 @@ namespace PropertyMaster.Application.Bookings.Services
                     { "CheckInDate", checkInDate.ToString("yyyy-MM-dd") },
                     { "CheckOutDate", checkOutDate.ToString("yyyy-MM-dd") },
                     { "CancellationReason", cancellationReason ?? "No reason provided" },
-                    { "OperationType", "BookingCancellation" }
+                    { "OperationType", "BookingCancellation" },
+                    { ActivityDetails.ChangesKey, string.IsNullOrWhiteSpace(cancellationReason)
+                        ? "Status: cancelled"
+                        : $"Status: cancelled; Reason: {cancellationReason.Trim()}" }
                 },
                 IsSuccess = isSuccess,
                 ErrorMessage = errorMessage,
@@ -201,7 +209,7 @@ namespace PropertyMaster.Application.Bookings.Services
             int? propertyId = null,
             long? durationMs = null)
         {
-            await SaveActivityLog(userId, username, name => new UserActivityLog
+            await SaveActivityLog(userId, username, bookingId, (name, booking) => new UserActivityLog
             {
                 UserId = userId,
                 Username = name,
@@ -209,7 +217,7 @@ namespace PropertyMaster.Application.Bookings.Services
                 EntityType = "Booking",
                 EntityId = null,
                 Action = $"Failed {operationType}",
-                DisplayMessage = $"{name} attempted {operationType} on booking {bookingId} but it failed",
+                DisplayMessage = $"{name} attempted {operationType} on {booking} but it failed",
                 Metadata = new Dictionary<string, object>
                 {
                     { "BookingId", bookingId },
@@ -228,7 +236,7 @@ namespace PropertyMaster.Application.Bookings.Services
         /// Saves the activity log through the shared writer. Never throws: a log that can't be written must not
         /// fail the booking (the handlers call this inside their try block).
         /// </summary>
-        private async Task SaveActivityLog(int userId, string? username, Func<string, UserActivityLog> build)
+        private async Task SaveActivityLog(int userId, string? username, string bookingId, Func<string, string, UserActivityLog> build)
         {
             try
             {
@@ -238,7 +246,12 @@ namespace PropertyMaster.Application.Bookings.Services
                     ? await UserNameOrUnknownAsync(userId)
                     : username;
 
-                var activityLog = build(name);
+                // "booking K7Q2M9XP4A (John Smith)": the id alone means nothing to staff
+                var booking = BookingActivity.Target(bookingId, await GuestNameOrNullAsync(bookingId), roomNumber: null);
+
+                var activityLog = build(name, booking);
+                activityLog.Metadata ??= new Dictionary<string, object>();
+                activityLog.Metadata[ActivityDetails.EntityRefKey] = bookingId;
                 activityLog.Module = Module;
                 activityLog.Origin = "Server";
                 activityLog.Timestamp = DateTime.UtcNow;
@@ -249,6 +262,29 @@ namespace PropertyMaster.Application.Bookings.Services
             {
                 // Don't throw - logging failures should not break the main operation
                 Console.Error.WriteLine($"BookingActivityLogger: failed to log activity: {ex}");
+            }
+        }
+
+        /// <summary>
+        /// A booking date as the calendar day it names. Dates from a request have no time zone, and
+        /// BookingChanges would otherwise read them as server-local time and could show the day before.
+        /// </summary>
+        private static DateTime Day(DateTime date)
+            => date.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(date, DateTimeKind.Utc) : date;
+
+        /// <summary>The booking's guest's name, or null (no booking, no guest, or the lookup failed).</summary>
+        private async Task<string?> GuestNameOrNullAsync(string bookingId)
+        {
+            try
+            {
+                var booking = await _database.GetCollection<BsonDocument>(MongoCollections.BookingsCollection)
+                    .Find(Builders<BsonDocument>.Filter.Eq("bookingId", bookingId))
+                    .FirstOrDefaultAsync();
+                return booking == null ? null : await BookingActivity.GuestNameAsync(_database, booking, CancellationToken.None);
+            }
+            catch
+            {
+                return null; // the record is still written, just without the guest's name
             }
         }
 

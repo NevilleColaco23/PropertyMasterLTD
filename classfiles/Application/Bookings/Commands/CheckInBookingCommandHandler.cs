@@ -3,6 +3,7 @@ using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using PropertyMaster.Application.Bookings;
+using PropertyMaster.Application.UserActivity.Services;
 using PropertyMaster.Domain.Bookings;
 
 namespace PropertyMaster.Application.Bookings.Commands
@@ -25,7 +26,13 @@ namespace PropertyMaster.Application.Bookings.Commands
 
         private readonly IMongoDatabase _database;
 
-        public CheckInBookingCommandHandler(IMongoDatabase database) => _database = database;
+        private readonly ActivityDetails? _activity;
+
+        public CheckInBookingCommandHandler(IMongoDatabase database, ActivityDetails? activity = null)
+        {
+            _database = database;
+            _activity = activity;
+        }
 
         public async Task<bool> Handle(CheckInBookingCommand request, CancellationToken cancellationToken)
         {
@@ -37,6 +44,7 @@ namespace PropertyMaster.Application.Bookings.Commands
             var booking = await bookings.Find(f.Eq("bookingId", request.BookingId)).FirstOrDefaultAsync(cancellationToken);
             if (booking == null)
                 throw new InvalidOperationException($"Booking '{request.BookingId}' not found");
+            await BookingActivity.DescribeAsync(_activity, _database, booking, "checked in", "check in", cancellationToken);
 
             var status = booking.TryGetValue("status", out var s) && s.IsString ? s.AsString : null;
             var checkIn = booking.GetValue("checkInDate", DateTime.MinValue).ToUniversalTime();
@@ -85,6 +93,7 @@ namespace PropertyMaster.Application.Bookings.Commands
             if (changes.Length > 0) detail.Add(changes);
             var guestChanges = BookingChanges.GuestChanged(guestBefore, guestAfter);
             if (guestChanges.Length > 0) detail.Add(guestChanges);
+            if (_activity != null) _activity.Changes = string.Join("; ", detail);
 
             var who = await BookingLog.UserLabelAsync(_database, r.UserId, cancellationToken);
             var now = DateTime.UtcNow;

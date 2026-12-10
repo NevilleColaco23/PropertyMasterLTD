@@ -83,6 +83,19 @@ The user's name is looked up from the user id (falling back to "Unknown User"). 
 
 Booking records don't have the filter's generic request metadata (`route_*`, `query_*`, `param_*`, `response_*`), and nothing measures the controller's own time on top of the handler's.
 
+### Which booking, and what changed
+
+Every booking record names the booking the way staff recognise it, by guest and room: "jane checked in booking K3X9… (John Smith, Room 101) in The Grand Meredian". It also carries two metadata keys:
+
+- `Changes`: the changed fields, old → new, e.g. `Status: confirmed → checkedin; Price: (none) → 3000`. It is the same text the handler writes to the booking's own `log` field (`BookingChanges`), so the two never disagree.
+- `EntityRef`: the booking id. `EntityId` is a number and a booking id is a string, so the id goes here instead; the My Activity Log widget uses it to open the booking.
+
+For the actions the filter logs (details, check-in, check-out, reprice, undo check-in/out), the handler describes what it did on the request's `ActivityDetails` (scoped, `Application/UserActivity/Services`), through `BookingActivity.DescribeAsync` as soon as the booking is loaded, and sets `Changes` before saving. After the action has run, the filter reads it and uses it for the message, `Action`, `EntityType` and the two metadata keys. An action that describes nothing gets the generic message as before. `BookingActivityLogger` names the guest and adds the same keys for create, move, date change and cancel.
+
+These endpoints still log only successes (`LogOnFailure` is off), as before.
+
+Records written before this change keep their old messages, for example "updated Bookings in in The Grand Meredian" (the doubled "in" is fixed for new records).
+
 ## Reading the log
 
 | Endpoint | Returns |
@@ -109,3 +122,4 @@ Both use only the signed-in user (from the token), never a user id from the requ
    If the handler logs the action itself, don't add an attribute as well, or it is logged twice. Code that logs outside the filter must write through `IActivityLogWriter` (or `UserActivityService`), never to the collection directly.
 2. If the result's id property isn't `Id` or `{EntityType}Id`, set `EntityIdProperty`.
 3. For a clearer message, send `X-Activity-Message` from the Angular service, or add a template to `ActivityMessageTemplates`.
+4. To say which record was changed and how, take `ActivityDetails? activity = null` in the handler, call `activity.Describe(...)` once the record is loaded and set `activity.Changes` (see the booking handlers). The message and the widget pick it up with no other change.

@@ -63,14 +63,14 @@ namespace PropertyMaster.Application.UserActivity.Services
                     var propertyContext = await GetPropertyContextAsync(metadata, shortFormat: true);
                     if (!string.IsNullOrEmpty(propertyContext))
                     {
-                        // Use template with property context
+                        // The context already reads "in <property>", so it is appended as it is (putting it into
+                        // GenericActionWithProperty, which adds its own "in", gave "in in <property>")
                         message = string.Format(
-                            ActivityMessageTemplates.GenericActionWithProperty,
+                            ActivityMessageTemplates.GenericAction,
                             userDisplayName,
                             verb,
-                            entityName,
-                            propertyContext
-                        );
+                            entityName
+                        ) + " " + propertyContext;
                     }
                     else
                     {
@@ -116,6 +116,20 @@ namespace PropertyMaster.Application.UserActivity.Services
                     entityType ?? "system"
                 );
             }
+        }
+
+        /// <summary>
+        /// The message for an action that described itself (see <see cref="ActivityDetails"/>), e.g.
+        /// "jane checked in booking K7Q2M9XP4A (John Smith, Room 101) in The Grand Meredian". The changes are kept
+        /// out of the message (they go in the record's metadata) so lists stay one line long.
+        /// </summary>
+        public async Task<string> BuildDescribedMessageAsync(
+            ActivityDetails details, bool isSuccess, string username, Dictionary<string, object>? metadata = null)
+        {
+            metadata ??= new Dictionary<string, object>();
+            var message = $"{GetUserDisplayName(username, metadata)} {details.Sentence(isSuccess)}";
+            var propertyContext = await GetPropertyContextAsync(metadata, shortFormat: true);
+            return string.IsNullOrEmpty(propertyContext) ? message : $"{message} {propertyContext}";
         }
 
         #region Activity Type Classification

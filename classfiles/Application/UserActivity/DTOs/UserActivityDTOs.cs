@@ -101,6 +101,15 @@ namespace PropertyMaster.Application.UserActivity.DTOs
         /// <summary>Whether it worked; failed attempts (e.g. a booking move that was refused) are logged too.</summary>
         public bool IsSuccess { get; set; }
 
+        /// <summary>What changed, old → new, e.g. "Price: (none) → 3000; Payment status: Pending → Paid". Null when not recorded.</summary>
+        public string? Changes { get; set; }
+
+        /// <summary>The kind of record acted on, e.g. "Booking".</summary>
+        public string? EntityType { get; set; }
+
+        /// <summary>The id of the record acted on (a booking id), so the widget can open it. Null when not recorded.</summary>
+        public string? EntityRef { get; set; }
+
         // Deliberately no IP address, user agent or session: widgets show the user's own actions, not tracking data.
 
         /// <summary>

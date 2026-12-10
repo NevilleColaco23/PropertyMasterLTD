@@ -263,7 +263,9 @@ export const WIDGET_GUIDE: WidgetGuideEntry[] = [
     id: 'activity-log', name: 'My Activity Log', type: 'activity-log', category: 'Activity', icon: 'receipt_long',
     purpose: 'Your own last 50 actions, newest first and grouped by day: bookings made, moved or cancelled, records you changed, exports, guest documents you opened and sign-ins.',
     howTo: [
-      'Hover over the time to see the full date and time; hover over a long line to read all of it.',
+      'Booking actions name the booking, its guest and room, and list what changed underneath: the old value crossed out, the new one in green.',
+      'Click a booking row to open that booking.',
+      'Hover over the time to see the full date and time.',
       'A red "Failed" label marks something that was tried but did not go through, for example a room move onto a booked room.',
       'Only your own actions are shown. Opening lists and pages is not logged, so it does not appear here.',
       'Press the refresh icon to load your latest actions.'

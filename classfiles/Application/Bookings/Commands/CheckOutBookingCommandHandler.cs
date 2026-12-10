@@ -2,6 +2,7 @@ using MediatR;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using PropertyMaster.Application.Bookings;
+using PropertyMaster.Application.UserActivity.Services;
 using PropertyMaster.Domain.Bookings;
 
 namespace PropertyMaster.Application.Bookings.Commands
@@ -15,7 +16,13 @@ namespace PropertyMaster.Application.Bookings.Commands
     {
         private readonly IMongoDatabase _database;
 
-        public CheckOutBookingCommandHandler(IMongoDatabase database) => _database = database;
+        private readonly ActivityDetails? _activity;
+
+        public CheckOutBookingCommandHandler(IMongoDatabase database, ActivityDetails? activity = null)
+        {
+            _database = database;
+            _activity = activity;
+        }
 
         public async Task<bool> Handle(CheckOutBookingCommand request, CancellationToken cancellationToken)
         {
@@ -26,6 +33,7 @@ namespace PropertyMaster.Application.Bookings.Commands
             var booking = await bookings.Find(f.Eq("bookingId", request.BookingId)).FirstOrDefaultAsync(cancellationToken);
             if (booking == null)
                 throw new InvalidOperationException($"Booking '{request.BookingId}' not found");
+            await BookingActivity.DescribeAsync(_activity, _database, booking, "checked out", "check out", cancellationToken);
 
             var status = booking.TryGetValue("status", out var s) && s.IsString ? s.AsString : null;
             var checkIn = booking.GetValue("checkInDate", DateTime.MinValue).ToUniversalTime();
@@ -86,6 +94,7 @@ namespace PropertyMaster.Application.Bookings.Commands
             var changes = BookingChanges.Describe(BookingChanges.Values(booking, after.Keys), after);
             if (changes.Length > 0) logDetail.Add(changes);
             if (!string.IsNullOrWhiteSpace(r.Notes)) logDetail.Add($"Notes: {r.Notes.Trim()}");
+            if (_activity != null) _activity.Changes = string.Join("; ", logDetail);
             update = update.Push(BookingLog.Field, BookingLog.Entry("Checked out", who, string.Join("; ", logDetail)));
 
             // Only if nobody checked out or cancelled it since we read it

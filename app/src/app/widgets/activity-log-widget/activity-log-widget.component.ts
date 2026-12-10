@@ -1,5 +1,6 @@
 import { ChangeDetectorRef, Component, Input, OnInit } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -58,12 +59,31 @@ export interface ActivityDay {
               <h3 class="al-day-label">{{ day.label }}</h3>
               <ul class="al-list">
                 @for (a of day.items; track $index) {
-                  <li class="al-row" [class.failed]="a.isSuccess === false">
+                  <li class="al-row" [class.failed]="a.isSuccess === false" [class.linked]="!!bookingId(a)"
+                      [attr.role]="bookingId(a) ? 'button' : null" [attr.tabindex]="bookingId(a) ? 0 : null"
+                      [matTooltip]="bookingId(a) ? 'Open this booking' : ''" matTooltipPosition="above"
+                      (click)="open(a)" (keydown.enter)="open(a)">
                     <span class="al-icon" [style.color]="color(a)" [style.background]="color(a) + '1a'">
                       <mat-icon>{{ icon(a) }}</mat-icon>
                     </span>
                     <div class="al-main">
                       <span class="al-message">{{ message(a) }}</span>
+                      @if (changeList(a).length) {
+                        <ul class="al-changes">
+                          @for (c of changeList(a); track $index) {
+                            <li>
+                              @if (c.field) { <span class="al-field">{{ c.field }}</span> }
+                              @if (c.from !== null) {
+                                <span class="al-old">{{ c.from }}</span>
+                                <mat-icon class="al-arrow">arrow_forward</mat-icon>
+                                <span class="al-new">{{ c.to }}</span>
+                              } @else {
+                                <span>{{ c.to }}</span>
+                              }
+                            </li>
+                          }
+                        </ul>
+                      }
                       <span class="al-meta">
                         <span [matTooltip]="(a.timestamp | date:'EEEE d MMMM y, HH:mm:ss') ?? ''">{{ a.timestamp | date:'HH:mm' }}</span>
                         @if (a.module) { · {{ a.module }} }
@@ -71,6 +91,9 @@ export interface ActivityDay {
                     </div>
                     @if (a.isSuccess === false) {
                       <span class="al-failed">Failed</span>
+                    }
+                    @if (bookingId(a)) {
+                      <mat-icon class="al-go">chevron_right</mat-icon>
                     }
                   </li>
                 }
@@ -85,7 +108,7 @@ export interface ActivityDay {
     :host { display: block; height: 100%; width: 100%; }
 
     /* The dashboard wraps every widget in its own white card, so this stays flat and transparent. */
-    .al-widget { height: 100%; display: flex; flex-direction: column; box-sizing: border-box; }
+    .al-widget { height: 100%; display: flex; flex-direction: column; box-sizing: border-box; text-align: left; }
 
     .al-header { display: flex; align-items: center; gap: 12px; padding: 18px 20px 10px; }
     .al-badge {
@@ -110,7 +133,7 @@ export interface ActivityDay {
     }
     .al-list { list-style: none; margin: 0; padding: 0; }
     .al-row {
-      display: flex; align-items: center; gap: 10px;
+      display: flex; align-items: flex-start; gap: 10px;
       padding: 8px; border-radius: 10px; border-top: 1px solid #f2f4f7;
     }
     .al-row:first-child { border-top: none; }
@@ -121,8 +144,19 @@ export interface ActivityDay {
     }
     .al-icon mat-icon { font-size: 17px; width: 17px; height: 17px; }
     .al-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-    .al-message { font-size: 13px; font-weight: 500; color: #101828; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .al-row:hover .al-message { white-space: normal; }
+    .al-message { font-size: 13px; font-weight: 500; color: #101828; line-height: 1.4; overflow-wrap: anywhere; }
+    .al-row.linked { cursor: pointer; }
+    .al-row.linked:focus-visible { background: #f9fafb; outline: none; }
+    .al-go { color: #98a2b3; font-size: 20px; width: 20px; height: 20px; flex-shrink: 0; align-self: center; }
+
+    /* What changed: one "Field  old → new" per line */
+    .al-changes { list-style: none; margin: 4px 0 2px; padding: 6px 8px; border-radius: 8px; background: #f9fafb; border: 1px solid #f2f4f7; }
+    .al-changes li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; line-height: 1.5; color: #344054; }
+    .al-field { font-weight: 600; color: #475467; }
+    .al-field::after { content: ":"; }
+    .al-old { color: #98a2b3; text-decoration: line-through; overflow-wrap: anywhere; }
+    .al-new { color: #067647; font-weight: 600; overflow-wrap: anywhere; }
+    .al-arrow { font-size: 13px; width: 13px; height: 13px; color: #98a2b3; }
     .al-meta { font-size: 12px; color: #667085; }
     .al-failed {
       flex-shrink: 0; padding: 2px 10px; border-radius: 999px;
@@ -148,7 +182,10 @@ export class ActivityLogWidgetComponent implements OnInit {
   loading = false;
   error = false;
 
-  constructor(private activityService: ActivityService, private cdr: ChangeDetectorRef) {}
+  /** Each row's changes, parsed once when the list loads rather than on every change detection. */
+  private changes = new Map<ActivityWidgetDTO, ActivityChange[]>();
+
+  constructor(private activityService: ActivityService, private router: Router, private cdr: ChangeDetectorRef) {}
 
   ngOnInit(): void {
     this.load();
@@ -164,6 +201,7 @@ export class ActivityLogWidgetComponent implements OnInit {
           .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
           .slice(0, ActivityLogWidgetComponent.LIMIT);
         this.count = latest.length;
+        this.changes = new Map(latest.map(a => [a, parseChanges(a.changes)]));
         this.days = groupByDay(latest, new Date());
         this.loading = false;
         this.cdr.detectChanges();
@@ -178,6 +216,20 @@ export class ActivityLogWidgetComponent implements OnInit {
 
   message(a: ActivityWidgetDTO): string {
     return (a.displayMessage || a.action || 'Activity').trim();
+  }
+
+  changeList(a: ActivityWidgetDTO): ActivityChange[] {
+    return this.changes.get(a) ?? [];
+  }
+
+  /** The booking a row is about, when it is about one (older records say "Bookings"). */
+  bookingId(a: ActivityWidgetDTO): string | null {
+    return a.entityRef && /^bookings?$/i.test(a.entityType ?? '') ? a.entityRef : null;
+  }
+
+  open(a: ActivityWidgetDTO): void {
+    const id = this.bookingId(a);
+    if (id) this.router.navigate(['/propertyLanding/bookingsReport/edit', id]);
   }
 
   icon(a: ActivityWidgetDTO): string {
@@ -213,4 +265,28 @@ export function groupByDay(items: ActivityWidgetDTO[], now: Date): ActivityDay[]
     days[days.length - 1].items.push(item);
   }
   return days;
+}
+
+/** One changed field: "Price", "(none)" → "3000". A note with no field (e.g. "early check-out") has only `to`. */
+export interface ActivityChange {
+  field: string | null;
+  from: string | null;
+  to: string;
+}
+
+/**
+ * Splits the server's change text ("Price: (none) → 3000; Payment status: Pending → Paid; early check-out, stay
+ * shortened") into one entry per change, so each can be shown on its own line.
+ */
+export function parseChanges(text: string | null | undefined): ActivityChange[] {
+  if (!text?.trim() || text.trim() === 'no changes') return [];
+  return text.split('; ').map(part => part.trim()).filter(Boolean).map(part => {
+    const colon = part.indexOf(': ');
+    const field = colon > 0 ? part.slice(0, colon) : null;
+    const value = colon > 0 ? part.slice(colon + 2) : part;
+    const arrow = value.indexOf(' → ');
+    return arrow >= 0
+      ? { field, from: value.slice(0, arrow), to: value.slice(arrow + 3) }
+      : { field, from: null, to: value };
+  });
 }

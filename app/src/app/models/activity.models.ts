@@ -44,6 +44,12 @@ export interface ActivityWidgetDTO {
   activityType?: string;
   module?: string | null;
   isSuccess?: boolean;
+  /** What changed, old → new, joined with "; " (e.g. "Price: (none) → 3000; Payment status: Pending → Paid") */
+  changes?: string | null;
+  /** The kind of record acted on, e.g. "Booking" */
+  entityType?: string | null;
+  /** The id of the record acted on (a booking id), when known */
+  entityRef?: string | null;
   timeAgo?: string;
 }
 
