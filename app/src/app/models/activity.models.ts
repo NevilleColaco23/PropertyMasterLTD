@@ -44,6 +44,8 @@ export interface ActivityWidgetDTO {
   activityType?: string;
   module?: string | null;
   isSuccess?: boolean;
+  /** Why it failed (what the user was shown), only on failed rows */
+  errorMessage?: string | null;
   /** What changed, old → new, joined with "; " (e.g. "Price: (none) → 3000; Payment status: Pending → Paid") */
   changes?: string | null;
   /** The kind of record acted on, e.g. "Booking" */

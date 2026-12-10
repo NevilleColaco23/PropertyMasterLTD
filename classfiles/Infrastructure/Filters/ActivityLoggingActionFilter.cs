@@ -114,7 +114,9 @@ namespace PropertyMaster.Infrastructure.Filters
                         entityType = details.EntityType ?? entityType;
                         action = details.ActionText();
                         metadata[ActivityDetails.EntityRefKey] = details.EntityRef ?? string.Empty;
-                        if (!string.IsNullOrWhiteSpace(details.Changes))
+                        // Only a success changed anything: a save that failed after the handler worked out the
+                        // changes (e.g. someone else changed the booking first) must not list them
+                        if (isSuccess && !string.IsNullOrWhiteSpace(details.Changes))
                             metadata[ActivityDetails.ChangesKey] = details.Changes;
 
                         if (string.IsNullOrEmpty(displayMessage))
@@ -584,10 +586,33 @@ namespace PropertyMaster.Infrastructure.Filters
 
             if (context.Result is ObjectResult objectResult && objectResult.StatusCode >= 400)
             {
-                return objectResult.Value?.ToString();
+                return ErrorText(objectResult.Value);
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// The message an error response carries: a plain string, ProblemDetails.Detail/Title, or the "message" (or
+        /// "error") property of an object such as <c>new { success = false, message = "..." }</c>. Falls back to the
+        /// object's text when it has none of these.
+        /// </summary>
+        public static string? ErrorText(object? value)
+        {
+            switch (value)
+            {
+                case null: return null;
+                case string text: return text;
+                case ProblemDetails problem: return problem.Detail ?? problem.Title;
+            }
+
+            foreach (var name in new[] { "message", "Message", "error", "Error" })
+            {
+                if (value.GetType().GetProperty(name)?.GetValue(value) is string text && !string.IsNullOrWhiteSpace(text))
+                    return text;
+            }
+
+            return value.ToString();
         }
 
         private string? GetStackTrace(ActionExecutedContext context)

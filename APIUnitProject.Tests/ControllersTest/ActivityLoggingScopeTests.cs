@@ -153,6 +153,44 @@ namespace APIUnitProject.Tests.ControllersTest
             Assert.True(log.IsSuccess);
         }
 
+        [Theory]
+        [InlineData(nameof(BookingsController.UpdateBookingDetails))]
+        [InlineData(nameof(BookingsController.CheckInBooking))]
+        [InlineData(nameof(BookingsController.CheckOutBooking))]
+        [InlineData(nameof(BookingsController.RepriceBooking))]
+        [InlineData(nameof(BookingsController.UndoCheckIn))]
+        [InlineData(nameof(BookingsController.UndoCheckOut))]
+        public void BookingEdits_LogTheirFailuresToo(string action)
+            => Assert.True(LogAttribute(typeof(BookingsController), action)?.LogOnFailure, $"{action} should log failed attempts");
+
+        [Fact]
+        public async Task Filter_FailedBookingEdit_WritesOneFailedRecord_WithTheReason_AndNoChanges()
+        {
+            await RunFilter(typeof(BookingsController), nameof(BookingsController.CheckInBooking),
+                new BadRequestObjectResult(new { success = false, message = "Guest name is required" }),
+                d =>
+                {
+                    d.Describe("checked in", "check in", "Booking", "K7Q2M9XP4A", "booking K7Q2M9XP4A (John Smith, Room 101)");
+                    d.Changes = "Status: confirmed → checkedin";   // worked out, but never saved
+                });
+
+            var log = Assert.Single(_written);
+            Assert.False(log.IsSuccess);
+            Assert.Contains(" tried to check in booking K7Q2M9XP4A (John Smith, Room 101) in Property #12", log.DisplayMessage);
+            Assert.Equal("Guest name is required", log.ErrorMessage);
+            Assert.False(log.Metadata!.ContainsKey(ActivityDetails.ChangesKey));
+            Assert.Equal("K7Q2M9XP4A", log.Metadata[ActivityDetails.EntityRefKey]);
+        }
+
+        [Fact]
+        public void ErrorText_TakesTheMessageOutOfTheResponse()
+        {
+            Assert.Equal("Guest name is required", ActivityLoggingActionFilter.ErrorText(new { success = false, message = "Guest name is required" }));
+            Assert.Equal("Not allowed", ActivityLoggingActionFilter.ErrorText("Not allowed"));
+            Assert.Equal("Bad dates", ActivityLoggingActionFilter.ErrorText(new ProblemDetails { Title = "Invalid", Detail = "Bad dates" }));
+            Assert.Null(ActivityLoggingActionFilter.ErrorText(null));
+        }
+
         [Fact]
         public async Task Filter_ActionThatDoesNotDescribeItself_KeepsTheGenericMessage_WithOneIn()
         {

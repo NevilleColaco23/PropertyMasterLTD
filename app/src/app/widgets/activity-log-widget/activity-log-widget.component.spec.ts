@@ -49,9 +49,11 @@ describe('ActivityLogWidgetComponent', () => {
     expect(page.textContent).toContain('Your last 50 actions');
   });
 
-  it('marks failed actions', () => {
-    response = () => of([entry(1, { isSuccess: false, displayMessage: 'jane attempted BookingMove but it failed' })]);
+  it('marks failed actions and says why', () => {
+    response = () => of([entry(1, { isSuccess: false, displayMessage: 'jane tried to check in booking K7Q2M9XP4A', errorMessage: 'Guest name is required' })]);
     const page = create();
+
+    expect(page.querySelector('.al-reason')?.textContent).toContain('Guest name is required');
 
     expect(page.querySelector('.al-row.failed')).toBeTruthy();
     expect(page.querySelector('.al-failed')?.textContent).toContain('Failed');

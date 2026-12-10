@@ -68,6 +68,9 @@ export interface ActivityDay {
                     </span>
                     <div class="al-main">
                       <span class="al-message">{{ message(a) }}</span>
+                      @if (a.isSuccess === false && a.errorMessage) {
+                        <span class="al-reason"><mat-icon>info</mat-icon>{{ a.errorMessage }}</span>
+                      }
                       @if (changeList(a).length) {
                         <ul class="al-changes">
                           @for (c of changeList(a); track $index) {
@@ -158,6 +161,8 @@ export interface ActivityDay {
     .al-new { color: #067647; font-weight: 600; overflow-wrap: anywhere; }
     .al-arrow { font-size: 13px; width: 13px; height: 13px; color: #98a2b3; }
     .al-meta { font-size: 12px; color: #667085; }
+    .al-reason { display: flex; align-items: flex-start; gap: 4px; margin: 2px 0; font-size: 12px; line-height: 1.4; color: #b42318; overflow-wrap: anywhere; }
+    .al-reason mat-icon { font-size: 14px; width: 14px; height: 14px; margin-top: 1px; flex-shrink: 0; }
     .al-failed {
       flex-shrink: 0; padding: 2px 10px; border-radius: 999px;
       font-size: 12px; font-weight: 600; color: #b42318; background: #fef3f2;

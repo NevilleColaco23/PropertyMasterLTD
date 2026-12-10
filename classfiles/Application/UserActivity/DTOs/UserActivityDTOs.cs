@@ -101,6 +101,9 @@ namespace PropertyMaster.Application.UserActivity.DTOs
         /// <summary>Whether it worked; failed attempts (e.g. a booking move that was refused) are logged too.</summary>
         public bool IsSuccess { get; set; }
 
+        /// <summary>Why it failed, e.g. "Guest name is required" (what the user was shown). Null when it worked.</summary>
+        public string? ErrorMessage { get; set; }
+
         /// <summary>What changed, old → new, e.g. "Price: (none) → 3000; Payment status: Pending → Paid". Null when not recorded.</summary>
         public string? Changes { get; set; }
 

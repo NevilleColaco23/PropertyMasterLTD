@@ -184,7 +184,8 @@ namespace PropertyMaster.Application.UserActivity.Handlers
                     ActivityType = activity.ActivityType.ToString(),
                     Module = activity.Module,
                     IsSuccess = activity.IsSuccess,
-                    Changes = MetadataText(activity, ActivityDetails.ChangesKey),
+                    ErrorMessage = activity.IsSuccess ? null : Shorten(activity.ErrorMessage, 300),
+                    Changes =MetadataText(activity, ActivityDetails.ChangesKey),
                     EntityType = activity.EntityType,
                     // Older booking records name the booking under other keys
                     EntityRef = MetadataText(activity, ActivityDetails.EntityRefKey)
@@ -193,6 +194,9 @@ namespace PropertyMaster.Application.UserActivity.Handlers
                 })
                 .ToList();
         }
+
+        private static string? Shorten(string? text, int max)
+            => string.IsNullOrWhiteSpace(text) ? null : text.Length <= max ? text.Trim() : text[..max].TrimEnd() + "…";
 
         private static string? MetadataText(UserActivityLog activity, string key)
             => activity.Metadata != null && activity.Metadata.TryGetValue(key, out var value)

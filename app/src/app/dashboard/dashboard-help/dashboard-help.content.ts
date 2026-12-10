@@ -266,7 +266,7 @@ export const WIDGET_GUIDE: WidgetGuideEntry[] = [
       'Booking actions name the booking, its guest and room, and list what changed underneath: the old value crossed out, the new one in green.',
       'Click a booking row to open that booking.',
       'Hover over the time to see the full date and time.',
-      'A red "Failed" label marks something that was tried but did not go through, for example a room move onto a booked room.',
+      'A red "Failed" label marks something that was tried but did not go through, for example a check-in with details missing or a room move onto a booked room. The reason is shown underneath.',
       'Only your own actions are shown. Opening lists and pages is not logged, so it does not appear here.',
       'Press the refresh icon to load your latest actions.'
     ]

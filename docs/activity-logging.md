@@ -92,7 +92,7 @@ Every booking record names the booking the way staff recognise it, by guest and 
 
 For the actions the filter logs (details, check-in, check-out, reprice, undo check-in/out), the handler describes what it did on the request's `ActivityDetails` (scoped, `Application/UserActivity/Services`), through `BookingActivity.DescribeAsync` as soon as the booking is loaded, and sets `Changes` before saving. After the action has run, the filter reads it and uses it for the message, `Action`, `EntityType` and the two metadata keys. An action that describes nothing gets the generic message as before. `BookingActivityLogger` names the guest and adds the same keys for create, move, date change and cancel.
 
-These endpoints still log only successes (`LogOnFailure` is off), as before.
+These endpoints also log failed attempts (`LogOnFailure = true`), like the four handler-logged actions do: one record with `IsSuccess = false`, a message such as "jane tried to check in booking K3X9… (John Smith, Room 101)", and `ErrorMessage` holding the reason the user was shown (the filter takes the `message` out of a `{ success, message }` response). A failed attempt has no `Changes`, since nothing was saved. The My Activity Log widget shows the reason under the row.
 
 Records written before this change keep their old messages, for example "updated Bookings in in The Grand Meredian" (the doubled "in" is fixed for new records).
 
