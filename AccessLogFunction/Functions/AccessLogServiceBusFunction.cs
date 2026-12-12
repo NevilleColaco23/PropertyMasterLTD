@@ -1,90 +1,68 @@
-using System.Text.Json;
 using Azure.Messaging.ServiceBus;
-using Messaging.Shared.Models;
 using Microsoft.Azure.Functions.Worker;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
-using PropertyMaster.Domain.UserActivity;
+using PropertyMaster.Infrastructure.ActivityLogging;
 
 namespace AccessLogFunction.Functions
 {
+    /// <summary>
+    /// Saves activity logs from the Service Bus queue to MongoDB, a batch at a time (batch size and wait time are in
+    /// host.json). The work is done by <see cref="ActivityLogBatchProcessor"/>; this class only settles the messages:
+    /// - saved or already saved: complete;
+    /// - invalid: dead-letter at once (reason "InvalidActivityLog");
+    /// - not saved this time (MongoDB error): left unsettled, so the lock expires and the message comes back. After
+    ///   the queue's max delivery count Service Bus dead-letters it.
+    /// Message bodies are never logged.
+    /// </summary>
     public class AccessLogServiceBusFunction
     {
+        private readonly ActivityLogBatchProcessor _processor;
         private readonly ILogger<AccessLogServiceBusFunction> _logger;
-        private readonly IServiceProvider _serviceProvider;
 
-        public AccessLogServiceBusFunction(
-            ILogger<AccessLogServiceBusFunction> logger,
-            IServiceProvider serviceProvider)
+        public AccessLogServiceBusFunction(ActivityLogBatchProcessor processor, ILogger<AccessLogServiceBusFunction> logger)
         {
+            _processor = processor;
             _logger = logger;
-            _serviceProvider = serviceProvider;
         }
 
-        /// <summary>
-        /// Triggered every time a message arrives on the accesslog-queue.
-        /// Deserializes the UserActivityEvent and saves it to MongoDB.
-        /// Replaces the AccessLogConsumerWorker background service.
-        /// </summary>
         [Function("AccessLogServiceBusFunction")]
         public async Task Run(
-            [ServiceBusTrigger("%AccessLogQueueName%", Connection = "ServiceBusConnection")]
-            ServiceBusReceivedMessage message,
+            // The queue name comes from the ServiceBus:AccessLogQueueName setting (app setting
+            // ServiceBus__AccessLogQueueName), the same one the API sends to.
+            [ServiceBusTrigger("%ServiceBus:AccessLogQueueName%", Connection = "ServiceBusConnection",
+                IsBatched = true, AutoCompleteMessages = false)]
+            ServiceBusReceivedMessage[] messages,
             ServiceBusMessageActions messageActions,
             CancellationToken cancellationToken)
         {
-            _logger.LogInformation("=== SERVICE BUS MESSAGE RECEIVED ===");
-            _logger.LogInformation("MessageId: {Id}", message.MessageId);
+            var received = messages.Select(m => new ReceivedActivityMessage(m.MessageId, m.Body, m.DeliveryCount)).ToList();
+            var decisions = await _processor.ProcessAsync(received, cancellationToken);
 
-            try
+            foreach (var decision in decisions)
             {
-                var body = message.Body.ToString();
-                _logger.LogInformation("Body: {Body}", body);
-
-                var activityEvent = JsonSerializer.Deserialize<UserActivityEvent>(body, new JsonSerializerOptions
+                var message = messages[decision.Index];
+                try
                 {
-                    PropertyNameCaseInsensitive = true
-                });
-
-                if (activityEvent is null)
-                {
-                    _logger.LogWarning("Message body could not be deserialized. Completing message to avoid poison-message loop.");
-                    await messageActions.CompleteMessageAsync(message, cancellationToken);
-                    return;
+                    switch (decision.Settlement)
+                    {
+                        case MessageSettlement.Complete:
+                            await messageActions.CompleteMessageAsync(message, cancellationToken);
+                            break;
+                        case MessageSettlement.DeadLetter:
+                            await messageActions.DeadLetterMessageAsync(message,
+                                deadLetterReason: decision.Reason,
+                                deadLetterErrorDescription: decision.Description,
+                                cancellationToken: cancellationToken);
+                            break;
+                        case MessageSettlement.Retry:
+                            break;   // let the lock expire: redelivered later
+                    }
                 }
-
-                // Create a scope so the scoped IUserActivityRepository is properly disposed after each invocation
-                await using var scope = _serviceProvider.CreateAsyncScope();
-                var repository = scope.ServiceProvider.GetRequiredService<IUserActivityRepository>();
-
-                var log = new UserActivityLog
+                catch (Exception ex)
                 {
-                    UserId         = activityEvent.UserId,
-                    Username       = activityEvent.Username,
-                    ActivityType   = (ActivityType)activityEvent.ActivityType,
-                    EntityType     = activityEvent.EntityType,
-                    EntityId       = activityEvent.EntityId,
-                    Action         = activityEvent.Action,
-                    DisplayMessage = activityEvent.DisplayMessage,
-                    IPAddress      = activityEvent.IPAddress,
-                    Timestamp      = activityEvent.Timestamp,
-                    Metadata       = activityEvent.Metadata?
-                                         .ToDictionary(kv => kv.Key, kv => (object)kv.Value)
-                };
-
-                var id = await repository.LogActivityAsync(log);
-
-                _logger.LogInformation(
-                    "UserActivityLog saved to MongoDB. Id={Id}, UserId={UserId}, Action={Action}",
-                    id, activityEvent.UserId, activityEvent.Action);
-
-                await messageActions.CompleteMessageAsync(message, cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error processing Service Bus message {MessageId}. Abandoning for retry.", message.MessageId);
-                await messageActions.AbandonMessageAsync(message, cancellationToken: cancellationToken);
+                    // The message comes back; if it was saved, the MessageId index makes the second save a no-op
+                    _logger.LogWarning(ex, "Could not settle message {MessageId} ({Settlement})", message.MessageId, decision.Settlement);
+                }
             }
         }
     }

@@ -135,6 +135,16 @@ namespace PropertyMaster.Domain.UserActivity
         [BsonElement("Origin")]
         public string Origin { get; set; } = "Server"; // Default to Server
 
+        /// <summary>
+        /// Unique id given by ActivityLogWriter; also the Service Bus MessageId. A unique index on it
+        /// (scripts/mongo/fixes/Create-ActivityLog-MessageId-Index.js) stops a retried message, or a fallback write
+        /// of a message that was in fact sent, from storing the same record twice. Records from before December
+        /// 2026 have none.
+        /// </summary>
+        [BsonElement("MessageId")]
+        [BsonIgnoreIfNull]
+        public string? MessageId { get; set; }
+
         // Constructors
         public UserActivityLog()
         {

@@ -1,7 +1,5 @@
-using Messaging.Shared;
 using PropertyMaster.Infrastructure;
 using PropertyMaster.Infrastructure.Logging;
-using PropertyMaster.WebApi.Messaging_Queue;
 using System.Reflection;
 using Microsoft.AspNetCore.DataProtection;
 
@@ -25,8 +23,7 @@ public static class Program
                 options.ListenAnyIP(int.Parse(port));
             });
 
-            builder.Services.Configure<ServiceBusOptions>(builder.Configuration.GetSection("ServiceBus"));
-            builder.Services.AddSingleton<IServiceBusPublisher, ServiceBusPublisher>();
+            // The Service Bus options and publisher are registered once, in Startup.ConfigureServices.
             builder.Services.AddControllers();
 
             // Persist DataProtection keys so Identity tokens survive app restarts/deployments

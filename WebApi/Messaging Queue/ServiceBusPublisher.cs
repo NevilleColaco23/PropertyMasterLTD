@@ -6,18 +6,28 @@ using Microsoft.Extensions.Options;
 
 namespace PropertyMaster.WebApi.Messaging_Queue
 {
+    /// <summary>
+    /// Sends JSON messages to Service Bus. Registered once (Startup.ConfigureServices) as a singleton, so the client
+    /// and its connection are shared by all requests. Never logs message bodies: they hold user data.
+    /// </summary>
     public class ServiceBusPublisher : IServiceBusPublisher, IAsyncDisposable
     {
-        private readonly ServiceBusClient _client;
+        private readonly ServiceBusClient? _client;
         private readonly ILogger<ServiceBusPublisher> _logger;
         // One sender (and AMQP link) per queue, reused across messages.
         private readonly ConcurrentDictionary<string, ServiceBusSender> _senders = new();
 
         public ServiceBusPublisher(IOptions<ServiceBusOptions> options, ILogger<ServiceBusPublisher> logger)
         {
-            // Short, bounded retries so an unreachable/deleted namespace fails fast
-            // instead of holding a request (or a background send) for tens of seconds.
-            var clientOptions = new ServiceBusClientOptions
+            _logger = logger;
+
+            // No connection string (local dev, or Service Bus not switched on yet): no client is built and
+            // IsConfigured is false, so callers store logs directly instead.
+            if (!options.Value.IsConfigured) return;
+
+            // Short, bounded retries so an unreachable namespace fails fast; the caller also has its own timeout
+            // and falls back to a direct MongoDB write.
+            _client = new ServiceBusClient(options.Value.ConnectionString, new ServiceBusClientOptions
             {
                 RetryOptions = new ServiceBusRetryOptions
                 {
@@ -26,41 +36,29 @@ namespace PropertyMaster.WebApi.Messaging_Queue
                     Delay = TimeSpan.FromMilliseconds(500),
                     MaxDelay = TimeSpan.FromSeconds(2)
                 }
-            };
-
-            // The connection string may be empty/placeholder when Service Bus isn't configured
-            // (local dev); in that case nothing is ever sent, so don't build a client.
-            var connectionString = options.Value.ConnectionString;
-            if (!string.IsNullOrWhiteSpace(connectionString) && !connectionString.StartsWith("<"))
-            {
-                _client = new ServiceBusClient(connectionString, clientOptions);
-            }
-            _logger = logger;
+            });
         }
 
-        public async Task SendAsync<T>(T message, string queueName, CancellationToken cancellationToken = default)
+        public bool IsConfigured => _client != null;
+
+        public async Task SendAsync<T>(T message, string queueName, string messageId, CancellationToken cancellationToken = default)
         {
             if (_client == null)
-            {
-                return;
-            }
+                throw new InvalidOperationException("Service Bus is not configured (ServiceBus:ConnectionString is empty).");
+            if (string.IsNullOrWhiteSpace(messageId))
+                throw new ArgumentException("Every message needs a MessageId.", nameof(messageId));
 
-            try
+            var sender = _senders.GetOrAdd(queueName, name => _client.CreateSender(name));
+            var sbMessage = new ServiceBusMessage(BinaryData.FromBytes(JsonSerializer.SerializeToUtf8Bytes(message, MessagingJson.Options)))
             {
-                var sender = _senders.GetOrAdd(queueName, name => _client.CreateSender(name));
-                var json    = JsonSerializer.Serialize(message);
-                var sbMsg   = new ServiceBusMessage(json)
-                {
-                    ContentType = "application/json"
-                };
+                ContentType = "application/json",
+                MessageId = messageId,
+                Subject = typeof(T).Name
+            };
 
-                await sender.SendMessageAsync(sbMsg, cancellationToken);
-                _logger.LogInformation("Message sent to Service Bus queue '{Queue}'", queueName);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to send message to Service Bus queue '{Queue}'", queueName);
-            }
+            // Errors propagate: the caller decides what to do with a message that couldn't be sent.
+            await sender.SendMessageAsync(sbMessage, cancellationToken);
+            _logger.LogDebug("Sent message {MessageId} to Service Bus queue '{Queue}'", messageId, queueName);
         }
 
         public async ValueTask DisposeAsync()

@@ -50,8 +50,8 @@ resource "azurerm_linux_web_app" "api" {
     }
   }
 
-  # Same keys the deploy-API workflow sets today. Service Bus is intentionally NOT configured:
-  # with no ServiceBus__ConnectionString the API writes activity logs directly to MongoDB.
+  # Same keys the deploy-API workflow sets today. Service Bus is added only when enable_api_service_bus is true;
+  # without ServiceBus__ConnectionString the API writes activity logs directly to MongoDB.
   app_settings = merge({
     "ConnectionStrings__MongoDb"                  = var.mongodb_connection_string
     "AuthenticationSettings__JwtSigningKeyBase64" = var.jwt_signing_key_base64
@@ -70,7 +70,12 @@ resource "azurerm_linux_web_app" "api" {
     }, var.custom_domain == "" ? {} : {
     # The custom domain is a second origin; the azurestaticapps.net address (index 20) keeps working.
     "CorsSettings__AllowedOrigins__21" = "https://${var.custom_domain}"
-  })
+    }, var.enable_api_service_bus ? {
+    # Activity logs go to the queue (send-only key); AccessLogFunction saves them. Switch on only after the
+    # Function is deployed and tested.
+    "ServiceBus__ConnectionString"   = azurerm_servicebus_queue_authorization_rule.api_send.primary_connection_string
+    "ServiceBus__AccessLogQueueName" = azurerm_servicebus_queue.activity_log.name
+  } : {})
 }
 
 # ---------------- Frontend (Angular SPA) ----------------

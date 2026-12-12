@@ -11,3 +11,9 @@ guest_password            = ""
 
 # Frontend custom domain. CNAME it to `terraform output frontend_default_hostname` first ("DNS only" in Cloudflare).
 # custom_domain = "www.propertymasterpro.com.de"
+
+# Activity logs through Service Bus (servicebus.tf, function.tf). Defaults shown.
+# function_location                  = "westeurope"
+# function_mongodb_connection_string = ""      # empty = mongodb_connection_string; a separate Atlas user is better
+# enable_api_service_bus             = false   # true only after the Function is deployed and tested
+# enable_github_oidc                 = false   # true to create the GitHub Actions deploy identity

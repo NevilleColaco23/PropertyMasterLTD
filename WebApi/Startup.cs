@@ -91,7 +91,8 @@ public class Startup
         services.AddMyInfrastructureDependencies(Configuration, Environment);
         services.AddMyApplicationDependencies();
 
-        // Register Azure Service Bus configuration and publisher
+        // Azure Service Bus configuration and publisher (the only place they are registered). With no
+        // ServiceBus:ConnectionString the publisher is off and ActivityLogWriter writes straight to MongoDB.
         services.Configure<Messaging.Shared.ServiceBusOptions>(Configuration.GetSection("ServiceBus"));
         services.AddSingleton<Messaging.Shared.IServiceBusPublisher, PropertyMaster.WebApi.Messaging_Queue.ServiceBusPublisher>();
     }

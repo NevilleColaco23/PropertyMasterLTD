@@ -393,6 +393,12 @@ terraform/backend.hcl
 !terraform/terraform.tfvars.example
 terraform/crash.log
 terraform/tfplan
+terraform/*.tfplan
+# Temporary local-backend override used while the state is local (see terraform/README.md)
+terraform/*_override.tf
+terraform/*_override.tf.json
+# State backups, if ever made inside the repo (they hold secrets; keep them outside the repo)
+terraform/state-backups/
 
 # SonarQube scanner output and editor backups
 .sonarqube/

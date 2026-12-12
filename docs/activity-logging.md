@@ -49,25 +49,39 @@ The writer:
 
 - fills in what the caller left empty from the current request: IP address, user agent, session (or the request's trace id), the selected property from `X-Selected-Property` (also kept in the metadata as `selected_PropertyId`), and origin "Server";
 - uses an `X-Activity-Message` header as the display message when the caller has none (origin "Client"); when the caller has its own message, the client's is kept in the metadata as `ClientDisplayMessage`;
-- saves through `IUserActivityRepository`, so every record's id comes from the one `UserActivityLogs` counter;
+- gives the record a unique `MessageId` (a GUID);
+- sends it to Service Bus when that is configured, otherwise saves it through `IUserActivityRepository` (every record's id comes from the one `UserActivityLogs` counter), as described below;
 - never throws. A record that can't be written is reported in the application log, and the action being logged still succeeds.
 
 | `ServiceBus:ConnectionString` | Path |
 |---|---|
-| empty (production and local default) | Filter → `UserActivityService` → `IActivityLogWriter` → `UserActivityLogs`. |
-| set | The filter publishes a `UserActivityEvent` (`Messaging.Shared`) to the `ServiceBus:AccessLogQueueName` queue (default `app-queue`). `AccessLogFunction` (Azure Function, .NET 10 isolated) saves it to `UserActivityLogs`. Booking records still go through the writer to MongoDB. |
+| empty (local default; production until Service Bus is switched on) | Writer → `IUserActivityRepository` → `UserActivityLogs`. |
+| set | Writer → Service Bus queue `ServiceBus:AccessLogQueueName` (`activity-log`) → `AccessLogFunction` → `UserActivityLogs`, a batch at a time. |
 
-Production has no Service Bus namespace (Terraform sets no connection string), so the writer path is what runs. To use the queue, see [AccessLogFunction/README.md](../AccessLogFunction/README.md).
+The filter has no Service Bus code of its own: every record, booking records included, takes the writer's path.
 
-### To do: move the Service Bus code into the writer
+### The Service Bus path
 
-The Service Bus publish still lives in `ActivityLoggingActionFilter`; it is the one write path that does not go through `IActivityLogWriter`. Before Service Bus is used, that code must move into the writer, so that every record, booking records included, takes the same path. The `UserActivityEvent` must then carry **all** the fields a direct write saves. Today it has no:
+**Sending (API).** `ActivityLogWriter` maps the record to a `UserActivityEvent` (`Messaging.Shared`) with `ActivityLogMessage.ToEvent` (`classfiles/Infrastructure/ActivityLogging/`). The event carries every field a direct write saves: user, activity type, entity, action, display message, time, IP address, user agent, session, success flag, error message, stack trace, duration, module, property id, origin and the metadata (nested values such as `Changes` keep their structure). The only field it doesn't carry is the id, which the Function takes from the counter. `ServiceBusPublisher` (`WebApi/Messaging Queue/`, registered once in `Startup.cs`) sends it as JSON, with the record's `MessageId` as the Service Bus MessageId. It never logs message bodies.
 
-- module, user agent, session id or duration
-- success flag, error message or stack trace
-- selected property (`PropertyId`) or origin
+**Fallback.** If the send fails or takes longer than `ServiceBus:SendTimeoutSeconds` (default 3 s), the writer saves the record straight to MongoDB instead, with the same `MessageId`, and logs a warning. A log is never lost because Service Bus is down, and the request is never failed by it. If a timed-out send did in fact arrive, the Function's copy is rejected by the `MessageId` index, so it is still one record.
 
-`AccessLogFunction` must save those fields too. Until then, turning Service Bus on would drop them from the filter's records.
+**Saving (AccessLogFunction).** The Function (`AccessLogFunction/`, .NET 10 isolated, Flex Consumption) is triggered with batches: up to 500 messages, waiting up to 2 minutes for at least 100 (`host.json`). Late logs are fine. `ActivityLogBatchProcessor` handles a batch:
+
+| Message | What happens |
+|---|---|
+| Valid | Saved with one unordered `InsertMany` for the whole batch (`ActivityLogBatchStoreMongo`; ids reserved from the counter in one step), then completed. |
+| Already saved (same `MessageId`: a retried batch, a redelivered message, or the API's fallback) | The unique index rejects it; it counts as done and is completed. Nothing is stored twice. |
+| The same `MessageId` twice in one batch | Saved once; both completed. |
+| Invalid (not JSON, unknown activity type, no action, no timestamp, no MessageId) | Dead-lettered at once with reason `InvalidActivityLog` and a description (never the body). |
+| Not saved because of a MongoDB error (partial failure, or MongoDB unreachable) | Left unsettled: its lock (5 minutes) expires and it is delivered again. After 10 deliveries (`max_delivery_count`) Service Bus moves it to the dead-letter queue. Records of the same batch that were saved are completed. |
+| Its `_id` was taken (counter behind the collection) | The counter is raised past the highest id and the record retried, up to 3 attempts, as in the repository. |
+
+Messages that wait 14 days without being saved are dead-lettered too (`dead_lettering_on_message_expiration`), not dropped. Dead-lettered messages stay in the queue's `$deadletterqueue` subqueue: inspect them with Service Bus Explorer in the Azure portal and resubmit them once the cause is fixed.
+
+**Queue name.** One setting, `ServiceBus:AccessLogQueueName` (app setting `ServiceBus__AccessLogQueueName`), is read by both the API and the Function's trigger. Its default is `ServiceBusQueueNames.AccessLog` (`activity-log`).
+
+**Azure.** The namespace (Basic tier), queue, Function App and its storage and Application Insights are in `terraform/servicebus.tf` and `terraform/function.tf`; the deployment workflow is `.github/workflows/deploy-function.yml`. The API gets the (send-only) connection string only when the Terraform variable `enable_api_service_bus` is true, which is switched on after the Function is deployed and tested. Rollout steps: [terraform/README.md](../terraform/README.md#activity-logs-service-bus-and-the-function). Running the Function locally: [AccessLogFunction/README.md](../AccessLogFunction/README.md).
 
 ## Booking actions
 
@@ -108,7 +122,8 @@ Both use only the signed-in user (from the token), never a user id from the requ
 ## Storage
 
 - Collection `UserActivityLogs`. The ids come from the `UserActivityLogs` counter in `KeyCounter` (`EntityName: "UserActivityLogs"`). Until December 2026 `BookingActivityLogger` took its ids from a second counter (`_id: "UserActivityLog"`), so some booking records clashed with existing ids and were never saved; that counter document is no longer used.
-- If the counter is ever behind the collection (records added by a script, a restored backup, an older build), the insert fails with a duplicate `_id`. `UserActivityRepositoryMongo` then raises the counter to the highest `_id` in use (`ICounterService.EnsureAtLeastAsync`, an atomic `$max`, so it never goes down) and tries again, up to 3 attempts. Existing records are never changed. `AccessLogFunction` uses the same repository, so it is covered too.
+- If the counter is ever behind the collection (records added by a script, a restored backup, an older build), the insert fails with a duplicate `_id`. `UserActivityRepositoryMongo` then raises the counter to the highest `_id` in use (`ICounterService.EnsureAtLeastAsync`, an atomic `$max`, so it never goes down) and tries again, up to 3 attempts. Existing records are never changed. `AccessLogFunction`'s bulk insert (`ActivityLogBatchStoreMongo`) does the same for the records of a batch whose id was taken.
+- `MessageId`: every record written since December 2026 has one (older records don't). The unique, partial index `ux_MessageId` on it is what makes the Service Bus path safe against duplicates. Neither the API nor the Function creates it: run `scripts/mongo/fixes/Create-ActivityLog-MessageId-Index.js` once, before switching the API to Service Bus. The Function logs an error at startup if it is missing.
 - Indexes, created by `UserActivityRepositoryMongo` on startup:
   - `Timestamp`
   - `UserId` + `Timestamp`
