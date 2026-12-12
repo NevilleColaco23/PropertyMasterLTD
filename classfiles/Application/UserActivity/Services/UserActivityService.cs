@@ -64,7 +64,7 @@ namespace PropertyMaster.Application.UserActivity.Services
             };
 
             await _writer.WriteAsync(activity);
-            return activity.Id; // set when the record was saved, 0 when it couldn't be
+            return activity.Id; // set when saved directly; 0 when it went to the Service Bus queue (saved later) or could not be saved
         }
 
         /// <summary>

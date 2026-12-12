@@ -1,54 +1,38 @@
-using AutoMapper;
+using AccessLogFunction;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using MongoDB.Bson;
 using MongoDB.Driver;
 using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
 using PropertyMaster.Application.Services;
+using PropertyMaster.Infrastructure.ActivityLogging;
 using PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repositories.Mongo;
 
 var host = new HostBuilder()
     .ConfigureFunctionsWorkerDefaults()
     .ConfigureServices((context, services) =>
     {
-        // MongoDB client
         services.AddSingleton<IMongoClient>(_ =>
         {
             var mongoUri = context.Configuration["MONGODB_URI"];
             if (string.IsNullOrEmpty(mongoUri))
-                throw new InvalidOperationException("MONGODB_URI must be set in local.settings.json or application settings.");
-
-            var client = new MongoClient(mongoUri);
-
-            // Verify connection on startup
-            client.GetDatabase("admin").RunCommand<BsonDocument>(new BsonDocument("ping", 1));
-
-            return client;
+                throw new InvalidOperationException("MONGODB_URI must be set in local.settings.json or the app settings.");
+            return new MongoClient(mongoUri);
         });
 
-        // MongoDB database (database name extracted from the URI)
+        // The same setting the API uses (AppSettings:MongoDbDatabaseName, default ListingDB), so both write to the
+        // same database whatever database the connection string's path names.
         services.AddSingleton<IMongoDatabase>(sp =>
         {
-            var client = sp.GetRequiredService<IMongoClient>();
-            var mongoUri = context.Configuration["MONGODB_URI"]!;
-            var mongoUrl = new MongoUrl(mongoUri);
-            var dbName = mongoUrl.DatabaseName ?? "ListingDB";
-            return client.GetDatabase(dbName);
+            var dbName = context.Configuration["AppSettings:MongoDbDatabaseName"];
+            return sp.GetRequiredService<IMongoClient>().GetDatabase(string.IsNullOrWhiteSpace(dbName) ? "ListingDB" : dbName);
         });
 
-        // AutoMapper (empty config — repository needs IMapper but Function doesn't use mappings)
-        services.AddSingleton<IMapper>(_ =>
-        {
-            var config = new MapperConfiguration(cfg => { });
-            return config.CreateMapper();
-        });
-
-        // Counter service for MongoDB auto-incrementing IDs
+        // Ids from the same UserActivityLogs counter the API uses
         services.AddSingleton<ICounterService, CounterService>();
-
-        // UserActivity repository (scoped — one instance per function invocation)
-        services.AddScoped<IUserActivityRepository, UserActivityRepositoryMongo>();
+        services.AddSingleton<IActivityLogBatchStore, ActivityLogBatchStoreMongo>();
+        services.AddSingleton<ActivityLogBatchProcessor>();
+        services.AddHostedService<MessageIdIndexCheck>();
 
         services.AddApplicationInsightsTelemetryWorkerService();
         services.ConfigureFunctionsApplicationInsights();

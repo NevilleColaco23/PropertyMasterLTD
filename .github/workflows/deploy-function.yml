@@ -1,0 +1,77 @@
+# ==============================================================================
+# Builds and deploys AccessLogFunction (activity logs: Service Bus queue -> MongoDB)
+# to its Flex Consumption Function App.
+#
+# The Function App, its settings and its permissions are created by Terraform
+# (terraform/function.tf). This workflow only builds and deploys the code.
+#
+# Sign-in is OIDC (no secret stored in GitHub): a user-assigned managed identity
+# that only this repository's `master` branch can use, allowed to deploy to this
+# Function App only. Create it with `enable_github_oidc = true` in Terraform, then
+# set these GitHub variables (Settings -> Secrets and variables -> Actions -> Variables):
+#   AZURE_FUNCTION_DEPLOY_CLIENT_ID = terraform output -raw github_deploy_client_id
+#   AZURE_FUNCTION_APP_NAME         = terraform output -raw function_app_name
+#   AZURE_TENANT_ID                 = az account show --query tenantId -o tsv
+#   AZURE_SUBSCRIPTION_ID           = az account show --query id -o tsv
+# Until AZURE_FUNCTION_DEPLOY_CLIENT_ID is set, the deploy job is skipped.
+#
+# Triggers only on pushes to 'master' (production) or manually.
+# ==============================================================================
+
+name: Build and deploy AccessLogFunction
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'AccessLogFunction/**'
+      - 'classfiles/**'
+      - 'Messaging.Shared/**'
+      - '.github/workflows/deploy-function.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-function
+  cancel-in-progress: false
+
+jobs:
+  # Backend build + unit tests (ci.yml). Nothing is deployed unless they pass.
+  test:
+    name: Tests
+    uses: ./.github/workflows/ci.yml
+    with:
+      backend: 'true'
+      frontend: 'false'
+
+  deploy:
+    needs: test
+    if: ${{ vars.AZURE_FUNCTION_DEPLOY_CLIENT_ID != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # OIDC sign-in to Azure
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish
+        run: dotnet publish AccessLogFunction/AccessLogFunction.csproj --configuration Release --output ./function-publish
+
+      - name: Sign in to Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_FUNCTION_DEPLOY_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy to the Function App
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ vars.AZURE_FUNCTION_APP_NAME }}
+          package: ./function-publish

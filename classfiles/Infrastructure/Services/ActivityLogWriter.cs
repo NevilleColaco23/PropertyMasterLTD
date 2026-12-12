@@ -4,17 +4,24 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
+using Messaging.Shared;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
+using PropertyMaster.Infrastructure.ActivityLogging;
 using PropertyMaster.Application.UserActivity.Services;
 using PropertyMaster.Domain.UserActivity;
 
 namespace PropertyMaster.Infrastructure.Services
 {
     /// <summary>
-    /// Writes activity-log records to the UserActivityLogs collection through the repository, so every record gets
-    /// its id from the same counter. Fills in request details the caller didn't set, which lets code without an
-    /// HTTP context (MediatR handlers) still record the IP address, user agent and session.
+    /// The one place activity-log records are stored. Fills in request details the caller didn't set (so code
+    /// without an HTTP context, like MediatR handlers, still records the IP address, user agent and session) and
+    /// gives the record a unique MessageId. Then:
+    /// - Service Bus configured: sends it to the queue; AccessLogFunction saves it.
+    /// - otherwise, or when the send fails or takes longer than ServiceBus:SendTimeoutSeconds: saves it directly
+    ///   through the repository (ids from the UserActivityLogs counter).
+    /// Both paths carry the same MessageId, so a send that in fact succeeded plus its fallback is still one record.
     /// </summary>
     public class ActivityLogWriter : IActivityLogWriter
     {
@@ -23,15 +30,21 @@ namespace PropertyMaster.Infrastructure.Services
 
         private readonly IUserActivityRepository _repository;
         private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly IServiceBusPublisher _publisher;
+        private readonly ServiceBusOptions _serviceBus;
         private readonly ILogger<ActivityLogWriter> _logger;
 
         public ActivityLogWriter(
             IUserActivityRepository repository,
             IHttpContextAccessor httpContextAccessor,
+            IServiceBusPublisher publisher,
+            IOptions<ServiceBusOptions> serviceBus,
             ILogger<ActivityLogWriter> logger)
         {
             _repository = repository;
             _httpContextAccessor = httpContextAccessor;
+            _publisher = publisher;
+            _serviceBus = serviceBus.Value;
             _logger = logger;
         }
 
@@ -42,13 +55,36 @@ namespace PropertyMaster.Infrastructure.Services
                 AddRequestDetails(activity);
                 if (activity.Timestamp == default) activity.Timestamp = DateTime.UtcNow;
                 if (string.IsNullOrWhiteSpace(activity.Origin)) activity.Origin = "Server";
+                if (string.IsNullOrWhiteSpace(activity.MessageId)) activity.MessageId = Guid.NewGuid().ToString("N");
+
+                if (_publisher.IsConfigured && await TrySendAsync(activity, cancellationToken))
+                    return;
 
                 await _repository.LogActivityAsync(activity);
             }
             catch (Exception ex)
             {
                 // Logging must never break the operation being logged
-                _logger.LogError(ex, "Could not write activity log '{Action}'", activity?.Action);
+                _logger.LogError(ex, "Could not write activity log {MessageId} '{Action}'", activity?.MessageId, activity?.Action);
+            }
+        }
+
+        /// <summary>True when Service Bus accepted the record; false means "store it directly instead".</summary>
+        private async Task<bool> TrySendAsync(UserActivityLog activity, CancellationToken cancellationToken)
+        {
+            try
+            {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeout.CancelAfter(TimeSpan.FromSeconds(_serviceBus.SendTimeoutSeconds > 0 ? _serviceBus.SendTimeoutSeconds : 3));
+
+                await _publisher.SendAsync(ActivityLogMessage.ToEvent(activity), _serviceBus.AccessLogQueueName, activity.MessageId!, timeout.Token);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                // Includes the timeout. The record isn't lost: it is written to MongoDB with the same MessageId.
+                _logger.LogWarning(ex, "Could not send activity log {MessageId} to Service Bus; writing it to MongoDB instead", activity.MessageId);
+                return false;
             }
         }
 

@@ -6,37 +6,27 @@ using System.Reflection;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
-using Microsoft.Extensions.Options;
 using PropertyMaster.Application.UserActivity.Attributes;
 using PropertyMaster.Application.UserActivity.Services;
 using PropertyMaster.Domain.UserActivity;
-using Messaging.Shared;
-using Messaging.Shared.Models;
 
 namespace PropertyMaster.Infrastructure.Filters
 {
     /// <summary>
-    /// Action filter that automatically logs user activities based on ActivityLog attributes.
-    /// Publishes a UserActivityEvent to Azure Service Bus when configured.
-    /// Falls back to direct MongoDB write via UserActivityService when Service Bus is not configured.
+    /// Action filter that automatically logs user activities based on ActivityLog attributes. Records go through
+    /// UserActivityService to IActivityLogWriter, which decides between Service Bus and a direct MongoDB write.
     /// </summary>
     public class ActivityLoggingActionFilter : IAsyncActionFilter
     {
         private readonly UserActivityService _activityService;
         private readonly ActivityDisplayMessageBuilder _messageBuilder;
-        private readonly IServiceBusPublisher _serviceBusPublisher;
-        private readonly ServiceBusOptions _serviceBusOptions;
 
         public ActivityLoggingActionFilter(
             UserActivityService activityService,
-            ActivityDisplayMessageBuilder messageBuilder,
-            IServiceBusPublisher serviceBusPublisher,
-            IOptions<ServiceBusOptions> serviceBusOptions)
+            ActivityDisplayMessageBuilder messageBuilder)
         {
             _activityService = activityService;
             _messageBuilder = messageBuilder;
-            _serviceBusPublisher = serviceBusPublisher;
-            _serviceBusOptions = serviceBusOptions.Value;
         }
 
         public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
@@ -134,56 +124,27 @@ namespace PropertyMaster.Infrastructure.Filters
                             metadata);
                     }
 
-                    // Publish to Azure Service Bus if configured; otherwise fall back to direct DB write.
-                    var isServiceBusConfigured = !string.IsNullOrWhiteSpace(_serviceBusOptions.ConnectionString)
-                        && !_serviceBusOptions.ConnectionString.StartsWith("<");
-
-                    if (isServiceBusConfigured)
-                    {
-                        var activityEvent = new UserActivityEvent
-                        {
-                            UserId       = userId,
-                            Username     = username,
-                            ActivityType = (int)activityType,
-                            EntityType   = entityType,
-                            EntityId     = entityId,
-                            Action       = action,
-                            DisplayMessage = displayMessage,
-                            IPAddress    = ipAddress,
-                            Timestamp    = DateTime.UtcNow,
-                            Metadata     = metadata?
-                                .Where(kv => kv.Value != null)
-                                .ToDictionary(kv => kv.Key, kv => kv.Value?.ToString() ?? string.Empty)
-                        };
-
-                            _ = _serviceBusPublisher.SendAsync(
-                            activityEvent,
-                            _serviceBusOptions.AccessLogQueueName);
-                    }
-                    else
-                    {
-                        // Fallback: write directly to MongoDB (local dev without Service Bus)
-                        await _activityService.LogActivityAsync(
-                            userId: userId,
-                            username: username,
-                            activityType: activityType,
-                            entityType: entityType,
-                            entityId: entityId,
-                            action: action,
-                            module: module,
-                            ipAddress: ipAddress,
-                            userAgent: userAgent,
-                            sessionId: sessionId,
-                            isSuccess: isSuccess,
-                            errorMessage: errorMessage,
-                            stackTrace: stackTrace,
-                            durationMs: (int)stopwatch.ElapsedMilliseconds,
-                            metadata: metadata,
-                            displayMessage: displayMessage,
-                            propertyId: propertyId,
-                            origin: origin
-                        );
-                    }
+                    // Through the writer, which sends it to Service Bus when configured or writes it to MongoDB
+                    await _activityService.LogActivityAsync(
+                        userId: userId,
+                        username: username,
+                        activityType: activityType,
+                        entityType: entityType,
+                        entityId: entityId,
+                        action: action,
+                        module: module,
+                        ipAddress: ipAddress,
+                        userAgent: userAgent,
+                        sessionId: sessionId,
+                        isSuccess: isSuccess,
+                        errorMessage: errorMessage,
+                        stackTrace: stackTrace,
+                        durationMs: (int)stopwatch.ElapsedMilliseconds,
+                        metadata: metadata,
+                        displayMessage: displayMessage,
+                        propertyId: propertyId,
+                        origin: origin
+                    );
                 }
                 catch (Exception ex)
                 {

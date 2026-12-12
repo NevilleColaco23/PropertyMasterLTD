@@ -110,3 +110,60 @@ variable "custom_domain" {
   type        = string
   default     = ""
 }
+
+# ---- Activity logs through Service Bus (servicebus.tf, function.tf) ----
+
+variable "function_location" {
+  description = "Region for the Service Bus namespace, the Function and its storage. westeurope is where the MongoDB Atlas cluster is."
+  type        = string
+  default     = "westeurope"
+}
+
+variable "activity_log_queue_name" {
+  description = "Service Bus queue for activity logs. The API and the Function both get it as ServiceBus__AccessLogQueueName."
+  type        = string
+  default     = "activity-log"
+}
+
+variable "function_maximum_instance_count" {
+  description = "Most Flex Consumption instances the Function may scale out to (1-1000). Logs may arrive late, so one is enough."
+  type        = number
+  default     = 1
+}
+
+variable "function_logs_daily_cap_gb" {
+  description = "Daily ingestion cap for the Function's Application Insights / Log Analytics, in GB."
+  type        = number
+  default     = 0.1
+}
+
+variable "function_mongodb_connection_string" {
+  description = "MongoDB connection string for the Function. Empty = the API's (mongodb_connection_string). A separate Atlas user is better."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "mongodb_database_name" {
+  description = "Database the Function writes to. Must match the API's AppSettings:MongoDbDatabaseName."
+  type        = string
+  default     = "ListingDB"
+}
+
+variable "enable_api_service_bus" {
+  description = "Give the API the Service Bus connection string, so it sends activity logs to the queue. Leave false until the Function is deployed and tested; false = the API writes logs straight to MongoDB."
+  type        = bool
+  default     = false
+}
+
+variable "enable_github_oidc" {
+  description = "Create the user-assigned identity that GitHub Actions (master branch) uses to deploy the Function."
+  type        = bool
+  default     = false
+}
+
+variable "github_repository" {
+  description = "owner/name of the GitHub repository allowed to deploy the Function (OIDC subject)."
+  type        = string
+  default     = "NevilleColaco23/PropertyMasterLTD"
+}

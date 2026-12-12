@@ -5,17 +5,14 @@
       "samplingSettings": {
         "isEnabled": true,
         "excludedTypes": "Request"
-      },
-      "enableLiveMetricsFilters": true
+      }
     }
   },
   "extensions": {
     "serviceBus": {
-      "prefetchCount": 0,
-      "messageHandlerOptions": {
-        "autoComplete": false,
-        "maxConcurrentCalls": 1
-      }
+      "maxMessageBatchSize": 500,
+      "minMessageBatchSize": 100,
+      "maxBatchWaitTime": "00:02:00"
     }
   }
 }

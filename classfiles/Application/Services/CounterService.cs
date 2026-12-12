@@ -26,6 +26,17 @@ namespace PropertyMaster.Application.Services
             return counter.Sequence;
         }
 
+        public async Task<int> ReserveAsync(string entityName, int count)
+        {
+            if (count < 1) throw new ArgumentOutOfRangeException(nameof(count), "Reserve at least one value.");
+
+            var counter = await _counterCollection.FindOneAndUpdateAsync(
+                Builders<KeyCounter>.Filter.Eq(c => c.EntityName, entityName),
+                Builders<KeyCounter>.Update.Inc(c => c.Sequence, count),
+                new FindOneAndUpdateOptions<KeyCounter> { ReturnDocument = ReturnDocument.After, IsUpsert = true });
+            return counter.Sequence;
+        }
+
         public async Task EnsureAtLeastAsync(string entityName, int value)
         {
             // $max is atomic and only ever raises the value, so racing callers can't move the counter back

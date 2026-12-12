@@ -1,8 +1,36 @@
 # Terraform: Property Master on Azure (low cost)
 
 Creates: resource group, App Service plan (F1 free by default) + Linux web app for the API, a free
-Static Web App for the Angular app, and a monthly budget with email alerts. No Service Bus.
-MongoDB stays on Atlas (not managed here). State is **remote**, in an Azure Storage blob (see [Remote state](#remote-state)).
+Static Web App for the Angular app, and a monthly budget with email alerts. For activity logs: a Service Bus
+namespace (Basic) with one queue, and `AccessLogFunction` on Flex Consumption with its storage account and
+Application Insights (see [Activity logs](#activity-logs-service-bus-and-the-function)).
+MongoDB stays on Atlas (not managed here).
+
+**State is currently LOCAL** (`terraform/terraform.tfstate`, gitignored): the remote-state storage described in
+[Remote state](#remote-state) has not been created, and there is no `backend.hcl`. See
+[Working with the local state](#working-with-the-local-state) for how to plan and apply.
+
+## Working with the local state
+
+`providers.tf` declares the `azurerm` backend, so `terraform init` alone asks for `backend.hcl`. Until the remote
+state exists, use a temporary local-backend override (gitignored: `terraform/*_override.tf`):
+
+```powershell
+cd terraform
+# 1. Back up the state OUTSIDE the repo (it holds secrets) before every apply
+$b = "$HOME\tfstate-backups\$(Get-Date -Format yyyyMMdd-HHmmss)"; mkdir $b | Out-Null
+copy terraform.tfstate*, terraform.tfvars $b
+# 2. Local backend for this run
+Set-Content backend_override.tf "terraform {`n  backend `"local`" {}`n}" -Encoding ascii
+terraform init -reconfigure
+terraform plan -out tfplan        # read it: anything to change or destroy that you didn't intend? stop
+terraform apply tfplan
+# 3. Clean up
+Remove-Item backend_override.tf, tfplan
+```
+
+`terraform.tfstate*`, `*.tfvars`, `tfplan`, `*.tfplan` and `*_override.tf` are all gitignored. Keep the backups
+outside the repo (the folder above is in your user profile).
 
 ## Remote state
 
@@ -87,6 +115,38 @@ subscription and point `backend.hcl` at the new storage account (then `terraform
 -backend-config=backend.hcl`, so the old subscription's state is not reused), and repeat the steps above.
 Data is in Atlas, so nothing is lost. The state storage lives in the subscription it was created in: if you
 lose that account you lose the state, but the resources it described are gone with it.
+
+## Activity logs: Service Bus and the Function
+
+`servicebus.tf` and `function.tf` create (all in `function_location`, default `westeurope`, next to Atlas):
+
+| Resource | Name | Notes |
+|---|---|---|
+| Service Bus namespace, Basic | `sb-propertymaster-logs` | per-operation billing, no base fee |
+| Queue | `activity-log` | lock 5 min, 10 deliveries then dead-letter, 14-day TTL then dead-letter |
+| Queue key `api-send` | | send only; the API's connection string |
+| Storage account | `stpropertymasterfn` | the Function's host storage and deployment package |
+| Flex Consumption plan + Function App | `plan-propertymaster-fn`, `propertymaster-activitylog` | .NET 10, 512 MB, no always-ready instances, at most `function_maximum_instance_count` (1) |
+| Log Analytics + Application Insights | `log-propertymaster-fn`, `appi-propertymaster-fn` | capped at `function_logs_daily_cap_gb` (0.1 GB/day) |
+| Role assignments | | the Function's managed identity: Storage Blob Data Owner + Storage Table Data Contributor (storage), Azure Service Bus Data Receiver (queue), Reader (namespace, for scaling) |
+| GitHub deploy identity (only with `enable_github_oidc = true`) | `id-propertymaster-github-deploy` | OIDC for `master` of `github_repository`; Website Contributor on the Function App only |
+
+The Function signs in to Service Bus and storage with its managed identity; its only secret setting is
+`MONGODB_URI` (`function_mongodb_connection_string`, or the API's when empty: a separate Atlas user is better).
+Flex Consumption has no fixed outbound IP, so Atlas Network Access must allow `0.0.0.0/0`.
+
+Rollout, one step at a time (each `apply` after reviewing its plan):
+
+1. `apply` with the defaults: creates the resources above. The API is not changed (`enable_api_service_bus = false`).
+2. Run `scripts/mongo/fixes/Create-ActivityLog-MessageId-Index.js` against Atlas.
+3. Deploy the Function (by hand, see `AccessLogFunction/README.md`, or set `enable_github_oidc = true`, `apply`,
+   set the GitHub variables listed in `.github/workflows/deploy-function.yml` and run that workflow).
+4. Test: send a valid message and an invalid one to the queue (Service Bus Explorer in the portal). The valid one
+   must appear in `UserActivityLogs`, the invalid one in the dead-letter queue with reason `InvalidActivityLog`.
+5. Set `enable_api_service_bus = true` and `apply`: the only change is two API app settings
+   (`ServiceBus__ConnectionString`, `ServiceBus__AccessLogQueueName`), which restarts the API.
+
+To switch back, set `enable_api_service_bus = false` and `apply`: the API writes to MongoDB directly again.
 
 ## Cost guardrails
 - Budget alerts (default USD 5/month) only notify; they do not stop spending.

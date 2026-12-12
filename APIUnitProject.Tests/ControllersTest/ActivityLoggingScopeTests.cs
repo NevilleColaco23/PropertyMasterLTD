@@ -102,9 +102,7 @@ namespace APIUnitProject.Tests.ControllersTest
 
             var filter = new ActivityLoggingActionFilter(
                 new UserActivityService(writer.Object),
-                new ActivityDisplayMessageBuilder(properties.Object),
-                new Mock<IServiceBusPublisher>().Object,
-                Options.Create(new ServiceBusOptions())); // no connection string: the filter writes through the writer
+                new ActivityDisplayMessageBuilder(properties.Object));   // every record goes through the writer
 
             var method = controller.GetMethod(action)!;
             var http = new DefaultHttpContext();
@@ -244,7 +242,9 @@ namespace APIUnitProject.Tests.ControllersTest
             http.Request.Headers["User-Agent"] = "test-agent";
             http.Request.Headers["X-Selected-Property"] = "4";
             var accessor = new HttpContextAccessor { HttpContext = http };
-            return (new ActivityLogWriter(repository.Object, accessor, NullLogger<ActivityLogWriter>.Instance), repository, http);
+            var publisher = new Mock<IServiceBusPublisher>();   // not configured: the writer saves directly
+            return (new ActivityLogWriter(repository.Object, accessor, publisher.Object, Options.Create(new ServiceBusOptions()),
+                NullLogger<ActivityLogWriter>.Instance), repository, http);
         }
 
         [Fact]
