@@ -88,7 +88,10 @@ resource "azurerm_function_app_flex_consumption" "activity_log" {
   }
 
   app_settings = {
-    # Host storage through the managed identity (no key)
+    # Host storage through the managed identity (no key). The azurerm provider (4.x) otherwise writes its own
+    # AzureWebJobsStorage connection string with an empty AccountKey; the host prefers it over __accountName and
+    # every storage call fails with 403 (no trigger sync, so the queue is never read). Empty = use the identity.
+    "AzureWebJobsStorage"              = ""
     "AzureWebJobsStorage__accountName" = azurerm_storage_account.function.name
     # The trigger's connection "ServiceBusConnection", through the managed identity
     "ServiceBusConnection__fullyQualifiedNamespace" = "${azurerm_servicebus_namespace.logs.name}.servicebus.windows.net"
