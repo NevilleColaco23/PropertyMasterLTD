@@ -118,7 +118,9 @@ lose that account you lose the state, but the resources it described are gone wi
 
 ## Activity logs: Service Bus and the Function
 
-`servicebus.tf` and `function.tf` create (all in `function_location`, default `westeurope`, next to Atlas):
+`servicebus.tf` and `function.tf` create (all in `function_location`, default `belgiumcentral`, next to the API and
+a few ms from Atlas in westeurope; westeurope itself refuses new resources on this subscription, "region not accepting
+new customers"):
 
 | Resource | Name | Notes |
 |---|---|---|
