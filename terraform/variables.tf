@@ -114,9 +114,9 @@ variable "custom_domain" {
 # ---- Activity logs through Service Bus (servicebus.tf, function.tf) ----
 
 variable "function_location" {
-  description = "Region for the Service Bus namespace, the Function and its storage. westeurope is where the MongoDB Atlas cluster is."
+  description = "Region for the Service Bus namespace, the Function and its storage. belgiumcentral is where the API runs and a few ms from the Atlas cluster (westeurope), which doesn't accept new resources on this subscription."
   type        = string
-  default     = "westeurope"
+  default     = "belgiumcentral"
 }
 
 variable "activity_log_queue_name" {

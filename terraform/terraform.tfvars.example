@@ -13,7 +13,7 @@ guest_password            = ""
 # custom_domain = "www.propertymasterpro.com.de"
 
 # Activity logs through Service Bus (servicebus.tf, function.tf). Defaults shown.
-# function_location                  = "westeurope"
+# function_location                  = "belgiumcentral"
 # function_mongodb_connection_string = ""      # empty = mongodb_connection_string; a separate Atlas user is better
 # enable_api_service_bus             = false   # true only after the Function is deployed and tested
 # enable_github_oidc                 = false   # true to create the GitHub Actions deploy identity
