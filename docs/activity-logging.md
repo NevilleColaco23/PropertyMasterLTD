@@ -51,6 +51,7 @@ The writer:
 - uses an `X-Activity-Message` header as the display message when the caller has none (origin "Client"); when the caller has its own message, the client's is kept in the metadata as `ClientDisplayMessage`;
 - gives the record a unique `MessageId` (a GUID);
 - sends it to Service Bus when that is configured, otherwise saves it through `IUserActivityRepository` (every record's id comes from the one `UserActivityLogs` counter), as described below;
+- records which of those paths the record took in its `Source` field (`Direct`, `DirectFallback` or `ServiceBus`; see Storage);
 - never throws. A record that can't be written is reported in the application log, and the action being logged still succeeds.
 
 | `ServiceBus:ConnectionString` | Path |
@@ -123,6 +124,15 @@ Both use only the signed-in user (from the token), never a user id from the requ
 
 - Collection `UserActivityLogs`. The ids come from the `UserActivityLogs` counter in `KeyCounter` (`EntityName: "UserActivityLogs"`). Until December 2026 `BookingActivityLogger` took its ids from a second counter (`_id: "UserActivityLog"`), so some booking records clashed with existing ids and were never saved; that counter document is no longer used.
 - If the counter is ever behind the collection (records added by a script, a restored backup, an older build), the insert fails with a duplicate `_id`. `UserActivityRepositoryMongo` then raises the counter to the highest `_id` in use (`ICounterService.EnsureAtLeastAsync`, an atomic `$max`, so it never goes down) and tries again, up to 3 attempts. Existing records are never changed. `AccessLogFunction`'s bulk insert (`ActivityLogBatchStoreMongo`) does the same for the records of a batch whose id was taken.
+- `Source`: how the record reached the database, set by the code that writes it (never by the caller), so it says what really happened. Records from before December 2026 have none.
+
+  | `Source` | Meaning | Set by |
+  |---|---|---|
+  | `Direct` | Service Bus isn't configured (local dev, or `enable_api_service_bus = false`): the API wrote it to MongoDB | `ActivityLogWriter` |
+  | `DirectFallback` | Service Bus is configured, but the send failed or timed out, so the API wrote it to MongoDB instead | `ActivityLogWriter` |
+  | `ServiceBus` | Sent to the queue and saved by `AccessLogFunction` | `ActivityLogMessage` (Function side) |
+
+  It doesn't travel in the Service Bus message; the Function sets it when it saves the record. If `DirectFallback` records show up while Service Bus is on, sends are failing or slow: look for "Could not send activity log" warnings in the API log. A send that timed out but did arrive keeps the `DirectFallback` copy (the Function's is rejected by the `MessageId` index).
 - `MessageId`: every record written since December 2026 has one (older records don't). The unique, partial index `ux_MessageId` on it is what makes the Service Bus path safe against duplicates. Neither the API nor the Function creates it: run `scripts/mongo/fixes/Create-ActivityLog-MessageId-Index.js` once, before switching the API to Service Bus. The Function logs an error at startup if it is missing.
 - Indexes, created by `UserActivityRepositoryMongo` on startup:
   - `Timestamp`

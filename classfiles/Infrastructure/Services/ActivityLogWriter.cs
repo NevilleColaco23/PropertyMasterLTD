@@ -58,8 +58,9 @@ namespace PropertyMaster.Infrastructure.Services
                 if (string.IsNullOrWhiteSpace(activity.MessageId)) activity.MessageId = Guid.NewGuid().ToString("N");
 
                 if (_publisher.IsConfigured && await TrySendAsync(activity, cancellationToken))
-                    return;
+                    return;   // AccessLogFunction saves it, with Source "ServiceBus"
 
+                activity.Source = _publisher.IsConfigured ? ActivityLogSource.DirectFallback : ActivityLogSource.Direct;
                 await _repository.LogActivityAsync(activity);
             }
             catch (Exception ex)

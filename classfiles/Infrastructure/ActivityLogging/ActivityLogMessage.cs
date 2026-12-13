@@ -82,6 +82,8 @@ namespace PropertyMaster.Infrastructure.ActivityLogging
         private static UserActivityLog ToLog(UserActivityEvent e, string messageId) => new()
         {
             MessageId = messageId,
+            // Only AccessLogFunction reads messages, so a record built here always arrived through Service Bus
+            Source = ActivityLogSource.ServiceBus,
             UserId = e.UserId,
             Username = e.Username,
             ActivityType = (ActivityType)e.ActivityType,
