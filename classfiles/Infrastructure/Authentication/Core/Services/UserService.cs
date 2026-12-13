@@ -45,6 +45,10 @@ public class UserService : IUserService
         _configuration = configuration;
     }
 
+    // At most this many activation emails (sign-up + resends) go to one address per hour.
+    private const int MaxActivationEmailsPerWindow = 3;
+    private static readonly TimeSpan ActivationEmailWindow = TimeSpan.FromHours(1);
+
     // FrontendSettings:BaseUrl is set by Azure (app setting FrontendSettings__BaseUrl) and by
     // appsettings.Development.json. The local default only applies when it is missing.
     private string FrontendBaseUrl =>
@@ -661,6 +665,18 @@ public class UserService : IUserService
             {
                 _logger.LogInformation("Resend activation skipped: User {Email} already confirmed", email);
                 return (true, "Your email is already confirmed. You can log in now.");
+            }
+
+            // Send to the address on the account, not the typed one: it is what the per-address limit counts,
+            // so changing the letter case can't get round the limit.
+            email = string.IsNullOrWhiteSpace(user.Email) ? email : user.Email;
+
+            // Per-address limit (sign-up email included), so nobody can flood an inbox or use up the Resend quota.
+            var recent = await _emailQueueService.CountRecentAsync(email, "activation", ActivationEmailWindow);
+            if (recent >= MaxActivationEmailsPerWindow)
+            {
+                _logger.LogWarning("Resend activation refused for {Email}: {Count} activation emails in the last hour", email, recent);
+                return (false, "Several activation emails were sent to this address in the last hour. Please check your inbox (and spam folder), or try again later.");
             }
 
             // ⭐ HYBRID: Generate new token using Identity

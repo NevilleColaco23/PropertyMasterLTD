@@ -9,6 +9,9 @@ namespace PropertyMaster.Infrastructure.Services
     public interface IEmailQueueService
     {
         Task QueueEmailAsync(string to, string subject, string bodyHtml, string type = "activation");
+
+        /// <summary>How many emails of this type were queued to this address within the window (used to throttle resends).</summary>
+        Task<long> CountRecentAsync(string to, string type, TimeSpan window);
     }
 
     public class EmailQueueService : IEmailQueueService
@@ -63,6 +66,16 @@ namespace PropertyMaster.Infrastructure.Services
             // Wake the in-API outbox processor (WebApi/Email/EmailOutboxProcessor) so it sends now.
             // If the signal is missed, the processor's periodic polling pass picks the row up anyway.
             _signal.Notify();
+        }
+
+        public async Task<long> CountRecentAsync(string to, string type, TimeSpan window)
+        {
+            var since = DateTime.UtcNow - window;
+            var f = Builders<EmailOutboxMessage>.Filter;
+            return await _collection.CountDocumentsAsync(f.And(
+                f.Eq(m => m.To, to),
+                f.Eq(m => m.Type, type),
+                f.Gte(m => m.CreatedAtUtc, since)));
         }
     }
 

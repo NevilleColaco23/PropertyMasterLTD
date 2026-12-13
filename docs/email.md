@@ -22,11 +22,24 @@ EmailOutboxProcessor (background service inside the API)
 | Sender | `WebApi/Email/ResendHttpEmailSender.cs` |
 | Booking confirmation template | `WebApi/Email/BookingConfirmationEmail.cs` |
 
+| Retry decision | `WebApi/Email/OutboxRetryPolicy.cs` |
+| Per-IP limit on sign-up / resend | `WebApi/API/AccountEmailRateLimit.cs` |
+
 Processor behaviour:
 - It runs when signalled, and every 30 seconds in case a signal was missed.
 - A message is locked for 2 minutes while it is being sent, so two passes never send the same message.
-- A failed send is retried with exponential backoff (30 s, 60 s, 120 s, ...). After 5 attempts the message is marked `Failed`.
+- Sends are spaced 600 ms apart to stay under Resend's default rate limit (about 2 requests a second).
+- Every request carries an `Idempotency-Key` (`emailoutbox-{id}-{createdAt ticks}`), the same on every attempt at a message. If an attempt reached Resend but its answer was lost (timeout, crash before the status was saved), Resend does not send the email a second time. Resend keeps keys for 24 hours.
+- What happens after a failed send depends on the failure:
+  - **Network error, timeout, 5xx, 408**: retried with exponential backoff (30 s, 60 s, 120 s, 240 s). After 5 attempts the message is marked `Failed`.
+  - **429 (rate limited, including the daily quota)**: retried after Resend's `Retry-After` (default 60 s, at most 1 hour). The attempt is not counted, and the current batch stops.
+  - **Other 4xx** (invalid address, unverified sender domain, bad API key, ...): marked `Failed` straight away, because retrying can't help. `LastError` holds Resend's answer.
 - Without `Resend:ApiKey` it logs a warning and sends nothing; queued messages wait in the outbox.
+
+Abuse limits (sign-up and resend need no login):
+- **Per IP**: `SignUp` and `ResendActivationEmail` share a limit of 10 requests an hour per client IP; past that they answer 429. On Azure App Service (Linux) the client IP is the last `X-Forwarded-For` entry, which Azure adds.
+- **Per address**: at most 3 activation emails (sign-up included) go to one address per hour, counted from the `EmailOutbox` rows. Admins resending from User Accounts see the reason when this refuses.
+- The anonymous `ResendActivationEmail` always answers with the same neutral message, whether or not the address has an account, is already confirmed or was limited, so it can't be used to find out who is registered. The real outcome is in the API log.
 
 There is no Service Bus or separate worker in the email path.
 
@@ -56,6 +69,8 @@ Rules:
 | Symptom | Check |
 |---|---|
 | No email arrives | `EmailOutbox` collection: the message's `Status`, `Attempts` and `LastError`. API log: "Resend:ApiKey is not configured". |
-| Message is `Failed` | The Resend response in the API log; the `Email:From` domain must be verified in Resend. |
+| Message is `Failed` | `LastError` / the Resend response in the API log; the `Email:From` domain must be verified in Resend. A 4xx fails at once: fix the cause, then set `status` back to `1` (Queued), `attempts` to `0` and `nextRunAtUtc` to now to resend. |
+| Resend says "No account found" / nothing arrives after "a new link is on its way" | Expected: the anonymous endpoint never says why. Check the API log for "Resend activation" lines (not found, already confirmed or refused by the per-address limit). |
+| Sign-up / resend answers 429 | The per-IP limit (10 an hour). It resets on its own. |
 | Activation link points to the wrong site | `FrontendSettings:BaseUrl` |
 | "Invalid or expired token" | The link is older than a day, or was cut when copied. Request a new link (resend). |
