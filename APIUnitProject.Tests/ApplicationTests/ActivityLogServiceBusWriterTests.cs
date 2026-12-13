@@ -125,7 +125,33 @@ namespace APIUnitProject.Tests.ApplicationTests
 
             _repository.Verify(r => r.LogActivityAsync(log), Times.Once);
             Assert.False(string.IsNullOrWhiteSpace(log.MessageId));
+            Assert.Equal(ActivityLogSource.Direct, log.Source);
             _publisher.Verify(p => p.SendAsync(It.IsAny<UserActivityEvent>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Source_IsSetByTheWriter_NotTakenFromTheCaller()
+        {
+            var writer = Writer(serviceBus: false);
+            var log = FullLog();
+            log.Source = ActivityLogSource.ServiceBus;   // a caller can't claim a path the record didn't take
+
+            await writer.WriteAsync(log);
+
+            Assert.Equal(ActivityLogSource.Direct, log.Source);
+        }
+
+        [Fact]
+        public async Task SentToServiceBus_IsNotMarkedAsDirect()
+        {
+            var writer = Writer(serviceBus: true);
+            var log = FullLog();
+
+            await writer.WriteAsync(log);
+
+            Assert.Single(_sent);
+            Assert.Null(log.Source);   // AccessLogFunction sets "ServiceBus" when it saves the record
+            _repository.Verify(r => r.LogActivityAsync(It.IsAny<UserActivityLog>()), Times.Never);
         }
 
         [Fact]
@@ -143,6 +169,7 @@ namespace APIUnitProject.Tests.ApplicationTests
             _repository.Verify(r => r.LogActivityAsync(log), Times.Once);
             Assert.NotNull(sentId);
             Assert.Equal(sentId, log.MessageId);   // so a send that did in fact arrive is still one record
+            Assert.Equal(ActivityLogSource.DirectFallback, log.Source);
         }
 
         [Fact]
@@ -158,6 +185,7 @@ namespace APIUnitProject.Tests.ApplicationTests
 
             Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(5));
             _repository.Verify(r => r.LogActivityAsync(log), Times.Once);
+            Assert.Equal(ActivityLogSource.DirectFallback, log.Source);
         }
 
         [Fact]
@@ -186,8 +214,9 @@ namespace APIUnitProject.Tests.ApplicationTests
             Assert.NotNull(read);
             Assert.Equal("m-1", read!.MessageId);
             Assert.Equal(0, read.Id);   // the receiver takes the id from the counter
-            foreach (var p in typeof(UserActivityLog).GetProperties().Where(p => p.Name is not ("Id" or "Metadata")))
+            foreach (var p in typeof(UserActivityLog).GetProperties().Where(p => p.Name is not ("Id" or "Metadata" or "Source")))
                 Assert.Equal(p.GetValue(log), p.GetValue(read));
+            Assert.Equal(ActivityLogSource.ServiceBus, read.Source);   // set by the receiver, not carried in the message
             Assert.Equal(DateTimeKind.Utc, read.Timestamp.Kind);
 
             var m = read.Metadata!;

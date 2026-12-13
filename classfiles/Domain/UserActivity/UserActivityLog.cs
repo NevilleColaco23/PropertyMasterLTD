@@ -145,6 +145,15 @@ namespace PropertyMaster.Domain.UserActivity
         [BsonIgnoreIfNull]
         public string? MessageId { get; set; }
 
+        /// <summary>
+        /// How the record reached the database: "Direct", "DirectFallback" or "ServiceBus" (see
+        /// <see cref="ActivityLogSource"/>). Set by ActivityLogWriter or AccessLogFunction, not by the caller.
+        /// Records from before December 2026 have none.
+        /// </summary>
+        [BsonElement("Source")]
+        [BsonIgnoreIfNull]
+        public string? Source { get; set; }
+
         // Constructors
         public UserActivityLog()
         {

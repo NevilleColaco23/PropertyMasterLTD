@@ -63,6 +63,16 @@ namespace APIUnitProject.Tests.ApplicationTests
         }
 
         [Fact]
+        public async Task SavedRecords_AreMarkedAsComingThroughServiceBus()
+        {
+            var processor = Processor(logs => All(logs, BatchInsertOutcome.Stored));
+
+            await processor.ProcessAsync(new[] { Message("m-1"), Message("m-2") });
+
+            Assert.All(Assert.Single(_inserts), l => Assert.Equal(ActivityLogSource.ServiceBus, l.Source));
+        }
+
+        [Fact]
         public async Task ARetriedBatch_WhoseRecordsAreAlreadySaved_IsCompletedWithoutStoringThemAgain()
         {
             // The store reports Duplicate when the MessageId index rejects a record that is already there
