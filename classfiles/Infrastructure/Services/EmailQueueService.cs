@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Messaging.Shared;
 using Messaging.Shared.Models;
 using MongoDB.Bson;
+using PropertyMaster.Application;
 
 namespace PropertyMaster.Infrastructure.Services
 {
@@ -27,8 +28,8 @@ namespace PropertyMaster.Infrastructure.Services
             IEmailOutboxSignal signal,
             ILogger<EmailQueueService> logger)
         {
-            _collection     = database.GetCollection<EmailOutboxMessage>("EmailOutbox");
-            _keyCounters    = database.GetCollection<BsonDocument>("KeyCounter");
+            _collection     = database.GetCollection<EmailOutboxMessage>(MongoCollections.EmailOutboxCollection);
+            _keyCounters    = database.GetCollection<BsonDocument>(MongoCollections.KeyCounterCollection);
             _signal         = signal;
             _logger         = logger;
         }

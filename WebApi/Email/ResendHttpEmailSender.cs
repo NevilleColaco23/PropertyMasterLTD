@@ -67,7 +67,7 @@ namespace PropertyMaster.WebApi.Email
             var from = _config["Email:From"];
             if (string.IsNullOrWhiteSpace(from))
             {
-                from = "onboarding@resend.dev";
+                from = EmailOutboxProcessor.ResendTestSender; // only allowed in Development (see EmailOutboxProcessor)
             }
 
             var payload = JsonSerializer.Serialize(new
