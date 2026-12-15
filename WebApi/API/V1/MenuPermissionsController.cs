@@ -10,7 +10,7 @@ namespace PropertyMaster.WebApi.API.V1
     [ApiVersion("1.0")]
     [Route("api/v{v:apiVersion}/menupermissions")]
     /// <summary>
-    /// Menu Access Mapping: who may open which menu. Only system admins and users whose Menu Access Mapping menu
+    /// Menu Access Mapping workflow: who may open which menu. Only system admins and users whose Menu Access Mapping menu
     /// permission allows it may use this API ("read" to see the permissions, "write" to change them); the guest demo
     /// login never. Without this anyone signed in could grant themselves any menu.
     /// </summary>
