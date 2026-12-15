@@ -7,6 +7,8 @@ using PropertyMaster.Infrastructure.Authentication.Models.Dtos;
 using PropertyMaster.WebApi.Authentication.Dtos;
 using Azure.Core;
 using PropertyMaster.Application.UserActivity.Attributes;
+using Microsoft.AspNetCore.RateLimiting;
+using PropertyMaster.WebApi.API;
 
 namespace PropertyMaster.Infrastructure.API.V1;
 
@@ -120,6 +122,7 @@ public class AccountController : ControllerBase
 
     [AllowAnonymous]
     [HttpPost("SignUp")]
+    [EnableRateLimiting(AccountEmailRateLimit.PolicyName)]
     [LogCreate("User Account", Description = "New user registered")]
     public async Task<ActionResult<SignUpResponseDto>> SignUp([FromBody] SignUpDto signUpDto)
     {
@@ -183,17 +186,21 @@ public class AccountController : ControllerBase
 
     [AllowAnonymous]
     [HttpPost("ResendActivationEmail")]
+    [EnableRateLimiting(AccountEmailRateLimit.PolicyName)]
     [LogCreate("User Account", Description = "Resent activation email")]
     public async Task<ActionResult> ResendActivationEmail([FromBody] ResendActivationEmailDto dto)
     {
         if (string.IsNullOrWhiteSpace(dto?.Email))
             return BadRequest(new { message = "Email is required.", success = false });
 
-        var (success, message) = await _userService.ResendActivationEmail(dto.Email);
-
-        if (success)
-            return Ok(new { message, success = true });
-        else
-            return BadRequest(new { message, success = false });
+        // Anyone can call this, so the answer is the same whether or not the address has an account,
+        // is already confirmed or was refused by the per-address limit: it must not reveal who is registered.
+        // The real outcome is in the API log.
+        await _userService.ResendActivationEmail(dto.Email);
+        return Ok(new { message = ResendActivationNeutralMessage, success = true });
     }
+
+    public const string ResendActivationNeutralMessage =
+        "If that address has an account waiting to be activated, a new activation link is on its way. "
+        + "Check your inbox and spam folder. If you have already activated your account, just log in.";
 }

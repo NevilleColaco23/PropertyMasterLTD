@@ -411,6 +411,39 @@ namespace APIUnitProject.Tests.ControllersTest
         }
 
         #endregion
+
+        #region ResendActivationEmail Endpoint Tests
+
+        // Whatever the service decides (no account, already confirmed, sent, limited), the anonymous endpoint
+        // answers the same, so it can't be used to find out which addresses are registered.
+        [Theory]
+        [InlineData(true, "Activation email sent! Please check your inbox.")]
+        [InlineData(true, "Your email is already confirmed. You can log in now.")]
+        [InlineData(false, "No account found with this email address. Please sign up first.")]
+        [InlineData(false, "Several activation emails were sent to this address in the last hour.")]
+        public async Task ResendActivationEmail_AnyOutcome_ReturnsSameNeutralOk(bool success, string serviceMessage)
+        {
+            _mockUserService.Setup(s => s.ResendActivationEmail("someone@example.com"))
+                            .ReturnsAsync((success, serviceMessage));
+
+            var result = await _controller.ResendActivationEmail(new ResendActivationEmailDto { Email = "someone@example.com" });
+
+            var ok = Assert.IsType<OkObjectResult>(result);
+            var message = ok.Value!.GetType().GetProperty("message")!.GetValue(ok.Value);
+            Assert.Equal(AccountController.ResendActivationNeutralMessage, message);
+            _mockUserService.Verify(s => s.ResendActivationEmail("someone@example.com"), Times.Once);
+        }
+
+        [Fact]
+        public async Task ResendActivationEmail_NoEmail_ReturnsBadRequest()
+        {
+            var result = await _controller.ResendActivationEmail(new ResendActivationEmailDto { Email = " " });
+
+            Assert.IsType<BadRequestObjectResult>(result);
+            _mockUserService.Verify(s => s.ResendActivationEmail(It.IsAny<string>()), Times.Never);
+        }
+
+        #endregion
     }
 }
 

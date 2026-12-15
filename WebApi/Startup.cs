@@ -77,6 +77,8 @@ public class Startup
         services.AddSingleton<IEmailOutboxSignal, EmailOutboxSignal>();
         services.AddHttpClient<PropertyMaster.WebApi.Email.IOutboxEmailSender, PropertyMaster.WebApi.Email.ResendHttpEmailSender>();
         services.AddHostedService<PropertyMaster.WebApi.Email.EmailOutboxProcessor>();
+        // Per-IP limit on the anonymous endpoints that send email (sign-up, resend activation)
+        PropertyMaster.WebApi.API.AccountEmailRateLimit.AddMyAccountEmailRateLimit(services);
 
         // Register Demo Property Services for new user onboarding
         services.AddScoped<DemoPropertySeeder>();
@@ -120,6 +122,7 @@ public class Startup
         app.UseMyCorsConfiguration();
         app.UseMySwagger(Configuration);
         app.UseMyInfrastructure(Configuration, Environment);
+        app.UseRateLimiter(); // after UseRouting, before the endpoints: applies [EnableRateLimiting] policies
         app.UseMyApi();
         // /health is already mapped in UseMyApi(); mapping it twice makes the request ambiguous (HTTP 500).
 
