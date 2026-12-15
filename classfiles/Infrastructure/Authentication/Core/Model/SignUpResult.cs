@@ -4,7 +4,6 @@
     {
         Failed,
         Success,
-        EmailAlreadyExists,
         NotAllowed
     }
 }
