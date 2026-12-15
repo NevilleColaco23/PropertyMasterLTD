@@ -18,8 +18,8 @@ export interface SignUpDto {
 }
 
 /** The sign-up result: which of the entered property codes were linked to the new account, and which were not found. */
+/** The same shape whether or not the address already had an account (the API never says which). */
 export interface SignUpResponse {
-  userId: number;
   email: string;
   linkedProperties: string[];
   unknownPropertyCodes: string[];

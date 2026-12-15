@@ -3,6 +3,7 @@ namespace PropertyMaster.Infrastructure.Authentication.Core.Model
 {
     public class SignUpResultData
     {
+        /// <summary>The new user's id; 0 when the address already had an account (nothing was created).</summary>
         public int UserId { get; init; }
         public string? Email { get; init; }
 

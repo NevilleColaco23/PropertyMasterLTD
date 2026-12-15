@@ -2,7 +2,6 @@
 {
     public class SignUpResponseDto
     {
-        public int UserId { get; init; }
         public string? Email { get; init; } = null!;
 
         /// <summary>Names of the properties the new user was given access to, from the property codes they entered.</summary>

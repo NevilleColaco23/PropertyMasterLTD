@@ -196,8 +196,23 @@ public class UserService : IUserService
             var existingUser = await _userManager.FindByEmailAsync(email);
             if (existingUser != null)
             {
-                _logger.LogWarning("Sign-up failed: Email {Email} already exists", email);
-                return (SignUpResult.EmailAlreadyExists, null);
+                // Sign-up is anonymous, so saying "this email already exists" would tell anyone who is registered.
+                // Answer exactly as for a new account and tell the real owner by email instead.
+                _logger.LogWarning("Sign-up with already-registered email {Email} (user {UserId}); answering as a normal sign-up",
+                    email, existingUser.Id);
+
+                // A new sign-up hashes the password; do the same so the response time doesn't give it away.
+                _userManager.PasswordHasher.HashPassword(existingUser, password);
+
+                await NotifyExistingAccountAsync(existingUser, email);
+
+                var (resolved, notFound) = await ApplyPropertyCodesAsync(propertyCode, grantToUserId: null);
+                return (SignUpResult.Success, new SignUpResultData
+                {
+                    Email = email,
+                    LinkedProperties = resolved,
+                    UnknownPropertyCodes = notFound,
+                });
             }
 
             // ⭐ HYBRID: Create user with Identity (it will hash password and store in MongoDB)
@@ -247,58 +262,7 @@ public class UserService : IUserService
                 // Don't fail signup if email fails
             }
 
-            // ✅ Assign property access based on comma-separated property codes
-            // Blank = no property assigned (user will see empty property selector)
-            // What happened to each code is returned, so the sign-up screen can say so instead of failing silently
-            var linkedProperties = new List<string>();
-            var unknownPropertyCodes = new List<string>();
-            try
-            {
-                if (string.IsNullOrWhiteSpace(propertyCode))
-                {
-                    _logger.LogInformation("No property code provided for user {UserId} — PropertyAccessList will be empty.", user.Id);
-                }
-                else
-                {
-                    var codes = propertyCode
-                        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                        .Distinct(StringComparer.OrdinalIgnoreCase)
-                        .ToList();
-
-                    _logger.LogInformation("Processing {Count} property code(s) for user {UserId}: {Codes}",
-                        codes.Count, user.Id, string.Join(", ", codes));
-
-                    foreach (var code in codes)
-                    {
-                        var validPropertyId = await _demoPropertyService.ValidateAndGetPropertyIdAsync(code);
-                        if (validPropertyId.HasValue)
-                        {
-                            var granted = await _demoPropertyService.GrantUserAccessToPropertyAsync(user.Id, validPropertyId.Value);
-                            if (granted)
-                            {
-                                _logger.LogInformation("Property access granted to user {UserId} for code '{Code}' (ID: {PropertyId})",
-                                    user.Id, code, validPropertyId.Value);
-                                linkedProperties.Add(await PropertyNameAsync(validPropertyId.Value) ?? code);
-                            }
-                            else
-                            {
-                                unknownPropertyCodes.Add(code);
-                            }
-                        }
-                        else
-                        {
-                            _logger.LogWarning("Property code '{Code}' not found or inactive — skipping for user {UserId}", code, user.Id);
-                            unknownPropertyCodes.Add(code);
-                        }
-                    }
-                }
-
-                }
-                catch (Exception propertyEx)
-                {
-                    _logger.LogError(propertyEx, "Error granting property access to user {UserId}", user.Id);
-                    // Don't fail signup if property access fails
-                }
+            var (linkedProperties, unknownPropertyCodes) = await ApplyPropertyCodesAsync(propertyCode, user.Id);
 
             return (
                 SignUpResult.Success,
@@ -315,6 +279,101 @@ public class UserService : IUserService
         {
             _logger.LogError(ex, "Error during sign-up for email: {Email}", email);
             return (SignUpResult.Failed, null);
+        }
+    }
+
+    /// <summary>
+    /// Works through the comma-separated property codes typed at sign-up. With <paramref name="grantToUserId"/> the
+    /// user is given access to each property found; without it (sign-up with an address that already has an account)
+    /// the codes are only looked up, so the answer looks the same either way.
+    /// Blank = no property (the user sees an empty property selector). What happened to each code is returned, so
+    /// the sign-up screen can say so instead of failing silently.
+    /// </summary>
+    private async Task<(List<string> linked, List<string> unknown)> ApplyPropertyCodesAsync(string? propertyCode, int? grantToUserId)
+    {
+        var linked = new List<string>();
+        var unknown = new List<string>();
+        try
+        {
+            if (string.IsNullOrWhiteSpace(propertyCode))
+            {
+                _logger.LogInformation("No property code provided for user {UserId} — PropertyAccessList will be empty.", grantToUserId);
+                return (linked, unknown);
+            }
+
+            var codes = propertyCode
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            _logger.LogInformation("Processing {Count} property code(s) for user {UserId}: {Codes}",
+                codes.Count, grantToUserId, string.Join(", ", codes));
+
+            foreach (var code in codes)
+            {
+                var validPropertyId = await _demoPropertyService.ValidateAndGetPropertyIdAsync(code);
+                if (!validPropertyId.HasValue)
+                {
+                    _logger.LogWarning("Property code '{Code}' not found or inactive — skipping for user {UserId}", code, grantToUserId);
+                    unknown.Add(code);
+                    continue;
+                }
+
+                if (grantToUserId is { } userId)
+                {
+                    if (!await _demoPropertyService.GrantUserAccessToPropertyAsync(userId, validPropertyId.Value))
+                    {
+                        unknown.Add(code);
+                        continue;
+                    }
+                    _logger.LogInformation("Property access granted to user {UserId} for code '{Code}' (ID: {PropertyId})",
+                        userId, code, validPropertyId.Value);
+                }
+
+                linked.Add(await PropertyNameAsync(validPropertyId.Value) ?? code);
+            }
+        }
+        catch (Exception propertyEx)
+        {
+            _logger.LogError(propertyEx, "Error granting property access to user {UserId}", grantToUserId);
+            // Don't fail signup if property access fails
+        }
+        return (linked, unknown);
+    }
+
+    /// <summary>
+    /// Someone signed up with an address that already has an account. Tell the owner by email instead of telling
+    /// whoever filled in the form: a fresh activation link if the account was never activated, otherwise a note
+    /// that the account exists. Both are limited per address, and failures never change the sign-up answer.
+    /// </summary>
+    private async Task NotifyExistingAccountAsync(ApplicationUserIdentity user, string typedEmail)
+    {
+        try
+        {
+            var to = string.IsNullOrWhiteSpace(user.Email) ? typedEmail : user.Email;
+
+            if (!user.EmailConfirmed)
+            {
+                // Same path as "resend activation", including its per-address limit.
+                var (_, message) = await ResendActivationEmail(to);
+                _logger.LogInformation("Sign-up with unactivated address {Email}: {Outcome}", to, message);
+                return;
+            }
+
+            var recent = await _emailQueueService.CountRecentAsync(to, AccountExistsEmail.Type, ActivationEmailWindow);
+            if (recent >= MaxActivationEmailsPerWindow)
+            {
+                _logger.LogWarning("Account-exists email to {Email} skipped: {Count} sent in the last hour", to, recent);
+                return;
+            }
+
+            await _emailQueueService.QueueEmailAsync(to, AccountExistsEmail.Subject,
+                AccountExistsEmail.BuildHtml(user.UserName, FrontendBaseUrl), AccountExistsEmail.Type);
+            _logger.LogInformation("Account-exists email queued for user {UserId}", user.Id);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to notify the owner of {Email} about a sign-up attempt", typedEmail);
         }
     }
 
