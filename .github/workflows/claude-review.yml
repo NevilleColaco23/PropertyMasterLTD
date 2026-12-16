@@ -1,4 +1,10 @@
-name: Claude reviews my PR (Master only)
+# ==============================================================================
+# WHAT: Claude reviews a pull request and comments on it.
+# WHEN: Someone writes a comment that starts with '@claude review'. It never runs on its own.
+# NEEDS: The CLAUDE_CODE_OAUTH_TOKEN repository secret.
+# ==============================================================================
+
+name: "Review - Claude on PR (comment '@claude review')"
 
 on:
   issue_comment:

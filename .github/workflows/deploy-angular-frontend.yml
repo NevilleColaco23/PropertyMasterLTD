@@ -1,4 +1,11 @@
-name: 🅰️ Build & Deploy Angular Frontend
+# ==============================================================================
+# WHAT: Puts the Angular website live. Pull requests get a temporary preview site.
+# WHEN: A push or pull request to master that changes frontend files.
+# NOTE: A manual run currently does nothing, because the jobs only accept push and pull_request.
+# NOTE: The Free plan allows 3 preview sites. If they are full, delete old ones in the Azure portal.
+# ==============================================================================
+
+name: Deploy - Angular Website (Azure Static Web Apps)
 
 on:
   push:
