@@ -7,14 +7,15 @@
 [![Azure Service Bus](https://img.shields.io/badge/Azure-Service%20Bus%20%2B%20Functions-0078D4?logo=microsoftazure)](https://azure.microsoft.com/)
 [![Terraform](https://img.shields.io/badge/IaC-Terraform-7B42BC?logo=terraform)](terraform/README.md)
 
-Property Master is a property and hotel management app I've been building and running on Azure. It covers the day-to-day side of running a few properties: bookings, a room planner, guests, rooms, dashboards you can rearrange, and a small team feed.
+Property Master is an app for managing properties and hotels. I built it, and I run it on Azure.
 
-The frontend is Angular 21, the backend is a .NET 10 API (Clean Architecture with MediatR/CQRS), and the data lives in MongoDB Atlas. The Azure setup is in Terraform and gets deployed by GitHub Actions.
+You can use it to handle bookings, rooms and guests, build your own dashboard, and post updates to your team.
 
-**Try it:** [www.propertymasterpro.com.de](https://www.propertymasterpro.com.de) — use the guest login to look around without signing up.
-The API and its Swagger page are at [propertymaster-api.azurewebsites.net/swagger](https://propertymaster-api.azurewebsites.net/swagger).
+**Try it:** [www.propertymasterpro.com.de](https://www.propertymasterpro.com.de). Use the guest login, no sign-up needed.
 
-Both are on free Azure tiers, so if nobody has used it for a while the first request can take a few seconds.
+**API docs:** [Swagger page](https://propertymaster-api.azurewebsites.net/swagger)
+
+It runs on free Azure plans, so the first page can take a few seconds to load.
 
 ![Bookings report](docs/screenshots/bookings.png)
 
@@ -22,75 +23,72 @@ More screenshots: [login](docs/screenshots/login.png), [property selection](docs
 
 ## What it does
 
-- **Bookings** – create bookings, move them to another room, change dates, and see everything on a Gantt-style room planner.
-- **Multiple properties** – a user can have access to several properties and switch between them. The selected one is sent with every API call in an `X-Selected-Property` header.
-- **Dashboards** – drag-and-drop widgets (KPIs, charts, calendar, activity feed and so on). You can save layouts and pick a default.
-- **Activity log** – actions are recorded per user and shown as readable messages, with a few analytics views on top.
-- **Team feed** – posts, comments and groups.
-- **Accounts** – sign-up with email activation, JWT login, Google sign-in and a guest/demo login.
+- **Bookings:** create them, change dates, move rooms, and see them all on a room planner.
+- **Multiple properties:** switch between the properties you have access to.
+- **Dashboards:** drag and drop widgets, then save your layout.
+- **Activity log:** see who did what.
+- **Team feed:** posts, comments and groups.
+- **Accounts:** email sign-up, Google sign-in or guest login.
 
-## How it's put together
+## Built with
 
-```
-Angular 21 SPA (Azure Static Web Apps)
-        │  HTTPS + JWT
-        ▼
-.NET 10 Web API (Azure App Service)
-  Controllers → MediatR → Application → Domain
-                              │
-                        Infrastructure (auth, Mongo repositories)
-        ▼
-MongoDB Atlas
-```
+- **Frontend:** Angular 21
+- **Backend:** .NET 10 API (Clean Architecture, CQRS with MediatR)
+- **Database:** MongoDB Atlas
+- **Hosting:** Azure, set up with Terraform
+- **Deployment:** GitHub Actions
 
-A few decisions worth knowing about:
-
-- Controllers are kept thin. They just send a MediatR command or query, and the real work happens in handlers under `classfiles/Application`.
-- Activity logging is driven by attributes on controller actions. If a Service Bus connection string is configured, the event goes to a queue and `AccessLogFunction` (an Azure Function) writes it to MongoDB. If not, the API writes it to MongoDB directly, which is how it runs locally and on the free tier right now.
-- Emails go into a MongoDB outbox first, and a background service in the API sends them through Resend with retries. That way a sign-up email isn't lost if Resend has a bad moment. Details in [docs/email.md](docs/email.md).
-- The menu and its permissions come from the database rather than being hard-coded in Angular.
-
-## Repo layout
+## How it works
 
 ```
-app/                 Angular frontend
-WebApi/              ASP.NET Core API (controllers, email, Service Bus publisher)
-classfiles/          Domain, Application, Infrastructure, MongoDBBackend
-Messaging.Shared/    Message contracts shared by the API and the function
-AccessLogFunction/   Azure Function: Service Bus queue → MongoDB
-APIUnitProject.Tests/ Backend unit tests (xUnit + Moq)
-terraform/           Azure infrastructure
-scripts/             Version stamping and MongoDB seed/fix scripts
-docs/                Guides and notes
+Angular website  ->  .NET API  ->  MongoDB
 ```
 
-## Running it locally
+- The controllers only pass requests on. The real work is in `classfiles/Application`.
+- Activity logs go to an Azure Service Bus queue, and an Azure Function saves them. Without Service Bus, the API saves them itself. That is how it runs today.
+- Emails are saved to the database first, then sent through Resend. If sending fails, it tries again.
+- The menu and its permissions come from the database.
 
-You'll need the .NET 10 SDK, Node 20.19+ and a MongoDB you can connect to (local or Atlas). You don't need Service Bus, RabbitMQ or Redis.
+## Folders
 
-**1. Set your secrets.** Nothing secret goes in `appsettings*.json`, so use user secrets:
+```
+app/                    Angular website
+WebApi/                 .NET API
+classfiles/             Shared backend code
+Messaging.Shared/       Messages shared by the API and the function
+AccessLogFunction/      Azure Function for activity logs
+APIUnitProject.Tests/   Backend tests
+terraform/              Azure setup
+scripts/                Database and version scripts
+docs/                   Guides and notes
+```
+
+## Run it on your computer
+
+You need the .NET 10 SDK, Node 20.19 or newer, and MongoDB (local or Atlas).
+
+**1. Add your secrets**
 
 ```bash
 cd WebApi
 dotnet user-secrets set "ConnectionStrings:MongoDb" "mongodb://localhost:27017/ListingDB"
 dotnet user-secrets set "AuthenticationSettings:JwtSigningKeyBase64" "<base64 string, 32+ random bytes>"
 
-# only if you want emails to actually send
+# only needed to send real emails
 dotnet user-secrets set "Resend:ApiKey" "<key>"
 dotnet user-secrets set "Email:From" "noreply@your-domain.example"
+cd ..
 ```
 
-The rest of the settings (Google client ID, CORS origins, guest login, Service Bus) are in `WebApi/appsettings.json` with safe defaults.
-
-**2. Start the API.**
+**2. Start the API**
 
 ```bash
 dotnet run --project WebApi
 ```
 
-From the command line it runs on `http://localhost:5000`. From Visual Studio (IIS Express) it runs on `https://localhost:44346`, which is what the frontend expects out of the box. If you use the command line, change `apiUrl` in `app/src/app/environments/environment.ts`.
+This starts it on `http://localhost:5000`. The website expects `https://localhost:44346` (the Visual Studio default), so if you use the command line, change `apiUrl` in `app/src/app/environments/environment.ts`.
 
-**3. Start the frontend.**
+**3. Start the website**
 
 ```bash
 cd app
@@ -98,25 +96,14 @@ npm ci
 npm start
 ```
 
-Then open http://localhost:4200.
-
-To seed a demo property and menus, see [scripts/README.md](scripts/README.md).
+Open http://localhost:4200. To add demo data, see [scripts/README.md](scripts/README.md).
 
 ## Tests
 
 ```bash
 dotnet test APIUnitProject.Tests      # backend
-
-cd app && npm run test:ci              # frontend, headless Chrome
+cd app && npm run test:ci             # frontend
 ```
-
-CI runs both on every pull request.
-
-## Deployment
-
-- **Infrastructure:** `terraform/` sets up the App Service, the Static Web App, the custom domain, budget alerts and the API's app settings. Terraform state is kept in Azure Storage. MongoDB Atlas is managed separately. See [terraform/README.md](terraform/README.md).
-- **CI/CD:** `ci.yml` builds and tests every branch and PR. Pushing to `master` runs `deploy-API.yml` and `deploy-angular-frontend.yml`, which deploy to production, so changes go through a pull request. Secrets and variables are listed in [docs/ci-cd.md](docs/ci-cd.md).
-- **Version:** worked out from git as `1.0.N`. You can see it on the login page and at `/api/v1/version`.
 
 ## GitHub Workflows
 
@@ -131,7 +118,7 @@ I use GitHub Actions to test and deploy this project. There are six workflows.
 | **Release - Tag Version After Deploy** | Creates a GitHub release with a version number like `v1.0.5`. | After the API or website is deployed successfully. |
 | **Review - Claude on PR** | Claude reviews the pull request and leaves comments. | Only when someone comments `@claude review`. |
 
-### How it works
+### From code to live
 
 1. I make my changes on a branch and open a pull request.
 2. The tests run automatically.
@@ -151,17 +138,19 @@ All workflow files are in [`.github/workflows`](.github/workflows).
 | Property selection | [docs/property-selection.md](docs/property-selection.md) |
 | Dashboards and widgets | [docs/dashboard-widgets.md](docs/dashboard-widgets.md), [docs/adding-widgets.md](docs/adding-widgets.md) |
 | Room planner | [docs/room-planner.md](docs/room-planner.md) |
+| Deployment secrets and settings | [docs/ci-cd.md](docs/ci-cd.md) |
+| Azure setup | [terraform/README.md](terraform/README.md) |
 | Azure Function | [AccessLogFunction/README.md](AccessLogFunction/README.md) |
 | Working with Claude Code in this repo | [CLAUDE.md](CLAUDE.md) |
 
-If a doc and the code disagree, the code wins.
+If a doc and the code say different things, trust the code.
 
 ## What's next
 
-- Clean up activity logging (stop logging plain page views, fix duplicate booking entries)
-- Then turn on Azure Service Bus for activity logging in production
-- File uploads with Azure Blob Storage
-- Invoicing, later on
+- Tidy up the activity log
+- Turn on Service Bus in production
+- Add file uploads
+- Add invoicing later
 
 ## License
 
