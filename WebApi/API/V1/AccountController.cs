@@ -155,11 +155,11 @@ public class AccountController : ControllerBase
         return result.result switch
         {
             SignUpResult.Failed => Unauthorized("Username or password incorrect."),
-            SignUpResult.EmailAlreadyExists => BadRequest("Email already exists. Please use a different email or try logging in."),
             SignUpResult.NotAllowed => BadRequest("Signup is not allowed. Please contact support."),
+            // An address that already has an account also answers Success (the owner is told by email), so this
+            // anonymous endpoint can't be used to find out who is registered. Nothing in the answer may differ.
             SignUpResult.Success when result.data is not null => Ok(new SignUpResponseDto()
             {
-                UserId = result.data.UserId,
                 Email = result.data.Email,
                 LinkedProperties = result.data.LinkedProperties,
                 UnknownPropertyCodes = result.data.UnknownPropertyCodes,

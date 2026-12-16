@@ -1,0 +1,41 @@
+# ==============================================================================
+# WHAT: Claude reviews a pull request and comments on it.
+# WHEN: Someone writes a comment that starts with '@claude review'. It never runs on its own.
+# NEEDS: The CLAUDE_CODE_OAUTH_TOKEN repository secret.
+# ==============================================================================
+
+name: "Review - Claude on PR (comment '@claude review')"
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: read
+  id-token: write
+
+jobs:
+  claude-review:
+    # Only act on '@claude review' comments from people with write access to the
+    # repo (owner/member/collaborator). Without this, anyone who can comment on an
+    # issue or PR — including non-collaborators on this public repo — could trigger
+    # a job that runs with pull-requests: write and spends the Claude OAuth token.
+    if: |
+      startsWith(github.event.comment.body, '@claude review') &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Claude Code
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: "--model claude-haiku-5-5"    # Haiku: cheap, enough for routine PR diffs

@@ -84,13 +84,14 @@ private errorHandling = inject(ErrorHandlingService);
 
     this.authService.signUp(signUpPayload).subscribe({
       next: res => {
-        // Say which properties the account was linked to (access is given when the account is created), and which
-        // codes matched no property, so a mistyped code is noticed now rather than after activation
+        // Say which property codes were recognised and which matched no property, so a mistyped code is noticed
+        // now rather than after activation. The API answers the same way when the address already has an account
+        // (the owner is told by email instead), so the wording must be true in both cases.
         const linked = res.body?.linkedProperties ?? [];
         const unknown = res.body?.unknownPropertyCodes ?? [];
-        const lines = ['✅ Signup successful!', ''];
+        const lines = ['✅ Thanks for signing up!', ''];
         if (linked.length) {
-          lines.push(`Your account is linked to: ${linked.join(', ')}.`);
+          lines.push(`Property codes recognised: ${linked.join(', ')}.`);
         }
         if (unknown.length) {
           lines.push(`These property codes were not found, so they were not linked: ${unknown.join(', ')}. ` +
@@ -99,7 +100,7 @@ private errorHandling = inject(ErrorHandlingService);
         if (!linked.length && !unknown.length) {
           lines.push('No property code was provided — you can be added to a property later by an administrator.');
         }
-        lines.push('', 'Please check your email inbox for the activation link to activate your account.');
+        lines.push('', 'Please check your email inbox: the email we sent tells you how to sign in.');
 
         alert(lines.join('\n'));
 

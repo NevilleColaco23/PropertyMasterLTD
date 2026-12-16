@@ -21,6 +21,7 @@ EmailOutboxProcessor (background service inside the API)
 | Processor | `WebApi/Email/EmailOutboxProcessor.cs` |
 | Sender | `WebApi/Email/ResendHttpEmailSender.cs` |
 | Booking confirmation template | `WebApi/Email/BookingConfirmationEmail.cs` |
+| "You already have an account" template | `classfiles/Infrastructure/Authentication/Core/Services/AccountExistsEmail.cs` |
 | Activation template (sign-up and resend) | `classfiles/Infrastructure/Authentication/Core/Services/ActivationEmail.cs` |
 | Retry decision | `WebApi/Email/OutboxRetryPolicy.cs` |
 | Per-IP limit on sign-up / resend | `WebApi/API/AccountEmailRateLimit.cs` |
@@ -44,6 +45,7 @@ Abuse limits (sign-up and resend need no login):
 - **Per IP**: `SignUp` and `ResendActivationEmail` share a limit of 10 requests an hour per client IP; past that they answer 429. On Azure App Service (Linux) the client IP is the last `X-Forwarded-For` entry, which Azure adds.
 - **Per address**: at most 3 activation emails (sign-up included) go to one address per hour, counted from the `EmailOutbox` rows. Admins resending from User Accounts see the reason when this refuses.
 - The anonymous `ResendActivationEmail` always answers with the same neutral message, whether or not the address has an account, is already confirmed or was limited, so it can't be used to find out who is registered. The real outcome is in the API log.
+- `SignUp` with an address that already has an account answers exactly like a new sign-up (200, same fields; the property codes are looked up but nothing is linked), so it can't be used to find out who is registered either. It also hashes the password, so the response time matches. Instead, the owner gets an email: a fresh activation link if the account was never activated (the resend path, with its limit), otherwise "You already have a Property Master account" (`AccountExistsEmail`, row type `account-exists`, at most 3 an hour per address). The API log has a "Sign-up with already-registered email" line.
 
 There is no Service Bus or separate worker in the email path.
 
@@ -75,6 +77,7 @@ Rules:
 | No email arrives | `EmailOutbox` collection: the message's `Status`, `Attempts` and `LastError`. API log: "Resend:ApiKey is not configured" or "Email:From is missing or is Resend's test sender". |
 | Message is `Failed` | `LastError` / the Resend response in the API log; the `Email:From` domain must be verified in Resend. A 4xx fails at once: fix the cause, then set `status` back to `1` (Queued), `attempts` to `0` and `nextRunAtUtc` to now to resend. |
 | Resend says "No account found" / nothing arrives after "a new link is on its way" | Expected: the anonymous endpoint never says why. Check the API log for "Resend activation" lines (not found, already confirmed or refused by the per-address limit). |
+| "I signed up but got a 'You already have an account' email" | Expected: the address already had an activated account. Sign in with it; no new account was made. |
 | Sign-up / resend answers 429 | The per-IP limit (10 an hour). It resets on its own. |
 | Activation link points to the wrong site | `FrontendSettings:BaseUrl` |
 | "Invalid or expired token" | The link is older than a day, or was cut when copied. Request a new link (resend). |

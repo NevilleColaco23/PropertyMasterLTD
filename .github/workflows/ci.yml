@@ -1,4 +1,7 @@
 # ==============================================================================
+# WHAT: Builds the code and runs the tests. It deploys nothing.
+# WHEN: Every pull request, every push to a non-master branch, and when a deploy calls it.
+#
 # Continuous integration: build and test the backend and the frontend.
 #
 # Runs on every pull request and on every push to a branch other than 'master'.
@@ -12,7 +15,7 @@
 #   frontend = 'false' to skip the frontend job
 # ==============================================================================
 
-name: CI
+name: Test - Backend and Frontend
 
 on:
   pull_request:

@@ -286,7 +286,6 @@ namespace APIUnitProject.Tests.ControllersTest
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
             var responseDto = Assert.IsType<SignUpResponseDto>(okResult.Value);
 
-            Assert.Equal(signUpResultData.UserId, responseDto.UserId);
             Assert.Equal(signUpResultData.Email, responseDto.Email);
 
             _mockUserService.Verify(s => s.SignUp(
