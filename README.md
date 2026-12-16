@@ -129,7 +129,7 @@ I use GitHub Actions to test and deploy this project. There are six workflows.
 | **Deploy - Angular Website** | Puts the website live on Azure Static Web Apps. Pull requests to `master` get a preview site. | When frontend changes are pushed to `master` or opened in a pull request. |
 | **Deploy - Activity Log Function** | Puts the Azure Function that saves activity logs live. | When its code changes reach `master`, or when I run it myself. |
 | **Release - Tag Version After Deploy** | Creates a GitHub release with a version number like `v1.0.5`. | After the API or website is deployed successfully. |
-| **Review - Claude on PR** | Claude reviews the pull request and leaves comments. | Only when someone comments `@claude review`. |
+| **Review - Claude on PR** | My invisible coding mate 😀  My friend Claude reviews the pull request and leaves comments. | Only when i or other contributors comment `@claude review`. |
 
 ### How it works
 
