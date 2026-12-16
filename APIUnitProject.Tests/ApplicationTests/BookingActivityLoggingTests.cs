@@ -116,7 +116,7 @@ namespace APIUnitProject.Tests.ApplicationTests
         {
             _mongo.Bookings.Enqueue(ExistingBooking());
 
-            await new CancelBookingCommandHandler(Mock.Of<IBookingsRepository>(), _mongo.Database, Logger())
+            await new CancelBookingCommandHandler(Mock.Of<IBookingsRepository>(), _mongo.Database, Logger(), Mock.Of<IBookingCancellationNotifier>())
                 .Handle(new CancelBookingCommand(BookingId, UserId, "Guest asked"), CancellationToken.None);
 
             var log = Assert.Single(_written);
@@ -186,7 +186,7 @@ namespace APIUnitProject.Tests.ApplicationTests
             _mongo.Bookings.Enqueue(ExistingBooking("cancelled"));
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                new CancelBookingCommandHandler(Mock.Of<IBookingsRepository>(), _mongo.Database, Logger())
+                new CancelBookingCommandHandler(Mock.Of<IBookingsRepository>(), _mongo.Database, Logger(), Mock.Of<IBookingCancellationNotifier>())
                     .Handle(new CancelBookingCommand(BookingId, UserId), CancellationToken.None));
 
             var log = Assert.Single(_written);
@@ -219,7 +219,7 @@ namespace APIUnitProject.Tests.ApplicationTests
             Assert.Equal(new DateTime(2026, 12, 14), redated.CheckOutDate);
 
             _mongo.Bookings.Enqueue(ExistingBooking());
-            var cancelled = await new CancelBookingCommandHandler(Mock.Of<IBookingsRepository>(), _mongo.Database, Logger())
+            var cancelled = await new CancelBookingCommandHandler(Mock.Of<IBookingsRepository>(), _mongo.Database, Logger(), Mock.Of<IBookingCancellationNotifier>())
                 .Handle(new CancelBookingCommand(BookingId, UserId), CancellationToken.None);
             Assert.Equal("cancelled", cancelled.Status);
 
@@ -302,7 +302,7 @@ namespace APIUnitProject.Tests.ApplicationTests
         /// Just enough of IMongoDatabase for the booking handlers: finds return the documents set up per collection
         /// (Bookings returns its queue in order, then nothing), updates report one modified document.
         /// </summary>
-        private sealed class FakeMongo
+        internal sealed class FakeMongo
         {
             public readonly Queue<BookingEntity> Bookings = new();
             public readonly List<BsonDocument> Rooms = new();

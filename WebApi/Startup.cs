@@ -77,6 +77,7 @@ public class Startup
         services.AddSingleton<IEmailOutboxSignal, EmailOutboxSignal>();
         services.AddHttpClient<PropertyMaster.WebApi.Email.IOutboxEmailSender, PropertyMaster.WebApi.Email.ResendHttpEmailSender>();
         services.AddHostedService<PropertyMaster.WebApi.Email.EmailOutboxProcessor>();
+        services.AddScoped<PropertyMaster.Application.Bookings.Services.IBookingCancellationNotifier, PropertyMaster.WebApi.Email.BookingCancellationNotifier>();
         // Per-IP limit on the anonymous endpoints that send email (sign-up, resend activation)
         PropertyMaster.WebApi.API.AccountEmailRateLimit.AddMyAccountEmailRateLimit(services);
 

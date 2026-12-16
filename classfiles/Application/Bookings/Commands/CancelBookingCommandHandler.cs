@@ -16,15 +16,18 @@ namespace PropertyMaster.Application.Bookings.Commands
         private readonly IBookingsRepository _bookingsRepository;
         private readonly IMongoDatabase _database;
         private readonly BookingActivityLogger _activityLogger;
+        private readonly IBookingCancellationNotifier _notifier;
 
         public CancelBookingCommandHandler(
             IBookingsRepository bookingsRepository,
             IMongoDatabase database,
-            BookingActivityLogger activityLogger)
+            BookingActivityLogger activityLogger,
+            IBookingCancellationNotifier notifier)
         {
             _bookingsRepository = bookingsRepository;
             _database = database;
             _activityLogger = activityLogger;
+            _notifier = notifier;
         }
 
         public async Task<BookingEntity> Handle(CancelBookingCommand request, CancellationToken cancellationToken)
@@ -108,8 +111,7 @@ namespace PropertyMaster.Application.Bookings.Commands
                     isSuccess: true
                 );
 
-                // TODO: Send cancellation notification to guest
-                // await _emailService.SendCancellationEmailAsync(booking.GuestId, booking.BookingId);
+                await _notifier.NotifyGuestAsync(request.BookingId, booking.PropertyId);
 
                 return booking;
             }
