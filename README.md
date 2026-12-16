@@ -145,13 +145,6 @@ All workflow files are in [`.github/workflows`](.github/workflows).
 
 If a doc and the code say different things, trust the code.
 
-## What's next
-
-- Tidy up the activity log
-- Turn on Service Bus in production
-- Add file uploads
-- Add invoicing later
-
 ## License
 
 Proprietary. All rights reserved. © property master dev team
