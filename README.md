@@ -118,6 +118,29 @@ CI runs both on every pull request.
 - **CI/CD:** `ci.yml` builds and tests every branch and PR. Pushing to `master` runs `deploy-API.yml` and `deploy-angular-frontend.yml`, which deploy to production, so changes go through a pull request. Secrets and variables are listed in [docs/ci-cd.md](docs/ci-cd.md).
 - **Version:** worked out from git as `1.0.N`. You can see it on the login page and at `/api/v1/version`.
 
+## GitHub Workflows
+
+I use GitHub Actions to test and deploy this project. There are six workflows.
+
+| Workflow | What it does | When it runs |
+|---|---|---|
+| **Test - Backend and Frontend** | Builds the code and runs the tests. | On every pull request, on pushes to other branches, and before a deploy. |
+| **Deploy - Backend API** | Puts the .NET API live on Azure App Service, then checks that it is working. | When backend changes reach `master`, or when I run it myself. |
+| **Deploy - Angular Website** | Puts the website live on Azure Static Web Apps. Pull requests to `master` get a preview site. | When frontend changes are pushed to `master` or opened in a pull request. |
+| **Deploy - Activity Log Function** | Puts the Azure Function that saves activity logs live. | When its code changes reach `master`, or when I run it myself. |
+| **Release - Tag Version After Deploy** | Creates a GitHub release with a version number like `v1.0.5`. | After the API or website is deployed successfully. |
+| **Review - Claude on PR** | Claude reviews the pull request and leaves comments. | Only when someone comments `@claude review`. |
+
+### How it works
+
+1. I make my changes on a branch and open a pull request.
+2. The tests run automatically.
+3. If I want a second opinion, I comment `@claude review`.
+4. After I merge into `master`, the parts that changed are tested again and deployed.
+5. When the API or website deploy succeeds, a new release is created.
+
+All workflow files are in [`.github/workflows`](.github/workflows).
+
 ## More docs
 
 | | |
