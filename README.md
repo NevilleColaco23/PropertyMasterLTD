@@ -154,4 +154,4 @@ If a doc and the code say different things, trust the code.
 
 ## License
 
-Proprietary. All rights reserved. © Neville Colaco
+Proprietary. All rights reserved. © property master dev team
