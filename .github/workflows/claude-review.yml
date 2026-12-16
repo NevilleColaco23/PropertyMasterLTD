@@ -14,7 +14,13 @@ permissions:
 
 jobs:
   claude-review:
-    if: startsWith(github.event.comment.body, '@claude review')
+    # Only act on '@claude review' comments from people with write access to the
+    # repo (owner/member/collaborator). Without this, anyone who can comment on an
+    # issue or PR — including non-collaborators on this public repo — could trigger
+    # a job that runs with pull-requests: write and spends the Claude OAuth token.
+    if: |
+      startsWith(github.event.comment.body, '@claude review') &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
