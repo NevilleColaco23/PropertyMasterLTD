@@ -1,4 +1,7 @@
 # ==============================================================================
+# WHAT: Creates the GitHub Release and version tag (v1.0.N).
+# WHEN: After the API or website deploy succeeds for a push to master.
+#
 # Creates a GitHub Release (and tag v1.0.N) after a successful production deploy.
 #
 # Runs when either deploy workflow finishes successfully for a push to master.
@@ -7,13 +10,13 @@
 # release already there and does nothing.
 # ==============================================================================
 
-name: Create release
+name: Release - Tag Version After Deploy
 
 on:
   workflow_run:
     workflows:
-      - 'Build and deploy ASP.Net Core app to Azure Web App'
-      - '🅰️ Build & Deploy Angular Frontend'
+      - 'Deploy - Backend API (Azure App Service)'
+      - 'Deploy - Angular Website (Azure Static Web Apps)'
     types: [completed]
     branches: [master]
 

@@ -1,4 +1,7 @@
 # ==============================================================================
+# WHAT: Puts AccessLogFunction live (saves activity logs from Service Bus to MongoDB).
+# WHEN: A push to master that changes its code or shared libraries, or a manual run.
+#
 # Builds and deploys AccessLogFunction (activity logs: Service Bus queue -> MongoDB)
 # to its Flex Consumption Function App.
 #
@@ -18,7 +21,7 @@
 # Triggers only on pushes to 'master' (production) or manually.
 # ==============================================================================
 
-name: Build and deploy AccessLogFunction
+name: Deploy - Activity Log Function (Azure Functions)
 
 on:
   push:

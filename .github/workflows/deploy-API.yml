@@ -1,4 +1,7 @@
 # ==============================================================================
+# WHAT: Puts the .NET backend API live, then checks its health and version.
+# WHEN: A push to master that changes backend files, or a manual run.
+#
 # Builds and deploys the backend .NET Web API to Azure App Service.
 #
 # The App Service itself and ALL of its app settings (MongoDB, JWT key, Resend key,
@@ -13,7 +16,7 @@
 # Triggers only on pushes to 'master' (production) or manually.
 # ==============================================================================
 
-name: Build and deploy ASP.Net Core app to Azure Web App
+name: Deploy - Backend API (Azure App Service)
 
 on:
   push:
