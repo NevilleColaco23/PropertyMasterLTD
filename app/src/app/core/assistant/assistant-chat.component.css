@@ -1,0 +1,131 @@
+/*
+  Floating assistant. It sits bottom-right, ABOVE the snackbar zone (snackbars are bottom-right too) and below the
+  Material overlay layer (z-index 1000), so a snackbar or dialog is always drawn over it, never hidden by it.
+*/
+:host { --ai-blue: #2563eb; --ai-blue-dark: #1d4ed8; --ai-ink: #0f172a; --ai-muted: #475569; --ai-line: #e2e8f0; }
+
+.fab {
+  position: fixed;
+  right: 20px;
+  bottom: 76px;
+  z-index: 900;
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ai-blue);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.4);
+}
+.fab:hover { background: var(--ai-blue-dark); }
+.fab:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+
+.panel {
+  position: fixed;
+  right: 20px;
+  bottom: 76px;
+  z-index: 900;
+  width: 380px;
+  max-width: calc(100vw - 24px);
+  height: min(560px, calc(100dvh - 160px));
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid var(--ai-line);
+  border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.22);
+  overflow: hidden;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px 10px 14px;
+  background: var(--ai-blue);
+  color: #fff;
+}
+.head-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: rgba(255, 255, 255, 0.18); }
+.head-text { flex: 1; min-width: 0; }
+.head-text h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.head-sub { display: block; font-size: 12px; opacity: 0.9; }
+.panel-head button { color: #fff; }
+
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #f8fafc;
+}
+.messages:focus-visible { outline: 2px solid var(--ai-blue); outline-offset: -2px; }
+.hint { margin: 0; color: var(--ai-muted); font-size: 13px; line-height: 1.5; }
+
+.bubble {
+  max-width: 88%;
+  padding: 9px 12px;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.bubble p { margin: 0; white-space: pre-wrap; }
+.bubble p + p, .bubble p + ul, .bubble p + ol, .bubble ul + p, .bubble ol + p { margin-top: 6px; }
+.bubble ul, .bubble ol { margin: 0; padding-left: 20px; }
+.bubble.user { align-self: flex-end; background: var(--ai-blue); color: #fff; border-bottom-right-radius: 4px; }
+.bubble.assistant { align-self: flex-start; background: #fff; color: var(--ai-ink); border: 1px solid var(--ai-line); border-bottom-left-radius: 4px; }
+.bubble.notice { background: #f1f5f9; color: var(--ai-muted); font-style: italic; }
+.bubble.error { background: #fef2f2; color: #991b1b; border-color: #fecaca; font-style: normal; }
+.thinking { display: flex; flex-direction: column; gap: 6px; min-width: 150px; color: var(--ai-muted); font-size: 13px; }
+
+/* The change waiting for a Yes: stands out from ordinary replies */
+.confirm-card { background: #fffbeb; border: 2px solid #f59e0b; max-width: 100%; width: 100%; box-sizing: border-box; }
+.confirm-title { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; color: #92400e; margin-bottom: 6px; }
+.confirm-title mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.btn-confirm { background: #16a34a; color: #fff; }
+.btn-confirm:disabled { background: #cbd5e1; color: #64748b; }
+
+.composer { display: flex; align-items: flex-end; gap: 6px; padding: 10px; border-top: 1px solid var(--ai-line); background: #fff; }
+.composer textarea {
+  flex: 1;
+  resize: none;
+  max-height: 110px;
+  min-height: 38px;
+  padding: 9px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 14px;
+  field-sizing: content;
+}
+.composer textarea:focus { outline: 2px solid var(--ai-blue); outline-offset: 1px; }
+.composer textarea:disabled { background: #f1f5f9; cursor: not-allowed; }
+.send { color: var(--ai-blue); }
+.send:disabled { color: #94a3b8; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Small screens: the panel uses the full width. It stops above the top bar's property selector and leaves the snackbar zone to the overlay layer. */
+@media (max-width: 600px) {
+  .fab { right: 16px; bottom: 76px; }
+  .panel {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: 100%;
+    height: calc(100dvh - 150px);
+    border-radius: 16px 16px 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel { animation: rise 0.16s ease-out; }
+  @keyframes rise { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+}

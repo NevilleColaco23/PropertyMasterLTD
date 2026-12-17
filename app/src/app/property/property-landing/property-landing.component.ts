@@ -16,6 +16,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../core/auth/services/auth.service';
 import { NotificationBellComponent } from '../../core/notifications/notification-bell.component';
+import { AssistantChatComponent } from '../../core/assistant/assistant-chat.component';
 
 @Component({
   selector: 'app-property-landing',
@@ -28,7 +29,8 @@ import { NotificationBellComponent } from '../../core/notifications/notification
     MatButtonModule,
     MatIconModule,
     MatTooltipModule,
-    NotificationBellComponent
+    NotificationBellComponent,
+    AssistantChatComponent
   ],
   templateUrl: './property-landing.component.html',
   styleUrls: ['./property-landing.component.css']

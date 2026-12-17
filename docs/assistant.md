@@ -29,9 +29,23 @@ The OpenAI connector's custom-endpoint constructor is flagged `SKEXP0010` (exper
 ## Tools (all through MediatR, as the signed-in user, inside their properties; the demo property for the demo guest)
 `SearchProperties`, `CheckRoomAvailability` (new `GetRoomAvailabilityQuery`), `GetMyBookings`, `FindGuests`, `PrepareCreateBooking`,
 `PrepareCancelBooking`, `ConfirmPendingAction`.
-Changes are two steps: Prepare only stores a summary (`AssistantPendingActions`, 10 minutes, one per user). `ConfirmPendingAction` runs it only in a
+Changes are two steps: Prepare only stores a summary (`AssistantPendingActions`, 10 minutes, one per **conversation**). `ConfirmPendingAction` runs it only in a
 LATER request that carries a plain "yes" or the Confirm button's `confirmActionId`; the model cannot confirm for the user. Access is checked again when it runs.
+
+### Conversations (why the demo guest is safe to share)
+The demo guest is ONE shared account, so a waiting action cannot be keyed by user id alone: one visitor's "yes" would confirm another's booking. Instead:
+- The chat panel makes a random conversation id (`crypto.randomUUID()`) when it starts, keeps it in memory only (new on reload and on sign-out), and sends it as `conversationId` with every chat, and as `?conversationId=` on the Cancel call.
+- The API requires it to be a GUID: a missing, malformed or all-zero one is **400** (`POST chat` counts no message; `DELETE pending/{id}` does nothing).
+- Waiting actions are stored per `(userId, conversationId)`. A plain "yes", `confirmActionId` and `DELETE pending/{id}` only see actions of the SAME user AND conversation; anything else is "nothing waiting" (tool error / **404**). A new action replaces only that conversation's own.
+- Action ids are random GUIDs (not guessable). The conversation id is not a secret or a login, it only keeps conversations apart; the user id still always comes from the token.
 Creating a booking needs Guest Master access (to find or add the guest). New bookings are unconfirmed with payment pending.
 
 ## Not yet verified
 Tool calling against a live model (Ollama / Gemini) has not been run: see the checklist in the pull request.
+
+## Chat panel (Angular, `app/src/app/core/assistant/`)
+`AssistantChatComponent` is mounted in the property landing shell. `AssistantService` (root) keeps the conversation in memory only: it survives page navigation, and is cleared on sign-out or reload.
+- The button shows only while `GET Assistant/status` says `available`; status is re-checked on sign-in and after every message. A 403 hides it; a 429 keeps an open panel on screen to explain, with the input off.
+- At most the last 12 messages are sent as history. Errors and "Cancelled." lines are never sent.
+- A reply with `pendingActionId` is shown as a highlighted card. **Confirm** posts the chat with `confirmActionId`; **Cancel** calls `DELETE api/v1/Assistant/pending/{id}?conversationId=...` (own user and conversation only, costs no message) and shows "Cancelled."
+- Replies are shown as plain text (paragraphs and simple lists, never HTML). Chat calls use the silent loader so the whole app does not freeze.

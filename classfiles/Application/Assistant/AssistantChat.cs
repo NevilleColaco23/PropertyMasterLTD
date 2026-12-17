@@ -15,10 +15,10 @@ public static class AssistantFeature
 public sealed record AssistantChatMessage(string Role, string Content);
 
 /// <summary>
-/// One chat turn. ConfirmActionId is what a Confirm button sends back for an action the assistant asked to confirm;
+/// One chat turn. ConversationId (a GUID the panel makes when it starts) is required: waiting actions are kept per conversation. ConfirmActionId is what a Confirm button sends back for an action the assistant asked to confirm;
 /// typing an explicit "yes" also confirms it.
 /// </summary>
-public sealed record AssistantChatRequest(string? Message, List<AssistantChatMessage>? History, string? ConfirmActionId);
+public sealed record AssistantChatRequest(string? Message, List<AssistantChatMessage>? History, string? ConfirmActionId, string? ConversationId = null);
 
 public enum AssistantChatOutcome
 {
@@ -50,6 +50,7 @@ public static class AssistantMessages
     public const string ProviderBusy = "The assistant is very busy right now. Please try again in a minute. This message was not counted.";
     public const string ProviderUnreachable = "The assistant is not reachable right now. Please try again later. This message was not counted.";
     public const string Invalid = "Please type a message (up to 1000 characters).";
+    public const string InvalidConversation = "The chat could not be matched to a conversation. Please reload the page and try again.";
 
     public static string For(AssistantAccessStatus status) => status switch
     {
@@ -110,6 +111,8 @@ public sealed class AssistantTurnContext
     public string RequestId { get; set; } = Guid.NewGuid().ToString("N");
     public string LastUserMessage { get; set; } = "";
     public string? ConfirmActionId { get; set; }
+    /// <summary>The chat panel's conversation (a GUID): waiting actions are only visible inside it.</summary>
+    public string ConversationId { get; set; } = "";
     /// <summary>Set by a tool that staged an action this turn, so the API can hand the id to a Confirm button.</summary>
     public string? StagedActionId { get; set; }
 }
@@ -137,7 +140,7 @@ public static class AssistantHistory
 
 // ----- Chat -----
 
-public sealed record AssistantChatCommand(AssistantCaller Caller, string? Message, IReadOnlyList<AssistantChatMessage>? History, string? ConfirmActionId)
+public sealed record AssistantChatCommand(AssistantCaller Caller, string? Message, IReadOnlyList<AssistantChatMessage>? History, string? ConfirmActionId, string? ConversationId = null)
     : IRequest<AssistantChatResult>;
 
 public sealed record AssistantStatusQuery(AssistantCaller Caller) : IRequest<AssistantStatus>;
@@ -176,6 +179,11 @@ public class AssistantChatHandler :
         if (message.Length == 0 || message.Length > AssistantHistory.MaxMessageLength)
             return new AssistantChatResult(AssistantChatOutcome.Invalid, AssistantMessages.Invalid);
 
+        // Waiting actions are kept per conversation, so every chat must say which one it is (a GUID); no message is counted for a bad request
+        var conversation = AssistantConversation.Normalize(request.ConversationId);
+        if (conversation == null)
+            return new AssistantChatResult(AssistantChatOutcome.Invalid, AssistantMessages.InvalidConversation);
+
         // The API checks everything on every message; the UI is only a convenience.
         var access = await _policy.CheckAsync(request.Caller, ct);
         if (!access.IsAllowed)
@@ -188,6 +196,7 @@ public class AssistantChatHandler :
             return Refused(access with { Status = request.Caller.IsDemoGuest ? AssistantAccessStatus.GuestLimitReached : AssistantAccessStatus.LimitReached, Used = access.Limit });
 
         _turn.RequestId = Guid.NewGuid().ToString("N");
+        _turn.ConversationId = conversation;
         _turn.LastUserMessage = message;
         _turn.ConfirmActionId = string.IsNullOrWhiteSpace(request.ConfirmActionId) ? null : request.ConfirmActionId.Trim();
         _turn.StagedActionId = null;

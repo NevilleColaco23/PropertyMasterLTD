@@ -46,11 +46,13 @@ public class SemanticKernelAssistantAgent : IAssistantAgent
         }
         history.AddUserMessage(request.Message);
 
-        // max_tokens limits the answer's length (it is read by the OpenAI-style and the Azure connectors alike)
+        // Limits the answer's length. Azure OpenAI's newer (reasoning) models such as gpt-5 reject "max_tokens" with a 400
+        // and want "max_completion_tokens"; Ollama and Gemini only know "max_tokens".
+        var limitKey = _options.Provider == AssistantProvider.AzureOpenAI ? "max_completion_tokens" : "max_tokens";
         var settings = new PromptExecutionSettings
         {
             FunctionChoiceBehavior = FunctionChoiceBehavior.Auto(),
-            ExtensionData = new Dictionary<string, object> { ["max_tokens"] = Math.Clamp(_options.MaxOutputTokens, 50, 4000) }
+            ExtensionData = new Dictionary<string, object> { [limitKey] = Math.Clamp(_options.MaxOutputTokens, 50, 4000) }
         };
 
         try
