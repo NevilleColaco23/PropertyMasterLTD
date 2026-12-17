@@ -29,6 +29,28 @@ More screenshots: [login](docs/screenshots/login.png), [property selection](docs
 - **Activity log:** see who did what.
 - **Team feed:** posts, comments and groups.
 - **Accounts:** email sign-up, Google sign-in or guest login.
+- **AI booking assistant:** a chat that checks room availability and prepares bookings. It is not open to everyone, see [below](#ai-booking-assistant).
+
+## AI booking assistant
+
+I added a chat assistant that can find properties, check which rooms are free for a stay, list bookings, look up guests, and prepare a booking or a cancellation. It never changes anything on its own: it shows a summary first, and the booking is only created or cancelled after I answer yes in a later message.
+
+It is not open to the public. Access is switched on per user, on request, and the demo guest only sees the demo property.
+
+I built it as a Semantic Kernel agent. Its tools call the same MediatR queries and commands the API already uses, as the signed-in user, so it can only see what that user can see. It runs on Azure OpenAI (a gpt-5-mini deployment). The provider can be switched to Ollama or Gemini with the `AI` settings.
+
+<!-- TODO: add docs/assistant-demo.gif -->
+
+Safety and cost controls:
+
+- It is off by default. An admin master switch turns it on, and a second switch covers the demo guest.
+- Each user is enabled one by one, with an optional end date and an optional daily message limit (20 a day unless set).
+- The demo guest shares 5 messages a day across all visitors.
+- The counters are in MongoDB, so they survive restarts and are shared by every API instance.
+- Creating or cancelling a booking needs an explicit confirmation, and the model cannot confirm for the user.
+- The API key is not in the repo. Locally it is a user secret. In Azure it is an App Setting, set through Terraform from an environment variable. Terraform only references the Azure OpenAI resource, it does not manage it.
+
+One limit: I have only tried it with gpt-5-mini. The Ollama and Gemini paths are written, but I have not run tool calls against them. Details are in [docs/assistant.md](docs/assistant.md).
 
 ## Built with
 
@@ -48,6 +70,7 @@ Angular website  ->  .NET API  ->  MongoDB
 - Activity logs go to an Azure Service Bus queue, and an Azure Function saves them. Without Service Bus, the API saves them itself. That is how it runs today.
 - Emails are saved to the database first, then sent through Resend. If sending fails, it tries again.
 - The menu and its permissions come from the database.
+- The AI assistant is a Semantic Kernel agent inside the API. Its tools call the existing MediatR queries and commands.
 
 ## Folders
 
@@ -138,6 +161,7 @@ All workflow files are in [`.github/workflows`](.github/workflows).
 | Property selection | [docs/property-selection.md](docs/property-selection.md) |
 | Dashboards and widgets | [docs/dashboard-widgets.md](docs/dashboard-widgets.md), [docs/adding-widgets.md](docs/adding-widgets.md) |
 | Room planner | [docs/room-planner.md](docs/room-planner.md) |
+| AI booking assistant | [docs/assistant.md](docs/assistant.md) |
 | Deployment secrets and settings | [docs/ci-cd.md](docs/ci-cd.md) |
 | Azure setup | [terraform/README.md](terraform/README.md) |
 | Azure Function | [AccessLogFunction/README.md](AccessLogFunction/README.md) |
