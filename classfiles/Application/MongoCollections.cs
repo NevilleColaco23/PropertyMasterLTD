@@ -16,6 +16,7 @@ public static class MongoCollections
     public const string SystemMessagesCollection = "systemMessages";
     public const string EmailOutboxCollection = "EmailOutbox";
     public const string RefreshTokensCollection = "RefreshTokens";
+    public const string ApiTokensCollection = "ApiTokens";   // read-only API tokens (metadata only, never the token)
     public const string AuditLogsCollection = "AuditLogs";
     public const string PropertyAuditCollection = "PropertyAudit";
     public const string RoomAuditCollection = "RoomAudit";

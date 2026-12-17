@@ -8,6 +8,7 @@ using System.IdentityModel.Tokens.Jwt;
 using PropertyMaster.Infrastructure.Authentication.Core.Services;
 using PropertyMaster.Infrastructure.Authentication.External.Services;
 using PropertyMaster.Infrastructure.Authentication.RefreshTokens;
+using PropertyMaster.Infrastructure.Authentication.ApiTokens;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using System.Diagnostics.CodeAnalysis;
@@ -36,6 +37,8 @@ internal static class Startup
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IRefreshTokenStore, MongoRefreshTokenStore>();
         services.AddScoped<IRefreshTokenService, RefreshTokenService>();
+        services.AddScoped<IApiTokenStore, MongoApiTokenStore>();
+        services.AddScoped<IApiTokenService, ApiTokenService>();
 
         // Check if the application is running as a console app
         bool isConsoleApp = configuration.GetValue<bool>("IsConsoleApp");
@@ -43,6 +46,7 @@ internal static class Startup
         {
             ConfigureLocalJwtAuthentication(services, configuration.GetMyOptions<AuthenticationSettings>());
             services.AddHostedService<RefreshTokenIndexInitializer>();
+            services.AddHostedService<ApiTokenIndexInitializer>();
         }
 
         // External
@@ -54,6 +58,8 @@ internal static class Startup
     public static void Configure(IApplicationBuilder app)
     {
         app.UseAuthentication();
+        // Right after authentication, so a read-only API token can never reach a write endpoint
+        app.UseMiddleware<ReadOnlyApiTokenMiddleware>();
         app.UseAuthorization();
     }
 
@@ -93,7 +99,14 @@ internal static class Startup
                             && await ctx.HttpContext.RequestServices.GetRequiredService<IDeactivatedAccountCheck>().IsDeactivatedAsync(userId))
                         {
                             ctx.Fail("This account has been deactivated.");
+                            return;
                         }
+
+                        // A read-only API token is only good while its stored record says so (revoking one takes
+                        // effect on its very next request)
+                        var rejection = await ApiTokenValidation.RejectionAsync(ctx.Principal,
+                            ctx.HttpContext.RequestServices.GetRequiredService<IApiTokenService>());
+                        if (rejection != null) ctx.Fail(rejection);
                     }
                 };
 
