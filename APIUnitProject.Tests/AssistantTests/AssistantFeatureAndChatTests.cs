@@ -72,7 +72,7 @@ namespace APIUnitProject.Tests.AssistantTests
         {
             PolicySays(AssistantAccessStatus.Expired);
 
-            var result = await Handler().Handle(new AssistantChatCommand(User, "hello", null, null), default);
+            var result = await Handler().Handle(new AssistantChatCommand(User, "hello", null, null, Convo.A), default);
 
             Assert.Equal(AssistantChatOutcome.Forbidden, result.Outcome);
             Assert.Equal(AssistantMessages.Expired, result.Reply);
@@ -85,7 +85,7 @@ namespace APIUnitProject.Tests.AssistantTests
         {
             PolicySays(AssistantAccessStatus.GuestLimitReached, 5, 5);
 
-            var result = await Handler().Handle(new AssistantChatCommand(new AssistantCaller(99, true), "hello", null, null), default);
+            var result = await Handler().Handle(new AssistantChatCommand(new AssistantCaller(99, true), "hello", null, null, Convo.A), default);
 
             Assert.Equal(AssistantChatOutcome.LimitReached, result.Outcome);
             Assert.Contains("demo limit for today is used up", result.Reply);
@@ -98,7 +98,7 @@ namespace APIUnitProject.Tests.AssistantTests
             PolicySays(AssistantAccessStatus.Allowed, 5, 1);
             _agent.Setup(a => a.ReplyAsync(It.IsAny<AssistantAgentRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new AssistantAgentReply("Hi!"));
 
-            var result = await Handler().Handle(new AssistantChatCommand(User, "hello", null, null), default);
+            var result = await Handler().Handle(new AssistantChatCommand(User, "hello", null, null, Convo.A), default);
 
             Assert.Equal(AssistantChatOutcome.Replied, result.Outcome);
             Assert.Equal("Hi!", result.Reply);
@@ -112,7 +112,7 @@ namespace APIUnitProject.Tests.AssistantTests
             PolicySays(AssistantAccessStatus.Allowed, 5, 0);
             _agent.Setup(a => a.ReplyAsync(It.IsAny<AssistantAgentRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new AssistantAgentReply("Hi!"));
 
-            await Handler().Handle(new AssistantChatCommand(new AssistantCaller(99, true), "hello", null, null), default);
+            await Handler().Handle(new AssistantChatCommand(new AssistantCaller(99, true), "hello", null, null, Convo.A), default);
 
             Assert.Equal(1, _usage.Count(AssistantUsageKey.Guest, Today));
         }
@@ -124,7 +124,7 @@ namespace APIUnitProject.Tests.AssistantTests
             PolicySays(AssistantAccessStatus.Allowed, 2, 1);
             _usage.Set(AssistantUsageKey.ForUser(7), Today, 2);
 
-            var result = await Handler().Handle(new AssistantChatCommand(User, "hello", null, null), default);
+            var result = await Handler().Handle(new AssistantChatCommand(User, "hello", null, null, Convo.A), default);
 
             Assert.Equal(AssistantChatOutcome.LimitReached, result.Outcome);
             _agent.Verify(a => a.ReplyAsync(It.IsAny<AssistantAgentRequest>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -138,7 +138,7 @@ namespace APIUnitProject.Tests.AssistantTests
             PolicySays(AssistantAccessStatus.Allowed, 5, 0);
             _agent.Setup(a => a.ReplyAsync(It.IsAny<AssistantAgentRequest>(), It.IsAny<CancellationToken>())).ThrowsAsync(new AssistantProviderException(failure));
 
-            var result = await Handler().Handle(new AssistantChatCommand(User, "hello", null, null), default);
+            var result = await Handler().Handle(new AssistantChatCommand(User, "hello", null, null, Convo.A), default);
 
             Assert.Equal(AssistantChatOutcome.ProviderUnavailable, result.Outcome);
             Assert.Equal(reason, result.Reason);
@@ -153,17 +153,42 @@ namespace APIUnitProject.Tests.AssistantTests
         public async Task An_empty_message_is_invalid_and_costs_nothing(string? message)
         {
             PolicySays(AssistantAccessStatus.Allowed);
-            var result = await Handler().Handle(new AssistantChatCommand(User, message, null, null), default);
+            var result = await Handler().Handle(new AssistantChatCommand(User, message, null, null, Convo.A), default);
 
             Assert.Equal(AssistantChatOutcome.Invalid, result.Outcome);
             Assert.Empty(_usage.Counts);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("not-a-guid")]
+        [InlineData("00000000-0000-0000-0000-000000000000")]
+        public async Task A_missing_or_invalid_conversation_id_is_invalid_and_costs_nothing(string? conversation)
+        {
+            PolicySays(AssistantAccessStatus.Allowed);
+            var result = await Handler().Handle(new AssistantChatCommand(User, "hello", null, null, conversation), default);
+
+            Assert.Equal(AssistantChatOutcome.Invalid, result.Outcome);
+            Assert.Equal(AssistantMessages.InvalidConversation, result.Reply);
+            Assert.Empty(_usage.Counts);
+            _agent.Verify(a => a.ReplyAsync(It.IsAny<AssistantAgentRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task The_controller_answers_400_for_an_invalid_conversation()
+        {
+            var result = await Controller(true, chat: new AssistantChatResult(AssistantChatOutcome.Invalid, AssistantMessages.InvalidConversation))
+                .Chat(new AssistantChatRequest("hi", null, null), default);
+
+            Assert.Equal(400, Assert.IsType<BadRequestObjectResult>(result).StatusCode);
         }
 
         [Fact]
         public async Task A_very_long_message_is_invalid()
         {
             PolicySays(AssistantAccessStatus.Allowed);
-            var result = await Handler().Handle(new AssistantChatCommand(User, new string('x', 1001), null, null), default);
+            var result = await Handler().Handle(new AssistantChatCommand(User, new string('x', 1001), null, null, Convo.A), default);
             Assert.Equal(AssistantChatOutcome.Invalid, result.Outcome);
         }
 
@@ -253,7 +278,7 @@ namespace APIUnitProject.Tests.AssistantTests
             Assert.Equal(AssistantProvider.Ollama, options.Provider);
             Assert.Equal("http://localhost:11434/v1", AssistantProviderFactory.EndpointOf(options));
             Assert.Equal("qwen2.5:7b", AssistantProviderFactory.ModelOf(options));
-            Assert.Equal(400, options.MaxOutputTokens);
+            Assert.Equal(1500, options.MaxOutputTokens);
         }
 
         [Fact]

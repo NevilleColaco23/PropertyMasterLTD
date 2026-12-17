@@ -68,6 +68,19 @@ namespace PropertyMaster.WebApi.API.V1
             return Ok(status with { Available = available });
         }
 
+        /// <summary>
+        /// Cancel: discards the action the assistant asked the user to confirm. Only the caller's own waiting action is
+        /// touched (someone else's id, or one from another conversation, is a 404; a missing or invalid conversationId is a 400), and it costs no message. Always allowed, even when the assistant is off.
+        /// </summary>
+        [HttpDelete("pending/{id}")]
+        public async Task<IActionResult> DiscardPending(string id, [FromQuery] string? conversationId, CancellationToken ct)
+        {
+            if (AssistantConversation.Normalize(conversationId) == null)
+                return BadRequest(new { reply = AssistantMessages.InvalidConversation });
+            var discarded = await _mediator.Send(new DiscardPendingActionCommand(_context.Caller.UserId, conversationId, id), ct);
+            return discarded ? NoContent() : NotFound(new { reply = "Nothing was waiting for confirmation." });
+        }
+
         /// <summary>One chat turn: the new message plus the conversation so far.</summary>
         [HttpPost("chat")]
         public async Task<IActionResult> Chat([FromBody] AssistantChatRequest body, CancellationToken ct)
@@ -92,7 +105,7 @@ namespace PropertyMaster.WebApi.API.V1
                     new { reply, reason = why.Reason, remainingToday = limit ? 0 : (int?)null });
             }
 
-            var result = await _mediator.Send(new AssistantChatCommand(_context.Caller, body.Message, body.History, body.ConfirmActionId), ct);
+            var result = await _mediator.Send(new AssistantChatCommand(_context.Caller, body.Message, body.History, body.ConfirmActionId, body.ConversationId), ct);
             var payload = new { reply = result.Reply, reason = result.Reason, remainingToday = result.RemainingToday, pendingActionId = result.PendingActionId };
             return result.Outcome switch
             {

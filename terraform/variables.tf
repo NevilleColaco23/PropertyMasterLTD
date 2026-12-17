@@ -74,6 +74,33 @@ variable "guest_password" {
   default   = ""
 }
 
+# ---- AI booking assistant (Azure OpenAI) ----
+# The Azure OpenAI resource (propmas-openai) and its deployment were created by hand in the portal and are NOT managed
+# here: Terraform only passes their endpoint and deployment name to the API. See docs/assistant.md.
+
+variable "ai_api_key" {
+  description = "Azure OpenAI key for the assistant. Pass it as TF_VAR_ai_api_key, never commit it. Empty = the AI settings are not added to the API."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "ai_endpoint" {
+  type    = string
+  default = "https://propmas-openai.openai.azure.com/"
+}
+
+variable "ai_deployment_name" {
+  type    = string
+  default = "pm-assistant"
+}
+
+variable "ai_max_output_tokens" {
+  description = "AI__MaxOutputTokens. gpt-5 reasoning models count their hidden reasoning against this limit, so it needs headroom."
+  type        = number
+  default     = 1500
+}
+
 variable "email_from" {
   type    = string
   default = "onboarding@resend.dev"

@@ -239,13 +239,13 @@ public class AssistantTools
         "If the user has not confirmed in their latest message, it refuses and nothing happens.")]
     public async Task<string> ConfirmPendingAction([Description("The action id you were given (optional)")] string? actionId = null, CancellationToken ct = default)
     {
-        var action = await _pending.PeekAsync(UserId, actionId, ct);
+        var action = await _pending.PeekAsync(UserId, _turn.ConversationId, actionId, ct);
         if (action == null) return Error("There is nothing waiting for confirmation (it may have expired). Prepare the change again.");
         if (!AssistantActionGate.CanRun(action, _turn))
             return Json_(new { status = "not_confirmed", message = "The user has not confirmed yet. Show them the summary and ask them to confirm. Do not call this again until they reply." });
 
         // Once only: two confirmations cannot both run it
-        var taken = await _pending.TakeAsync(UserId, action.Id, ct);
+        var taken = await _pending.TakeAsync(UserId, _turn.ConversationId, action.Id, ct);
         if (taken == null) return Error("That action was already used or has expired.");
 
         try
@@ -300,7 +300,7 @@ public class AssistantTools
 
     private async Task<string> StageAsync(string kind, string payloadJson, string summary, CancellationToken ct)
     {
-        var action = await _pending.StageAsync(UserId, kind, payloadJson, summary, _turn.RequestId, ct);
+        var action = await _pending.StageAsync(UserId, _turn.ConversationId, kind, payloadJson, summary, _turn.RequestId, ct);
         _turn.StagedActionId = action.Id;
         return Ok(new
         {

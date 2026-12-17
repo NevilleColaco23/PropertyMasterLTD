@@ -1,0 +1,78 @@
+@if (assistant.visible()) {
+  @if (assistant.open()) {
+    <section class="panel" role="dialog" aria-label="AI booking assistant" (keydown.escape)="close()">
+      <header class="panel-head">
+        <span class="head-icon"><mat-icon>smart_toy</mat-icon></span>
+        <div class="head-text">
+          <h2>Booking assistant</h2>
+          <span class="head-sub" aria-live="polite">
+            @if (isGuest) { Demo: messages are shared by all visitors. }
+            {{ remainingText }}
+          </span>
+        </div>
+        <button mat-icon-button type="button" (click)="close()" aria-label="Close the assistant"><mat-icon>close</mat-icon></button>
+      </header>
+
+      <div #messageList class="messages" role="log" aria-live="polite" aria-label="Conversation" tabindex="0">
+        @if (!assistant.messages().length) {
+          <p class="hint">
+            Ask me to find a property, check which rooms are free, list bookings, or make or cancel a booking.
+            I always ask you to confirm before I change anything.
+          </p>
+        }
+
+        @for (m of assistant.messages(); track m.id) {
+          @if (m.role === 'assistant' && assistant.pendingActionId() && m.id === assistant.pendingMessageId()) {
+            <div class="bubble assistant confirm-card" role="group" aria-label="Please confirm this change">
+              <div class="confirm-title"><mat-icon>pending_actions</mat-icon> Waiting for your confirmation</div>
+              @for (b of blocksOf(m.text); track $index) {
+                @switch (b.type) {
+                  @case ('ul') { <ul>@for (i of b.items; track $index) { <li>{{ i }}</li> }</ul> }
+                  @case ('ol') { <ol>@for (i of b.items; track $index) { <li>{{ i }}</li> }</ol> }
+                  @default { <p>{{ b.items[0] }}</p> }
+                }
+              }
+              <div class="confirm-actions">
+                <button mat-stroked-button type="button" (click)="assistant.cancel()" [disabled]="assistant.sending()">Cancel</button>
+                <button mat-flat-button type="button" class="btn-confirm" (click)="assistant.confirm()" [disabled]="assistant.sending()">
+                  <mat-icon>check</mat-icon> Confirm
+                </button>
+              </div>
+            </div>
+          } @else {
+            <div class="bubble" [class.user]="m.role === 'user'" [class.assistant]="m.role === 'assistant'" [class.error]="m.error" [class.notice]="m.notice">
+              <span class="sr-only">{{ m.role === 'user' ? 'You said: ' : 'Assistant: ' }}</span>
+              @for (b of blocksOf(m.text); track $index) {
+                @switch (b.type) {
+                  @case ('ul') { <ul>@for (i of b.items; track $index) { <li>{{ i }}</li> }</ul> }
+                  @case ('ol') { <ol>@for (i of b.items; track $index) { <li>{{ i }}</li> }</ol> }
+                  @default { <p>{{ b.items[0] }}</p> }
+                }
+              }
+            </div>
+          }
+        }
+
+        @if (assistant.sending()) {
+          <div class="bubble assistant thinking" role="status">
+            <mat-progress-bar mode="indeterminate" aria-label="The assistant is thinking"></mat-progress-bar>
+            <span>Thinking…</span>
+          </div>
+        }
+      </div>
+
+      <form class="composer" (submit)="$event.preventDefault(); send()">
+        <textarea #messageInput rows="1" [attr.maxlength]="maxLength" aria-label="Message to the assistant"
+                  [placeholder]="assistant.limitReached() ? 'Daily limit used up' : 'Type a message…'"
+                  [disabled]="assistant.inputDisabled()"
+                  (input)="onInput($event)" (keydown.enter)="onEnter($event)"></textarea>
+        <button mat-icon-button type="submit" class="send" aria-label="Send message"
+                [disabled]="assistant.inputDisabled() || !draft().trim()"><mat-icon>send</mat-icon></button>
+      </form>
+    </section>
+  } @else {
+    <button #fab type="button" class="fab" (click)="open()" aria-label="Open the AI booking assistant" matTooltip="Booking assistant" matTooltipPosition="left">
+      <mat-icon>smart_toy</mat-icon>
+    </button>
+  }
+}

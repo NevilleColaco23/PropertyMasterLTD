@@ -43,25 +43,31 @@ namespace APIUnitProject.Tests.AssistantTests
         public Task SetAsync(AssistantUserAccess access, int changedBy, CancellationToken ct = default) { Items[access.UserId] = access; return Task.CompletedTask; }
     }
 
+    public static class Convo
+    {
+        public const string A = "3f2b8c1e-5d4a-4e7b-9a10-2c6d8e0f1a11";
+        public const string B = "9b7e4d20-1c3f-4a85-8e62-0d5f7a3c2b22";
+    }
+
     public sealed class FakePendingActions : IAssistantPendingActions
     {
         public List<PendingAssistantAction> Items { get; } = new();
         private int _next = 1;
 
-        public Task<PendingAssistantAction> StageAsync(int userId, string kind, string payloadJson, string summary, string requestId, CancellationToken ct = default)
+        public Task<PendingAssistantAction> StageAsync(int userId, string conversationId, string kind, string payloadJson, string summary, string requestId, CancellationToken ct = default)
         {
-            Items.RemoveAll(a => a.UserId == userId);
-            var action = new PendingAssistantAction($"act{_next++}", userId, kind, payloadJson, summary, requestId, DateTime.UtcNow.AddMinutes(10));
+            Items.RemoveAll(a => a.UserId == userId && a.ConversationId == conversationId);
+            var action = new PendingAssistantAction($"act{_next++}", userId, conversationId, kind, payloadJson, summary, requestId, DateTime.UtcNow.AddMinutes(10));
             Items.Add(action);
             return Task.FromResult(action);
         }
 
-        public Task<PendingAssistantAction?> PeekAsync(int userId, string? id, CancellationToken ct = default) =>
-            Task.FromResult(Items.LastOrDefault(a => a.UserId == userId && (string.IsNullOrEmpty(id) || a.Id == id)));
+        public Task<PendingAssistantAction?> PeekAsync(int userId, string conversationId, string? id, CancellationToken ct = default) =>
+            Task.FromResult(Items.LastOrDefault(a => a.UserId == userId && a.ConversationId == conversationId && (string.IsNullOrEmpty(id) || a.Id == id)));
 
-        public Task<PendingAssistantAction?> TakeAsync(int userId, string id, CancellationToken ct = default)
+        public Task<PendingAssistantAction?> TakeAsync(int userId, string conversationId, string id, CancellationToken ct = default)
         {
-            var action = Items.FirstOrDefault(a => a.UserId == userId && a.Id == id);
+            var action = Items.FirstOrDefault(a => a.UserId == userId && a.ConversationId == conversationId && a.Id == id);
             if (action != null) Items.Remove(action);
             return Task.FromResult(action);
         }

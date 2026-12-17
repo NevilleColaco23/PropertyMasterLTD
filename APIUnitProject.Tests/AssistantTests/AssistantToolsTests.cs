@@ -26,7 +26,7 @@ namespace APIUnitProject.Tests.AssistantTests
         private readonly Mock<IMediator> _mediator = new();
         private readonly FakeCallerContext _caller = new();
         private readonly FakePendingActions _pending = new();
-        private readonly AssistantTurnContext _turn = new() { RequestId = "turn-1" };
+        private readonly AssistantTurnContext _turn = new() { RequestId = "turn-1", ConversationId = Convo.A };
         private readonly Mock<IGuestMasterAccess> _guestAccess = new();
         private readonly FakeClock _clock = new();
 
@@ -373,6 +373,73 @@ namespace APIUnitProject.Tests.AssistantTests
 
             Assert.True(result.TryGetProperty("error", out _));
             _mediator.Verify(m => m.Send(It.IsAny<CreateBookingCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        // ----- Two conversations on one account (the shared demo guest) -----
+
+        private async Task StageInConversationA()
+        {
+            await Tools().PrepareCreateBooking(OwnProperty, "101", "2026-12-20", "2026-12-22", 2, 5);
+            _turn.RequestId = "turn-2";
+        }
+
+        [Fact]
+        public async Task A_plain_yes_in_another_conversation_does_not_confirm_the_action_waiting_in_this_one()
+        {
+            await StageInConversationA();
+            _turn.ConversationId = Convo.B;   // same account, another visitor
+            _turn.LastUserMessage = "yes";
+
+            var result = Parse(await Tools().ConfirmPendingAction());
+
+            Assert.True(result.TryGetProperty("error", out _));
+            _mediator.Verify(m => m.Send(It.IsAny<CreateBookingCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+            Assert.Single(_pending.Items);   // A's action is untouched
+        }
+
+        [Fact]
+        public async Task Another_conversations_action_id_does_not_confirm_even_with_the_right_id()
+        {
+            await StageInConversationA();
+            var id = _pending.Items[0].Id;
+            _turn.ConversationId = Convo.B;
+            _turn.ConfirmActionId = id;
+            _turn.LastUserMessage = "Yes, confirm.";
+
+            var result = Parse(await Tools().ConfirmPendingAction(id));
+
+            Assert.True(result.TryGetProperty("error", out _));
+            _mediator.Verify(m => m.Send(It.IsAny<CreateBookingCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+            Assert.Single(_pending.Items);
+        }
+
+        [Fact]
+        public async Task Staging_in_another_conversation_leaves_the_first_ones_action_alone()
+        {
+            await StageInConversationA();
+            var idA = _pending.Items[0].Id;
+            _turn.ConversationId = Convo.B;
+            var staged = await Tools().PrepareCreateBooking(OwnProperty, "102", "2026-12-24", "2026-12-26", 1, 5);
+            Assert.Contains("awaiting_confirmation", staged);
+            Assert.Equal(2, _pending.Items.Count);
+
+            _turn.ConversationId = Convo.A;
+            _turn.RequestId = "turn-3";
+            _turn.LastUserMessage = "yes";
+            var done = Parse(await Tools().ConfirmPendingAction());
+
+            Assert.Equal("done", done.GetProperty("status").GetString());
+            Assert.DoesNotContain(_pending.Items, a => a.Id == idA);
+            Assert.Single(_pending.Items);   // B's is still waiting
+        }
+
+        [Fact]
+        public async Task The_same_user_in_the_same_conversation_can_still_confirm()
+        {
+            await StageInConversationA();
+            _turn.LastUserMessage = "yes";
+
+            Assert.Equal("done", Parse(await Tools().ConfirmPendingAction()).GetProperty("status").GetString());
         }
 
         [Fact]

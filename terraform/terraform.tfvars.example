@@ -9,6 +9,13 @@ jwt_signing_key_base64    = "<base64 key>"
 resend_api_key            = ""
 guest_password            = ""
 
+# AI booking assistant (Azure OpenAI, created by hand, not managed here). Prefer the environment variable for the key:
+#   $env:TF_VAR_ai_api_key = "<key>"      (PowerShell, for one run)
+# ai_api_key           = ""               # empty = the AI settings are not added to the API
+# ai_endpoint          = "https://propmas-openai.openai.azure.com/"
+# ai_deployment_name   = "pm-assistant"
+# ai_max_output_tokens = 1500
+
 # Frontend custom domain. CNAME it to `terraform output frontend_default_hostname` first ("DNS only" in Cloudflare).
 # custom_domain = "www.propertymasterpro.com.de"
 
