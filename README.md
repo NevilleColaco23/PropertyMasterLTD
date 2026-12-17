@@ -6,6 +6,7 @@
 [![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb)](https://www.mongodb.com/)
 [![Azure Service Bus](https://img.shields.io/badge/Azure-Service%20Bus%20%2B%20Functions-0078D4?logo=microsoftazure)](https://azure.microsoft.com/)
 [![Terraform](https://img.shields.io/badge/IaC-Terraform-7B42BC?logo=terraform)](terraform/README.md)
+[![AI assistant](https://img.shields.io/badge/AI%20assistant-Azure%20OpenAI-0078D4?logo=openai&logoColor=white)](#ai-booking-assistant)
 
 Property Master is an app for managing properties and hotels. I built it, and I run it on Azure.
 
