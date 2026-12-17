@@ -17,7 +17,4 @@ public class AuthenticationSettings
     private string _jwtSigningKeyBase64 = default!;
 
     public byte[] JwtSigningKey { get; private set; } = default!;
-
-    [Range(60, int.MaxValue)]
-    public int TokenExpirationSeconds { get; init; }
 }

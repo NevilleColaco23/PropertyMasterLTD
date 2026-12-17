@@ -1,6 +1,8 @@
 //This is a INTERFACE for application configuration
 
-import { ApplicationConfig } from '@angular/core';
+import { ApplicationConfig, inject, provideAppInitializer } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { AuthService } from '../core/auth/services/auth.service';
 import { provideRouter } from '@angular/router';
 import { routes } from '../app.routes';
 import { APP_CONFIG } from '../configuration/app.config.token';
@@ -25,6 +27,9 @@ export const appConfig: ApplicationConfig = {
       activityMessageInterceptor // ⭐ Allow services to send activity messages
     ])),
     provideNativeDateAdapter(),
+    // The access token is kept in memory, so a page load has none: pick the session up again from the refresh cookie
+    // before the first route (and its guards) is evaluated. Being signed out is a normal answer, not an error.
+    provideAppInitializer(() => firstValueFrom(inject(AuthService).refresh())),
     {
       provide: APP_CONFIG,
       useValue: {

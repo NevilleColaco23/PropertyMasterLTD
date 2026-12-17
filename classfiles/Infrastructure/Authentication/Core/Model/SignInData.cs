@@ -3,6 +3,11 @@
 public record SignInData
 {
     public TokenModel Token { get; init; } = null!;
+
+    /// <summary>The token's "sub". Used to issue the refresh token; not sent to the client.</summary>
+    public string UserId { get; init; } = null!;
+
+    public string? SecurityStamp { get; init; }
     public string Username { get; init; } = null!;
     public string Email { get; init; } = null!;
     public bool IsExternalLogin => !string.IsNullOrWhiteSpace(ExternalAuthenticationProvider);

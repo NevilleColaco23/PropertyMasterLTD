@@ -110,6 +110,8 @@ public class UserService : IUserService
                             Username = user.UserName,
                             Email = user.Email,
                             Token = legacyToken,
+                            UserId = user.Id.ToString(),
+                            SecurityStamp = user.SecurityStamp,
                             PropertyAccessList = legacyPropertyAccessList,
                         }
                     );
@@ -146,44 +148,53 @@ public class UserService : IUserService
 
             _logger.LogInformation("Sign-in successful for user {UserId}", user.Id);
 
-            // ⭐ Extract PropertyAccessList from your custom field
-            var propertyAccessList = user.PropertyAccessList?
-                .Where(p => p.IsActive)
-                .Select(p => p.Id)
-                .ToList();
+            var data = CreateSignInData(user);
 
-            if (propertyAccessList != null && propertyAccessList.Any())
+            if (data.PropertyAccessList is { Count: > 0 } properties)
             {
-                _logger.LogInformation("User {UserId} has access to {PropertyCount} properties", user.Id, propertyAccessList.Count);
+                _logger.LogInformation("User {UserId} has access to {PropertyCount} properties", user.Id, properties.Count);
             }
 
-            // ⭐ Still use YOUR custom JWT tokens (not Identity cookies)
-            var guestEmail = _configuration["GuestSettings:Username"];
-            var isGuest = !string.IsNullOrWhiteSpace(guestEmail) &&
-                          string.Equals(user.Email, guestEmail, StringComparison.OrdinalIgnoreCase);
-
-            var customClaims = isGuest
-                ? new[] { ("role", "Guest") }
-                : (IEnumerable<(string, string)>)Array.Empty<(string, string)>();
-
-            var token = _tokenService.CreateAuthenticationToken(user.Id.ToString(), user.Email ?? user.UserName ?? "", customClaims);
-
-            return (
-                MySignInResult.Success,
-                data: new SignInData()
-                {
-                    Username = user.UserName,
-                    Email = user.Email,
-                    Token = token,
-                    PropertyAccessList = propertyAccessList,
-                }
-            );
+            return (MySignInResult.Success, data);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "An error occurred during the sign-in process for username: {Username}.", username);
             throw new Exception("An error occurred while signing in.", ex);
         }
+    }
+
+    public async Task<SignInData?> RefreshSignInAsync(int userId)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user == null || !user.EmailConfirmed || await _userManager.IsLockedOutAsync(user))
+        {
+            return null;
+        }
+
+        return CreateSignInData(user);
+    }
+
+    /// <summary>Our own JWT (not Identity cookies) and the user data that goes with it.</summary>
+    private SignInData CreateSignInData(ApplicationUserIdentity user)
+    {
+        var guestEmail = _configuration["GuestSettings:Username"];
+        var isGuest = !string.IsNullOrWhiteSpace(guestEmail) &&
+                      string.Equals(user.Email, guestEmail, StringComparison.OrdinalIgnoreCase);
+
+        var customClaims = isGuest
+            ? new[] { ("role", "Guest") }
+            : (IEnumerable<(string, string)>)Array.Empty<(string, string)>();
+
+        return new SignInData()
+        {
+            Username = user.UserName,
+            Email = user.Email,
+            Token = _tokenService.CreateAuthenticationToken(user.Id.ToString(), user.Email ?? user.UserName ?? "", customClaims),
+            UserId = user.Id.ToString(),
+            SecurityStamp = user.SecurityStamp,
+            PropertyAccessList = user.PropertyAccessList?.Where(p => p.IsActive).Select(p => p.Id).ToList(),
+        };
     }
 
     public async Task<(SignUpResult result, SignUpResultData? data)> SignUp(string username, string email, string password, string phoneNumber, string? propertyCode = null)
