@@ -123,6 +123,11 @@ namespace PropertyMaster.WebApi.Email
 
             await FailAbandonedAsync(collection, ct);
 
+            // The master admin can pause sending (Admin Settings): rows stay queued and go out once it is back on.
+            var settings = scope.ServiceProvider.GetService<PropertyMaster.Application.AdminSettings.IAppSettings>();
+            if (settings != null && !await settings.IsEnabledAsync(PropertyMaster.Application.AdminSettings.AppSettingKeys.EmailSendingEnabled, ct))
+                return PollInterval;
+
             for (var i = 0; i < MaxPerCycle && !ct.IsCancellationRequested; i++)
             {
                 if (i > 0)

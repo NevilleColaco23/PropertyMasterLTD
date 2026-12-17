@@ -21,12 +21,19 @@ public class AccountController : ControllerBase
     private readonly IExternalSignInService _externalSignInService;
     private readonly IConfiguration _configuration;
 
-    public AccountController(IUserService userService, IExternalSignInService externalSignInService, IConfiguration configuration)
+    private readonly PropertyMaster.Application.AdminSettings.IAppSettings? _settings;
+
+    public AccountController(IUserService userService, IExternalSignInService externalSignInService, IConfiguration configuration,
+        PropertyMaster.Application.AdminSettings.IAppSettings? settings = null)
     {
         _userService = userService;
         _externalSignInService = externalSignInService;
         _configuration = configuration;
+        _settings = settings;
     }
+
+    /// <summary>False when the master admin has switched this feature off in Admin Settings.</summary>
+    private async Task<bool> FeatureOn(string key) => _settings == null || await _settings.IsEnabledAsync(key, HttpContext.RequestAborted);
 
     [AllowAnonymous]
     [HttpPost("login")]
@@ -106,6 +113,9 @@ public class AccountController : ControllerBase
     [LogCreate("User Session", Description = "Guest user logged in")]
     public async Task<ActionResult<LoginResponseDto>> GuestLogin()
     {
+        if (!await FeatureOn(PropertyMaster.Application.AdminSettings.AppSettingKeys.GuestLoginEnabled))
+            return StatusCode(StatusCodes.Status403Forbidden, "The demo guest login is switched off right now.");
+
         var username = _configuration["GuestSettings:Username"];
         var password = _configuration["GuestSettings:Password"];
         var demoPropertyId = int.TryParse(_configuration["GuestSettings:DemoPropertyId"], out var pid) ? pid : -1;
@@ -126,6 +136,9 @@ public class AccountController : ControllerBase
     [LogCreate("User Account", Description = "New user registered")]
     public async Task<ActionResult<SignUpResponseDto>> SignUp([FromBody] SignUpDto signUpDto)
     {
+        if (!await FeatureOn(PropertyMaster.Application.AdminSettings.AppSettingKeys.SignUpEnabled))
+            return StatusCode(StatusCodes.Status403Forbidden, "New sign-ups are switched off right now. Please contact support.");
+
         if (signUpDto == null)
         {
             return BadRequest("Sign-up data is required.");

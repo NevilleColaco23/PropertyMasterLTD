@@ -75,6 +75,14 @@ export const PROPERTY_LANDING_ROUTES: Routes = [
         canActivate: [noGuestGuard],
       },
 
+      // Admin Settings — the app's on/off switches. Master admin (today: system admins) only: the API refuses everyone
+      // else, and the screen shows a "master admin only" message. Not for the guest demo.
+      {
+        path: 'admin-settings',
+        loadComponent: () => import('../../core/Settings/AdminSettings/admin-settings.component').then(m => m.AdminSettingsComponent),
+        canActivate: [noGuestGuard],
+      },
+
       // Staff Master and its shared Departments / Positions lists. Open to the guest demo: the API limits it to the
       // demo property's staff and keeps the shared lists read-only
       {

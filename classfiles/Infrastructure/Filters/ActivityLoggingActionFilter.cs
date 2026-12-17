@@ -21,12 +21,16 @@ namespace PropertyMaster.Infrastructure.Filters
         private readonly UserActivityService _activityService;
         private readonly ActivityDisplayMessageBuilder _messageBuilder;
 
+        private readonly PropertyMaster.Application.AdminSettings.IAppSettings? _settings;
+
         public ActivityLoggingActionFilter(
             UserActivityService activityService,
-            ActivityDisplayMessageBuilder messageBuilder)
+            ActivityDisplayMessageBuilder messageBuilder,
+            PropertyMaster.Application.AdminSettings.IAppSettings? settings = null)
         {
             _activityService = activityService;
             _messageBuilder = messageBuilder;
+            _settings = settings;
         }
 
         public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
@@ -64,6 +68,13 @@ namespace PropertyMaster.Infrastructure.Filters
                 var shouldLog = ShouldLogActivity(executedContext, activityLogAttribute);
 
                 if (!shouldLog)
+                {
+                    return;
+                }
+
+                // The master admin can switch activity logging off (Admin Settings)
+                if (_settings != null && !await _settings.IsEnabledAsync(
+                        PropertyMaster.Application.AdminSettings.AppSettingKeys.ActivityLoggingEnabled))
                 {
                     return;
                 }

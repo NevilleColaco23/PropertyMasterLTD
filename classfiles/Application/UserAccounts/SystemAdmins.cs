@@ -62,8 +62,14 @@ public static class SystemAdminMenus
 {
     public const string UserAccountMasterPath = "/propertyLanding/user-accounts";
 
+    public const string AdminSettingsPath = "/propertyLanding/admin-settings";
+
     public static readonly IReadOnlySet<string> Paths =
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { UserAccountMasterPath, UserAccountMasterPath.TrimStart('/') };
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            UserAccountMasterPath, UserAccountMasterPath.TrimStart('/'),
+            AdminSettingsPath, AdminSettingsPath.TrimStart('/')
+        };
 
     public static bool IsAdminOnly(string? path) => !string.IsNullOrWhiteSpace(path) && Paths.Contains(path.Trim());
 }

@@ -45,4 +45,7 @@ public static class MongoCollections
 
     // System-wide settings (shared collection for various per-user/per-app settings documents)
     public const string SystemSettingsCollection = "SystemSettings";
+
+    // Master admin on/off settings (Admin Settings page): one document per setting key
+    public const string AppFeatureSettingsCollection = "AppFeatureSettings";
 }
