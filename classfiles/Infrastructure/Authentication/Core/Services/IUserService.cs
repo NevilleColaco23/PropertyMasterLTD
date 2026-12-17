@@ -5,6 +5,12 @@ namespace PropertyMaster.Infrastructure.Authentication.Core.Services;
 public interface IUserService
 {
     Task<(MySignInResult result, SignInData? data)> SignIn(string username, string password);
+    /// <summary>
+    /// A new access token and current user data for a session being refreshed. Null when the user no longer exists,
+    /// is not activated, or is locked or deactivated.
+    /// </summary>
+    Task<SignInData?> RefreshSignInAsync(int userId);
+
     Task<(SignUpResult result, SignUpResultData? data)> SignUp(string username, string email, string password, string phoneNumber, string? propertyCode = null);
     Task<(bool success, string message)> ConfirmEmail(int userId, string token);
     Task<(bool success, string message)> ResendActivationEmail(string email);

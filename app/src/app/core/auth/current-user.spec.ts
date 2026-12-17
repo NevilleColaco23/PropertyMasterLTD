@@ -1,52 +1,42 @@
 import { getCurrentUserId } from './current-user';
+import { setAccessToken } from './token-store';
 
-/** A JWT with the given payload (the signature part is not checked, so any text will do). */
 function jwt(payload: object): string {
   const b64url = (o: object) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   return `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url(payload)}.signature`;
 }
 
 describe('getCurrentUserId', () => {
-  beforeEach(() => localStorage.clear());
-  afterEach(() => localStorage.clear());
+  beforeEach(() => setAccessToken(null));
+  afterEach(() => setAccessToken(null));
 
-  it('reads the user id (the sub claim) from where the login stores the token', () => {
-    localStorage.setItem('auth_tokenString', `Bearer ${jwt({ sub: '19', unique_name: 'neville' })}`);
+  it('reads the user id (sub) from the in-memory access token', () => {
+    setAccessToken(jwt({ sub: '19', unique_name: 'neville' }));
     expect(getCurrentUserId()).toBe(19);
   });
 
-  it('works without the "Bearer " prefix', () => {
-    localStorage.setItem('auth_tokenString', jwt({ sub: '19' }));
-    expect(getCurrentUserId()).toBe(19);
-  });
-
-  it('decodes a payload that needs base64url handling (characters like - and _)', () => {
-    // Names with accented characters make the encoded text contain - and _ after the url-safe replacement
+  it('reads a token whose payload has characters that need base64url', () => {
     const token = jwt({ sub: '19', name: '>>>???~~~' });
-    expect(token.split('.')[1]).toMatch(/[-_]/);
-    localStorage.setItem('auth_tokenString', `Bearer ${token}`);
+    expect(token.split('.')[1]).toMatch(/[-_]/);   // really base64url, not plain base64
+    setAccessToken(token);
     expect(getCurrentUserId()).toBe(19);
   });
 
-  it('still reads the old "token" key when that is all there is', () => {
-    localStorage.setItem('token', jwt({ sub: '7' }));
-    expect(getCurrentUserId()).toBe(7);
-  });
-
-  it('prefers the login key over the old one', () => {
+  it('does not read anything from localStorage', () => {
     localStorage.setItem('auth_tokenString', `Bearer ${jwt({ sub: '19' })}`);
     localStorage.setItem('token', jwt({ sub: '7' }));
-    expect(getCurrentUserId()).toBe(19);
+    try {
+      expect(getCurrentUserId()).toBe(0);
+    } finally {
+      localStorage.clear();
+    }
   });
 
-  it('returns 0, not a made-up user, when there is no token', () => {
+  it('is 0 (not a guessed user) when there is no token, or it cannot be read', () => {
     expect(getCurrentUserId()).toBe(0);
-  });
-
-  it('returns 0 for a token it cannot read', () => {
-    localStorage.setItem('auth_tokenString', 'Bearer not-a-jwt');
+    setAccessToken('not-a-jwt');
     expect(getCurrentUserId()).toBe(0);
-    localStorage.setItem('auth_tokenString', `Bearer ${jwt({ no: 'subject' })}`);
+    setAccessToken(jwt({ no: 'subject' }));
     expect(getCurrentUserId()).toBe(0);
   });
 });

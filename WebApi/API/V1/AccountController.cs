@@ -9,6 +9,8 @@ using Azure.Core;
 using PropertyMaster.Application.UserActivity.Attributes;
 using Microsoft.AspNetCore.RateLimiting;
 using PropertyMaster.WebApi.API;
+using PropertyMaster.Infrastructure.Authentication;
+using PropertyMaster.Infrastructure.Authentication.RefreshTokens;
 
 namespace PropertyMaster.Infrastructure.API.V1;
 
@@ -21,8 +23,14 @@ public class AccountController : ControllerBase
     private readonly IExternalSignInService _externalSignInService;
     private readonly IConfiguration _configuration;
 
-    public AccountController(IUserService userService, IExternalSignInService externalSignInService, IConfiguration configuration)
+    private readonly IRefreshTokenService _refreshTokens;
+    private readonly RefreshCookie _refreshCookie;
+
+    public AccountController(IUserService userService, IExternalSignInService externalSignInService, IConfiguration configuration,
+        IRefreshTokenService refreshTokens, RefreshCookie refreshCookie)
     {
+        _refreshTokens = refreshTokens;
+        _refreshCookie = refreshCookie;
         _userService = userService;
         _externalSignInService = externalSignInService;
         _configuration = configuration;
@@ -35,7 +43,7 @@ public class AccountController : ControllerBase
     {
         var result = await _userService.SignIn(login.Username, login.Password);
 
-        return ProduceLoginResponse(result);
+        return await ProduceLoginResponse(result);
     }
 
     /// <summary>
@@ -68,10 +76,10 @@ public class AccountController : ControllerBase
     {
         var result = await _externalSignInService.SignInExternal(login.Provider, login.IdToken);
 
-        return ProduceLoginResponse(result);
+        return await ProduceLoginResponse(result);
     }
 
-    private ActionResult<LoginResponseDto> ProduceLoginResponse((MySignInResult result, SignInData? data) loginResults)
+    private async Task<ActionResult<LoginResponseDto>> ProduceLoginResponse((MySignInResult result, SignInData? data) loginResults)
     {
         var (result, data) = loginResults;
 
@@ -85,21 +93,19 @@ public class AccountController : ControllerBase
                           "minutes after too many failed sign-ins."
             }),
             MySignInResult.NotAllowed => Unauthorized(new { message = "Please activate your account. Check your email for the activation link." }),
-            MySignInResult.Success when data is not null => Ok(new LoginResponseDto()
-            {
-                AccessToken = data.Token.AccessToken,
-                TokenType = data.Token.TokenType,
-                ExpiresIn = data.Token.GetRemainingLifetimeSeconds(),
-                Username = data.Username,
-                Email = data.Email,
-                IsExternalLogin = data.IsExternalLogin,
-                ExternalAuthenticationProvider = data.ExternalAuthenticationProvider,
-                PropertyAccessList = data.PropertyAccessList?.Select(p => p).ToList()
-            }),
+            MySignInResult.Success when data is not null => await SignedIn(data),
             _ => throw new InvalidEnumArgumentException("Unknown sign-in result or sign-in data missing.")
         };
     }
 
+
+    /// <summary>The access token goes in the body; the refresh token only ever in its httpOnly cookie.</summary>
+    private async Task<ActionResult> SignedIn(SignInData data)
+    {
+        var refreshToken = await _refreshTokens.IssueAsync(data, AccountEmailRateLimit.ClientIp(HttpContext));
+        _refreshCookie.Set(Response, refreshToken.Value, refreshToken.ExpiresAt);
+        return Ok(data.ToLoginResponse());
+    }
 
     [AllowAnonymous]
     [HttpPost("guest-login")]
@@ -117,7 +123,7 @@ public class AccountController : ControllerBase
         await _userService.EnsureGuestUserAsync(username, password, demoPropertyId);
 
         var result = await _userService.SignIn(username, password);
-        return ProduceLoginResponse(result);
+        return await ProduceLoginResponse(result);
     }
 
     [AllowAnonymous]

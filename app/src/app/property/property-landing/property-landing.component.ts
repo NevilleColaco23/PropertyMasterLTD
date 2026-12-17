@@ -196,7 +196,9 @@ export class PropertyLandingComponent implements AfterViewInit, OnDestroy, OnIni
 
   signOut() {
     this.loggingService.logPageNavigation(`loginSuccess`, LOG_LOGOUT, `User logged out successfully`);
-    this.router.navigate(['/']);
+    // This used to only navigate away, which left the user signed in. Same clean-up as the property selector's Sign Out.
+    localStorage.removeItem('selectedPropertyIds');
+    this.authService.signOut().subscribe(() => this.router.navigate(['/']));
   }
 
   changeProperties() {

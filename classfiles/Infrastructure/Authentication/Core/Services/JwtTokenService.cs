@@ -10,15 +10,18 @@ public class JwtTokenService : ITokenService
 {
     private readonly AuthenticationSettings _authSettings;
 
-    public JwtTokenService(AuthenticationSettings authSettings)
+    private readonly TokenLifetimeSettings _lifetimes;
+
+    public JwtTokenService(AuthenticationSettings authSettings, TokenLifetimeSettings lifetimes)
     {
         _authSettings = authSettings;
+        _lifetimes = lifetimes;
     }
 
     public TokenModel CreateAuthenticationToken(string userId, string uniqueName,
         IEnumerable<(string claimType, string claimValue)>? customClaims = null)
     {
-        var expiration = DateTime.UtcNow.AddSeconds(_authSettings.TokenExpirationSeconds);
+        var expiration = DateTime.UtcNow.AddMinutes(_lifetimes.AccessTokenMinutes);
         var tokenDescriptor = new SecurityTokenDescriptor
         {
             Subject = new ClaimsIdentity(new Claim[]
