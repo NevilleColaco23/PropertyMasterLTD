@@ -278,7 +278,7 @@ namespace APIUnitProject.Tests.AssistantTests
             Assert.Equal(AssistantProvider.Ollama, options.Provider);
             Assert.Equal("http://localhost:11434/v1", AssistantProviderFactory.EndpointOf(options));
             Assert.Equal("qwen2.5:7b", AssistantProviderFactory.ModelOf(options));
-            Assert.Equal(400, options.MaxOutputTokens);
+            Assert.Equal(1500, options.MaxOutputTokens);
         }
 
         [Fact]

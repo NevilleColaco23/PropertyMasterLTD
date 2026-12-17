@@ -23,8 +23,27 @@ Decided in the API on every message by `AssistantAccessPolicy`, exposed as the M
 | AzureOpenAI | stable `Connectors.AzureOpenAI` | `AI:Endpoint`, `AI:DeploymentName`, `AI:ApiKey` |
 
 The key is never in `appsettings.json`: locally `dotnet user-secrets set "AI:ApiKey" "<key>" --project WebApi`; in Azure the App Setting / Key Vault secret `AI__ApiKey`.
-`AI:MaxOutputTokens` (default 400) limits answer length. The provider is chosen in one place, `AssistantProviderFactory`.
+`AI:MaxOutputTokens` (default 1500, used as 256 to 4000) limits answer length. The provider is chosen in one place, `AssistantProviderFactory`.
+Azure OpenAI's gpt-5 models reject `max_tokens` (HTTP 400, shown to the user as "not reachable"), so for AzureOpenAI the agent sends `max_completion_tokens` instead.
+Those reasoning models also count their hidden reasoning against the limit: at 400 a booking-style question used all 400 on reasoning and returned an empty answer; 1500 worked, so 1500 is now the default everywhere (code, `appsettings.json`, Terraform).
 The OpenAI connector's custom-endpoint constructor is flagged `SKEXP0010` (experimental) by Semantic Kernel although the package is stable; the warning is suppressed in that one file.
+
+## Production (Azure App Service)
+The Azure OpenAI resource `propmas-openai` (Sweden Central, `rg-propertymaster`) and its deployment `pm-assistant` (gpt-5-mini) were created by hand in the portal.
+Terraform does **not** manage them (not imported, so an apply can never change or recreate them); it only passes their details to the API as App Settings (`terraform/main.tf`):
+
+- `AI__Provider` = `AzureOpenAI`
+- `AI__Endpoint` = `https://propmas-openai.openai.azure.com/` (variable `ai_endpoint`)
+- `AI__DeploymentName` = `pm-assistant` (variable `ai_deployment_name`)
+- `AI__MaxOutputTokens` = `1500` (variable `ai_max_output_tokens`)
+- `AI__ApiKey` = the key (sensitive variable `ai_api_key`)
+
+The settings are added only when `ai_api_key` is non-empty (without `AI__Provider` the API would fall back to Ollama on localhost).
+Supply the key for one run, never in a file that is committed: `$env:TF_VAR_ai_api_key = "<key>"` (or a line in the gitignored `terraform.tfvars`).
+Terraform state holds the key in plain text (`sensitive` only hides it in the plan output), and the state is local, so keep the backups outside the repo.
+Rotate: regenerate the key in the portal, run `terraform apply` again with the new `TF_VAR_ai_api_key`; the API restarts once.
+The assistant stays OFF in production until an admin turns it on in Admin Settings; the defaults are unchanged.
+Check what is set: `az webapp config appsettings list -g rg-propertymaster -n <api app name> --query "[?starts_with(name,'AI__')].name"`.
 
 ## Tools (all through MediatR, as the signed-in user, inside their properties; the demo property for the demo guest)
 `SearchProperties`, `CheckRoomAvailability` (new `GetRoomAvailabilityQuery`), `GetMyBookings`, `FindGuests`, `PrepareCreateBooking`,

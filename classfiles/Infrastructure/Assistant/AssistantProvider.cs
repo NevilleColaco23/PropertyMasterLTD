@@ -36,8 +36,11 @@ public sealed class AssistantOptions
 
     public string? ApiKey { get; set; }
 
-    /// <summary>The most tokens the model may write in one answer.</summary>
-    public int MaxOutputTokens { get; set; } = 400;
+    /// <summary>
+    /// The most tokens the model may produce in one answer. Reasoning models (gpt-5) count their hidden reasoning against it,
+    /// so a small value gives empty answers: 1500 is the tested default.
+    /// </summary>
+    public int MaxOutputTokens { get; set; } = 1500;
 
     /// <summary>How long to wait for the provider before telling the user it is not reachable.</summary>
     public int TimeoutSeconds { get; set; } = 90;

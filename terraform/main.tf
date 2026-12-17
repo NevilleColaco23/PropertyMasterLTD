@@ -70,6 +70,15 @@ resource "azurerm_linux_web_app" "api" {
     }, var.custom_domain == "" ? {} : {
     # The custom domain is a second origin; the azurestaticapps.net address (index 20) keeps working.
     "CorsSettings__AllowedOrigins__21" = "https://${var.custom_domain}"
+    }, var.ai_api_key == "" ? {} : {
+    # AI booking assistant on the hand-made Azure OpenAI resource. Only added when the key is supplied
+    # (TF_VAR_ai_api_key): without AI__Provider the API would default to Ollama on localhost. Who may use the
+    # assistant is still controlled by the Admin Settings, which stay off by default.
+    "AI__Provider"        = "AzureOpenAI"
+    "AI__Endpoint"        = var.ai_endpoint
+    "AI__DeploymentName"  = var.ai_deployment_name
+    "AI__MaxOutputTokens" = tostring(var.ai_max_output_tokens)
+    "AI__ApiKey"          = var.ai_api_key
     }, var.enable_api_service_bus ? {
     # Activity logs go to the queue (send-only key); AccessLogFunction saves them. Switch on only after the
     # Function is deployed and tested.

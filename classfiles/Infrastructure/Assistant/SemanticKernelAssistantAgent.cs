@@ -52,7 +52,7 @@ public class SemanticKernelAssistantAgent : IAssistantAgent
         var settings = new PromptExecutionSettings
         {
             FunctionChoiceBehavior = FunctionChoiceBehavior.Auto(),
-            ExtensionData = new Dictionary<string, object> { [limitKey] = Math.Clamp(_options.MaxOutputTokens, 50, 4000) }
+            ExtensionData = new Dictionary<string, object> { [limitKey] = Math.Clamp(_options.MaxOutputTokens, 256, 4000) }
         };
 
         try

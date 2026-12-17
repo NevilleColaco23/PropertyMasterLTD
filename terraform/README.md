@@ -36,7 +36,7 @@ outside the repo (the folder above is in your user profile).
 
 State lives in a private blob (`propertymaster.tfstate`) in a storage account that is created **outside**
 this configuration, by `terraform/bootstrap/`, so Terraform never manages (or can destroy) its own state
-storage. The state contains secrets (MongoDB connection string, JWT key, Resend key, publish credentials),
+storage. The state contains secrets (MongoDB connection string, JWT key, Resend key, Azure OpenAI key, publish credentials),
 so the account has no public access and no access keys: you sign in with `az login` and need the
 **Storage Blob Data Contributor** role on it. Blob versioning and soft delete (30 days) are on, so an
 overwritten or deleted state can be recovered.
