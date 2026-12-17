@@ -43,6 +43,11 @@ export class UserAccountsComponent implements OnInit {
   readonly draft = signal<UserPropertyAccess[]>([]);
   readonly addPropertyId = signal<number | null>(null);
 
+  /** The selected user's AI assistant access being edited (saved with "Save assistant access"). */
+  readonly aiEnabled = signal(false);
+  readonly aiUntil = signal('');   // yyyy-MM-dd, empty = no end date
+  readonly aiLimit = signal('');   // empty = use the Admin Settings default
+
   readonly chips: { id: StatusFilter; label: string }[] = [
     { id: 'all', label: 'All' },
     { id: 'active', label: 'Active' },
@@ -110,7 +115,7 @@ export class UserAccountsComponent implements OnInit {
         this.properties.set(res.properties ?? []);
         this.loading.set(false);
         const still = keepSelection ? this.users().find(u => u.id === this.selectedId()) : null;
-        if (still) this.draft.set(still.properties.map(p => ({ ...p })));
+        if (still) { this.draft.set(still.properties.map(p => ({ ...p }))); this.loadAssistantDraft(still); }
         else this.selectedId.set(null);
       },
       error: err => {
@@ -132,6 +137,7 @@ export class UserAccountsComponent implements OnInit {
   private doSelect(user: UserAccount): void {
     this.selectedId.set(user.id);
     this.draft.set(user.properties.map(p => ({ ...p })));
+    this.loadAssistantDraft(user);
     this.addPropertyId.set(null);
   }
 
@@ -202,6 +208,36 @@ export class UserAccountsComponent implements OnInit {
 
   saveProperties(user: UserAccount): void {
     this.run(this.api.setProperties(user.id, this.draft().map(p => ({ propertyId: p.propertyId, isActive: p.isActive }))));
+  }
+
+  // ----- AI assistant access (edited, then saved together) -----
+
+  private loadAssistantDraft(user: UserAccount): void {
+    this.aiEnabled.set(user.assistantEnabled);
+    this.aiUntil.set(user.assistantEnabledUntil ? user.assistantEnabledUntil.slice(0, 10) : '');
+    this.aiLimit.set(user.assistantDailyLimit == null ? '' : String(user.assistantDailyLimit));
+  }
+
+  readonly assistantChanged = computed(() => {
+    const u = this.selected();
+    if (!u) return false;
+    return this.aiEnabled() !== u.assistantEnabled
+      || this.aiUntil() !== (u.assistantEnabledUntil ? u.assistantEnabledUntil.slice(0, 10) : '')
+      || this.aiLimit() !== (u.assistantDailyLimit == null ? '' : String(u.assistantDailyLimit));
+  });
+
+  saveAssistant(user: UserAccount): void {
+    const limitText = this.aiLimit().trim();
+    const limit = limitText === '' ? null : Number(limitText);
+    if (limit !== null && (!Number.isInteger(limit) || limit < 0 || limit > 10000)) {
+      this.notify.error('The daily limit must be a whole number from 0 to 10000, or empty to use the default.');
+      return;
+    }
+    this.run(this.api.setAssistant(user.id, {
+      enabled: this.aiEnabled(),
+      enabledUntil: this.aiUntil() || null,
+      dailyLimit: limit
+    }));
   }
 
   private run(request: Observable<{ message: string }>, reload = true): void {

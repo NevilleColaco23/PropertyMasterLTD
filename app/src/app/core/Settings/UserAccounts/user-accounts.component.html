@@ -151,6 +151,28 @@
               <mat-icon>save</mat-icon> Save property access
             </button>
           </div>
+
+          <h3>AI assistant</h3>
+          <p class="muted">Off unless an admin turns it on here. It also needs the master "AI assistant" switch in Admin Settings.</p>
+          <div class="ai-row">
+            <mat-slide-toggle [checked]="aiEnabled()" (change)="aiEnabled.set($event.checked)" aria-label="AI assistant for this user">
+              {{ aiEnabled() ? 'Enabled' : 'Off' }}
+            </mat-slide-toggle>
+          </div>
+          <div class="ai-fields">
+            <label>Last day of access (optional)
+              <input type="date" [value]="aiUntil()" (input)="aiUntil.set($any($event.target).value)" [disabled]="!aiEnabled()" />
+            </label>
+            <label>Messages per day (empty: default)
+              <input type="number" min="0" max="10000" step="1" placeholder="default" [value]="aiLimit()"
+                     (input)="aiLimit.set($any($event.target).value)" [disabled]="!aiEnabled()" />
+            </label>
+          </div>
+          <div class="save-row">
+            <button mat-flat-button type="button" class="btn-primary" (click)="saveAssistant(u)" [disabled]="!assistantChanged() || busy()">
+              <mat-icon>save</mat-icon> Save assistant access
+            </button>
+          </div>
         </section>
       } @else {
         <section class="panel detail-panel placeholder">

@@ -101,5 +101,19 @@ namespace PropertyMaster.WebApi.API.V1
             if (!await IsAdmin(ct)) return Denied();
             return ToResult(await _mediator.Send(new SetSystemAdminCommand(UserId, userId, false), ct));
         }
+
+        /// <summary>EnabledUntil is the last day the user may use the assistant (empty: no end date). DailyLimit empty: use the Admin Settings default.</summary>
+        public sealed record AssistantBody(bool Enabled, DateTime? EnabledUntil, int? DailyLimit);
+
+        /// <summary>Sets a user's access to the AI assistant: on or off, an optional end date, and an optional own daily limit.</summary>
+        [HttpPut("{userId:int}/assistant")]
+        [LogUpdate("User Account", "Changed a user's AI assistant access")]
+        public async Task<IActionResult> SetAssistant(int userId, [FromBody] AssistantBody body, CancellationToken ct)
+        {
+            if (!await IsAdmin(ct)) return Denied();
+            if (body == null) return BadRequest(new { message = "The assistant settings are required." });
+            return ToResult(await _mediator.Send(
+                new PropertyMaster.Application.Assistant.SetUserAssistantAccessCommand(UserId, userId, body.Enabled, body.EnabledUntil, body.DailyLimit), ct));
+        }
     }
 }

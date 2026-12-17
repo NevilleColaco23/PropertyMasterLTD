@@ -78,6 +78,30 @@ export class AdminSettingsComponent implements OnInit {
     });
   }
 
+  /** A number setting saves when the box is left or Enter is pressed; a bad number goes back to the saved one. */
+  saveNumber(setting: AppSetting, input: HTMLInputElement): void {
+    const value = Number(input.value);
+    if (input.value.trim() === '' || !Number.isInteger(value) || value < setting.min || value > setting.max) {
+      input.value = String(setting.intValue);
+      this.notify.error(`Enter a whole number from ${setting.min} to ${setting.max}.`);
+      return;
+    }
+    if (value === setting.intValue) return;
+    this.markSaving(setting.key, true);
+    this.api.setNumber(setting.key, value).subscribe({
+      next: () => {
+        this.markSaving(setting.key, false);
+        this.notify.success(`${setting.label} is now ${value}.`);
+        this.load();
+      },
+      error: err => {
+        this.markSaving(setting.key, false);
+        input.value = String(setting.intValue);
+        this.notify.error(err?.error?.message ?? 'That did not save. Please try again.');
+      }
+    });
+  }
+
   private patch(key: string, change: Partial<AppSetting>): void {
     this.settings.update(list => list.map(s => (s.key === key ? { ...s, ...change } : s)));
   }

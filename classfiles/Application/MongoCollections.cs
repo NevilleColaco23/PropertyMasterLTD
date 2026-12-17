@@ -48,4 +48,10 @@ public static class MongoCollections
 
     // Master admin on/off settings (Admin Settings page): one document per setting key
     public const string AppFeatureSettingsCollection = "AppFeatureSettings";
+
+    // AI assistant: per-user access (_id = user id), messages sent per day (_id = "subject|yyyy-MM-dd"),
+    // and actions waiting for the user's confirmation (_id = short action id)
+    public const string AssistantAccessCollection = "AssistantAccess";
+    public const string AssistantUsageCollection = "AssistantUsage";
+    public const string AssistantPendingActionsCollection = "AssistantPendingActions";
 }

@@ -90,6 +90,10 @@ public class Startup
         // Who may use an admin page's API (Menu Access Mapping, Property Master): system admins or the page's menu permission
         services.AddScoped<PropertyMaster.WebApi.API.V1.IPageAccessGuard, PropertyMaster.WebApi.API.V1.PageAccessGuard>();
 
+        // AI assistant: who is calling and which properties they may use (from the token), then the provider, agent, tools and feature filter
+        services.AddScoped<PropertyMaster.Application.Assistant.IAssistantCallerContext, PropertyMaster.WebApi.API.V1.HttpAssistantCallerContext>();
+        PropertyMaster.Infrastructure.Assistant.AssistantStartup.AddMyAssistant(services, Configuration);
+
         services.AddMyInfrastructureDependencies(Configuration, Environment);
         services.AddMyApplicationDependencies();
 

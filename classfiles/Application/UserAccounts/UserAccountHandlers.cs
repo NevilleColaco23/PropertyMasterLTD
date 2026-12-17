@@ -16,7 +16,8 @@ public sealed record UserPropertyAccessDto(int PropertyId, string PropertyName, 
 public sealed record UserAccountDto(
     int Id, string UserName, string? Email, string? PhoneNumber, bool EmailConfirmed, bool IsActive, bool IsLockedOut,
     DateTime? LockedUntil, DateTime? CreatedOn, bool IsSystemAdmin, string? StaffName, string? StaffPosition,
-    List<UserPropertyAccessDto> Properties);
+    List<UserPropertyAccessDto> Properties,
+    bool AssistantEnabled = false, DateTime? AssistantEnabledUntil = null, int? AssistantDailyLimit = null);
 
 public sealed record PropertyOptionDto(int Id, string Name);
 
@@ -79,13 +80,16 @@ public class UserAccountHandlers :
     private readonly ISystemAdminStore _admins;
     private readonly IUserAccountAdmin _accounts;
     private readonly IStaffDirectory? _staff;
+    private readonly PropertyMaster.Application.Assistant.IAssistantAccessStore? _assistant;
 
-    public UserAccountHandlers(IMongoDatabase db, ISystemAdminStore admins, IUserAccountAdmin accounts, IStaffDirectory? staff = null)
+    public UserAccountHandlers(IMongoDatabase db, ISystemAdminStore admins, IUserAccountAdmin accounts, IStaffDirectory? staff = null,
+        PropertyMaster.Application.Assistant.IAssistantAccessStore? assistant = null)
     {
         _db = db;
         _admins = admins;
         _accounts = accounts;
         _staff = staff;
+        _assistant = assistant;
     }
 
     public async Task<UserAccountsDto> Handle(GetUserAccountsQuery request, CancellationToken ct)
@@ -107,6 +111,9 @@ public class UserAccountHandlers :
         var adminIds = (await _admins.AllAsync(ct)).Select(a => a.UserId).ToHashSet();
         var userIds = users.Where(u => u["_id"].IsNumeric).Select(u => u["_id"].ToInt32()).ToList();
         var staff = _staff == null ? new Dictionary<int, StaffProfile>() : await _staff.ForUsersAsync(userIds, ct);
+
+        var assistantAccess = _assistant == null ? new Dictionary<int, PropertyMaster.Application.Assistant.AssistantUserAccess>()
+            : (await _assistant.AllAsync(ct)).ToDictionary(a => a.UserId);
 
         var now = DateTime.UtcNow;
         var list = users.Where(u => u["_id"].IsNumeric).Select(u =>
@@ -131,7 +138,10 @@ public class UserAccountHandlers :
                 IsSystemAdmin: adminIds.Contains(id),
                 StaffName: profile?.FullName,
                 StaffPosition: profile?.Position,
-                Properties: AccessList(u, propertyNames));
+                Properties: AccessList(u, propertyNames),
+                AssistantEnabled: assistantAccess.TryGetValue(id, out var assistant) && assistant.Enabled,
+                AssistantEnabledUntil: assistant?.EnabledUntil,
+                AssistantDailyLimit: assistant?.DailyLimit);
         })
         .OrderBy(u => u.UserName, StringComparer.OrdinalIgnoreCase)
         .ToList();

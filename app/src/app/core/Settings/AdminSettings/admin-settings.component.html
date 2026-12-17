@@ -38,11 +38,19 @@
                   <span class="meta">Last changed {{ s.updatedAt | date: 'medium' }}</span>
                 }
               </div>
-              <mat-slide-toggle
-                [checked]="s.value"
-                [disabled]="saving().has(s.key)"
-                [attr.aria-label]="s.label"
-                (change)="toggle(s, $event.checked)" />
+              @if (s.kind === 'int') {
+                <input #num class="number-input" type="number" step="1" inputmode="numeric"
+                       [min]="s.min" [max]="s.max" [value]="s.intValue"
+                       [disabled]="saving().has(s.key)"
+                       [attr.aria-label]="s.label"
+                       (change)="saveNumber(s, num)" (keydown.enter)="num.blur()" />
+              } @else {
+                <mat-slide-toggle
+                  [checked]="s.value"
+                  [disabled]="saving().has(s.key)"
+                  [attr.aria-label]="s.label"
+                  (change)="toggle(s, $event.checked)" />
+              }
             </li>
           }
         </ul>

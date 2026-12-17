@@ -27,6 +27,10 @@ export interface UserAccount {
   staffName: string | null;
   staffPosition: string | null;
   properties: UserPropertyAccess[];
+  /** AI assistant access, set by an admin. assistantEnabledUntil is the last day of access; a null limit uses the Admin Settings default. */
+  assistantEnabled: boolean;
+  assistantEnabledUntil: string | null;
+  assistantDailyLimit: number | null;
 }
 
 export interface PropertyOption { id: number; name: string; }
@@ -53,6 +57,10 @@ export class UserAccountsService {
 
   setProperties(userId: number, properties: PropertyAccessChange[]): Observable<MessageResponse> {
     return this.http.put<MessageResponse>(`${this.url}/${userId}/properties`, { properties });
+  }
+
+  setAssistant(userId: number, body: { enabled: boolean; enabledUntil: string | null; dailyLimit: number | null }): Observable<MessageResponse> {
+    return this.http.put<MessageResponse>(`${this.url}/${userId}/assistant`, body);
   }
 
   resendActivation(userId: number): Observable<MessageResponse> {

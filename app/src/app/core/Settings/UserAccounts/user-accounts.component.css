@@ -121,3 +121,11 @@ h3 + .muted { margin: -4px 0 10px; }
   .layout:not(.detail-open) .detail-panel { display: none; }
   .list-panel { max-height: none; }
 }
+
+/* AI assistant access */
+.ai-row { margin: 8px 0; }
+.ai-fields { display: flex; flex-wrap: wrap; gap: 16px; margin: 8px 0; }
+.ai-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #475569; }
+.ai-fields input { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; min-width: 170px; }
+.ai-fields input:focus { outline: 2px solid #2563eb; outline-offset: 1px; }
+.ai-fields input:disabled { opacity: 0.55; }

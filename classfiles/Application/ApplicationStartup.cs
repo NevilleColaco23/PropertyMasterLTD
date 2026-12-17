@@ -28,6 +28,14 @@ public static class ApplicationStartup
         services.AddScoped<PropertyMaster.Application.Rooms.IRoomsMasterAccess, PropertyMaster.Application.Rooms.RoomsMasterAccess>();
         services.AddScoped<PropertyMaster.Application.Common.MenuPermissions.IMenuPageAccess, PropertyMaster.Application.Common.MenuPermissions.MongoMenuPageAccess>();
 
+        // AI assistant: access rules, daily counters (database), actions waiting for confirmation. The agent itself is registered in Infrastructure.
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton(services, TimeProvider.System);
+        services.AddScoped<PropertyMaster.Application.Assistant.IAssistantAccessStore, PropertyMaster.Application.Assistant.MongoAssistantAccessStore>();
+        services.AddScoped<PropertyMaster.Application.Assistant.IAssistantUsageStore, PropertyMaster.Application.Assistant.MongoAssistantUsageStore>();
+        services.AddScoped<PropertyMaster.Application.Assistant.IAssistantAccessPolicy, PropertyMaster.Application.Assistant.AssistantAccessPolicy>();
+        services.AddScoped<PropertyMaster.Application.Assistant.IAssistantPendingActions, PropertyMaster.Application.Assistant.MongoAssistantPendingActions>();
+        services.AddScoped<PropertyMaster.Application.Assistant.AssistantTurnContext>();
+
         // Register AutoMapper
         services.AddAutoMapper(typeof(ApplicationStartup));
     }
