@@ -8,6 +8,7 @@ import { PostsService } from '../../profile/posts.service';
 import { FeedSettingsService } from '../../profile/feed-settings.service';
 import { MatDialog } from '@angular/material/dialog';
 import { DashboardHelpDialogComponent } from '../dashboard-help/dashboard-help-dialog.component';
+import { setAccessToken } from '../../core/auth/token-store';
 
 /** A JWT with the given payload (the signature part is not checked). */
 function jwt(payload: object): string {
@@ -37,8 +38,8 @@ describe('Dashboard1Component: leaving the "Loading dashboard..." state', () => 
     return component;
   }
 
-  beforeEach(() => localStorage.clear());
-  afterEach(() => localStorage.clear());
+  beforeEach(() => setAccessToken(null));
+  afterEach(() => setAccessToken(null));
 
   it('starts out showing the spinner', () => {
     expect(create(of([])).loading).toBeTrue();
@@ -74,7 +75,7 @@ describe('Dashboard1Component: leaving the "Loading dashboard..." state', () => 
   });
 
   it('loads the dashboards of the signed-in user, not a default test user', () => {
-    localStorage.setItem('auth_tokenString', `Bearer ${jwt({ sub: '19' })}`);
+    setAccessToken(jwt({ sub: '19' }));
     const c = create(of([]));
 
     c.loadUserDashboards();

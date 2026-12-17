@@ -7,6 +7,9 @@ using PropertyMaster.Infrastructure.Authentication.Settings;
 using System.IdentityModel.Tokens.Jwt;
 using PropertyMaster.Infrastructure.Authentication.Core.Services;
 using PropertyMaster.Infrastructure.Authentication.External.Services;
+using PropertyMaster.Infrastructure.Authentication.RefreshTokens;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using System.Diagnostics.CodeAnalysis;
 
 namespace PropertyMaster.Infrastructure.Authentication;
@@ -24,11 +27,22 @@ internal static class Startup
         services.AddScoped<PropertyMaster.Application.UserAccounts.IUserAccountAdmin, UserAccountAdmin>();
         services.RegisterMyOptions<AuthenticationSettings>();
 
+        services.AddOptions<TokenLifetimeSettings>()
+            .BindConfiguration(TokenLifetimeSettings.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<TokenLifetimeSettings>>().Value);
+
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<IRefreshTokenStore, MongoRefreshTokenStore>();
+        services.AddScoped<IRefreshTokenService, RefreshTokenService>();
+
         // Check if the application is running as a console app
         bool isConsoleApp = configuration.GetValue<bool>("IsConsoleApp");
         if (!isConsoleApp)
         {
             ConfigureLocalJwtAuthentication(services, configuration.GetMyOptions<AuthenticationSettings>());
+            services.AddHostedService<RefreshTokenIndexInitializer>();
         }
 
         // External
@@ -99,7 +113,7 @@ internal static class Startup
                     // For the same reason we're using symmetric key, while in case of a separate identity provider - even if we wanted local key validation - we'd have only the public key of a public/private keypair.
                     ValidateIssuerSigningKey = true,
                     IssuerSigningKey = new SymmetricSecurityKey(authSettings.JwtSigningKey),
-                    ClockSkew = TimeSpan.FromMinutes(5),
+                    ClockSkew = TimeSpan.FromSeconds(30),
 
                     RequireExpirationTime = true,
                     ValidateLifetime = true,

@@ -1,12 +1,15 @@
 import { Injectable, PLATFORM_ID, inject } from '@angular/core';
-import {BehaviorSubject, Observable, of, interval, Subscription } from 'rxjs';
-import {HttpClient, HttpResponse} from '@angular/common/http';
-import { tap,catchError,shareReplay } from 'rxjs/operators';
+import { BehaviorSubject, Observable, defer, from } from 'rxjs';
+import { HttpClient, HttpResponse } from '@angular/common/http';
+import { shareReplay, tap, timeout } from 'rxjs/operators';
+import { firstValueFrom } from 'rxjs';
 import { Router } from '@angular/router';
 import { isPlatformBrowser } from '@angular/common';
 
 import { AuthenticationSuccessData } from '../model/login-data';
 import { environment } from '../../../environments/environment';
+import { silentLoadingContext } from '../../interceptors/loading.interceptor';
+import { getAccessToken, setAccessToken } from '../token-store';
 
 export interface SignUpDto {
   username: string;
@@ -25,57 +28,57 @@ export interface SignUpResponse {
   unknownPropertyCodes: string[];
 }
 
+/**
+ * Sign-in state.
+ *
+ * The access token (15 minutes) lives in memory only. The long-lived refresh token is an httpOnly cookie that
+ * scripts cannot read: the API sets it at login and rotates it on every refresh(). A page load therefore starts
+ * signed out and calls refresh() once (see the app initializer) to pick the session up again.
+ */
 @Injectable({
   providedIn: 'root' //makes it a singleton app-wide, no module registration needed.
 })
-
 export class AuthService {
   private readonly platformId = inject(PLATFORM_ID);
-  private readonly isBrowser = isPlatformBrowser(this.platformId); 
+  private readonly isBrowser = isPlatformBrowser(this.platformId);
 
   public signInState: Observable<AuthenticationSuccessData | null>;
   private _signInState = new BehaviorSubject<AuthenticationSuccessData | null>(null);
 
-  // Token expiration monitoring
-  private tokenExpirationTimer?: Subscription;
-  private readonly CHECK_INTERVAL = 60000; // Check every 60 seconds
-  private readonly WARNING_BEFORE_EXPIRY = 5 * 60 * 1000; // Warn 5 minutes before expiry
-  private hasShownWarning = false;
+  /** The one refresh in progress, shared by everything that needs it. */
+  private inFlightRefresh?: Promise<boolean>;
+  /** Bumped on sign-out, so a refresh that was already under way cannot sign the user back in. */
+  private generation = 0;
 
   constructor(private _http: HttpClient, private router: Router) {
     this.signInState = this._signInState.asObservable();
 
-    // Only access localStorage in the browser
+    // Earlier versions kept the token in localStorage; don't leave it lying around after an upgrade
     if (this.isBrowser) {
-      const userData = this.getStoredUserData();
-      if (userData != null) { 
-        this._signInState.next(userData);
-        this.checkTokenExpirationAndSignOut();
-        this.startTokenExpirationMonitoring(); // Start automatic monitoring
+      for (const key of ['auth_userData', 'auth_tokenString', 'auth_tokenExpiresAt', 'token']) {
+        localStorage.removeItem(key);
       }
-    } 
     }
+  }
 
+  /** The signed-in user's details, or null. */
+  public get currentUser(): AuthenticationSuccessData | null {
+    return this._signInState.value;
+  }
 
   public authenticate(username: string, password: string): Observable<HttpResponse<AuthenticationSuccessData>> {
-    const loginData = {
-      username: username,
-      password: password
-    };
-    
-    return this._http.post<AuthenticationSuccessData>(`${environment.apiUrl}/account/login`, loginData, { observe: 'response' })
-      .pipe(
-        tap(res => {
-          if (res.body) {
-            this.signIn(res.body);
-          }
-        }),
-        shareReplay()
-      );
+    return this.login(`${environment.apiUrl}/account/login`, { username, password });
   }
-  
-public guestLogin(): Observable<HttpResponse<AuthenticationSuccessData>> {
-    return this._http.post<AuthenticationSuccessData>(`${environment.apiUrl}/account/guest-login`, {}, { observe: 'response' })
+
+  public guestLogin(): Observable<HttpResponse<AuthenticationSuccessData>> {
+    return this.login(`${environment.apiUrl}/account/guest-login`, {});
+  }
+
+  private login(url: string, body: object): Observable<HttpResponse<AuthenticationSuccessData>> {
+    // withCredentials: without it the browser ignores the refresh cookie the API sets. Under the session lock, so a
+    // sign-out that is still being sent cannot revoke the session this login creates.
+    return defer(() => from(this.withSessionLock(() =>
+      firstValueFrom(this._http.post<AuthenticationSuccessData>(url, body, { observe: 'response', withCredentials: true })))))
       .pipe(
         tap(res => {
           if (res.body) {
@@ -102,225 +105,99 @@ public signUp(data: SignUpDto){
 }
 
   private signIn(data: AuthenticationSuccessData) {
-    const expiresAt = new Date();
-    expiresAt.setTime(Date.now() + (data.expiresIn * 1000));
-
-    localStorage.setItem('auth_userData', JSON.stringify(data));
-    localStorage.setItem('auth_tokenString', `${data.tokenType} ${data.accessToken}`);
-    localStorage.setItem('auth_tokenExpiresAt', expiresAt.getTime().toString());
+    setAccessToken(data.accessToken);
     this._signInState.next(data);
-
-    // Start monitoring token expiration
-    this.hasShownWarning = false;
-    this.startTokenExpirationMonitoring();
   }
 
-  public signOut() : Observable<void> { // <-- Now returns Observable<void>
-    // Stop monitoring token expiration
-    this.stopTokenExpirationMonitoring();
+  private clearSession() {
+    setAccessToken(null);
+    this._signInState.next(null);
+  }
 
-    localStorage.removeItem('auth_userData');
-    localStorage.removeItem('auth_tokenString');
-    localStorage.removeItem('auth_tokenExpiresAt');
-    this._signInState.next(null); // Update observable state immediately
-    return of(undefined); // <-- Return an observable that immediately completes
+  /**
+   * Gets a new access token with the refresh cookie. Every caller in the same moment shares ONE request, and tabs
+   * take turns (the cookie is shared, and rotating it twice at once would look like a stolen token).
+   * Emits true when the session continues. On false the session is over: the state is cleared, and a user who was
+   * signed in is sent to the login page. Called once at start-up, where being signed out is simply normal.
+   */
+  public refresh(): Observable<boolean> {
+    this.inFlightRefresh ??= this.doRefresh().finally(() => this.inFlightRefresh = undefined);
+    return from(this.inFlightRefresh);
+  }
+
+  private async doRefresh(): Promise<boolean> {
+    const generation = this.generation;
+    const wasSignedIn = this.isSignedIn();
+
+    try {
+      const data = await this.withSessionLock(() => firstValueFrom(
+        this._http.post<AuthenticationSuccessData>(`${environment.apiUrl}/auth/refresh`, {},
+          { withCredentials: true, context: silentLoadingContext() })));
+
+      if (generation !== this.generation) return false;   // signed out while it was on its way
+      this.signIn(data);
+      return true;
+    } catch {
+      if (generation === this.generation) {
+        this.clearSession();
+        if (wasSignedIn) {
+          sessionStorage.setItem('logout_message', 'Your session has expired. Please login again.');
+          void this.router.navigate(['/']);
+        }
+      }
+      return false;
+    }
+  }
+
+  /**
+   * Signs out here at once, then has the API revoke the session and clear the refresh cookie. Emits when that is
+   * done (also when it could not be reached: the cookie then stays, and a reload would sign the user in again).
+   */
+  public signOut() : Observable<void> {
+    this.generation++;
+    this.clearSession();
+
+    const done = this.withSessionLock(() => firstValueFrom(
+      this._http.post(`${environment.apiUrl}/auth/logout`, {}, { withCredentials: true, context: silentLoadingContext() })
+        .pipe(timeout(30000))))   // a hung logout must not hold the lock for every other tab
+      .then(() => undefined, () => undefined);
+    return from(done);
   }
 
   public isSignedIn() : boolean {
-    const expiresAtString = localStorage.getItem('auth_tokenExpiresAt');
-    if (!expiresAtString) {
-      return false; // No expiration time, so not signed in
-    }
-
-    const expiresAt = +expiresAtString; // Convert to number
-    const now = Date.now();
-
-    // If the token has expired, proactively sign out
-    if (now >= expiresAt) {
-      // We are calling signOut without subscribing here, as we want immediate action.
-      // The HTTP Interceptor will handle the navigation if a subsequent API call is made.
-      // For immediate redirection, you might need to adjust the signOut() signature
-      // or call router.navigate directly after this signOut.
-      // Let's refine this below.
-      this.signOutInternalAndRedirect(); // New helper method
-      return false;
-    }
-    return true; // Token is still valid locally
+    return getAccessToken() != null;
   }
 
-// New private helper method for internal sign out and redirection
-  private signOutInternalAndRedirect() {
-    this.signOut().subscribe({
-        next: () => {
-            this.router.navigate(['/login']);
-        },
-        error: (err) => {
-            console.error('Proactive logout failed but redirecting:', err);
-            this.router.navigate(['/login']);
-        }
-    });
-  }
-
- // Optional: A public method to trigger a manual check
-  public checkTokenExpirationAndSignOut() {
-    this.isSignedIn(); // This will trigger signOutInternalAndRedirect if expired
-  }
-
+  /** "Bearer <access token>" for the Authorization header, or null when signed out. */
   public getUserToken() {
-    if (!this.isBrowser) {
-      return null;
-    }
-    return localStorage.getItem('auth_tokenString');
-  }
-
-  public getValidityDays() {
-    const expiresAt = localStorage.getItem('auth_tokenExpiresAt');
-    return expiresAt ? (+expiresAt - Date.now()) / 1000 / (3600 * 24) : 0;
+    const token = getAccessToken();
+    return token ? `Bearer ${token}` : null;
   }
 
   public isGuestUser(): boolean {
-    const token = this.getUserToken();
-    if (!token) return false;
-    try {
-      const jwt = token.replace('Bearer ', '');
-      const payload = JSON.parse(atob(jwt.split('.')[1]));
-      return payload?.role === 'Guest';
-    } catch {
-      return false;
-    }
+    const payload = this.tokenPayload();
+    return payload?.role === 'Guest';
   }
 
   public getUserId(): number | null {
-    if (!this.isBrowser) {
-      return null;
-    }
+    const sub = this.tokenPayload()?.sub;
+    return sub ? parseInt(sub, 10) : null;
+  }
 
-    const token = localStorage.getItem('auth_tokenString');
-    if (!token) {
-      return null;
-    }
-
+  private tokenPayload(): any | null {
+    const payload = getAccessToken()?.split('.')[1];
+    if (!payload) return null;
     try {
-      // Extract the JWT token (remove "Bearer " prefix if present)
-      const jwt = token.replace('Bearer ', '');
-
-      // Decode the JWT payload (middle part between dots)
-      const payload = jwt.split('.')[1];
-      const decodedPayload = JSON.parse(atob(payload));
-
-      // The userId is stored in the 'sub' (subject) claim
-      return decodedPayload.sub ? parseInt(decodedPayload.sub, 10) : null;
+      return JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
     } catch (error) {
       console.error('Error decoding JWT token:', error);
       return null;
     }
   }
 
-  private getStoredUserData(): AuthenticationSuccessData | null {
-    const userData = localStorage.getItem('auth_userData');
-    return userData ? (JSON.parse(userData) as AuthenticationSuccessData) : null;
-  }
-
-  /**
-   * Start automatic token expiration monitoring
-   * Checks token validity every minute and automatically logs out when expired
-   */
-  private startTokenExpirationMonitoring(): void {
-    // Stop any existing timer first
-    this.stopTokenExpirationMonitoring();
-
-    if (!this.isBrowser) {
-      return;
-    }
-
-
-    // Check immediately
-    this.checkTokenExpiration();
-
-    // Then check every minute
-    this.tokenExpirationTimer = interval(this.CHECK_INTERVAL).subscribe(() => {
-      this.checkTokenExpiration();
-    });
-  }
-
-  /**
-   * Stop the token expiration monitoring timer
-   */
-  private stopTokenExpirationMonitoring(): void {
-    if (this.tokenExpirationTimer) {
-      this.tokenExpirationTimer.unsubscribe();
-      this.tokenExpirationTimer = undefined;
-    }
-  }
-
-  /**
-   * Check if token is about to expire or has expired
-   */
-  private checkTokenExpiration(): void {
-    const expiresAtString = localStorage.getItem('auth_tokenExpiresAt');
-    if (!expiresAtString) {
-      return;
-    }
-
-    const expiresAt = +expiresAtString;
-    const now = Date.now();
-    const timeUntilExpiry = expiresAt - now;
-
-    // Token has expired - logout immediately
-    if (timeUntilExpiry <= 0) {
-      console.warn('⏰ Token has expired! Logging out automatically...');
-      this.autoLogout('Your session has expired. Please login again.');
-      return;
-    }
-
-    // Token is about to expire - show warning
-    if (timeUntilExpiry <= this.WARNING_BEFORE_EXPIRY && !this.hasShownWarning) {
-      this.hasShownWarning = true;
-      const minutesLeft = Math.ceil(timeUntilExpiry / 60000);
-      console.warn(`⚠️ Token will expire in ${minutesLeft} minutes`);
-
-      // Silent warning - logged to console only
-      // You can integrate with Angular Material Snackbar here if needed
-    }
-  }
-
-  /**
-   * Automatically logout the user and redirect to login page
-   */
-  private autoLogout(message?: string): void {
-    this.stopTokenExpirationMonitoring();
-
-    this.signOut().subscribe({
-      next: () => {
-        if (message) {
-          // Store message to show after redirect
-          sessionStorage.setItem('logout_message', message);
-        }
-        this.router.navigate(['/login']);
-      },
-      error: (err) => {
-        console.error('❌ Auto logout failed:', err);
-        this.router.navigate(['/login']);
-      }
-    });
-  }
-
-  /**
-   * Get remaining time until token expires (in milliseconds)
-   */
-  public getTimeUntilExpiry(): number {
-    const expiresAtString = localStorage.getItem('auth_tokenExpiresAt');
-    if (!expiresAtString) {
-      return 0;
-    }
-    return (+expiresAtString) - Date.now();
-  }
-
-  /**
-   * Check if token will expire soon (within WARNING_BEFORE_EXPIRY time)
-   */
-  public isTokenExpiringSoon(): boolean {
-    const timeUntilExpiry = this.getTimeUntilExpiry();
-    return timeUntilExpiry > 0 && timeUntilExpiry <= this.WARNING_BEFORE_EXPIRY;
+  /** Browser tabs share the refresh cookie, so refresh, login and logout run one at a time across all of them. */
+  private async withSessionLock<T>(work: () => Promise<T>): Promise<T> {
+    if (!navigator.locks) return work();
+    return (await navigator.locks.request('property-master-session', work)) as T;
   }
 }

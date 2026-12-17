@@ -41,19 +41,26 @@ public class ExternalSignInService : IExternalSignInService
         // Partically because that might involve privacy concerns.
         // TODO: Consider if user creation is needed, or if external logins should be registered in Identity tables.
 
-        var token = _tokenService.CreateAuthenticationToken(
-            userId: $"ext:{provider}:{userData.Email}",
-            uniqueName: $"{userData.FullName} ({provider})");
+        return (MySignInResult.Success, CreateSignInData(provider.ToString(), userData.Email, userData.FullName));
+    }
 
-        return (
-            result: MySignInResult.Success,
-            data: new SignInData()
-            {
-                ExternalAuthenticationProvider = provider.ToString(),
-                Username = userData.FullName,
-                Email = userData.Email,
-                Token = token
-            }
-        );
+    public SignInData? ResumeSession(string userId, string username)
+    {
+        var parts = userId.Split(':', 3);
+        return parts is ["ext", var provider, var email] ? CreateSignInData(provider, email, username) : null;
+    }
+
+    private SignInData CreateSignInData(string provider, string email, string fullName)
+    {
+        var userId = $"ext:{provider}:{email}";
+
+        return new SignInData()
+        {
+            ExternalAuthenticationProvider = provider,
+            Username = fullName,
+            Email = email,
+            UserId = userId,
+            Token = _tokenService.CreateAuthenticationToken(userId: userId, uniqueName: $"{fullName} ({provider})")
+        };
     }
 }

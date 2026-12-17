@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Moq;
 using PropertyMaster.Infrastructure.API.V1;
+using PropertyMaster.Infrastructure.Authentication;
+using PropertyMaster.Infrastructure.Authentication.RefreshTokens;
 using PropertyMaster.Infrastructure.Authentication.Core.Model;
 using PropertyMaster.Infrastructure.Authentication.Core.Services;
 using PropertyMaster.Infrastructure.Authentication.Dtos;
@@ -32,7 +34,15 @@ namespace APIUnitProject.Tests.ControllersTest
             _mockConfiguration.Setup(c => c["GuestSettings:Username"]).Returns("guest@propertymaster.demo");
             _mockConfiguration.Setup(c => c["GuestSettings:Password"]).Returns("Guest@Demo2024!");
 
-            _controller = new AccountController(_mockUserService.Object, _mockExternalSignInService.Object, _mockConfiguration.Object);
+            var refreshTokens = new Mock<IRefreshTokenService>();
+            refreshTokens.Setup(r => r.IssueAsync(It.IsAny<SignInData>(), It.IsAny<string?>()))
+                         .ReturnsAsync(new IssuedRefreshToken("refresh_value", DateTime.UtcNow.AddDays(7)));
+
+            _controller = new AccountController(_mockUserService.Object, _mockExternalSignInService.Object, _mockConfiguration.Object,
+                refreshTokens.Object, new RefreshCookie(new RefreshCookieSettings()))
+            {
+                ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+            };
         }
 
         #region Login Endpoint Tests (/v{v:apiVersion}/account/login)
@@ -126,6 +136,24 @@ namespace APIUnitProject.Tests.ControllersTest
             await Assert.ThrowsAsync<InvalidEnumArgumentException>(() => _controller.Login(loginDto));
 
             _mockUserService.Verify(s => s.SignIn(loginDto.Username, loginDto.Password), Times.Once);
+        }
+
+        [Fact]
+        public async Task Login_Success_SetsRefreshTokenOnlyInAnHttpOnlyCookie()
+        {
+            var signInData = new SignInData { Token = new TokenModel("Bearer", "access", DateTime.UtcNow.AddMinutes(15)) };
+            _mockUserService.Setup(s => s.SignIn("u", "p")).ReturnsAsync((MySignInResult.Success, signInData));
+
+            var result = await _controller.Login(new LoginDto { Username = "u", Password = "p" });
+
+            var cookie = _controller.Response.Headers.SetCookie.ToString();
+            Assert.StartsWith("pm_refresh=refresh_value;", cookie);
+            Assert.Contains("path=/api/v1/auth", cookie);
+            Assert.Contains("secure", cookie);
+            Assert.Contains("samesite=strict", cookie);
+            Assert.Contains("httponly", cookie);
+            var body = System.Text.Json.JsonSerializer.Serialize(Assert.IsType<OkObjectResult>(result.Result).Value);
+            Assert.DoesNotContain("refresh_value", body);
         }
 
         #endregion

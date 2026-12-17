@@ -29,6 +29,8 @@ namespace APIUnitProject.Tests.ControllersTest
             "AccountController.Login", "AccountController.LoginForm", "AccountController.ExternalLogin",
             "AccountController.GuestLogin", "AccountController.SignUp", "AccountController.ConfirmEmail",
             "AccountController.ResendActivationEmail", "HealthController.Get",
+            // identified by the refresh token cookie instead of an access token
+            "AuthController.Refresh", "AuthController.Logout",
         };
 
         private static readonly SymmetricSecurityKey Key = new(new byte[64]);

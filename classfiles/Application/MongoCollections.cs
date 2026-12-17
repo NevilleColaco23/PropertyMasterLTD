@@ -15,6 +15,7 @@ public static class MongoCollections
     public const string BookingStatusesCollection = "BookingStatuses";   // master data: one row per booking status
     public const string SystemMessagesCollection = "systemMessages";
     public const string EmailOutboxCollection = "EmailOutbox";
+    public const string RefreshTokensCollection = "RefreshTokens";
     public const string AuditLogsCollection = "AuditLogs";
     public const string PropertyAuditCollection = "PropertyAudit";
     public const string RoomAuditCollection = "RoomAudit";

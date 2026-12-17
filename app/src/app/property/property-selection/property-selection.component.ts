@@ -215,7 +215,7 @@ export class PropertySelectionComponent implements OnInit {
   /** Per user, so people sharing a computer each keep their own choice. Kept when signing out. */
   private rememberKey(): string | null {
     try {
-      const user = JSON.parse(localStorage.getItem('auth_userData') ?? 'null');
+      const user = this.authService.currentUser;
       const who = (user?.email || user?.username || '').toString().trim().toLowerCase();
       return who ? `rememberedPropertyIds:${who}` : null;
     } catch {

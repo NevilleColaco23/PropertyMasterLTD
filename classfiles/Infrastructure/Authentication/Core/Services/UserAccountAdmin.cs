@@ -5,6 +5,7 @@ using MongoDB.Bson;
 using MongoDB.Driver;
 using PropertyMaster.Application;
 using PropertyMaster.Application.UserAccounts;
+using PropertyMaster.Infrastructure.Authentication.RefreshTokens;
 using PropertyMaster.Infrastructure.Models;
 
 namespace PropertyMaster.Infrastructure.Authentication.Core.Services;
@@ -19,14 +20,16 @@ public class UserAccountAdmin : IUserAccountAdmin
     private readonly IUserService _userService;
     private readonly IDeactivatedAccountCheck _deactivated;
     private readonly ILogger<UserAccountAdmin> _logger;
+    private readonly IRefreshTokenService _refreshTokens;
 
     public UserAccountAdmin(UserManager<ApplicationUserIdentity> userManager, IUserService userService,
-        IDeactivatedAccountCheck deactivated, ILogger<UserAccountAdmin> logger)
+        IDeactivatedAccountCheck deactivated, ILogger<UserAccountAdmin> logger, IRefreshTokenService refreshTokens)
     {
         _userManager = userManager;
         _userService = userService;
         _deactivated = deactivated;
         _logger = logger;
+        _refreshTokens = refreshTokens;
     }
 
     private Task<ApplicationUserIdentity?> Find(int userId) => _userManager.FindByIdAsync(userId.ToString())!;
@@ -53,6 +56,7 @@ public class UserAccountAdmin : IUserAccountAdmin
 
         _deactivated.Forget(userId);
         if (!result.Succeeded) return Failed(result, userId, active ? "activate" : "deactivate");
+        if (!active) await _refreshTokens.RevokeAllForUserAsync(userId.ToString());
 
         _logger.LogInformation("User {UserId} was {Change} in User Account Master", userId, active ? "activated" : "deactivated");
         return UserAccountResult.Ok(active

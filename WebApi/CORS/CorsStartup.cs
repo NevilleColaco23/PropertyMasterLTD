@@ -29,6 +29,7 @@ internal static class CorsStartup
                 Console.Error.WriteLine($"   - {origin}");
             }
 
+            services.AddSingleton(new CorsOriginValidator(fallbackOrigins, null));
             services.AddCors(options =>
             {
                 options.AddDefaultPolicy(builder =>
@@ -45,6 +46,7 @@ internal static class CorsStartup
         }
 
         var validator = new CorsOriginValidator(corsSettings.AllowedOrigins, corsSettings.StaticWebAppPreviewPrefix);
+        services.AddSingleton(validator); // the auth endpoints check Origin with the same rules
 
         services.AddCors(options =>
         {

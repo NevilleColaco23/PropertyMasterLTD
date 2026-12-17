@@ -1,46 +1,40 @@
 import { inject } from '@angular/core';
 import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
 import { AuthService } from './auth.service';
-import { catchError } from 'rxjs/operators';
-import { throwError } from 'rxjs';
-import { Router } from '@angular/router';
+import { catchError, switchMap } from 'rxjs/operators';
+import { of, throwError } from 'rxjs';
+
+/** The calls that create or end a session. They carry no access token and a 401 from them never triggers a refresh. */
+const SESSION_ENDPOINT = /\/(auth\/(refresh|logout)|account\/(login|guest-login|loginExternal))(\?|$)/i;
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
-  const router = inject(Router);
-  const token = authService.getUserToken();
 
   // Skip adding auth header for Cloudinary requests
-  if (req.url.includes('cloudinary.com')) {
+  if (req.url.includes('cloudinary.com') || SESSION_ENDPOINT.test(req.url)) {
     return next(req);
   }
 
-  if (!token) {
-    return next(req);
-  }
+  const send = (token: string | null) =>
+    next(token ? req.clone({ setHeaders: { Authorization: token } }) : req);
 
-  const authReq = req.clone({
-    setHeaders: {
-      Authorization: token
-    }
-  });
+  const usedToken = authService.getUserToken();
 
-  // Handle HTTP errors, especially 401 Unauthorized
-  return next(authReq).pipe(
-    catchError((error: HttpErrorResponse) => {
-      if (error.status === 401) {
-        console.warn('🚫 Received 401 Unauthorized - Token may be invalid or expired');
-
-        // Automatically logout and redirect to login
-        authService.signOut().subscribe({
-          next: () => {
-            sessionStorage.setItem('logout_message', 'Your session has expired. Please login again.');
-            router.navigate(['/login']);
-          }
-        });
+  return send(usedToken).pipe(
+    catchError((error: unknown) => {
+      if (!(error instanceof HttpErrorResponse) || error.status !== 401 || !usedToken) {
+        return throwError(() => error);
       }
 
-      return throwError(() => error);
+      // The access token (15 minutes) ran out. Several requests can fail together: they all wait for the same single
+      // refresh, and one that fails after another request already refreshed just retries with the new token.
+      const current = authService.getUserToken();
+      const refreshed$ = current && current !== usedToken ? of(true) : authService.refresh();
+
+      return refreshed$.pipe(
+        // A failed refresh has already signed the user out and sent them to the login page
+        switchMap(ok => ok ? send(authService.getUserToken()) : throwError(() => error))
+      );
     })
   );
 };
