@@ -5,6 +5,12 @@ namespace PropertyMaster.Infrastructure.Authentication.Core.Services;
 public interface IUserService
 {
     Task<(MySignInResult result, SignInData? data)> SignIn(string username, string password);
+
+    /// <summary>
+    /// Whether the password is the right one for this user, checked like a sign-in (including the lock-out after
+    /// repeated failures) but without signing anyone in. For actions that ask a signed-in user to prove it is really them.
+    /// </summary>
+    Task<bool> ConfirmPasswordAsync(int userId, string username, string password);
     /// <summary>
     /// A new access token and current user data for a session being refreshed. Null when the user no longer exists,
     /// is not activated, or is locked or deactivated.

@@ -164,6 +164,16 @@ public class UserService : IUserService
         }
     }
 
+    public async Task<bool> ConfirmPasswordAsync(int userId, string username, string password)
+    {
+        if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password)) return false;
+
+        // The same check as a sign-in (Identity users and legacy users, lock-out after repeated failures). The
+        // password must also belong to the user who is asking: a token's name could name someone else's account.
+        var (result, data) = await SignIn(username, password);
+        return result == MySignInResult.Success && data?.UserId == userId.ToString();
+    }
+
     public async Task<SignInData?> RefreshSignInAsync(int userId)
     {
         var user = await _userManager.FindByIdAsync(userId.ToString());

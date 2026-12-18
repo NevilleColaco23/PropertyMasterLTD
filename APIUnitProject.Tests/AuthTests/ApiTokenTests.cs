@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.IdentityModel.Tokens;
 using MongoDB.Bson;
 using Moq;
+using PropertyMaster.Application.UserAccounts;
 using PropertyMaster.Application.UserActivity.Services;
 using PropertyMaster.Domain.UserActivity;
 using PropertyMaster.Infrastructure.Authentication.ApiTokens;
@@ -353,7 +354,15 @@ namespace APIUnitProject.Tests.AuthTests
         private readonly Mock<IApiTokenService> _service = new();
         private readonly ApiTokensController _controller;
 
-        public ApiTokensControllerTests() => _controller = new ApiTokensController(_service.Object);
+        private readonly Mock<IUserService> _users = new();
+        private readonly Mock<ISystemAdminStore> _admins = new();
+
+        public ApiTokensControllerTests()
+        {
+            _controller = new ApiTokensController(_service.Object, _users.Object, _admins.Object);
+            // By default: not an admin, and the password "right-password" is the right one for user 7
+            _users.Setup(u => u.ConfirmPasswordAsync(7, "demo@example.test", "right-password")).ReturnsAsync(true);
+        }
 
         private ApiTokensController As(params Claim[] claims)
         {
@@ -366,7 +375,7 @@ namespace APIUnitProject.Tests.AuthTests
 
         private ApiTokensController SignedInAs7() => As(new Claim("sub", "7"), new Claim("unique_name", "demo@example.test"));
 
-        private void ServiceNeverCalled() => _service.VerifyNoOtherCalls();
+        private void ServiceNeverCalled() { _service.VerifyNoOtherCalls(); _users.VerifyNoOtherCalls(); _admins.VerifyNoOtherCalls(); }
 
         [Fact]
         public async Task Create_ReturnsTheTokenOnce_AndForbidsCaching()
@@ -376,7 +385,7 @@ namespace APIUnitProject.Tests.AuthTests
                     .ReturnsAsync(new IssuedApiToken("abc", "Claude Desktop", "the.jwt.value", expires));
             var controller = SignedInAs7();
 
-            var result = await controller.Create(new CreateApiTokenRequest { Name = "Claude Desktop", ExpiresInDays = 30 });
+            var result = await controller.Create(new CreateApiTokenRequest { Name = "Claude Desktop", ExpiresInDays = 30, Password = "right-password" });
 
             var json = JsonSerializer.Serialize(Assert.IsType<OkObjectResult>(result).Value);
             Assert.Contains("\"accessToken\":\"the.jwt.value\"", json);
@@ -390,11 +399,75 @@ namespace APIUnitProject.Tests.AuthTests
             _service.Setup(s => s.IssueAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>()))
                     .ThrowsAsync(new ApiTokenRefusedException("Give the token a name."));
 
-            var result = await SignedInAs7().Create(new CreateApiTokenRequest());
+            var result = await SignedInAs7().Create(new CreateApiTokenRequest { Password = "right-password" });
 
             var bad = Assert.IsType<BadRequestObjectResult>(result);
             Assert.Contains("Give the token a name.", JsonSerializer.Serialize(bad.Value));
         }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        public async Task Create_WithoutAPassword_Is400_AndNothingIsIssued(string? password)
+        {
+            var result = await SignedInAs7().Create(new CreateApiTokenRequest { Name = "x", Password = password });
+
+            Assert.IsType<BadRequestObjectResult>(result);
+            _service.VerifyNoOtherCalls();
+            _users.Verify(u => u.ConfirmPasswordAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Create_WithAWrongPassword_Is403_AndNothingIsIssued()
+        {
+            var result = await SignedInAs7().Create(new CreateApiTokenRequest { Name = "x", Password = "wrong" });
+
+            Assert.Equal(403, Assert.IsType<ObjectResult>(result).StatusCode);
+            _service.VerifyNoOtherCalls();
+        }
+
+        [Fact]
+        public async Task Create_ChecksThePasswordAgainstTheSignedInUser_NotWhoeverTheRequestNames()
+        {
+            // The password is right for user 7; this caller is user 8 with the same name claim
+            var result = await As(new Claim("sub", "8"), new Claim("unique_name", "demo@example.test"))
+                .Create(new CreateApiTokenRequest { Name = "x", Password = "right-password" });
+
+            Assert.Equal(403, Assert.IsType<ObjectResult>(result).StatusCode);
+            _users.Verify(u => u.ConfirmPasswordAsync(8, "demo@example.test", "right-password"), Times.Once);
+            _service.VerifyNoOtherCalls();
+        }
+
+        [Fact]
+        public async Task Create_IsRefusedForSystemAdmins_WithoutCheckingThePasswordOrIssuing()
+        {
+            _admins.Setup(a => a.IsSystemAdminAsync(7, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+            var result = await SignedInAs7().Create(new CreateApiTokenRequest { Name = "x", Password = "right-password" });
+
+            var refused = Assert.IsType<ObjectResult>(result);
+            Assert.Equal(403, refused.StatusCode);
+            Assert.Contains("admin", JsonSerializer.Serialize(refused.Value), StringComparison.OrdinalIgnoreCase);
+            _users.Verify(u => u.ConfirmPasswordAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+            _service.VerifyNoOtherCalls();
+        }
+
+        [Fact]
+        public async Task AnAdmin_CanStillListAndRevoke_SoTheyCanCleanUpTokensTheyHad()
+        {
+            _admins.Setup(a => a.IsSystemAdminAsync(7, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            _service.Setup(s => s.ListAsync(7)).ReturnsAsync(Array.Empty<ApiTokenInfo>());
+            _service.Setup(s => s.RevokeAsync(7, "demo@example.test", "abc")).ReturnsAsync(true);
+            var controller = SignedInAs7();
+
+            Assert.IsType<OkObjectResult>(await controller.List());
+            Assert.IsType<NoContentResult>(await controller.Revoke("abc"));
+        }
+
+        [Fact]
+        public void Create_IsRateLimited()
+            => Assert.NotEmpty(typeof(ApiTokensController).GetMethod(nameof(ApiTokensController.Create))!
+                .GetCustomAttributes(typeof(Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute), inherit: true));
 
         public static IEnumerable<object[]> Refused()
         {
