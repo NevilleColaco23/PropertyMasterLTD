@@ -21,7 +21,19 @@ public class JwtTokenService : ITokenService
     public TokenModel CreateAuthenticationToken(string userId, string uniqueName,
         IEnumerable<(string claimType, string claimValue)>? customClaims = null)
     {
-        var expiration = DateTime.UtcNow.AddMinutes(_lifetimes.AccessTokenMinutes);
+        return Create(userId, uniqueName, DateTime.UtcNow.AddMinutes(_lifetimes.AccessTokenMinutes), customClaims);
+    }
+
+    public TokenModel CreateApiToken(string userId, string uniqueName, string tokenId, DateTime expiresAt)
+        => Create(userId, uniqueName, expiresAt, new[]
+        {
+            (JwtRegisteredClaimNames.Jti, tokenId),
+            (ApiTokens.ApiTokenClaims.TokenUse, ApiTokens.ApiTokenClaims.ReadOnlyApi)
+        });
+
+    private TokenModel Create(string userId, string uniqueName, DateTime expiration,
+        IEnumerable<(string claimType, string claimValue)>? customClaims)
+    {
         var tokenDescriptor = new SecurityTokenDescriptor
         {
             Subject = new ClaimsIdentity(new Claim[]

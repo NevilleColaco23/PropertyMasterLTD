@@ -15,4 +15,8 @@ public class TokenLifetimeSettings
     /// <summary>Counted from the login: after this the user must log in again, however active they were.</summary>
     [Range(1, 365)]
     public int RefreshFamilyMaxDays { get; init; } = 30;
+
+    /// <summary>The longest a read-only API token can be asked to last.</summary>
+    [Range(1, 365)]
+    public int ApiTokenMaxDays { get; init; } = 90;
 }
