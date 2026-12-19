@@ -140,8 +140,8 @@ GitHub Actions runs the tests on pull requests and branch pushes. A change merge
 
 ## Licence
 
-<!-- TODO: licence not chosen yet. Add the licence name here and a LICENSE file. -->
+[MIT](LICENSE). Copyright Property Master Dev Team.
 
 ## Contact
 
-Neville Colaco, [linkedin.com/in/nevillecolaco94](https://www.linkedin.com/in/nevillecolaco94)
+Property Master Dev Team. Questions and bugs: [GitHub issues](https://github.com/NevilleColaco23/PropertyMasterLTD/issues).
