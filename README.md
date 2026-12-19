@@ -2,9 +2,15 @@
 
 A property and hotel management app for bookings, rooms and guests, built with Angular, .NET 10 and MongoDB.
 
-[![Tests](https://github.com/NevilleColaco23/PropertyMasterLTD/actions/workflows/ci.yml/badge.svg)](https://github.com/NevilleColaco23/PropertyMasterLTD/actions/workflows/ci.yml)
+[![CI](https://github.com/NevilleColaco23/PropertyMasterLTD/actions/workflows/ci.yml/badge.svg)](https://github.com/NevilleColaco23/PropertyMasterLTD/actions/workflows/ci.yml)
 [![API deploy](https://github.com/NevilleColaco23/PropertyMasterLTD/actions/workflows/deploy-API.yml/badge.svg)](https://github.com/NevilleColaco23/PropertyMasterLTD/actions/workflows/deploy-API.yml)
 [![Web deploy](https://github.com/NevilleColaco23/PropertyMasterLTD/actions/workflows/deploy-angular-frontend.yml/badge.svg)](https://github.com/NevilleColaco23/PropertyMasterLTD/actions/workflows/deploy-angular-frontend.yml)
+[![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
+[![Angular 21](https://img.shields.io/badge/Angular-21-DD0031?logo=angular)](https://angular.dev/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb)](https://www.mongodb.com/)
+[![Azure Service Bus](https://img.shields.io/badge/Azure-Service%20Bus%20%2B%20Functions-0078D4?logo=microsoftazure)](https://azure.microsoft.com/)
+[![Terraform](https://img.shields.io/badge/IaC-Terraform-7B42BC?logo=terraform)](terraform/README.md)
+[![AI assistant](https://img.shields.io/badge/AI%20assistant-Azure%20OpenAI-0078D4?logo=openai&logoColor=white)](docs/assistant.md)
 
 ## Live demo
 
