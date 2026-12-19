@@ -11,7 +11,7 @@ Property Master: a property/hotel management system (bookings, rooms, guests, da
 Solution: `testAngularAPI.sln` (repo root).
 
 ```bash
-# Backend API (netexi6.0). Local dev listens on https://localhost:44346 (IIS Express profile) or the port in $PORT (default 5000)
+# Backend API (netexi6.0). Local dev listens on http://localhost:5000 (both `dotnet run` and IIS Express); `dotnet run` honours $PORT
 dotnet build WebApi/WebApi.csproj
 dotnet run --project WebApi
 
@@ -31,7 +31,7 @@ npm run build      # ng build
 npm test           # ng test (Karma/Jasmine)
 ```
 
-The dev frontend calls `https://localhost:44346/api/v1` (`app/src/app/environments/environment.ts`).
+The dev frontend calls `http://localhost:5000/api/v1` (`app/src/app/environments/environment.ts`).
 
 ## Repository layout gotchas
 

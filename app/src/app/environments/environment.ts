@@ -2,12 +2,12 @@
 // `ng build --prod` replaces `environment.ts` with `environment.prod.ts`.
 // The list of file replacements can be found in `angular.json`.
 
-const apiPort = '44346';
+const apiPort = '5000';
 const apiVersion = 'v1';
 
 export const environment = {
   production: false,
-  apiUrl: `https://localhost:${apiPort}/api/${apiVersion}`,
+  apiUrl: `http://localhost:${apiPort}/api/${apiVersion}`,
 
   // Cloudinary Configuration
   // TODO: Replace these with your actual Cloudinary credentials

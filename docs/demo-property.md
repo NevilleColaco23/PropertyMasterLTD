@@ -593,7 +593,7 @@ private const string DEMO_PROPERTY_CODE = "DEMO0001";
 
 ```bash
 # Sign up a new user
-curl -X POST https://localhost:44346/api/v1/account/SignUp \
+curl -X POST http://localhost:5000/api/v1/account/SignUp \
   -H "Content-Type: application/json" \
   -d '{
     "username": "testuser",
@@ -653,7 +653,7 @@ db.Users.findOne({ Email: "test@example.com" })
 
 ```bash
 # Login
-curl -X POST https://localhost:44346/api/v1/account/login \
+curl -X POST http://localhost:5000/api/v1/account/login \
   -H "Content-Type: application/json" \
   -d '{
     "username": "test@example.com",
