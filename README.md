@@ -21,11 +21,21 @@ It runs on free Azure plans, so the first request can be slow.
 
 ## Screenshots
 
+![Dashboard with booking widgets](docs/screenshots/dashboard.png)
+
+The dashboard shows booking trends, recent bookings and a calendar.
+
+![Room planner with two bookings](docs/screenshots/room-planner.png)
+
+The room planner shows which rooms are booked on each day.
+
 ![Bookings report](docs/screenshots/bookings.png)
+
+The bookings report lists bookings for the property.
 
 More: [login](docs/screenshots/login.png), [property selection](docs/screenshots/property-selection.png), [Swagger](docs/screenshots/swagger.png).
 
-<!-- Screenshots to add in docs/screenshots/: dashboard.png, room-planner.png, team-feed.png, assistant.png -->
+<!-- Still to add: team-feed.png, assistant.png -->
 
 ## Features
 
@@ -88,15 +98,17 @@ The API starts on `http://localhost:5000`.
 
 **Web app**
 
-The app expects the API on `https://localhost:44346` (the Visual Studio default). If you use `dotnet run`, change `apiUrl` in `app/src/app/environments/environment.ts`.
+In a second terminal, from the repository root:
 
 ```bash
 cd app
 npm ci
-npm start
+npx ng serve
 ```
 
-Open `http://localhost:4200`. For demo data, see [scripts/README.md](scripts/README.md).
+Open `http://localhost:4200`. The app already points to the API on `http://localhost:5000`. Use `npx ng serve` here: `npm start` serves over HTTPS, which does not match the HTTP API.
+
+For demo data, see [scripts/README.md](scripts/README.md).
 
 **Activity log function (optional)**
 
