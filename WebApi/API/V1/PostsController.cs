@@ -36,7 +36,12 @@ public class PostsController : ControllerBase
     /// <summary>The people of the selected property: who can be @mentioned and added to its groups.</summary>
     [HttpGet("people")]
     public async Task<ActionResult<List<FeedMember>>> GetPeople()
-        => Ok(await _mediator.Send(new GetFeedPeopleQuery { PropertyId = this.SelectedPropertyId() }));
+    {
+        // The guest login is open to anyone, so it gets no names of the people who have access to the demo property
+        if (User.IsDemoGuest()) return Ok(new List<FeedMember>());
+
+        return Ok(await _mediator.Send(new GetFeedPeopleQuery { PropertyId = this.SelectedPropertyId() }));
+    }
 
     [HttpPost]
     [LogCreate("Post")]
@@ -52,6 +57,10 @@ public class PostsController : ControllerBase
     [LogCreate("Post Attachment")]
     public async Task<ActionResult<PostFileInfo>> UploadFile(IFormFile file, CancellationToken ct)
     {
+        // No anonymous file hosting: everyone who tries the demo would see what another visitor uploaded
+        if (User.IsDemoGuest())
+            return StatusCode(StatusCodes.Status403Forbidden, new { success = false, message = "Attachments are turned off in the guest demo." });
+
         using var buffer = new MemoryStream();
         await file.CopyToAsync(buffer, ct);
         return Ok(await _mediator.Send(new UploadPostFileCommand(this.SelectedPropertyId(), file.FileName, buffer.ToArray()), ct));

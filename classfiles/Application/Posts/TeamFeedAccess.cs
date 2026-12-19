@@ -40,7 +40,7 @@ public static class TeamFeedAccess
     /// </summary>
     public static async Task<FeedViewer> ResolveViewerAsync(IUnitOfWork unitOfWork, ICurrentUserService currentUser, int? propertyId)
     {
-        if (propertyId is not > 0)
+        if (propertyId is null or 0) // the demo property's id is -1
             throw new InputValidationException(("Property", "Select a property first."));
 
         var userId = CurrentUserId(currentUser);
