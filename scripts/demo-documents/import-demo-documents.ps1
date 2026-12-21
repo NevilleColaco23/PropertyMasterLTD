@@ -18,6 +18,6 @@ foreach ($lang in "en", "de") {
         $body = @{ propertyId = $PropertyId; documentKey = "demo-$lang-$($file.BaseName)"; title = $title; language = $lang; content = $content } | ConvertTo-Json
         $r = Invoke-RestMethod -Method Post -Uri "$ApiUrl/Documents/Import" -Headers @{ Authorization = "Bearer $env:PM_TOKEN" } `
             -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($body))
-        "{0}: {1} chunks ({2} embedded, {3} reused, {4} removed)" -f $file.Name, $r.chunks, $r.embedded, $r.reused, $r.removed
+        "{0}: {1} chunks ({2} embedded, {3} reused, {4} removed) documentId {5}" -f $file.Name, $r.chunks, $r.embedded, $r.reused, $r.removed, $r.documentId
     }
 }
