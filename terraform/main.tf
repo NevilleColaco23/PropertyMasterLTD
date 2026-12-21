@@ -79,6 +79,9 @@ resource "azurerm_linux_web_app" "api" {
     "AI__DeploymentName"  = var.ai_deployment_name
     "AI__MaxOutputTokens" = tostring(var.ai_max_output_tokens)
     "AI__ApiKey"          = var.ai_api_key
+    }, var.ai_api_key == "" || var.ai_embedding_deployment_name == "" ? {} : {
+    # Document questions (RAG): the embedding deployment (text-embedding-3-large). Empty = the assistant has no document tool.
+    "AI__EmbeddingDeploymentName" = var.ai_embedding_deployment_name
     }, var.enable_api_service_bus ? {
     # Activity logs go to the queue (send-only key); AccessLogFunction saves them. Switch on only after the
     # Function is deployed and tested.

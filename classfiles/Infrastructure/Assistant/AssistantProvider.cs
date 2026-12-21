@@ -37,6 +37,12 @@ public sealed class AssistantOptions
     public string? ApiKey { get; set; }
 
     /// <summary>
+    /// Azure OpenAI only: the deployment of the embedding model (text-embedding-3-large) used for document search.
+    /// Empty = no document search: the document tool is not offered and the assistant works as before.
+    /// </summary>
+    public string? EmbeddingDeploymentName { get; set; }
+
+    /// <summary>
     /// The most tokens the model may produce in one answer. Reasoning models (gpt-5) count their hidden reasoning against it,
     /// so a small value gives empty answers: 1500 is the tested default.
     /// </summary>

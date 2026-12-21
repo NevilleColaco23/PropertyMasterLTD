@@ -106,7 +106,7 @@ namespace PropertyMaster.WebApi.API.V1
             }
 
             var result = await _mediator.Send(new AssistantChatCommand(_context.Caller, body.Message, body.History, body.ConfirmActionId, body.ConversationId), ct);
-            var payload = new { reply = result.Reply, reason = result.Reason, remainingToday = result.RemainingToday, pendingActionId = result.PendingActionId };
+            var payload = new { reply = result.Reply, reason = result.Reason, remainingToday = result.RemainingToday, pendingActionId = result.PendingActionId, sources = result.Sources };
             return result.Outcome switch
             {
                 AssistantChatOutcome.Replied => Ok(payload),

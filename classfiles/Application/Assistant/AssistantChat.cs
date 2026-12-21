@@ -34,7 +34,8 @@ public enum AssistantChatOutcome
 }
 
 public sealed record AssistantChatResult(
-    AssistantChatOutcome Outcome, string Reply, int? RemainingToday = null, string? Reason = null, string? PendingActionId = null);
+    AssistantChatOutcome Outcome, string Reply, int? RemainingToday = null, string? Reason = null, string? PendingActionId = null,
+    IReadOnlyList<AssistantSource>? Sources = null);
 
 /// <summary>The "assistant available" value for the Angular chat panel.</summary>
 public sealed record AssistantStatus(bool Available, string Reason, int? RemainingToday);
@@ -115,6 +116,8 @@ public sealed class AssistantTurnContext
     public string ConversationId { get; set; } = "";
     /// <summary>Set by a tool that staged an action this turn, so the API can hand the id to a Confirm button.</summary>
     public string? StagedActionId { get; set; }
+    /// <summary>Document matches the document tool returned this turn. The reply's "sources" come from here, never from the model's text.</summary>
+    public List<AssistantSource> Sources { get; } = new();
 }
 
 // ----- Cleaning what the client sends -----
@@ -200,12 +203,14 @@ public class AssistantChatHandler :
         _turn.LastUserMessage = message;
         _turn.ConfirmActionId = string.IsNullOrWhiteSpace(request.ConfirmActionId) ? null : request.ConfirmActionId.Trim();
         _turn.StagedActionId = null;
+        _turn.Sources.Clear();
 
         try
         {
             var reply = await _agent.ReplyAsync(new AssistantAgentRequest(message, AssistantHistory.Clean(request.History)), ct);
             return new AssistantChatResult(AssistantChatOutcome.Replied, reply.Reply, Math.Max(0, access.Limit - access.Used - 1),
-                PendingActionId: reply.PendingActionId ?? _turn.StagedActionId);
+                PendingActionId: reply.PendingActionId ?? _turn.StagedActionId,
+                Sources: _turn.Sources.Count == 0 ? null : _turn.Sources.ToList());
         }
         catch (AssistantProviderException ex)
         {

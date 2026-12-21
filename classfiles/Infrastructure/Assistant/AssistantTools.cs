@@ -311,7 +311,7 @@ public class AssistantTools
 
     /// <summary>An error JSON when the property is not one the user may work with; otherwise null.</summary>
     private async Task<string?> RefusePropertyAsync(int propertyId, CancellationToken ct) =>
-        (await _caller.AllowedPropertyIdsAsync(ct)).Contains(propertyId) ? null : Error("You do not have access to this property.");
+        await _caller.IsAllowedAsync(propertyId, ct) ? null : Error(AssistantPropertyAccess.RefusalMessage);
 
     /// <summary>Existing guests of the property that share the new guest's first name, last name or phone.</summary>
     private async Task<List<object>> PossibleMatchesAsync(GuestAccess access, NewGuest guest, CancellationToken ct)
