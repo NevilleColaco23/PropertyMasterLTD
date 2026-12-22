@@ -194,3 +194,9 @@ variable "github_repository" {
   type        = string
   default     = "NevilleColaco23/PropertyMasterLTD"
 }
+
+variable "ai_embedding_deployment_name" {
+  description = "AI__EmbeddingDeploymentName: the Azure OpenAI deployment of text-embedding-3-large, created by hand in the portal. Empty = no document questions (the assistant works as before)."
+  type        = string
+  default     = ""
+}

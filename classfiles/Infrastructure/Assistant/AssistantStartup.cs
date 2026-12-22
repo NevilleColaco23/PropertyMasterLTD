@@ -48,6 +48,17 @@ public static class AssistantStartup
             sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(AssistantProviderFactory)),
             sp.GetService<ILoggerFactory>()));
 
+        // Document questions (RAG). Everything is registered, but the tool is only offered when IEmbeddingService.IsConfigured
+        services.AddSingleton(sp =>
+        {
+            var o = new DocumentOptions();
+            configuration.GetSection(DocumentOptions.SectionName).Bind(o);
+            o.DemoPropertyId = int.TryParse(configuration["GuestSettings:DemoPropertyId"], out var demo) ? demo : -1;
+            return o;
+        });
+        services.AddSingleton<IEmbeddingService, AzureOpenAiEmbeddingService>();
+        services.AddScoped<AssistantDocumentTools>();
+
         services.AddScoped<AssistantTools>();
         services.AddScoped<IAssistantAgent, SemanticKernelAssistantAgent>();
 

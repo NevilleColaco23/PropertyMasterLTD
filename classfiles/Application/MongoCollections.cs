@@ -56,4 +56,5 @@ public static class MongoCollections
     public const string AssistantAccessCollection = "AssistantAccess";
     public const string AssistantUsageCollection = "AssistantUsage";
     public const string AssistantPendingActionsCollection = "AssistantPendingActions";
+    public const string AssistantDocumentChunksCollection = "AssistantDocumentChunks";
 }
