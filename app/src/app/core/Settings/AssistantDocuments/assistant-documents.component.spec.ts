@@ -218,6 +218,31 @@ describe('AssistantDocumentsComponent', () => {
     expect(fixture.componentInstance.file()).not.toBeNull();
   });
 
+  it('downloads a document as a file with the name the API gives', async () => {
+    await create();
+    listRequest(1).flush([doc()]);
+    await settle();
+    let saved = '';
+    spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) { saved = this.download; });
+
+    el().querySelector<HTMLButtonElement>('button.download')!.click();
+    backend.expectOne(`${base}/d1/Download`).flush({ fileName: 'house-rules.md', content: '# House Rules', rebuilt: false });
+    await settle();
+
+    expect(saved).toBe('house-rules.md');
+    expect(notify.success).not.toHaveBeenCalled();
+  });
+
+  it('shows the API reason when a download is refused', async () => {
+    await create();
+    listRequest(1).flush([doc()]);
+    await settle();
+    fixture.componentInstance.download(doc());
+    backend.expectOne(`${base}/d1/Download`).flush({ message: 'You do not have access to this property.' }, { status: 403, statusText: 'Forbidden' });
+    expect(notify.error).toHaveBeenCalledWith('You do not have access to this property.');
+    expect(fixture.componentInstance.downloadingId()).toBeNull();
+  });
+
   it('asks before deleting and does nothing when cancelled', async () => {
     await create();
     listRequest(1).flush([doc()]);

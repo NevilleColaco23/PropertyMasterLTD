@@ -31,6 +31,13 @@ export interface ImportDocumentResult {
   removed: number;
 }
 
+export interface DocumentDownload {
+  fileName: string;
+  content: string;
+  /** True when the uploaded file was not kept and the text was put together from the stored sections. */
+  rebuilt: boolean;
+}
+
 /** The hotel documents the assistant answers from. The API checks access on every call. */
 @Injectable({ providedIn: 'root' })
 export class AssistantDocumentsService {
@@ -43,6 +50,10 @@ export class AssistantDocumentsService {
 
   import(request: ImportDocumentRequest): Observable<ImportDocumentResult> {
     return this.http.post<ImportDocumentResult>(`${this.url}/Import`, request);
+  }
+
+  download(documentId: string): Observable<DocumentDownload> {
+    return this.http.get<DocumentDownload>(`${this.url}/${encodeURIComponent(documentId)}/Download`);
   }
 
   delete(documentId: string): Observable<{ message: string }> {

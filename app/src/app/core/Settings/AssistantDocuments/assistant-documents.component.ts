@@ -18,7 +18,7 @@ export const MAX_FILE_BYTES = 600_000;
 
 /**
  * Assistant Documents: the hotel documents the assistant answers questions from, per property. Upload a Markdown file
- * (the same file name again replaces that document) or delete one. The API checks access on every call; this screen only
+ * (the same file name again replaces that document), download one or delete one. The API checks access on every call; this screen only
  * shows what the API allowed and its messages.
  */
 @Component({
@@ -48,6 +48,7 @@ export class AssistantDocumentsComponent implements OnInit {
   readonly fileError = signal<string | null>(null);
   readonly uploading = signal(false);
   readonly deletingId = signal<string | null>(null);
+  readonly downloadingId = signal<string | null>(null);
 
   readonly form = this.fb.nonNullable.group({
     title: ['', [Validators.required, Validators.maxLength(200)]],
@@ -142,6 +143,20 @@ export class AssistantDocumentsComponent implements OnInit {
     });
   }
 
+  download(doc: AssistantDocument): void {
+    this.downloadingId.set(doc.documentId);
+    this.api.download(doc.documentId).subscribe({
+      next: res => {
+        this.downloadingId.set(null);
+        this.saveFile(res.fileName, res.content);
+        if (res.rebuilt) {
+          this.notify.success('Downloaded. This document was uploaded before files were kept, so the layout may differ. Upload it again to keep the exact file.');
+        }
+      },
+      error: err => { this.downloadingId.set(null); this.notify.error(err?.error?.message ?? 'The document could not be downloaded.'); }
+    });
+  }
+
   remove(doc: AssistantDocument): void {
     this.notify.confirm('Delete document?', `"${doc.title}" will be removed from ${this.propertyName() || 'this property'}. The assistant will no longer answer from it.`,
       'Delete', 'Cancel', 'delete', '#dc2626', 'warn').subscribe(ok => {
@@ -156,6 +171,15 @@ export class AssistantDocumentsComponent implements OnInit {
 
   languageLabel(code: string): string {
     return this.languages.find(l => l.code === code.toLowerCase())?.label ?? code;
+  }
+
+  private saveFile(fileName: string, content: string): void {
+    const url = URL.createObjectURL(new Blob([content], { type: 'text/markdown;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   private clearFile(): void {

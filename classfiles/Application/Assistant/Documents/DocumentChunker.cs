@@ -26,6 +26,39 @@ public static class DocumentChunker
         return result;
     }
 
+    /// <summary>
+    /// Puts the chunks of one document back together as Markdown, for a document whose uploaded text was not kept.
+    /// The words are all there; heading levels and blank lines may differ from the uploaded file.
+    /// </summary>
+    public static string Join(string title, IEnumerable<DocumentChunk> chunks)
+    {
+        var text = new StringBuilder($"# {title}");
+        string? section = null;
+        var previous = "";
+        foreach (var chunk in chunks.OrderBy(c => c.ChunkIndex))
+        {
+            var overlap = chunk.SectionHeading == section ? OverlapLength(previous, chunk.Text) : 0;
+            if (overlap > 0) text.Append(chunk.Text[overlap..]);
+            else
+            {
+                text.Append("\n\n");
+                if (chunk.SectionHeading != section && chunk.SectionHeading != title) text.Append($"## {chunk.SectionHeading}\n");
+                text.Append(chunk.Text);
+            }
+            section = chunk.SectionHeading;
+            previous = chunk.Text;
+        }
+        return text.Append('\n').ToString();
+    }
+
+    /// <summary>How much of the start of <paramref name="next"/> repeats the end of <paramref name="previous"/>. Short matches are chance.</summary>
+    private static int OverlapLength(string previous, string next)
+    {
+        for (var length = Math.Min(previous.Length, next.Length); length >= 10; length--)
+            if (previous.AsSpan(previous.Length - length).SequenceEqual(next.AsSpan(0, length))) return length;
+        return 0;
+    }
+
     /// <summary>The text that is sent to the embedding model. The hash covers exactly this, so a change of title or heading is a change.</summary>
     public static string EmbeddedTextOf(string title, string section, string text) =>
         string.Equals(title, section, StringComparison.Ordinal) ? $"{title}\n\n{text}" : $"{title}\n{section}\n\n{text}";

@@ -11,12 +11,14 @@ public sealed class MongoDocumentChunkStore : IDocumentChunkStore
 {
     private readonly IMongoCollection<DocumentChunk> _chunks;
     private readonly IMongoCollection<BsonDocument> _raw;
+    private readonly IMongoCollection<BsonDocument> _sources;
     private readonly DocumentOptions _options;
 
     public MongoDocumentChunkStore(IMongoDatabase db, DocumentOptions options)
     {
         _chunks = db.GetCollection<DocumentChunk>(MongoCollections.AssistantDocumentChunksCollection);
         _raw = db.GetCollection<BsonDocument>(MongoCollections.AssistantDocumentChunksCollection);
+        _sources = db.GetCollection<BsonDocument>(MongoCollections.AssistantDocumentSourcesCollection);
         _options = options;
     }
 
@@ -68,8 +70,22 @@ public sealed class MongoDocumentChunkStore : IDocumentChunkStore
         new BsonDocument("$sort", new BsonDocument { { "documentTitle", 1 }, { "_id", 1 } })
     };
 
-    public async Task<int> DeleteByIdAsync(string documentId, CancellationToken ct = default) =>
-        (int)(await _chunks.DeleteManyAsync(c => c.DocumentId == documentId, ct)).DeletedCount;
+    public async Task SaveSourceAsync(int propertyId, string documentId, string content, CancellationToken ct = default) =>
+        await _sources.ReplaceOneAsync(Builders<BsonDocument>.Filter.Eq("_id", documentId),
+            new BsonDocument { { "_id", documentId }, { "propertyId", propertyId }, { "content", content } },
+            new ReplaceOptions { IsUpsert = true }, ct);
+
+    public async Task<string?> GetSourceAsync(string documentId, CancellationToken ct = default)
+    {
+        var doc = await _sources.Find(Builders<BsonDocument>.Filter.Eq("_id", documentId)).FirstOrDefaultAsync(ct);
+        return doc?["content"].AsString;
+    }
+
+    public async Task<int> DeleteByIdAsync(string documentId, CancellationToken ct = default)
+    {
+        await _sources.DeleteOneAsync(Builders<BsonDocument>.Filter.Eq("_id", documentId), ct);
+        return (int)(await _chunks.DeleteManyAsync(c => c.DocumentId == documentId, ct)).DeletedCount;
+    }
 
     public async Task<IReadOnlyList<DocumentHit>> SearchAsync(float[] query, IReadOnlyList<int> allowedPropertyIds, string embeddingModel,
         int limit, int numCandidates, CancellationToken ct = default)

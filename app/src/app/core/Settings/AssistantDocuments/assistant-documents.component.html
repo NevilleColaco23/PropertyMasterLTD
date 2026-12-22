@@ -99,6 +99,8 @@
                 <td class="num">{{ d.sections }}</td>
                 <td>{{ d.updatedAt | date: 'medium' }}</td>
                 <td class="actions">
+                  <button mat-icon-button type="button" class="download" [attr.aria-label]="'Download ' + d.title"
+                          [disabled]="downloadingId() === d.documentId" (click)="download(d)"><mat-icon>download</mat-icon></button>
                   <button mat-icon-button type="button" class="delete" [attr.aria-label]="'Delete ' + d.title"
                           [disabled]="deletingId() === d.documentId" (click)="remove(d)"><mat-icon>delete</mat-icon></button>
                 </td>

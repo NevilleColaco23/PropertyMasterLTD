@@ -54,6 +54,19 @@ namespace PropertyMaster.WebApi.API.V1
             };
         }
 
+        /// <summary>The file name and text of a document, for the browser to save. Same access as import and delete.</summary>
+        [HttpGet("{documentId}/Download")]
+        public async Task<IActionResult> Download(string documentId, CancellationToken ct)
+        {
+            var result = await _mediator.Send(new DownloadDocumentQuery(_caller.Caller, documentId), ct);
+            return result.Status switch
+            {
+                DocumentDownloadStatus.Ok => Ok(new { result.FileName, result.Content, result.Rebuilt }),
+                DocumentDownloadStatus.NotFound => NotFound(new { message = result.Message }),
+                _ => StatusCode(StatusCodes.Status403Forbidden, new { message = result.Message })
+            };
+        }
+
         /// <summary>Deletes every chunk of a document. Access is checked against the property the document is stored under.</summary>
         [HttpDelete("{documentId}")]
         public async Task<IActionResult> Delete(string documentId, CancellationToken ct)

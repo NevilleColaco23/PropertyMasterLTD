@@ -99,6 +99,7 @@ Create this index yourself in Atlas (Search & Vector Search > Create > Vector Se
 `propertyId` and `embeddingModel` must be filter fields, or the filter inside `$vectorSearch` fails. The index is not created by the app.
 
 ### Import and delete (JSON, Markdown or plain text only)
+- `GET api/v1/Documents/{documentId}/Download` returns `{ fileName, content, rebuilt }`, with the same access as import. The uploaded text is kept in the collection `AssistantDocumentSources` (deleted with the document). For a document imported before that, the text is rebuilt from its chunks (`rebuilt: true`): heading levels and blank lines may differ. Importing it again keeps the exact file.
 - `POST api/v1/Documents/Import` body `{ "propertyId": 1, "documentKey": "house-rules-en", "title": "House Rules", "language": "en", "content": "# House Rules\n..." }`. `documentKey` (lower case, digits, `-`, `_`, up to 80) names the document inside the property: importing it again replaces it. `content` is at most 100,000 characters (request limit 600 KB). Reply: `documentId`, `chunks`, `embedded`, `reused`, `removed`.
 - `GET api/v1/Documents?propertyId=N` lists the documents of a property: `documentId`, `documentKey`, `title`, `language`, `sections` (distinct section headings), `updatedAt`. No text and no embeddings. It takes the same access as import and delete (403 with a `message` otherwise), so a read-only user cannot list.
 - `DELETE api/v1/Documents/{documentId}`. Access is checked against the property the document is **stored** under, not anything the client sends.

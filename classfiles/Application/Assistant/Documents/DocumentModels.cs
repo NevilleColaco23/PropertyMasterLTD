@@ -121,6 +121,13 @@ public interface IDocumentChunkStore
     /// <summary>The documents of one property, one entry each, without text or embeddings, ordered by title.</summary>
     Task<IReadOnlyList<DocumentSummary>> ListByPropertyAsync(int propertyId, CancellationToken ct = default);
 
+    /// <summary>Keeps the uploaded text of a document, so that it can be downloaded again. Replaces what was kept before.</summary>
+    Task SaveSourceAsync(int propertyId, string documentId, string content, CancellationToken ct = default);
+
+    /// <summary>The uploaded text, or null for a document that was imported before the text was kept.</summary>
+    Task<string?> GetSourceAsync(string documentId, CancellationToken ct = default);
+
+    /// <summary>Removes the chunks and the kept text. Returns the number of chunks removed.</summary>
     Task<int> DeleteByIdAsync(string documentId, CancellationToken ct = default);
 
     /// <summary>The nearest chunks of the allowed properties and the given embedding model. The property filter is applied INSIDE the vector search.</summary>
