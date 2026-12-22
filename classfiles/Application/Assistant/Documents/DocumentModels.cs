@@ -95,6 +95,9 @@ public interface IEmbeddingService
     /// <summary>False when AI:EmbeddingDeploymentName (or the Azure OpenAI settings) is missing: then the document tool is not offered.</summary>
     bool IsConfigured { get; }
 
+    /// <summary>What is missing when <see cref="IsConfigured"/> is false: setting names only, never values.</summary>
+    string NotConfiguredReason => "AI:EmbeddingDeploymentName is not set.";
+
     /// <summary>Stored with every chunk. Chunks made by another model are never reused or compared.</summary>
     string ModelName { get; }
 

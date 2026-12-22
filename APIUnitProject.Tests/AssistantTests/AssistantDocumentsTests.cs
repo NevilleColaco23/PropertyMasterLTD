@@ -235,6 +235,78 @@ namespace APIUnitProject.Tests.AssistantTests
             Assert.Equal(2, _store.Chunks.Count);
         }
 
+        // ----- Why embeddings are "not configured" -----
+
+        /// <summary>Configuration from a dictionary (the test project has no in-memory provider package).</summary>
+        private sealed class DictionarySource : Microsoft.Extensions.Configuration.IConfigurationSource
+        {
+            private readonly Dictionary<string, string?> _values;
+            public DictionarySource(Dictionary<string, string?> values) => _values = values;
+            public Microsoft.Extensions.Configuration.IConfigurationProvider Build(Microsoft.Extensions.Configuration.IConfigurationBuilder builder) => new P(_values);
+            private sealed class P : Microsoft.Extensions.Configuration.ConfigurationProvider
+            {
+                public P(Dictionary<string, string?> values) => Data = new Dictionary<string, string?>(values, StringComparer.OrdinalIgnoreCase);
+            }
+        }
+
+        private static AssistantOptions Bind(Dictionary<string, string?> values)
+        {
+            var o = new AssistantOptions();
+            var builder = new Microsoft.Extensions.Configuration.ConfigurationBuilder();
+            builder.Add(new DictionarySource(values));
+            Microsoft.Extensions.Configuration.ConfigurationBinder.Bind(builder.Build().GetSection(AssistantOptions.SectionName), o);
+            return o;
+        }
+
+        [Fact]
+        public void Only_the_deployment_name_set_binds_but_the_reason_names_provider_endpoint_and_key()
+        {
+            // What `dotnet user-secrets list` showed: AI:EmbeddingDeploymentName and nothing else under AI
+            var o = Bind(new() { ["AI:EmbeddingDeploymentName"] = "text-embedding-3-large" });
+            var service = new AzureOpenAiEmbeddingService(Options.Create(o));
+
+            Assert.Equal("text-embedding-3-large", o.EmbeddingDeploymentName);   // it does reach the options
+            Assert.Equal("text-embedding-3-large", service.ModelName);
+            Assert.False(service.IsConfigured);
+            Assert.Contains("AI:Provider is Ollama and must be AzureOpenAI", service.NotConfiguredReason);
+            Assert.Contains("AI:Endpoint is empty", service.NotConfiguredReason);
+            Assert.Contains("AI:ApiKey is empty", service.NotConfiguredReason);
+            Assert.DoesNotContain("EmbeddingDeploymentName", service.NotConfiguredReason);   // it is set, so it is not blamed
+        }
+
+        [Fact]
+        public void A_missing_deployment_name_is_named_and_a_complete_setup_is_configured_with_no_secret_in_the_reason()
+        {
+            var all = new Dictionary<string, string?>
+            {
+                ["AI:Provider"] = "AzureOpenAI", ["AI:Endpoint"] = "https://example.invalid/", ["AI:ApiKey"] = "key-value-123",
+                ["AI:EmbeddingDeploymentName"] = "text-embedding-3-large"
+            };
+            var ok = new AzureOpenAiEmbeddingService(Options.Create(Bind(all)));
+            Assert.True(ok.IsConfigured);
+            Assert.Equal("", ok.NotConfiguredReason);
+
+            all.Remove("AI:EmbeddingDeploymentName");
+            var missing = new AzureOpenAiEmbeddingService(Options.Create(Bind(all)));
+            Assert.False(missing.IsConfigured);
+            Assert.Equal("AI:EmbeddingDeploymentName is empty", missing.NotConfiguredReason);
+            Assert.DoesNotContain("key-value-123", missing.NotConfiguredReason);
+            Assert.DoesNotContain("example.invalid", missing.NotConfiguredReason);
+        }
+
+        [Fact]
+        public async Task The_import_refusal_says_which_settings_are_missing()
+        {
+            var service = new AzureOpenAiEmbeddingService(Options.Create(Bind(new() { ["AI:EmbeddingDeploymentName"] = "text-embedding-3-large" })));
+            var handler = new DocumentImportHandler(Access(), _store, service, _options, _clock, NullLogger<DocumentImportHandler>.Instance);
+
+            var result = await handler.Handle(new ImportDocumentCommand(Who(Admin), Own, "house-rules", "House Rules", "en", TwoSections), default);
+
+            Assert.Equal(DocumentImportStatus.EmbeddingsNotConfigured, result.Status);
+            Assert.Contains("AI:Provider", result.Message);
+            Assert.Contains("AI:ApiKey", result.Message);
+        }
+
         // ----- Who may import or delete -----
 
         [Fact]

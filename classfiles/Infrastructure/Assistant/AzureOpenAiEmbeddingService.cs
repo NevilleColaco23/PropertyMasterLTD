@@ -23,17 +23,26 @@ public sealed class AzureOpenAiEmbeddingService : IEmbeddingService
             new AzureOpenAIClient(new Uri(_options.Endpoint!), new ApiKeyCredential(_options.ApiKey!)).GetEmbeddingClient(_options.EmbeddingDeploymentName!));
     }
 
-    public bool IsConfigured =>
-        _options.Provider == AssistantProvider.AzureOpenAI
-        && !string.IsNullOrWhiteSpace(_options.EmbeddingDeploymentName)
-        && !string.IsNullOrWhiteSpace(_options.Endpoint)
-        && !string.IsNullOrWhiteSpace(_options.ApiKey);
+    public bool IsConfigured => NotConfiguredReason.Length == 0;
+
+    /// <summary>Every setting that stops the embedding service (names only, never values); empty when it is configured.</summary>
+    public string NotConfiguredReason => Describe(_options);
+
+    public static string Describe(AssistantOptions o)
+    {
+        var problems = new List<string>();
+        if (o.Provider != AssistantProvider.AzureOpenAI) problems.Add($"AI:Provider is {o.Provider} and must be AzureOpenAI");
+        if (string.IsNullOrWhiteSpace(o.Endpoint)) problems.Add("AI:Endpoint is empty");
+        if (string.IsNullOrWhiteSpace(o.ApiKey)) problems.Add("AI:ApiKey is empty");
+        if (string.IsNullOrWhiteSpace(o.EmbeddingDeploymentName)) problems.Add("AI:EmbeddingDeploymentName is empty");
+        return string.Join("; ", problems);
+    }
 
     public string ModelName => _options.EmbeddingDeploymentName?.Trim() ?? "";
 
     public async Task<IReadOnlyList<float[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken ct = default)
     {
-        if (!IsConfigured) throw new InvalidOperationException("AI:EmbeddingDeploymentName (with the Azure OpenAI endpoint and key) is not configured.");
+        if (!IsConfigured) throw new InvalidOperationException($"Embeddings are not configured: {NotConfiguredReason}.");
         if (texts.Count == 0) return Array.Empty<float[]>();
         try
         {

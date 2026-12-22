@@ -82,7 +82,10 @@ public sealed class DocumentImportHandler :
         if (missing.Count > 0)
         {
             if (!_embeddings.IsConfigured)
-                return new DocumentImportResult(DocumentImportStatus.EmbeddingsNotConfigured, "Embeddings are not configured (AI:EmbeddingDeploymentName), so new or changed text cannot be imported.");
+            {
+                _log.LogWarning("Document import refused, embeddings not configured: {Reason}", _embeddings.NotConfiguredReason);
+                return new DocumentImportResult(DocumentImportStatus.EmbeddingsNotConfigured, $"Embeddings are not configured: {_embeddings.NotConfiguredReason}. New or changed text cannot be imported.");
+            }
             try
             {
                 var distinct = missing.GroupBy(d => d.ContentHash).Select(g => g.First()).ToList();
