@@ -90,6 +90,9 @@ public sealed record AssistantSource(string DocumentId, int PropertyId, string T
 /// <summary>What is known about a stored document without loading its chunks.</summary>
 public sealed record StoredDocument(string DocumentId, int PropertyId, string DocumentKey, string Title);
 
+/// <summary>One document as the admin screen lists it: details only, never the text or the embeddings.</summary>
+public sealed record DocumentSummary(string DocumentId, string DocumentKey, string Title, string Language, int Sections, DateTime UpdatedAt);
+
 public interface IEmbeddingService
 {
     /// <summary>False when AI:EmbeddingDeploymentName (or the Azure OpenAI settings) is missing: then the document tool is not offered.</summary>
@@ -114,6 +117,9 @@ public interface IDocumentChunkStore
 
     /// <summary>Stores the new chunks, then removes every other chunk of the same (property, key) document.</summary>
     Task ReplaceAsync(int propertyId, string documentKey, IReadOnlyList<DocumentChunk> chunks, CancellationToken ct = default);
+
+    /// <summary>The documents of one property, one entry each, without text or embeddings, ordered by title.</summary>
+    Task<IReadOnlyList<DocumentSummary>> ListByPropertyAsync(int propertyId, CancellationToken ct = default);
 
     Task<int> DeleteByIdAsync(string documentId, CancellationToken ct = default);
 

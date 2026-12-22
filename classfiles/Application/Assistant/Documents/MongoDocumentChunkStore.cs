@@ -39,6 +39,35 @@ public sealed class MongoDocumentChunkStore : IDocumentChunkStore
         await _chunks.DeleteManyAsync(c => c.PropertyId == propertyId && c.DocumentKey == documentKey && !keep.Contains(c.Id), ct);
     }
 
+    public async Task<IReadOnlyList<DocumentSummary>> ListByPropertyAsync(int propertyId, CancellationToken ct = default)
+    {
+        var docs = await _raw.Aggregate(PipelineDefinition<BsonDocument, BsonDocument>.Create(BuildListPipeline(propertyId))).ToListAsync(ct);
+        return docs.Select(d => new DocumentSummary(
+            d["_id"].AsString, d.GetValue("documentKey", "").AsString, d.GetValue("documentTitle", "").AsString,
+            d.GetValue("language", "").AsString, d["sections"].ToInt32(), d["updatedAt"].ToUniversalTime())).ToList();
+    }
+
+    /// <summary>One entry per document. Only small fields are read: "text" and "embedding" are never part of the result.</summary>
+    public static IReadOnlyList<BsonDocument> BuildListPipeline(int propertyId) => new[]
+    {
+        new BsonDocument("$match", new BsonDocument("propertyId", propertyId)),
+        new BsonDocument("$group", new BsonDocument
+        {
+            { "_id", "$documentId" },
+            { "documentKey", new BsonDocument("$first", "$documentKey") },
+            { "documentTitle", new BsonDocument("$first", "$documentTitle") },
+            { "language", new BsonDocument("$first", "$language") },
+            { "sectionSet", new BsonDocument("$addToSet", "$sectionHeading") },
+            { "updatedAt", new BsonDocument("$max", "$importedAt") }
+        }),
+        new BsonDocument("$project", new BsonDocument
+        {
+            { "documentKey", 1 }, { "documentTitle", 1 }, { "language", 1 }, { "updatedAt", 1 },
+            { "sections", new BsonDocument("$size", "$sectionSet") }
+        }),
+        new BsonDocument("$sort", new BsonDocument { { "documentTitle", 1 }, { "_id", 1 } })
+    };
+
     public async Task<int> DeleteByIdAsync(string documentId, CancellationToken ct = default) =>
         (int)(await _chunks.DeleteManyAsync(c => c.DocumentId == documentId, ct)).DeletedCount;
 

@@ -15,6 +15,13 @@ public sealed record DocumentImportResult(
 public sealed record ImportDocumentCommand(AssistantCaller Caller, int PropertyId, string? DocumentKey, string? Title, string? Language, string? Content)
     : IRequest<DocumentImportResult>;
 
+public enum DocumentListStatus { Ok, Forbidden }
+
+public sealed record DocumentListResult(DocumentListStatus Status, string Message, IReadOnlyList<DocumentSummary> Documents);
+
+/// <summary>Lists the documents of one property (details only). Same access rule as import and delete.</summary>
+public sealed record ListDocumentsQuery(AssistantCaller Caller, int PropertyId) : IRequest<DocumentListResult>;
+
 public enum DocumentDeleteStatus { Deleted, NotFound, Forbidden }
 
 public sealed record DocumentDeleteResult(DocumentDeleteStatus Status, string Message, int RemovedChunks = 0);
@@ -23,7 +30,8 @@ public sealed record DeleteDocumentCommand(AssistantCaller Caller, string? Docum
 
 public sealed class DocumentImportHandler :
     IRequestHandler<ImportDocumentCommand, DocumentImportResult>,
-    IRequestHandler<DeleteDocumentCommand, DocumentDeleteResult>
+    IRequestHandler<DeleteDocumentCommand, DocumentDeleteResult>,
+    IRequestHandler<ListDocumentsQuery, DocumentListResult>
 {
     private const int EmbedBatchSize = 16;
     private static readonly Regex KeyPattern = new("^[a-z0-9][a-z0-9_-]{0,79}$", RegexOptions.Compiled);
@@ -146,6 +154,15 @@ public sealed class DocumentImportHandler :
 
         var removed = await _store.DeleteByIdAsync(stored.DocumentId, ct);
         return new DocumentDeleteResult(DocumentDeleteStatus.Deleted, "The document was deleted.", removed);
+    }
+
+    public async Task<DocumentListResult> Handle(ListDocumentsQuery request, CancellationToken ct)
+    {
+        // Listing is for managing, so it takes the same access as import and delete (checked against the database, not the request)
+        var access = await _access.CheckAsync(request.Caller, request.PropertyId, ct);
+        if (access != DocumentAccessResult.Allowed)
+            return new DocumentListResult(DocumentListStatus.Forbidden, Message(access), Array.Empty<DocumentSummary>());
+        return new DocumentListResult(DocumentListStatus.Ok, "", await _store.ListByPropertyAsync(request.PropertyId, ct));
     }
 
     private static DocumentImportResult Invalid(string message) => new(DocumentImportStatus.Invalid, message);

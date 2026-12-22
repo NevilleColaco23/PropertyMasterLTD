@@ -83,6 +83,14 @@ export const PROPERTY_LANDING_ROUTES: Routes = [
         canActivate: [noGuestGuard],
       },
 
+      // Assistant Documents — the hotel documents the assistant answers from (upload / delete per property). The API
+      // needs Property Master write access and the property in the user's own list, and refuses the guest demo
+      {
+        path: 'assistant-documents',
+        loadComponent: () => import('../../core/Settings/AssistantDocuments/assistant-documents.component').then(m => m.AssistantDocumentsComponent),
+        canActivate: [noGuestGuard],
+      },
+
       // Staff Master and its shared Departments / Positions lists. Open to the guest demo: the API limits it to the
       // demo property's staff and keeps the shared lists read-only
       {

@@ -29,6 +29,14 @@ namespace PropertyMaster.WebApi.API.V1
             _caller = caller;
         }
 
+        /// <summary>The documents of a property: title, language, sections, last update. No text, no embeddings. Needs the same access as import and delete.</summary>
+        [HttpGet]
+        public async Task<IActionResult> List([FromQuery] int propertyId, CancellationToken ct)
+        {
+            var result = await _mediator.Send(new ListDocumentsQuery(_caller.Caller, propertyId), ct);
+            return result.Status == DocumentListStatus.Ok ? Ok(result.Documents) : StatusCode(StatusCodes.Status403Forbidden, new { message = result.Message });
+        }
+
         /// <summary>Imports a document, or re-imports it (same propertyId and documentKey): unchanged text is not embedded again, chunks that no longer exist are removed.</summary>
         [HttpPost("Import")]
         [RequestSizeLimit(MaxRequestBytes)]

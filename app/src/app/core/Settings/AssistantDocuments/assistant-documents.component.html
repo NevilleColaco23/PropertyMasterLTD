@@ -1,0 +1,112 @@
+<div class="page">
+  <header class="page-header">
+    <div class="title">
+      <span class="title-icon"><mat-icon>menu_book</mat-icon></span>
+      <div>
+        <h1>Assistant Documents</h1>
+        <p>The hotel documents the assistant answers from, for {{ propertyName() || 'your property' }}. Uploading a file with the same name again replaces that document.</p>
+      </div>
+    </div>
+    @if (properties()?.length) {
+      <div class="header-actions">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="property-picker">
+          <mat-label>Property</mat-label>
+          <mat-select [value]="propertyId()" (selectionChange)="selectProperty($event.value)" [disabled]="uploading()">
+            @for (p of properties(); track p.id) { <mat-option [value]="p.id">{{ p.name }}</mat-option> }
+          </mat-select>
+        </mat-form-field>
+        <button mat-stroked-button type="button" (click)="load()" [disabled]="loading()"><mat-icon>refresh</mat-icon> Refresh</button>
+      </div>
+    }
+  </header>
+
+  @if (properties() === null) {
+    <div class="panel state"><mat-progress-bar mode="indeterminate" /></div>
+  } @else if (!properties()!.length) {
+    <div class="panel state">
+      <mat-icon class="state-icon">apartment</mat-icon>
+      <h2>No property</h2>
+      <p>{{ loadError() ?? 'You do not have access to any property.' }}</p>
+    </div>
+  } @else {
+    <!-- ================= Upload ================= -->
+    <section class="panel upload" aria-label="Upload a document">
+      <h2>Upload a document</h2>
+      <div class="upload-row">
+        <label class="file-button">
+          <mat-icon>upload_file</mat-icon>
+          <span>{{ file() ? file()!.name : 'Choose a .md file' }}</span>
+          <input type="file" accept=".md,text/markdown" aria-label="Markdown file" (change)="onFileChosen($event)" [disabled]="uploading()" />
+        </label>
+        @if (file()) {
+          <span class="key">Document key: <code>{{ key() }}</code></span>
+        }
+      </div>
+      @if (fileError()) { <p class="field-error" role="alert">{{ fileError() }}</p> }
+
+      @if (file()) {
+        <form [formGroup]="form" (ngSubmit)="upload()" class="upload-form">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="grow">
+            <mat-label>Title</mat-label>
+            <input matInput formControlName="title" maxlength="200" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="lang">
+            <mat-label>Language</mat-label>
+            <mat-select formControlName="language">
+              @for (l of languages; track l.code) { <mat-option [value]="l.code">{{ l.label }}</mat-option> }
+            </mat-select>
+          </mat-form-field>
+          <button mat-flat-button type="submit" class="btn-primary" [disabled]="form.invalid || uploading()">
+            <mat-icon>{{ replaces() ? 'sync' : 'cloud_upload' }}</mat-icon> {{ replaces() ? 'Replace' : 'Upload' }}
+          </button>
+        </form>
+        @if (replaces()) {
+          <p class="hint"><mat-icon>info</mat-icon> This replaces the existing document "{{ replaces()!.title }}" (last updated {{ replaces()!.updatedAt | date: 'medium' }}).</p>
+        }
+        @if (uploading()) { <mat-progress-bar mode="indeterminate" /> }
+      }
+    </section>
+
+    <!-- ================= List ================= -->
+    <section class="panel list" aria-label="Documents">
+      <div class="progress">@if (loading()) { <mat-progress-bar mode="indeterminate" /> }</div>
+
+      @if (loadError()) {
+        <div class="state error" role="alert">
+          <mat-icon class="state-icon">error_outline</mat-icon>
+          <h2>The documents could not be shown</h2>
+          <p>{{ loadError() }}</p>
+          <button mat-stroked-button type="button" (click)="load()"><mat-icon>refresh</mat-icon> Try again</button>
+        </div>
+      } @else if (loading() && !documents().length) {
+        <div class="state"><p>Loading documents...</p></div>
+      } @else if (!documents().length) {
+        <div class="state empty">
+          <mat-icon class="state-icon">description</mat-icon>
+          <h2>No documents yet</h2>
+          <p>Upload a Markdown file above and the assistant can answer questions from it.</p>
+        </div>
+      } @else {
+        <table class="docs" aria-label="Documents">
+          <thead>
+            <tr><th>Title</th><th>Language</th><th class="num">Sections</th><th>Last updated</th><th><span class="sr-only">Actions</span></th></tr>
+          </thead>
+          <tbody>
+            @for (d of documents(); track d.documentId) {
+              <tr>
+                <td class="doc-title">{{ d.title }}<span class="doc-key">{{ d.documentKey }}</span></td>
+                <td>{{ languageLabel(d.language) }}</td>
+                <td class="num">{{ d.sections }}</td>
+                <td>{{ d.updatedAt | date: 'medium' }}</td>
+                <td class="actions">
+                  <button mat-icon-button type="button" class="delete" [attr.aria-label]="'Delete ' + d.title"
+                          [disabled]="deletingId() === d.documentId" (click)="remove(d)"><mat-icon>delete</mat-icon></button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+  }
+</div>
