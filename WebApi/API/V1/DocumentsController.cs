@@ -29,6 +29,14 @@ namespace PropertyMaster.WebApi.API.V1
             _caller = caller;
         }
 
+        /// <summary>The documents of a property: title, language, sections, last update. No text, no embeddings. Needs the same access as import and delete.</summary>
+        [HttpGet]
+        public async Task<IActionResult> List([FromQuery] int propertyId, CancellationToken ct)
+        {
+            var result = await _mediator.Send(new ListDocumentsQuery(_caller.Caller, propertyId), ct);
+            return result.Status == DocumentListStatus.Ok ? Ok(result.Documents) : StatusCode(StatusCodes.Status403Forbidden, new { message = result.Message });
+        }
+
         /// <summary>Imports a document, or re-imports it (same propertyId and documentKey): unchanged text is not embedded again, chunks that no longer exist are removed.</summary>
         [HttpPost("Import")]
         [RequestSizeLimit(MaxRequestBytes)]
@@ -43,6 +51,19 @@ namespace PropertyMaster.WebApi.API.V1
                 DocumentImportStatus.Forbidden => StatusCode(StatusCodes.Status403Forbidden, result),
                 DocumentImportStatus.EmbeddingsNotConfigured => StatusCode(StatusCodes.Status503ServiceUnavailable, result),
                 _ => StatusCode(StatusCodes.Status503ServiceUnavailable, result)
+            };
+        }
+
+        /// <summary>The file name and text of a document, for the browser to save. Same access as import and delete.</summary>
+        [HttpGet("{documentId}/Download")]
+        public async Task<IActionResult> Download(string documentId, CancellationToken ct)
+        {
+            var result = await _mediator.Send(new DownloadDocumentQuery(_caller.Caller, documentId), ct);
+            return result.Status switch
+            {
+                DocumentDownloadStatus.Ok => Ok(new { result.FileName, result.Content, result.Rebuilt }),
+                DocumentDownloadStatus.NotFound => NotFound(new { message = result.Message }),
+                _ => StatusCode(StatusCodes.Status403Forbidden, new { message = result.Message })
             };
         }
 

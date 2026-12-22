@@ -90,6 +90,9 @@ public sealed record AssistantSource(string DocumentId, int PropertyId, string T
 /// <summary>What is known about a stored document without loading its chunks.</summary>
 public sealed record StoredDocument(string DocumentId, int PropertyId, string DocumentKey, string Title);
 
+/// <summary>One document as the admin screen lists it: details only, never the text or the embeddings.</summary>
+public sealed record DocumentSummary(string DocumentId, string DocumentKey, string Title, string Language, int Sections, DateTime UpdatedAt);
+
 public interface IEmbeddingService
 {
     /// <summary>False when AI:EmbeddingDeploymentName (or the Azure OpenAI settings) is missing: then the document tool is not offered.</summary>
@@ -115,6 +118,16 @@ public interface IDocumentChunkStore
     /// <summary>Stores the new chunks, then removes every other chunk of the same (property, key) document.</summary>
     Task ReplaceAsync(int propertyId, string documentKey, IReadOnlyList<DocumentChunk> chunks, CancellationToken ct = default);
 
+    /// <summary>The documents of one property, one entry each, without text or embeddings, ordered by title.</summary>
+    Task<IReadOnlyList<DocumentSummary>> ListByPropertyAsync(int propertyId, CancellationToken ct = default);
+
+    /// <summary>Keeps the uploaded text of a document, so that it can be downloaded again. Replaces what was kept before.</summary>
+    Task SaveSourceAsync(int propertyId, string documentId, string content, CancellationToken ct = default);
+
+    /// <summary>The uploaded text, or null for a document that was imported before the text was kept.</summary>
+    Task<string?> GetSourceAsync(string documentId, CancellationToken ct = default);
+
+    /// <summary>Removes the chunks and the kept text. Returns the number of chunks removed.</summary>
     Task<int> DeleteByIdAsync(string documentId, CancellationToken ct = default);
 
     /// <summary>The nearest chunks of the allowed properties and the given embedding model. The property filter is applied INSIDE the vector search.</summary>

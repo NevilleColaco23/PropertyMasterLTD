@@ -55,7 +55,24 @@ namespace APIUnitProject.Tests.AssistantTests
                 Chunks.AddRange(chunks);
                 return Task.CompletedTask;
             }
-            public Task<int> DeleteByIdAsync(string documentId, CancellationToken ct = default) => Task.FromResult(Chunks.RemoveAll(c => c.DocumentId == documentId));
+            public Task<IReadOnlyList<DocumentSummary>> ListByPropertyAsync(int propertyId, CancellationToken ct = default) =>
+                Task.FromResult<IReadOnlyList<DocumentSummary>>(Chunks.Where(c => c.PropertyId == propertyId).GroupBy(c => c.DocumentId)
+                    .Select(g => new DocumentSummary(g.Key, g.First().DocumentKey, g.First().DocumentTitle, g.First().Language,
+                        g.Select(c => c.SectionHeading).Distinct().Count(), g.Max(c => c.ImportedAt)))
+                    .OrderBy(d => d.Title).ToList());
+            public Dictionary<string, string> Sources { get; } = new();
+            public Task SaveSourceAsync(int propertyId, string documentId, string content, CancellationToken ct = default)
+            {
+                Sources[documentId] = content;
+                return Task.CompletedTask;
+            }
+            public Task<string?> GetSourceAsync(string documentId, CancellationToken ct = default) =>
+                Task.FromResult(Sources.TryGetValue(documentId, out var content) ? content : null);
+            public Task<int> DeleteByIdAsync(string documentId, CancellationToken ct = default)
+            {
+                Sources.Remove(documentId);
+                return Task.FromResult(Chunks.RemoveAll(c => c.DocumentId == documentId));
+            }
             public Task<IReadOnlyList<DocumentHit>> SearchAsync(float[] query, IReadOnlyList<int> allowedPropertyIds, string embeddingModel, int limit, int numCandidates, CancellationToken ct = default)
             {
                 LastAllowed = allowedPropertyIds.ToList();
@@ -647,6 +664,137 @@ namespace APIUnitProject.Tests.AssistantTests
 
             Assert.Empty(await Search().SearchAsync(new[] { Own }, "Quiet hours"));
             Assert.Empty(_embeddings.Embedded);
+        }
+
+        // ----- Download -----
+
+        private Task<DocumentDownloadResult> Download(AssistantCaller caller, string id) =>
+            Handler().Handle(new DownloadDocumentQuery(caller, id), default);
+
+        [Fact]
+        public async Task Download_returns_the_uploaded_text_under_the_document_key()
+        {
+            var imported = await Import(Who(Editor), Own, TwoSections);
+
+            var result = await Download(Who(Editor), imported.DocumentId!);
+
+            Assert.Equal(DocumentDownloadStatus.Ok, result.Status);
+            Assert.Equal("house-rules.md", result.FileName);
+            Assert.Equal(TwoSections, result.Content);
+            Assert.False(result.Rebuilt);
+        }
+
+        [Fact]
+        public async Task A_document_without_kept_text_is_rebuilt_from_its_chunks_without_repeating_the_overlap()
+        {
+            _options.ChunkSize = 300;
+            _options.ChunkOverlap = 60;
+            var body = string.Join(" ", Enumerable.Range(1, 40).Select(i => $"Sentence number {i} is here."));
+            var imported = await Import(Who(Admin), Own, "# House Rules\n\n## Long\n" + body + "\n\n## Pets\nSmall dogs only.");
+            _store.Sources.Clear(); // imported before the text was kept
+
+            var result = await Download(Who(Admin), imported.DocumentId!);
+
+            Assert.True(result.Rebuilt);
+            Assert.Equal($"# House Rules\n\n## Long\n{body}\n\n## Pets\nSmall dogs only.\n", result.Content);
+        }
+
+        [Fact]
+        public async Task Download_takes_the_access_of_the_stored_property_and_delete_removes_the_kept_text()
+        {
+            var id = (await Import(Who(Admin), Other, TwoSections)).DocumentId!;
+
+            Assert.Equal(DocumentDownloadStatus.Forbidden, (await Download(Guest, id)).Status);
+            var refused = await Download(Who(Editor), id); // the document lives in a property the editor does not have
+            Assert.Equal(DocumentDownloadStatus.Forbidden, refused.Status);
+            Assert.Equal("", refused.Content);
+            Assert.Equal(DocumentDownloadStatus.NotFound, (await Download(Who(Admin), "nope")).Status);
+
+            await Handler().Handle(new DeleteDocumentCommand(Who(Admin), id), default);
+            Assert.Empty(_store.Sources);
+        }
+
+        // ----- Listing (admin screen) -----
+
+        private Task<DocumentListResult> List(AssistantCaller caller, int property) =>
+            Handler().Handle(new ListDocumentsQuery(caller, property), default);
+
+        [Fact]
+        public async Task The_list_has_one_entry_per_document_with_title_language_sections_and_last_update()
+        {
+            await Import(Who(Admin), Own, TwoSections);
+            await Import(Who(Admin), Own, "# Parking\n\n## Garage\nOpen 24 hours.", "parking", "Parking");
+            await Import(Who(Admin), Other, TwoSections, "other-doc", "Other");
+
+            var result = await List(Who(Editor), Own);
+
+            Assert.Equal(DocumentListStatus.Ok, result.Status);
+            Assert.Equal(new[] { "House Rules", "Parking" }, result.Documents.Select(d => d.Title));
+            var rules = result.Documents[0];
+            Assert.Equal("house-rules", rules.DocumentKey);
+            Assert.Equal("en", rules.Language);
+            Assert.Equal(2, rules.Sections);
+            Assert.Equal(_clock.GetUtcNow().UtcDateTime, rules.UpdatedAt);
+        }
+
+        [Fact]
+        public void A_list_entry_has_no_text_and_no_embedding_field()
+        {
+            var fields = typeof(DocumentSummary).GetProperties().Select(p => p.Name).ToList();
+            Assert.DoesNotContain("Text", fields);
+            Assert.DoesNotContain("Embedding", fields);
+
+            // The Mongo pipeline projects small fields only
+            var project = MongoDocumentChunkStore.BuildListPipeline(Own).Single(s => s.Contains("$project"))["$project"].AsBsonDocument;
+            Assert.False(project.Contains("text"));
+            Assert.False(project.Contains("embedding"));
+        }
+
+        [Fact]
+        public async Task The_list_takes_the_same_access_as_import_and_delete()
+        {
+            await Import(Who(Admin), Own, TwoSections);
+
+            Assert.Equal(DocumentListStatus.Forbidden, (await List(Guest, Own)).Status);
+            Assert.Equal(DocumentListStatus.Forbidden, (await List(Who(Reader), Own)).Status);   // read-only user
+            Assert.Equal(DocumentListStatus.Forbidden, (await List(Who(Editor), Other)).Status); // not in their own property list
+            Assert.Equal(DocumentListStatus.Forbidden, (await List(Who(Editor), Demo)).Status);  // the demo property takes an admin
+            Assert.Equal(DocumentListStatus.Ok, (await List(Who(Admin), Demo)).Status);
+
+            var refused = await List(Who(Reader), Own);
+            Assert.Empty(refused.Documents);
+            Assert.False(string.IsNullOrEmpty(refused.Message));
+        }
+
+        [Fact]
+        public async Task Uploading_the_same_key_again_updates_the_document_instead_of_adding_a_second_one()
+        {
+            var first = await Import(Who(Editor), Own, TwoSections);
+            var second = await Import(Who(Editor), Own, TwoSections + "\n\n## Smoking\nNo smoking indoors.");
+
+            var list = (await List(Who(Editor), Own)).Documents;
+            Assert.Single(list);
+            Assert.Equal(first.DocumentId, second.DocumentId);
+            Assert.Equal(first.DocumentId, list[0].DocumentId);
+            Assert.Equal(3, list[0].Sections);
+        }
+
+        [Fact]
+        public async Task The_list_endpoint_answers_200_with_the_documents_and_403_with_a_message()
+        {
+            await Import(Who(Admin), Own, TwoSections);
+            var caller = new Mock<IAssistantCallerContext>();
+            var mediator = new Mock<MediatR.IMediator>();
+            mediator.Setup(m => m.Send(It.IsAny<ListDocumentsQuery>(), It.IsAny<CancellationToken>()))
+                .Returns((ListDocumentsQuery q, CancellationToken ct) => Handler().Handle(q, ct));
+
+            caller.SetupGet(c => c.Caller).Returns(Who(Editor));
+            var controller = new PropertyMaster.WebApi.API.V1.DocumentsController(mediator.Object, caller.Object);
+            var ok = Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(await controller.List(Own, default));
+            Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<DocumentSummary>>(ok.Value));
+
+            var refused = Assert.IsType<Microsoft.AspNetCore.Mvc.ObjectResult>(await controller.List(Other, default));
+            Assert.Equal(403, refused.StatusCode);
         }
     }
 }

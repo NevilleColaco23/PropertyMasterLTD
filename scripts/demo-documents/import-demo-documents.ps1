@@ -11,6 +11,9 @@ param(
 )
 if (-not $env:PM_TOKEN) { throw "Set `$env:PM_TOKEN to an admin's JWT first." }
 
+# The key is made from the file name only (no language prefix), exactly as the Assistant Documents screen makes it
+. (Join-Path $PSScriptRoot "DocumentKey.ps1")
+
 $failed = 0
 foreach ($lang in "en", "de") {
     foreach ($file in Get-ChildItem (Join-Path $PSScriptRoot $lang) -Filter *.md) {
@@ -18,7 +21,9 @@ foreach ($lang in "en", "de") {
         # (PSPath, ReadCount, ...) and ConvertTo-Json then writes "content" as an object, which the API refuses with a 400.
         $content = [IO.File]::ReadAllText($file.FullName, [Text.Encoding]::UTF8)
         $title = ($content -split "`n" | Select-Object -First 1).TrimStart([char]0xFEFF).TrimStart("# ").Trim()
-        $body = @{ propertyId = $PropertyId; documentKey = "demo-$lang-$($file.BaseName)"; title = $title; language = $lang; content = $content } | ConvertTo-Json
+        $key = Get-DocumentKey $file.Name
+        if (-not $key) { $failed++; Write-Host ("{0}: FAILED no usable document key can be made from this file name" -f $file.Name) -ForegroundColor Red; continue }
+        $body = @{ propertyId = $PropertyId; documentKey = $key; title = $title; language = $lang; content = $content } | ConvertTo-Json
         try {
             $r = Invoke-RestMethod -Method Post -Uri "$ApiUrl/Documents/Import" -Headers @{ Authorization = "Bearer $env:PM_TOKEN" } `
                 -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($body))

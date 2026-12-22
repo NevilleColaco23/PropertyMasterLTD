@@ -11,12 +11,14 @@ public sealed class MongoDocumentChunkStore : IDocumentChunkStore
 {
     private readonly IMongoCollection<DocumentChunk> _chunks;
     private readonly IMongoCollection<BsonDocument> _raw;
+    private readonly IMongoCollection<BsonDocument> _sources;
     private readonly DocumentOptions _options;
 
     public MongoDocumentChunkStore(IMongoDatabase db, DocumentOptions options)
     {
         _chunks = db.GetCollection<DocumentChunk>(MongoCollections.AssistantDocumentChunksCollection);
         _raw = db.GetCollection<BsonDocument>(MongoCollections.AssistantDocumentChunksCollection);
+        _sources = db.GetCollection<BsonDocument>(MongoCollections.AssistantDocumentSourcesCollection);
         _options = options;
     }
 
@@ -39,8 +41,51 @@ public sealed class MongoDocumentChunkStore : IDocumentChunkStore
         await _chunks.DeleteManyAsync(c => c.PropertyId == propertyId && c.DocumentKey == documentKey && !keep.Contains(c.Id), ct);
     }
 
-    public async Task<int> DeleteByIdAsync(string documentId, CancellationToken ct = default) =>
-        (int)(await _chunks.DeleteManyAsync(c => c.DocumentId == documentId, ct)).DeletedCount;
+    public async Task<IReadOnlyList<DocumentSummary>> ListByPropertyAsync(int propertyId, CancellationToken ct = default)
+    {
+        var docs = await _raw.Aggregate(PipelineDefinition<BsonDocument, BsonDocument>.Create(BuildListPipeline(propertyId))).ToListAsync(ct);
+        return docs.Select(d => new DocumentSummary(
+            d["_id"].AsString, d.GetValue("documentKey", "").AsString, d.GetValue("documentTitle", "").AsString,
+            d.GetValue("language", "").AsString, d["sections"].ToInt32(), d["updatedAt"].ToUniversalTime())).ToList();
+    }
+
+    /// <summary>One entry per document. Only small fields are read: "text" and "embedding" are never part of the result.</summary>
+    public static IReadOnlyList<BsonDocument> BuildListPipeline(int propertyId) => new[]
+    {
+        new BsonDocument("$match", new BsonDocument("propertyId", propertyId)),
+        new BsonDocument("$group", new BsonDocument
+        {
+            { "_id", "$documentId" },
+            { "documentKey", new BsonDocument("$first", "$documentKey") },
+            { "documentTitle", new BsonDocument("$first", "$documentTitle") },
+            { "language", new BsonDocument("$first", "$language") },
+            { "sectionSet", new BsonDocument("$addToSet", "$sectionHeading") },
+            { "updatedAt", new BsonDocument("$max", "$importedAt") }
+        }),
+        new BsonDocument("$project", new BsonDocument
+        {
+            { "documentKey", 1 }, { "documentTitle", 1 }, { "language", 1 }, { "updatedAt", 1 },
+            { "sections", new BsonDocument("$size", "$sectionSet") }
+        }),
+        new BsonDocument("$sort", new BsonDocument { { "documentTitle", 1 }, { "_id", 1 } })
+    };
+
+    public async Task SaveSourceAsync(int propertyId, string documentId, string content, CancellationToken ct = default) =>
+        await _sources.ReplaceOneAsync(Builders<BsonDocument>.Filter.Eq("_id", documentId),
+            new BsonDocument { { "_id", documentId }, { "propertyId", propertyId }, { "content", content } },
+            new ReplaceOptions { IsUpsert = true }, ct);
+
+    public async Task<string?> GetSourceAsync(string documentId, CancellationToken ct = default)
+    {
+        var doc = await _sources.Find(Builders<BsonDocument>.Filter.Eq("_id", documentId)).FirstOrDefaultAsync(ct);
+        return doc?["content"].AsString;
+    }
+
+    public async Task<int> DeleteByIdAsync(string documentId, CancellationToken ct = default)
+    {
+        await _sources.DeleteOneAsync(Builders<BsonDocument>.Filter.Eq("_id", documentId), ct);
+        return (int)(await _chunks.DeleteManyAsync(c => c.DocumentId == documentId, ct)).DeletedCount;
+    }
 
     public async Task<IReadOnlyList<DocumentHit>> SearchAsync(float[] query, IReadOnlyList<int> allowedPropertyIds, string embeddingModel,
         int limit, int numCandidates, CancellationToken ct = default)

@@ -99,7 +99,9 @@ Create this index yourself in Atlas (Search & Vector Search > Create > Vector Se
 `propertyId` and `embeddingModel` must be filter fields, or the filter inside `$vectorSearch` fails. The index is not created by the app.
 
 ### Import and delete (JSON, Markdown or plain text only)
+- `GET api/v1/Documents/{documentId}/Download` returns `{ fileName, content, rebuilt }`, with the same access as import. The uploaded text is kept in the collection `AssistantDocumentSources` (deleted with the document). For a document imported before that, the text is rebuilt from its chunks (`rebuilt: true`): heading levels and blank lines may differ. Importing it again keeps the exact file.
 - `POST api/v1/Documents/Import` body `{ "propertyId": 1, "documentKey": "house-rules-en", "title": "House Rules", "language": "en", "content": "# House Rules\n..." }`. `documentKey` (lower case, digits, `-`, `_`, up to 80) names the document inside the property: importing it again replaces it. `content` is at most 100,000 characters (request limit 600 KB). Reply: `documentId`, `chunks`, `embedded`, `reused`, `removed`.
+- `GET api/v1/Documents?propertyId=N` lists the documents of a property: `documentId`, `documentKey`, `title`, `language`, `sections` (distinct section headings), `updatedAt`. No text and no embeddings. It takes the same access as import and delete (403 with a `message` otherwise), so a read-only user cannot list.
 - `DELETE api/v1/Documents/{documentId}`. Access is checked against the property the document is **stored** under, not anything the client sends.
 - Who (decided in `DocumentWriteAccess`, in this order): never the demo guest; `write` on the Property Master page (Menu Access Mapping) or a system admin; the property must be in the caller's own active `PropertyAccessList`; the demo property (`GuestSettings:DemoPropertyId`, -1) additionally takes a system admin. So an admin also needs -1 in their own list. 403 otherwise (delete: 404 when the document does not exist).
 - Chunking: split at Markdown headings (`#` to `######`, not inside code fences), text before the first heading belongs to the title; sections longer than 1200 characters are cut at paragraph, line, sentence or word boundaries with a 150 character overlap. A heading with no text is dropped.
@@ -126,3 +128,30 @@ Vector search needs Atlas (a plain local MongoDB cannot run `$vectorSearch`). Ne
 The unit tests need none of this: `dotnet test APIUnitProject.Tests --filter "FullyQualifiedName~AssistantDocumentsTests"`.
 
 **Not verified live:** the Azure embedding call, the Atlas `$vectorSearch` and the chosen `MinScore` have not been run (no Atlas cluster or embedding key was available); only the unit tests with fakes and the shape of the pipeline stage are covered.
+
+### Assistant Documents screen (Admin Reports > Assistant Documents)
+Route `/propertyLanding/assistant-documents` (`app/src/app/core/Settings/AssistantDocuments/`). Pick a property, see its documents (title, language, sections, last updated), upload a `.md` file with a title and language (`en` or `de`), or delete a document after a confirmation. It calls the three endpoints above; the API decides access every time, the screen only shows its messages.
+
+**Document key.** The screen makes the key from the **file name only**: lower case, `ä ö ü ß` spelled `ae oe ue ss`, other accents dropped, anything that is not a letter or digit becomes `-`, at most 80 characters (`Frühstück & Parken.md` becomes `fruehstueck-parken`). Uploading the same file name again for the same property replaces that document (same `documentId`, no duplicate). `scripts/demo-documents/import-demo-documents.ps1` uses the same rule (`DocumentKey.ps1`), with no `demo-en-` / `demo-de-` prefix. Documents imported by an older version of the script have the old keys (`demo-en-house-rules`): delete them on this screen, they would otherwise sit next to the re-imported ones.
+
+**Menu entry (database step).** The menu is data, so it must exist in the database once. Either run `scripts/mongo/seed/Add-AssistantDocuments-MenuItem.js` with mongosh/Compass, or do it by hand in the Atlas website:
+1. Atlas > Database > Browse Collections > database `ListingDB` (or your `AppSettings:MongoDbDatabaseName`) > collection `Menus`.
+2. Note the `_id` of the document whose `label` is "Admin Reports" (filter: `{ "label": "Admin Reports" }`). Then sort by `_id` descending (or filter `{}` and sort `{ "_id": -1 }`) to see the highest menu `_id`; the new one is that plus 1.
+3. Insert Document > switch to the `{}` JSON view and paste this, with the two numbers replaced (the `$numberInt` form keeps them integers, like the other menus). Look at the "Admin Settings" document next to it: your menu must have the same fields.
+   ```json
+   {
+     "_id": { "$numberInt": "NEW_ID" },
+     "label": "Assistant Documents",
+     "path": "/propertyLanding/assistant-documents",
+     "order": { "$numberInt": "ORDER" },
+     "hasDropdown": false,
+     "isVisible": true,
+     "subItems": [],
+     "parentMenuId": { "$numberInt": "ADMIN_REPORTS_ID" },
+     "createdAt": { "$date": "2026-12-22T00:00:00Z" },
+     "updatedAt": { "$date": "2026-12-22T00:00:00Z" }
+   }
+   ```
+   `ORDER` is one more than the Admin Settings menu's `order`.
+4. Permission: in the app open Menu Access Mapping, pick the user, find "Assistant Documents" and give it write access (this existing screen only grants permissions on menus that exist; it cannot create a menu, which is why step 3 is needed). No Atlas edit is needed for the permission.
+5. Also needed unless the user is a system admin: write access to "Property Master" there, and the property in the user's own property list. Sign out and in if the menu does not show.

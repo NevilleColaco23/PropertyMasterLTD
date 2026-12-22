@@ -15,6 +15,21 @@ public sealed record DocumentImportResult(
 public sealed record ImportDocumentCommand(AssistantCaller Caller, int PropertyId, string? DocumentKey, string? Title, string? Language, string? Content)
     : IRequest<DocumentImportResult>;
 
+public enum DocumentListStatus { Ok, Forbidden }
+
+public sealed record DocumentListResult(DocumentListStatus Status, string Message, IReadOnlyList<DocumentSummary> Documents);
+
+/// <summary>Lists the documents of one property (details only). Same access rule as import and delete.</summary>
+public sealed record ListDocumentsQuery(AssistantCaller Caller, int PropertyId) : IRequest<DocumentListResult>;
+
+public enum DocumentDownloadStatus { Ok, NotFound, Forbidden }
+
+/// <summary>Rebuilt is true when the uploaded text was not kept and Content was put together from the stored chunks.</summary>
+public sealed record DocumentDownloadResult(DocumentDownloadStatus Status, string Message, string FileName = "", string Content = "", bool Rebuilt = false);
+
+/// <summary>The text of one document, to save as a file. Same access rule as import and delete.</summary>
+public sealed record DownloadDocumentQuery(AssistantCaller Caller, string? DocumentId) : IRequest<DocumentDownloadResult>;
+
 public enum DocumentDeleteStatus { Deleted, NotFound, Forbidden }
 
 public sealed record DocumentDeleteResult(DocumentDeleteStatus Status, string Message, int RemovedChunks = 0);
@@ -23,7 +38,9 @@ public sealed record DeleteDocumentCommand(AssistantCaller Caller, string? Docum
 
 public sealed class DocumentImportHandler :
     IRequestHandler<ImportDocumentCommand, DocumentImportResult>,
-    IRequestHandler<DeleteDocumentCommand, DocumentDeleteResult>
+    IRequestHandler<DeleteDocumentCommand, DocumentDeleteResult>,
+    IRequestHandler<ListDocumentsQuery, DocumentListResult>,
+    IRequestHandler<DownloadDocumentQuery, DocumentDownloadResult>
 {
     private const int EmbedBatchSize = 16;
     private static readonly Regex KeyPattern = new("^[a-z0-9][a-z0-9_-]{0,79}$", RegexOptions.Compiled);
@@ -125,6 +142,7 @@ public sealed class DocumentImportHandler :
         }).ToList();
 
         await _store.ReplaceAsync(request.PropertyId, key, chunks, ct);
+        await _store.SaveSourceAsync(request.PropertyId, documentId, content, ct);
 
         var newHashes = drafts.Select(d => d.ContentHash).ToHashSet();
         var removed = existing.Count(c => !newHashes.Contains(c.ContentHash));
@@ -146,6 +164,33 @@ public sealed class DocumentImportHandler :
 
         var removed = await _store.DeleteByIdAsync(stored.DocumentId, ct);
         return new DocumentDeleteResult(DocumentDeleteStatus.Deleted, "The document was deleted.", removed);
+    }
+
+    public async Task<DocumentListResult> Handle(ListDocumentsQuery request, CancellationToken ct)
+    {
+        // Listing is for managing, so it takes the same access as import and delete (checked against the database, not the request)
+        var access = await _access.CheckAsync(request.Caller, request.PropertyId, ct);
+        if (access != DocumentAccessResult.Allowed)
+            return new DocumentListResult(DocumentListStatus.Forbidden, Message(access), Array.Empty<DocumentSummary>());
+        return new DocumentListResult(DocumentListStatus.Ok, "", await _store.ListByPropertyAsync(request.PropertyId, ct));
+    }
+
+    public async Task<DocumentDownloadResult> Handle(DownloadDocumentQuery request, CancellationToken ct)
+    {
+        if (request.Caller.IsDemoGuest) return new DocumentDownloadResult(DocumentDownloadStatus.Forbidden, "The demo login cannot download documents.");
+        var notFound = new DocumentDownloadResult(DocumentDownloadStatus.NotFound, "Document not found.");
+        if (string.IsNullOrWhiteSpace(request.DocumentId)) return notFound;
+
+        // As for delete: access is judged on the property the document is STORED under
+        var stored = await _store.FindByIdAsync(request.DocumentId.Trim(), ct);
+        if (stored == null) return notFound;
+
+        var access = await _access.CheckAsync(request.Caller, stored.PropertyId, ct);
+        if (access != DocumentAccessResult.Allowed) return new DocumentDownloadResult(DocumentDownloadStatus.Forbidden, Message(access));
+
+        var source = await _store.GetSourceAsync(stored.DocumentId, ct);
+        var content = source ?? DocumentChunker.Join(stored.Title, await _store.GetByKeyAsync(stored.PropertyId, stored.DocumentKey, ct));
+        return new DocumentDownloadResult(DocumentDownloadStatus.Ok, "", stored.DocumentKey + ".md", content, source == null);
     }
 
     private static DocumentImportResult Invalid(string message) => new(DocumentImportStatus.Invalid, message);
