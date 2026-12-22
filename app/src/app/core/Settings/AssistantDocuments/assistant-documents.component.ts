@@ -1,4 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { catchError, map, of, switchMap } from 'rxjs';
+import { UserAccountsService } from '../UserAccounts/user-accounts.service';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -32,10 +34,11 @@ export const MAX_FILE_BYTES = 600_000;
 export class AssistantDocumentsComponent implements OnInit {
   private api = inject(AssistantDocumentsService);
   private propertiesApi = inject(UserPropertyAccessService);
+  private accounts = inject(UserAccountsService);
   private notify = inject(NotificationService);
   private fb = inject(FormBuilder);
 
-  /** The properties the user may open (the API's "accessible" list). null while loading. */
+  /** Every property for a system admin, else the user's own (the API's "accessible" list). null while loading. */
   readonly properties = signal<PropertyModel[] | null>(null);
   readonly propertyId = signal<number | null>(null);
   readonly loading = signal(false);
@@ -64,7 +67,12 @@ export class AssistantDocumentsComponent implements OnInit {
   readonly propertyName = computed(() => this.properties()?.find(p => p.id === this.propertyId())?.name ?? '');
 
   ngOnInit(): void {
-    this.propertiesApi.getDropdownOptions().subscribe({
+    this.accounts.me().pipe(
+      map(me => me.isSystemAdmin),
+      // Not knowing is treated as not an admin: the user's own properties are shown
+      catchError(() => of(false)),
+      switchMap(admin => admin ? this.propertiesApi.getAllOptions() : this.propertiesApi.getDropdownOptions())
+    ).subscribe({
       next: list => {
         this.properties.set(list ?? []);
         if (list?.length) this.selectProperty(list[0].id);
