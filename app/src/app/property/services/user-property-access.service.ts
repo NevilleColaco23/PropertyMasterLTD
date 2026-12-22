@@ -10,6 +10,7 @@ export interface PropertyModel {
   name: string;
   propertyCode?: string;
   rooms?: any[];
+  isDeleted?: boolean;
 }
 
 @Injectable({
@@ -37,8 +38,18 @@ export class UserPropertyAccessService {
 
     // 🔐 SECURITY FIX: Call /accessible endpoint to get only user's accessible properties
 
-    return this.http
-      .get<any>(`${this.pathAPI}/property/accessible`, { params })
+    return this.toOptions(this.http.get<any>(`${this.pathAPI}/property/accessible`, { params }));
+  }
+
+  /** Every property that is not deleted. The API gives this list to system admins and Property Master users only. */
+  getAllOptions(): Observable<PropertyModel[]> {
+    return this.toOptions(this.http.get<any>(`${this.pathAPI}/property`)).pipe(
+      map(list => list.filter(p => !p.isDeleted))
+    );
+  }
+
+  private toOptions(request: Observable<any>): Observable<PropertyModel[]> {
+    return request
       .pipe(
         map(response => {
 
@@ -47,7 +58,8 @@ export class UserPropertyAccessService {
               id: property.Id || property.id || property._id,
               name: property.Name || property.name,
               propertyCode: property.PropertyCode || property.propertyCode || '',
-              rooms: property.Rooms || property.rooms || []
+              rooms: property.Rooms || property.rooms || [],
+              isDeleted: !!(property.IsDeleted || property.isDeleted)
             }));
 
             return mapped;

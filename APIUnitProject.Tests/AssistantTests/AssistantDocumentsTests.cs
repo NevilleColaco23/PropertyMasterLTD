@@ -359,15 +359,12 @@ namespace APIUnitProject.Tests.AssistantTests
         }
 
         [Fact]
-        public async Task An_admin_without_the_demo_property_in_their_list_is_refused_for_it()
+        public async Task A_system_admin_may_use_a_property_that_is_not_in_their_own_list()
         {
-            Properties(Admin, Own, Other); // no -1
+            Properties(Admin); // none at all
 
-            var result = await Import(Who(Admin), Demo, TwoSections);
-
-            Assert.Equal(DocumentImportStatus.Forbidden, result.Status);
-            Assert.Equal(DocumentAccessResult.NoPropertyAccess, await Access().CheckAsync(Who(Admin), Demo));
-            Assert.Empty(_store.Chunks);
+            Assert.Equal(DocumentImportStatus.Imported, (await Import(Who(Admin), Other, TwoSections)).Status);
+            Assert.Equal(DocumentAccessResult.Allowed, await Access().CheckAsync(Who(Admin), Demo));
         }
 
         [Fact]

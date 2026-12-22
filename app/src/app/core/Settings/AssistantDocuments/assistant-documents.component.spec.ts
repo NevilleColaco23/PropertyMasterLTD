@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { of } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { UserAccountsService } from '../UserAccounts/user-accounts.service';
 import { NotificationService } from '../../../services/notification.service';
 import { UserPropertyAccessService } from '../../../property/services/user-property-access.service';
 import { AssistantDocumentsComponent, MAX_CONTENT_CHARS, MAX_FILE_BYTES } from './assistant-documents.component';
@@ -57,11 +58,12 @@ describe('AssistantDocumentsComponent', () => {
   const el = () => fixture.nativeElement as HTMLElement;
   const text = () => el().textContent ?? '';
 
-  async function create(properties = [{ id: 1, name: 'Seaside' }, { id: 2, name: 'Mountain' }]): Promise<void> {
+  async function create(properties = [{ id: 1, name: 'Seaside' }, { id: 2, name: 'Mountain' }], isSystemAdmin = false): Promise<void> {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(), provideHttpClientTesting(),
-        { provide: UserPropertyAccessService, useValue: { getDropdownOptions: () => of(properties) } },
+        { provide: UserAccountsService, useValue: { me: () => of({ isSystemAdmin }) } },
+        { provide: UserPropertyAccessService, useValue: { getDropdownOptions: () => of(properties), getAllOptions: () => of([...properties, { id: 3, name: 'Harbour' }]) } },
         { provide: NotificationService, useValue: notify }
       ]
     });
@@ -142,6 +144,13 @@ describe('AssistantDocumentsComponent', () => {
     listRequest(2).flush([doc({ title: 'Mountain rules' })]);
     await settle();
     expect(text()).toContain('Mountain rules');
+  });
+
+  it('offers every property to a system admin', async () => {
+    await create(undefined, true);
+    listRequest(1).flush([]);
+    await settle();
+    expect(fixture.componentInstance.properties()!.map(p => p.name)).toEqual(['Seaside', 'Mountain', 'Harbour']);
   });
 
   it('says so when the user has no property', async () => {

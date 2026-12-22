@@ -12,7 +12,7 @@ public enum DocumentAccessResult
     DemoGuest,
     /// <summary>No "write" on the Property Master page (a system admin always has it).</summary>
     NoWritePermission,
-    /// <summary>The property is not in the caller's active PropertyAccessList.</summary>
+    /// <summary>The property is not in the caller's active PropertyAccessList (a system admin needs no entry).</summary>
     NoPropertyAccess,
     /// <summary>The demo property takes a system admin.</summary>
     DemoPropertyNeedsAdmin
@@ -41,8 +41,8 @@ public interface IDocumentWriteAccess
 /// The rule, in this order:
 /// 1. Never the demo guest login (or a missing user).
 /// 2. "write" on the Property Master page: Menu Access Mapping, or always for a system admin.
-/// 3. The property must be in the caller's active PropertyAccessList.
-/// 4. The demo property additionally takes a system admin (and still step 3).
+/// 3. The property must be in the caller's active PropertyAccessList, except for a system admin, who may use every property.
+/// 4. The demo property additionally takes a system admin.
 /// Everything is read from the database, never from the request.
 /// </summary>
 public sealed class DocumentWriteAccess : IDocumentWriteAccess
@@ -72,7 +72,7 @@ public sealed class DocumentWriteAccess : IDocumentWriteAccess
         if (!admin && !(await _pages.ForUser(caller.UserId, PageRoute, ct)).CanEdit)
             return DocumentAccessResult.NoWritePermission;
 
-        if (!(await _properties.ActiveAsync(caller.UserId, ct)).Contains(propertyId))
+        if (!admin && !(await _properties.ActiveAsync(caller.UserId, ct)).Contains(propertyId))
             return DocumentAccessResult.NoPropertyAccess;
 
         if (propertyId == _options.DemoPropertyId && !admin)

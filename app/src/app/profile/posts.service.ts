@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { BehaviorSubject, Observable, Subscription, catchError, interval, map, of, shareReplay, startWith, switchMap, tap } from 'rxjs';
+import { BehaviorSubject, Observable, Subscription, catchError, filter, interval, map, of, shareReplay, startWith, switchMap, tap } from 'rxjs';
 import { FeedPerson, Post, PostType, UploadedFile } from './post.model';
 import { environment } from '../environments/environment';
 import { silentLoadingContext } from '../core/interceptors/loading.interceptor';
@@ -49,6 +49,7 @@ export class PostsService {
     if (limit !== undefined) {
       this.lastLimit = limit;
     }
+    if (!this.hasSelectedProperty()) return;
     this.http.get<Post[]>(this.listUrl())
       .pipe(
         catchError(() => of([] as Post[]))
@@ -68,6 +69,8 @@ export class PostsService {
     this.pollingSub = interval(intervalMs)
       .pipe(
         startWith(0),
+        // The poll outlives the page: after signing out nothing is selected until the user picks a property again
+        filter(() => this.hasSelectedProperty()),
         switchMap(() => this.http.get<Post[]>(this.listUrl(), { context: silentLoadingContext() }).pipe(catchError(() => of(null))))
       )
       .subscribe(posts => {
@@ -97,6 +100,7 @@ export class PostsService {
 
   /** The people of the selected property: who can be @mentioned and added to its groups. */
   getPeople(): Observable<FeedPerson[]> {
+    if (!this.hasSelectedProperty()) return of([]);
     // An empty list keeps the feed working, but the reason is logged: otherwise @mentions just silently offer nobody
     return this.http.get<FeedPerson[]>(`${this.apiUrl}/people`).pipe(catchError(error => {
       console.warn('Team Feed: could not load the people of this property, so @mentions offer nobody.', error);
@@ -207,6 +211,12 @@ export class PostsService {
       }
     }
     return fallback;
+  }
+
+  /** The API refuses a feed request without a property (the interceptor takes it from this same entry). */
+  private hasSelectedProperty(): boolean {
+    const stored = localStorage.getItem('selectedPropertyIds');
+    return !!stored && stored !== '[]' && stored !== 'null';
   }
 
   private listUrl(): string {
