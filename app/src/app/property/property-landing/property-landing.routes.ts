@@ -83,6 +83,14 @@ export const PROPERTY_LANDING_ROUTES: Routes = [
         canActivate: [noGuestGuard],
       },
 
+      // Access Report — everyone's activity log (who did what, when, where from, and whether it worked). System admins
+      // only: the API refuses everyone else, and the screen shows a "system admins only" message. Not for the guest demo.
+      {
+        path: 'access-report',
+        loadComponent: () => import('../../core/Settings/AccessReport/access-report.component').then(m => m.AccessReportComponent),
+        canActivate: [noGuestGuard],
+      },
+
       // Staff Master and its shared Departments / Positions lists. Open to the guest demo: the API limits it to the
       // demo property's staff and keeps the shared lists read-only
       {

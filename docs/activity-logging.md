@@ -120,6 +120,17 @@ Records written before this change keep their old messages, for example "updated
 
 Both use only the signed-in user (from the token), never a user id from the request, and they don't return IP addresses. The guest login is one shared account, so guest visitors see each other's guest activity.
 
+### Access Report (system admins)
+
+**Admin Reports > Access Report** (`/propertyLanding/access-report`) shows everyone's entries for system admins: time, user, activity, property, outcome, device and IP, with filters (period, user, property, module, type, outcome, text search), totals, paging and a CSV export of up to 2,000 rows. Stack traces and session ids are not shown.
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/v1/AccessReport?from=&to=&userId=&propertyId=&module=&activityType=&outcome=&search=&page=1&pageSize=50` | One page, newest first (page size 10–200), and totals over everything the filters match. The period defaults to the last 7 days. |
+| `GET /api/v1/AccessReport/options` | The filter choices: users, properties, modules, activity types. |
+
+Both return 403 to anyone who is not a system admin (`SystemAdmins` collection) and to the guest demo, and the menu is hidden from them (`SystemAdminMenus`). Reading the report is not logged. Code: `classfiles/Application/AccessReport/AccessReport.cs`, `WebApi/API/V1/AccessReportController.cs`, `app/src/app/core/Settings/AccessReport/`. To set up the menu, run `scripts/mongo/seed/Add-AccessReport-MenuItem.js`: it points an existing "Access Report" menu at the screen or creates one.
+
 ## Storage
 
 - Collection `UserActivityLogs`. The ids come from the `UserActivityLogs` counter in `KeyCounter` (`EntityName: "UserActivityLogs"`). Until December 2026 `BookingActivityLogger` took its ids from a second counter (`_id: "UserActivityLog"`), so some booking records clashed with existing ids and were never saved; that counter document is no longer used.
