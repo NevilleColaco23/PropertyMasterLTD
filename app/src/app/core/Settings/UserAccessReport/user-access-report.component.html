@@ -1,0 +1,255 @@
+<div class="page">
+  <header class="page-header">
+    <div class="title">
+      <span class="title-icon"><mat-icon>admin_panel_settings</mat-icon></span>
+      <div>
+        <h1>User Access Report</h1>
+        <p>Every user and what they can do on each screen: edit, view only, or no access.</p>
+      </div>
+    </div>
+    @if (allowed()) {
+      <div class="header-actions">
+        <button mat-stroked-button type="button" (click)="exportCsv()" [disabled]="!report()"><mat-icon>download</mat-icon> Export CSV</button>
+        <button mat-stroked-button type="button" (click)="load()" [disabled]="loading()"><mat-icon>refresh</mat-icon> Refresh</button>
+      </div>
+    }
+  </header>
+
+  @if (allowed() === null) {
+    <div class="panel state"><mat-progress-bar mode="indeterminate" /></div>
+  } @else if (!allowed()) {
+    <div class="panel state">
+      <mat-icon class="state-icon">lock</mat-icon>
+      <h2>System admins only</h2>
+      <p>The User Access Report is only available to system admins.</p>
+    </div>
+  } @else {
+    <!-- ================= View and filters ================= -->
+    <section class="panel filters" aria-label="Filters">
+      <div class="segmented" role="group" aria-label="View">
+        <button type="button" [class.active]="view() === 'users'" [attr.aria-pressed]="view() === 'users'" (click)="setView('users')">
+          <mat-icon>person</mat-icon> By user
+        </button>
+        <button type="button" [class.active]="view() === 'screens'" [attr.aria-pressed]="view() === 'screens'" (click)="setView('screens')">
+          <mat-icon>web</mat-icon> By screen
+        </button>
+      </div>
+      <label class="search">
+        <mat-icon>person_search</mat-icon>
+        <input type="search" placeholder="Search users by name, username or email" aria-label="Search users"
+               [value]="userSearch()" (input)="setUserSearch($any($event.target).value)" />
+      </label>
+      <label class="search">
+        <mat-icon>search</mat-icon>
+        <input type="search" placeholder="Search screens" aria-label="Search screens"
+               [value]="screenSearch()" (input)="screenSearch.set($any($event.target).value)" />
+      </label>
+      @if (view() === 'screens') {
+        <label class="check">
+          <input type="checkbox" [checked]="onlyWithAccess()" (change)="onlyWithAccess.set($any($event.target).checked)" />
+          Only screens someone can open
+        </label>
+      }
+      @if (deactivatedCount() > 0) {
+        <label class="check">
+          <input type="checkbox" [checked]="showDeactivated()" (change)="setShowDeactivated($any($event.target).checked)" />
+          Show deactivated logins ({{ deactivatedCount() }})
+        </label>
+      }
+    </section>
+
+    <!-- ================= Totals and legend ================= -->
+    @if (report()) {
+      <section class="summary">
+        <div class="tiles">
+          <div class="panel tile"><span class="tile-icon violet"><mat-icon>group</mat-icon></span><div><span class="tile-value">{{ totals().users }}</span><span class="tile-label">Users</span></div></div>
+          <div class="panel tile"><span class="tile-icon blue"><mat-icon>web</mat-icon></span><div><span class="tile-value">{{ totals().screens }}</span><span class="tile-label">Menus</span></div></div>
+          <div class="panel tile"><span class="tile-icon green"><mat-icon>edit</mat-icon></span><div><span class="tile-value">{{ totals().write }}</span><span class="tile-label">Edit permissions</span></div></div>
+          <div class="panel tile"><span class="tile-icon sky"><mat-icon>visibility</mat-icon></span><div><span class="tile-value">{{ totals().read }}</span><span class="tile-label">View-only permissions</span></div></div>
+        </div>
+        <div class="legend" aria-label="Legend">
+          <span class="chip write"><mat-icon>edit</mat-icon> Can edit</span>
+          <span class="chip read"><mat-icon>visibility</mat-icon> View only</span>
+          <span class="chip blocked"><mat-icon>block</mat-icon> Hidden, or given but blocked (hover for why)</span>
+          <span>Screens not listed: no access</span>
+        </div>
+      </section>
+    }
+
+    <section class="panel list-panel" [attr.aria-label]="view() === 'users' ? 'Access by user' : 'Access by screen'">
+      <div class="progress">@if (loading()) { <mat-progress-bar mode="indeterminate" /> }</div>
+
+      @if (report()) {
+        <!-- ================= By user ================= -->
+        @if (view() === 'users') {
+          @if (userRows().length === 0) {
+            <div class="state empty">
+              <mat-icon class="state-icon">person_search</mat-icon>
+              <h2>No users found</h2>
+              <p>No users match these filters.</p>
+            </div>
+          } @else {
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col" class="who">User</th>
+                    <th scope="col">Can edit</th>
+                    <th scope="col">View only</th>
+                    <th scope="col">Hidden or blocked</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of pagedUserRows(); track r.user.id) {
+                    <tr [class.inactive]="!r.user.isActive">
+                      <th scope="row" class="who">
+                        <span class="who-name">{{ name(r.user) }}</span>
+                        <span class="who-sub">&#64;{{ r.user.userName }}@if (r.user.email) { · {{ r.user.email }} }</span>
+                        <span class="tags">
+                          @if (r.user.isSystemAdmin) { <span class="tag admin">System admin</span> }
+                          @if (!r.user.isActive) { <span class="tag off">Deactivated</span> }
+                        </span>
+                      </th>
+                      <td>
+                        @if (r.write.length === 0) { <span class="none">—</span> }
+                        @else {
+                          <span class="count">{{ r.write.length }}</span>
+                          <div class="chips">
+                            @for (s of shown(r.write, 'uw' + r.user.id); track s.menuId) {
+                              <span class="chip write" [matTooltip]="s.subScreens.length ? 'Opens: ' + s.subScreens.join(', ') : (s.section ?? '')">{{ s.label }}</span>
+                            }
+                            @if (r.write.length > preview) {
+                              <button type="button" class="more" (click)="toggleExpanded('uw' + r.user.id)">{{ isExpanded('uw' + r.user.id) ? 'Show less' : '+' + (r.write.length - preview) + ' more' }}</button>
+                            }
+                          </div>
+                        }
+                      </td>
+                      <td>
+                        @if (r.read.length === 0) { <span class="none">—</span> }
+                        @else {
+                          <span class="count">{{ r.read.length }}</span>
+                          <div class="chips">
+                            @for (s of shown(r.read, 'ur' + r.user.id); track s.menuId) {
+                              <span class="chip read" [matTooltip]="s.subScreens.length ? 'Opens: ' + s.subScreens.join(', ') : (s.section ?? '')">{{ s.label }}</span>
+                            }
+                            @if (r.read.length > preview) {
+                              <button type="button" class="more" (click)="toggleExpanded('ur' + r.user.id)">{{ isExpanded('ur' + r.user.id) ? 'Show less' : '+' + (r.read.length - preview) + ' more' }}</button>
+                            }
+                          </div>
+                        }
+                      </td>
+                      <td>
+                        @if (r.blocked.length === 0) { <span class="none">—</span> }
+                        @else {
+                          <div class="chips">
+                            @for (b of shown(r.blocked, 'ub' + r.user.id); track b.item.menuId) {
+                              <span class="chip blocked" [matTooltip]="blockedTip(b.cell)">{{ b.item.label }}</span>
+                            }
+                            @if (r.blocked.length > preview) {
+                              <button type="button" class="more" (click)="toggleExpanded('ub' + r.user.id)">{{ isExpanded('ub' + r.user.id) ? 'Show less' : '+' + (r.blocked.length - preview) + ' more' }}</button>
+                            }
+                          </div>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            @if (pageCount() > 1) {
+              <footer class="pager">
+                <span class="range">{{ userRows().length }} users</span>
+                <div class="pager-buttons">
+                  <button type="button" class="icon-button" aria-label="Previous page" [disabled]="page() <= 1" (click)="goTo(page() - 1)"><mat-icon>chevron_left</mat-icon></button>
+                  <span class="page-no">Page {{ page() }} of {{ pageCount() }}</span>
+                  <button type="button" class="icon-button" aria-label="Next page" [disabled]="page() >= pageCount()" (click)="goTo(page() + 1)"><mat-icon>chevron_right</mat-icon></button>
+                </div>
+              </footer>
+            }
+          }
+        } @else {
+          <!-- ================= By screen ================= -->
+          @if (screenGroups().length === 0) {
+            <div class="state empty">
+              <mat-icon class="state-icon">manage_search</mat-icon>
+              <h2>No screens found</h2>
+              <p>No screens match these filters.</p>
+            </div>
+          } @else {
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col" class="who">Screen</th>
+                    <th scope="col">Can edit</th>
+                    <th scope="col">View only</th>
+                    <th scope="col">Hidden or blocked</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (g of screenGroups(); track g.name) {
+                    <tr class="section-row"><th scope="rowgroup" colspan="4">{{ g.name }}</th></tr>
+                    @for (r of g.rows; track r.screen.menuId) {
+                      <tr>
+                        <th scope="row" class="who">
+                          <span class="who-name">
+                            {{ r.screen.label }}
+                            @if (r.screen.adminOnly) { <mat-icon class="mark" matTooltip="System admins only">verified_user</mat-icon> }
+                          </span>
+                          @if (r.screen.subScreens.length) { <span class="who-sub">Opens: {{ r.screen.subScreens.join(', ') }}</span> }
+                          @if (!r.screen.isVisible) { <span class="tags"><span class="tag off">Off for everyone</span></span> }
+                        </th>
+                        <td>
+                          @if (r.write.length === 0) { <span class="none">—</span> }
+                          @else {
+                            <span class="count">{{ r.write.length }}</span>
+                            <div class="chips">
+                              @for (u of shown(r.write, 'sw' + r.screen.menuId); track u.id) {
+                                <span class="chip write" [matTooltip]="u.email ?? ''">{{ name(u) }}</span>
+                              }
+                              @if (r.write.length > preview) {
+                                <button type="button" class="more" (click)="toggleExpanded('sw' + r.screen.menuId)">{{ isExpanded('sw' + r.screen.menuId) ? 'Show less' : '+' + (r.write.length - preview) + ' more' }}</button>
+                              }
+                            </div>
+                          }
+                        </td>
+                        <td>
+                          @if (r.read.length === 0) { <span class="none">—</span> }
+                          @else {
+                            <span class="count">{{ r.read.length }}</span>
+                            <div class="chips">
+                              @for (u of shown(r.read, 'sr' + r.screen.menuId); track u.id) {
+                                <span class="chip read" [matTooltip]="u.email ?? ''">{{ name(u) }}</span>
+                              }
+                              @if (r.read.length > preview) {
+                                <button type="button" class="more" (click)="toggleExpanded('sr' + r.screen.menuId)">{{ isExpanded('sr' + r.screen.menuId) ? 'Show less' : '+' + (r.read.length - preview) + ' more' }}</button>
+                              }
+                            </div>
+                          }
+                        </td>
+                        <td>
+                          @if (r.blocked.length === 0) { <span class="none">—</span> }
+                          @else {
+                            <div class="chips">
+                              @for (b of shown(r.blocked, 'sb' + r.screen.menuId); track b.item.id) {
+                                <span class="chip blocked" [matTooltip]="blockedTip(b.cell)">{{ name(b.item) }}</span>
+                              }
+                              @if (r.blocked.length > preview) {
+                                <button type="button" class="more" (click)="toggleExpanded('sb' + r.screen.menuId)">{{ isExpanded('sb' + r.screen.menuId) ? 'Show less' : '+' + (r.blocked.length - preview) + ' more' }}</button>
+                              }
+                            </div>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+      }
+    </section>
+  }
+</div>

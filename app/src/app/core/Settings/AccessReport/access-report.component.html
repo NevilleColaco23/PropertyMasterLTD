@@ -1,0 +1,229 @@
+<div class="page">
+  <header class="page-header">
+    <div class="title">
+      <span class="title-icon"><mat-icon>policy</mat-icon></span>
+      <div>
+        <h1>Access Report</h1>
+        <p>Who did what in the app: when, on which property, from which device, and whether it worked.</p>
+      </div>
+    </div>
+    @if (allowed()) {
+      <div class="header-actions">
+        <button mat-stroked-button type="button" (click)="exportCsv()" [disabled]="exporting() || !result()?.total">
+          <mat-icon>download</mat-icon> {{ exporting() ? 'Exporting…' : 'Export CSV' }}
+        </button>
+        <button mat-stroked-button type="button" (click)="load()" [disabled]="loading()"><mat-icon>refresh</mat-icon> Refresh</button>
+      </div>
+    }
+  </header>
+
+  @if (allowed() === null) {
+    <div class="panel state"><mat-progress-bar mode="indeterminate" /></div>
+  } @else if (!allowed()) {
+    <div class="panel state">
+      <mat-icon class="state-icon">lock</mat-icon>
+      <h2>System admins only</h2>
+      <p>The Access Report is only available to system admins.</p>
+    </div>
+  } @else {
+    <!-- ================= Filters ================= -->
+    <section class="panel filters" aria-label="Filters">
+      <div class="filter-row">
+        <div class="chips" role="group" aria-label="Period">
+          @for (p of periods; track p.id) {
+            <button type="button" class="chip" [class.active]="period() === p.id" [attr.aria-pressed]="period() === p.id" (click)="setPeriod(p.id)">{{ p.label }}</button>
+          }
+        </div>
+        @if (period() === 'custom') {
+          <div class="dates">
+            <label>From <input type="date" [value]="customFrom()" [max]="today" (change)="setCustom('from', $any($event.target).value)" /></label>
+            <label>To <input type="date" [value]="customTo()" [max]="today" (change)="setCustom('to', $any($event.target).value)" /></label>
+          </div>
+        }
+        <label class="search">
+          <mat-icon>search</mat-icon>
+          <input type="search" placeholder="Search action, user, record or IP" aria-label="Search the report"
+                 [value]="search()" (input)="onSearch($any($event.target).value)" />
+        </label>
+      </div>
+
+      <div class="filter-row selects">
+        <label class="select">
+          <span>User</span>
+          <select (change)="setUser($any($event.target).value)" aria-label="User">
+            <option value="" [selected]="!userId()">All users</option>
+            @for (u of options().users; track u.id) {
+              <option [value]="u.id" [selected]="userId() === u.id">{{ u.name }}</option>
+            }
+          </select>
+        </label>
+        <label class="select">
+          <span>Property</span>
+          <select (change)="setProperty($any($event.target).value)" aria-label="Property">
+            <option value="" [selected]="!propertyId()">All properties</option>
+            @for (p of options().properties; track p.id) {
+              <option [value]="p.id" [selected]="propertyId() === p.id">{{ p.name }}</option>
+            }
+          </select>
+        </label>
+        <label class="select">
+          <span>Module</span>
+          <select (change)="setModule($any($event.target).value)" aria-label="Module">
+            <option value="" [selected]="!module()">All modules</option>
+            @for (m of options().modules; track m) {
+              <option [value]="m" [selected]="module() === m">{{ m }}</option>
+            }
+          </select>
+        </label>
+        <label class="select">
+          <span>Type</span>
+          <select (change)="setActivityType($any($event.target).value)" aria-label="Activity type">
+            <option value="" [selected]="!activityType()">All types</option>
+            @for (t of options().activityTypes; track t) {
+              <option [value]="t" [selected]="activityType() === t">{{ typeLabel(t) }}</option>
+            }
+          </select>
+        </label>
+        <label class="select">
+          <span>Outcome</span>
+          <select (change)="setOutcome($any($event.target).value)" aria-label="Outcome">
+            <option value="" [selected]="!outcome()">Any</option>
+            <option value="success" [selected]="outcome() === 'success'">Succeeded</option>
+            <option value="failed" [selected]="outcome() === 'failed'">Failed</option>
+          </select>
+        </label>
+        @if (hasFilters()) {
+          <button mat-button type="button" class="clear" (click)="clearFilters()"><mat-icon>filter_alt_off</mat-icon> Clear filters</button>
+        }
+      </div>
+    </section>
+
+    <!-- ================= Totals ================= -->
+    @if (result(); as r) {
+      <section class="tiles" aria-label="Totals">
+        <div class="panel tile">
+          <span class="tile-icon blue"><mat-icon>bolt</mat-icon></span>
+          <div><span class="tile-value">{{ r.totals.actions | number }}</span><span class="tile-label">Actions</span></div>
+        </div>
+        <div class="panel tile">
+          <span class="tile-icon violet"><mat-icon>group</mat-icon></span>
+          <div><span class="tile-value">{{ r.totals.users | number }}</span><span class="tile-label">Users</span></div>
+        </div>
+        <div class="panel tile">
+          <span class="tile-icon green"><mat-icon>edit_note</mat-icon></span>
+          <div><span class="tile-value">{{ r.totals.changes | number }}</span><span class="tile-label">Changes</span></div>
+        </div>
+        <button type="button" class="panel tile tile-button" [class.active]="outcome() === 'failed'"
+                [matTooltip]="outcome() === 'failed' ? 'Show every outcome' : 'Show only failed actions'"
+                (click)="setOutcome(outcome() === 'failed' ? '' : 'failed')">
+          <span class="tile-icon red"><mat-icon>error_outline</mat-icon></span>
+          <div><span class="tile-value">{{ r.totals.failed | number }}</span><span class="tile-label">Failed</span></div>
+        </button>
+      </section>
+    }
+
+    <!-- ================= Log ================= -->
+    <section class="panel log" aria-label="Activity log">
+      <div class="progress">@if (loading()) { <mat-progress-bar mode="indeterminate" /> }</div>
+
+      @if (result(); as r) {
+        @if (r.total === 0) {
+          <div class="state empty">
+            <mat-icon class="state-icon">manage_search</mat-icon>
+            <h2>No activity found</h2>
+            <p>Nothing was logged for these filters. Try a longer period or clear the filters.</p>
+          </div>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Time</th>
+                  <th scope="col">User</th>
+                  <th scope="col">Activity</th>
+                  <th scope="col">Property</th>
+                  <th scope="col">Outcome</th>
+                  <th scope="col">Device / IP</th>
+                  <th scope="col"><span class="sr-only">Details</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of r.rows; track row.id) {
+                  <tr class="row" [class.failed]="!row.isSuccess" [class.open]="expandedId() === row.id" (click)="toggle(row)">
+                    <td class="time">
+                      <span class="date">{{ row.timestamp | date: 'd MMM y' }}</span>
+                      <span class="clock">{{ row.timestamp | date: 'HH:mm:ss' }}</span>
+                    </td>
+                    <td class="user">{{ row.username }}</td>
+                    <td class="activity">
+                      <span class="type" [matTooltip]="typeLabel(row.activityType)">
+                        <mat-icon>{{ typeIcon(row.activityType) }}</mat-icon>
+                      </span>
+                      <span class="lines">
+                        <span class="message">{{ row.displayMessage || row.action || typeLabel(row.activityType) }}</span>
+                        @if (row.module) { <span class="sub">{{ row.module }}</span> }
+                      </span>
+                    </td>
+                    <td class="property">{{ row.propertyName || '—' }}</td>
+                    <td>
+                      @if (row.isSuccess) {
+                        <span class="badge ok"><mat-icon>check</mat-icon> Success</span>
+                      } @else {
+                        <span class="badge danger"><mat-icon>close</mat-icon> Failed</span>
+                      }
+                    </td>
+                    <td class="device">
+                      <span>{{ row.device || '—' }}</span>
+                      @if (row.ipAddress) { <span class="sub mono">{{ row.ipAddress }}</span> }
+                    </td>
+                    <td class="expand">
+                      <button type="button" class="icon-button" [attr.aria-expanded]="expandedId() === row.id"
+                              [attr.aria-label]="expandedId() === row.id ? 'Hide details' : 'Show details'"
+                              (click)="$event.stopPropagation(); toggle(row)">
+                        <mat-icon>{{ expandedId() === row.id ? 'expand_less' : 'expand_more' }}</mat-icon>
+                      </button>
+                    </td>
+                  </tr>
+                  @if (expandedId() === row.id) {
+                    <tr class="details-row">
+                      <td colspan="7">
+                        <dl class="details">
+                          <div><dt>When</dt><dd>{{ row.timestamp | date: 'EEEE d MMMM y, HH:mm:ss' }}</dd></div>
+                          <div><dt>Type</dt><dd>{{ typeLabel(row.activityType) }}</dd></div>
+                          @if (row.action && row.action !== row.displayMessage) { <div><dt>Action</dt><dd>{{ row.action }}</dd></div> }
+                          @if (row.entityType || row.entityRef) { <div><dt>Record</dt><dd>{{ row.entityType }} {{ row.entityRef }}</dd></div> }
+                          @if (row.errorMessage) { <div class="wide"><dt>Error</dt><dd class="error">{{ row.errorMessage }}</dd></div> }
+                          @if (row.changes) { <div class="wide"><dt>Changes</dt><dd>{{ row.changes }}</dd></div> }
+                          @if (row.durationMs !== null) { <div><dt>Took</dt><dd>{{ row.durationMs | number }} ms</dd></div> }
+                          @if (row.ipAddress) { <div><dt>IP address</dt><dd class="mono">{{ row.ipAddress }}</dd></div> }
+                          @if (row.userAgent) { <div class="wide"><dt>Browser</dt><dd class="mono small">{{ row.userAgent }}</dd></div> }
+                        </dl>
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <footer class="pager">
+            <span class="range">{{ shownFrom() | number }}–{{ shownTo() | number }} of {{ r.total | number }}</span>
+            <label class="select inline">
+              <span>Rows</span>
+              <select (change)="setPageSize($any($event.target).value)" aria-label="Rows per page">
+                @for (s of pageSizes; track s) { <option [value]="s" [selected]="pageSize() === s">{{ s }}</option> }
+              </select>
+            </label>
+            <div class="pager-buttons">
+              <button type="button" class="icon-button" aria-label="First page" [disabled]="r.page <= 1 || loading()" (click)="goTo(1)"><mat-icon>first_page</mat-icon></button>
+              <button type="button" class="icon-button" aria-label="Previous page" [disabled]="r.page <= 1 || loading()" (click)="goTo(r.page - 1)"><mat-icon>chevron_left</mat-icon></button>
+              <span class="page-no">Page {{ r.page | number }} of {{ pageCount() | number }}</span>
+              <button type="button" class="icon-button" aria-label="Next page" [disabled]="r.page >= pageCount() || loading()" (click)="goTo(r.page + 1)"><mat-icon>chevron_right</mat-icon></button>
+              <button type="button" class="icon-button" aria-label="Last page" [disabled]="r.page >= pageCount() || loading()" (click)="goTo(pageCount())"><mat-icon>last_page</mat-icon></button>
+            </div>
+          </footer>
+        }
+      }
+    </section>
+  }
+</div>

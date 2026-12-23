@@ -120,6 +120,21 @@ Records written before this change keep their old messages, for example "updated
 
 Both use only the signed-in user (from the token), never a user id from the request, and they don't return IP addresses. The guest login is one shared account, so guest visitors see each other's guest activity.
 
+### Access Report (system admins)
+
+**Admin Reports > Access Report** (`/propertyLanding/access-report`) shows everyone's entries for system admins: time, user, activity, property, outcome, device and IP, with filters (period, user, property, module, type, outcome, text search), totals, paging and a CSV export of up to 2,000 rows. Stack traces and session ids are not shown.
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/v1/AccessReport?from=&to=&userId=&propertyId=&module=&activityType=&outcome=&search=&page=1&pageSize=50` | One page, newest first (page size 10–200), and totals over everything the filters match. The period defaults to the last 7 days. |
+| `GET /api/v1/AccessReport/options` | The filter choices: users, properties, modules, activity types. |
+
+Both return 403 to anyone who is not a system admin (`SystemAdmins` collection) and to the guest demo, and the menu is hidden from them (`SystemAdminMenus`). Reading the report is not logged. Code: `classfiles/Application/AccessReport/AccessReport.cs`, `WebApi/API/V1/AccessReportController.cs`, `app/src/app/core/Settings/AccessReport/`. To set up the menu, run `scripts/mongo/seed/Add-AccessReport-MenuItem.js`: it points an existing "Access Report" menu at the screen or creates one.
+
+### User Access Report (system admins)
+
+Not part of the activity log, but its companion: **Admin Reports > User Access Report** (`/propertyLanding/user-access-report`, `GET /api/v1/UserAccessReport`) shows what every user can do on every menu, in two views that keep users as rows so it works for any number of users: **By user** (one row per user, 25 per page) and **By screen** (one row per menu, listing its users). The levels are **Can edit** (`write`), **View only** (`read`), **Hidden**, or no access. The level follows the same rules the app uses to build a user's menu: an active `MenuPermissions` row, not `hidden`, on a menu that is not switched off, and for system-admin-only screens a system admin. With several rows for one menu the strongest active one counts. When a permission exists but one of those rules blocks it, the cell is shown struck through with the reason. A menu's dropdown screens follow its permission. Same admin check as above. Code: `classfiles/Application/UserAccessReport/UserAccessReport.cs`, `WebApi/API/V1/UserAccessReportController.cs`, `app/src/app/core/Settings/UserAccessReport/`. Menu: `scripts/mongo/seed/Add-UserAccessReport-MenuItem.js`.
+
 ## Storage
 
 - Collection `UserActivityLogs`. The ids come from the `UserActivityLogs` counter in `KeyCounter` (`EntityName: "UserActivityLogs"`). Until December 2026 `BookingActivityLogger` took its ids from a second counter (`_id: "UserActivityLog"`), so some booking records clashed with existing ids and were never saved; that counter document is no longer used.

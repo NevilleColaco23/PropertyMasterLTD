@@ -68,6 +68,26 @@ namespace APIUnitProject.Tests.ControllersTest
             _guestAccess.Verify(a => a.ForUser(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
+        [Fact]
+        public async Task SearchCancelledByTheBrowser_Returns499_NotAnError()
+        {
+            using var aborted = new CancellationTokenSource();
+            aborted.Cancel();
+            _guestAccess.Setup(a => a.ForUser(7, It.IsAny<CancellationToken>())).ThrowsAsync(new OperationCanceledException(aborted.Token));
+
+            var result = await Controller().Search("smith", ct: aborted.Token);
+
+            Assert.Equal(499, Assert.IsType<StatusCodeResult>(result.Result).StatusCode);
+        }
+
+        [Fact]
+        public async Task CancellationNotAskedForByTheBrowser_IsStillAnError()
+        {
+            _guestAccess.Setup(a => a.ForUser(7, It.IsAny<CancellationToken>())).ThrowsAsync(new OperationCanceledException());
+
+            await Assert.ThrowsAsync<OperationCanceledException>(() => Controller().Search("smith"));
+        }
+
         [Theory]
         [InlineData(null)]
         [InlineData(" a ")]
@@ -99,6 +119,20 @@ namespace APIUnitProject.Tests.ControllersTest
         [Fact]
         public void Bookings_WithNoMatchingGuests_SearchOnlyIdAndRoom() =>
             Assert.Equal(2, Render(GlobalSearchFilter.Bookings("101", new[] { 1 }, Array.Empty<long>()))["$or"].AsBsonArray.Count);
+
+        [Fact]
+        public void GuestNames_MatchOnlyFirstAndLastName_EachWord_NeverAPattern()
+        {
+            var words = Render(GlobalSearchFilter.GuestNames("jane (.*"))["$and"].AsBsonArray.Select(w => w.AsBsonDocument).ToList();
+
+            Assert.Equal(2, words.Count);
+            foreach (var word in words)
+            {
+                var fields = word["$or"].AsBsonArray.Select(c => c.AsBsonDocument.Names.Single()).ToList();
+                Assert.Equal(new[] { "firstName", "lastName" }, fields);
+            }
+            Assert.Equal(@"\(\.\*", words[1]["$or"][0]["firstName"].AsBsonRegularExpression.Pattern);
+        }
 
         [Theory]
         [InlineData(null, null)]

@@ -35,14 +35,25 @@ namespace PropertyMaster.WebApi.API.V1
         {
             if (GlobalSearchFilter.Normalise(q) == null) return Ok(GlobalSearchResult.Empty);
 
-            var userId = this.ActingUserId(0);
+            try
+            {
+                var userId = this.ActingUserId(0);
 
-            // The demo guest is granted every menu automatically, so its permissions can't be trusted: demo property only
-            var guestAccess = User.IsDemoGuest() ? new GuestAccess(true, false, new[] { _demoPropertyId }) : await _guestAccess.ForUser(userId, ct);
-            var guestProperties = guestAccess.CanView ? PropertyScope.Narrow(guestAccess.PropertyIds, propertyIds) : new List<int>();
-            var bookingProperties = PropertyScope.Narrow(await _propertyScope.PropertyIdsAsync(User, userId, ct), propertyIds);
+                // The demo guest is granted every menu automatically, so its permissions can't be trusted: demo property only
+                var guestAccess = User.IsDemoGuest() ? new GuestAccess(true, false, new[] { _demoPropertyId }) : await _guestAccess.ForUser(userId, ct);
+                var guestProperties = guestAccess.CanView ? PropertyScope.Narrow(guestAccess.PropertyIds, propertyIds) : new List<int>();
+                var bookingProperties = PropertyScope.Narrow(await _propertyScope.PropertyIdsAsync(User, userId, ct), propertyIds);
 
-            return Ok(await _mediator.Send(new GlobalSearchQuery(q, guestProperties, bookingProperties), ct));
+                return Ok(await _mediator.Send(new GlobalSearchQuery(q, guestProperties, bookingProperties), ct));
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                // The app cancels the previous search at every key press, and the browser then drops the request. That
+                // is normal, not an error: nobody reads this answer, so don't log it as one (499: client closed request)
+                return StatusCode(ClientClosedRequest);
+            }
         }
+
+        private const int ClientClosedRequest = 499;
     }
 }

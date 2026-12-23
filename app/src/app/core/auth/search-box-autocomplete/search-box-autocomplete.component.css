@@ -6,6 +6,7 @@
   height: 38px;
   width: 100%;
   max-width: 560px;
+  text-align: left; /* the app root centres its text; the dropdown rows must not inherit that */
 }
 
 .ib-search__input {
