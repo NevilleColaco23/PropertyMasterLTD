@@ -19,6 +19,8 @@
     "accepted": [ { "file": "en/fire-safety.md", "section": "Assembly point" }, { "file": "de/brandschutz.md", "section": "Sammelplatz" } ] },
   { "id": "en-10", "language": "en", "question": "I see smoke coming out of a room, who do I call?",
     "accepted": [ { "file": "en/fire-safety.md", "section": "Reporting a fire" }, { "file": "de/brandschutz.md", "section": "Brand melden" } ] },
+  { "id": "en-11", "language": "en", "question": "When is the breakfast time slot?",
+    "accepted": [ { "file": "en/breakfast-and-parking.md", "section": "Breakfast" }, { "file": "de/fruehstueck-und-parken.md", "section": "Frühstück" } ] },
 
   { "id": "de-01", "language": "de", "question": "Welche Papiere muss ich beim Ankommen vorzeigen?",
     "accepted": [ { "file": "en/check-in-guide.md", "section": "What to bring" }, { "file": "de/check-in-anleitung.md", "section": "Was Sie mitbringen" } ] },
