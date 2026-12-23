@@ -37,6 +37,10 @@ public static class ApplicationStartup
         services.AddScoped<PropertyMaster.Application.Assistant.IAssistantAccessPolicy, PropertyMaster.Application.Assistant.AssistantAccessPolicy>();
         services.AddScoped<PropertyMaster.Application.Assistant.IAssistantPendingActions, PropertyMaster.Application.Assistant.MongoAssistantPendingActions>();
         services.AddScoped<PropertyMaster.Application.Assistant.AssistantTurnContext>();
+        services.AddScoped<PropertyMaster.Application.Assistant.IDocumentChunkStore, PropertyMaster.Application.Assistant.MongoDocumentChunkStore>();
+        services.AddScoped<PropertyMaster.Application.Assistant.IDocumentSearch, PropertyMaster.Application.Assistant.DocumentSearch>();
+        services.AddScoped<PropertyMaster.Application.Assistant.IUserPropertyIds, PropertyMaster.Application.Assistant.MongoUserPropertyIds>();
+        services.AddScoped<PropertyMaster.Application.Assistant.IDocumentWriteAccess, PropertyMaster.Application.Assistant.DocumentWriteAccess>();
 
         // Register AutoMapper
         services.AddAutoMapper(typeof(ApplicationStartup));

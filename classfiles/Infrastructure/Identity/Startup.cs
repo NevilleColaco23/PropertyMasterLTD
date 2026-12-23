@@ -44,7 +44,8 @@ internal static class Startup
         })
         .AddMongoDbStores<ApplicationUserIdentity, ApplicationRoleIdentity, int>
         (
-            _.GetConnectionString(GetValueString("MongoDb", _)), "ListingDB"
+            // The same database as everything else (WebApi/Startup.cs): AppSettings:MongoDbDatabaseName, default ListingDB
+            _.GetConnectionString(GetValueString("MongoDb", _)), GetValueString("MongoDbDatabaseName", _) ?? "ListingDB"
         ).AddDefaultTokenProviders();
     }
 

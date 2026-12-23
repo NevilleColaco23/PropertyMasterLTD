@@ -83,19 +83,11 @@ export const PROPERTY_LANDING_ROUTES: Routes = [
         canActivate: [noGuestGuard],
       },
 
-      // Access Report — everyone's activity log (who did what, when, where from, and whether it worked). System admins
-      // only: the API refuses everyone else, and the screen shows a "system admins only" message. Not for the guest demo.
+      // Assistant Documents — the hotel documents the assistant answers from (upload / delete per property). The API
+      // needs Property Master write access and the property in the user's own list, and refuses the guest demo
       {
-        path: 'access-report',
-        loadComponent: () => import('../../core/Settings/AccessReport/access-report.component').then(m => m.AccessReportComponent),
-        canActivate: [noGuestGuard],
-      },
-
-      // User Access Report — every user and what they can do on each screen (edit, view only, hidden). System admins
-      // only: the API refuses everyone else, and the screen shows a "system admins only" message. Not for the guest demo.
-      {
-        path: 'user-access-report',
-        loadComponent: () => import('../../core/Settings/UserAccessReport/user-access-report.component').then(m => m.UserAccessReportComponent),
+        path: 'assistant-documents',
+        loadComponent: () => import('../../core/Settings/AssistantDocuments/assistant-documents.component').then(m => m.AssistantDocumentsComponent),
         canActivate: [noGuestGuard],
       },
 
