@@ -27,7 +27,7 @@ It never changes MinScore or any other setting.
 
 ## Results
 
-Run of 2026-12-23 (UTC) with `text-embedding-3-large`, 10 documents, 50 chunks, 31 questions (21 answerable, 10 not):
+Run of 2026-12-23 (UTC) with `text-embedding-3-large`, 10 documents, 50 chunks, 32 questions (21 answerable, 11 not):
 
 | Questions | Hit@1 | Hit@5 | MRR |
 |---|---:|---:|---:|
@@ -37,19 +37,20 @@ Run of 2026-12-23 (UTC) with `text-embedding-3-large`, 10 documents, 50 chunks, 
 
 | MinScore | Answerable kept | Unanswerable returning nothing | |
 |---:|---:|---:|---|
-| 0.65 | 21/21 (100%) | 5/10 (50%) | |
-| **0.69** | **21/21 (100%)** | **7/10 (70%)** | **default** |
-| 0.70 | 20/21 (95.2%) | 7/10 (70%) | |
-| 0.71 | 20/21 (95.2%) | 9/10 (90%) | |
-| 0.72 | 18/21 (85.7%) | 10/10 (100%) | highest kept% + rejected% |
+| 0.65 | 21/21 (100%) | 5/11 (45.5%) | |
+| **0.69** | **21/21 (100%)** | **7/11 (63.6%)** | **default** |
+| 0.70 | 20/21 (95.2%) | 7/11 (63.6%) | |
+| 0.71 | 20/21 (95.2%) | 9/11 (81.8%) | |
+| 0.72 | 18/21 (85.7%) | 10/11 (90.9%) | |
+| 0.73 | 17/21 (81.0%) | 11/11 (100%) | highest kept% + rejected% |
 
 With the default **MinScore 0.69**:
 
 - **Keeps** a correct section for 21 of 21 answerable questions (100%). The lowest correct top score is 0.693 ("Can I bring my dog along?").
-- **Rejects** 7 of 10 unanswerable questions (70%). Room service (0.718), laundry (0.709) and gym (0.705) still return a section, so the model's instruction to answer only from the returned text has to handle them.
+- **Rejects** 7 of 11 unanswerable questions (63.6%). Vlogging (0.724, the house rules' Visitors section), room service (0.718), laundry (0.709) and gym (0.705) still return a section, so the model's instruction to answer only from the returned text has to handle them.
 
 Both German misses at rank 1 have the right section at rank 2: late cancellation (behind free cancellation) and escape routes (behind the alarm section).
-Related and unrelated scores overlap between 0.69 and 0.72: 0.71 would reject 9 of 10 unanswerable questions but drop the dog question, and 0.72 (the tool's recommendation, which weighs both sides equally) would also drop the Sunday breakfast (0.711) and smoking (0.715) questions. The default stays at 0.69, which keeps every answerable question. Re-run after changing the embedding model, the chunking or the documents.
+Related and unrelated scores overlap between 0.69 and 0.73: 0.71 would reject 9 of 11 unanswerable questions but drop the dog question, and 0.73 (the tool's recommendation, which weighs both sides equally) would reject all 11 but also drop the Sunday breakfast (0.711), smoking (0.715) and free cancellation (0.727) questions. The default stays at 0.69, which keeps every answerable question. Re-run after changing the embedding model, the chunking or the documents.
 
 ## Settings
 
@@ -70,7 +71,7 @@ report except the embedding deployment name.
 ## Run
 
 ```bash
-dotnet run --project AssistantEvaluation                 # full run (calls Azure: about 50 chunk + 31 question embeddings)
+dotnet run --project AssistantEvaluation                 # full run (calls Azure: about 50 chunk + 32 question embeddings)
 dotnet run --project AssistantEvaluation -- --validate   # checks questions.json against the documents, no Azure calls
 ```
 

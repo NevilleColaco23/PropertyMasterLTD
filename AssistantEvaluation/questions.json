@@ -48,6 +48,7 @@
   { "id": "en-n3", "language": "en", "question": "Can I order food to my room late at night?", "accepted": [] },
   { "id": "en-n4", "language": "en", "question": "How do I reset the password of my home router?", "accepted": [] },
   { "id": "en-n5", "language": "en", "question": "What is the capital of Australia?", "accepted": [] },
+  { "id": "en-n6", "language": "en", "question": "Is vlogging allowed inside the hotel?", "accepted": [] },
 
   { "id": "de-n1", "language": "de", "question": "Gibt es im Hotel ein Fitnessstudio?", "accepted": [] },
   { "id": "de-n2", "language": "de", "question": "Kann ich meine Wäsche im Hotel waschen lassen?", "accepted": [] },
