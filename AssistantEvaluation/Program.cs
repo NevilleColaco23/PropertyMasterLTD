@@ -1,0 +1,178 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using PropertyMaster.Application.Assistant;
+using PropertyMaster.AssistantEvaluation;
+using PropertyMaster.Infrastructure.Assistant;
+
+// Measures how well the assistant's document search finds the right section for a question.
+// Exit codes: 0 done, 1 embeddings not configured, 2 bad input (questions.json, demo documents), 3 embedding provider error.
+// --validate checks questions.json against the demo documents without calling Azure.
+
+const string WebApiUserSecretsId = "aspnet-MyWarehouse-E99EEC75-3176-485B-AAB4-5452F05E7109"; // same id as WebApi.csproj
+const int EvaluationPropertyId = -1;
+const int EmbedBatchSize = 16; // as DocumentImportHandler
+const int TopK = 5;
+
+Console.OutputEncoding = Encoding.UTF8;
+var validateOnly = args.Contains("--validate");
+
+var repoRoot = FindRepoRoot();
+if (repoRoot == null) return Fail(2, "Could not find the repository root (testAngularAPI.sln). Run this from inside the repository.");
+
+// Settings: WebApi's user secrets plus environment variables (AI__Provider, AI__ApiKey, ...). Values are never printed.
+var configuration = new ConfigurationBuilder()
+    .AddUserSecrets(WebApiUserSecretsId)
+    .AddEnvironmentVariables()
+    .Build();
+var aiOptions = configuration.GetSection(AssistantOptions.SectionName).Get<AssistantOptions>() ?? new AssistantOptions();
+var documentOptions = new DocumentOptions();
+configuration.GetSection(DocumentOptions.SectionName).Bind(documentOptions);
+var configuredMinScore = documentOptions.MinScore;
+documentOptions.MinScore = 0;   // keep every hit; thresholds are computed afterwards from the saved scores
+documentOptions.TopK = TopK;
+
+var embeddings = new AzureOpenAiEmbeddingService(Options.Create(aiOptions));
+if (!validateOnly && !embeddings.IsConfigured) return Fail(1, $"Embeddings are not configured: {embeddings.NotConfiguredReason}.");
+
+// Questions and documents, checked before any Azure call
+List<EvalQuestion> questions;
+try { questions = LoadQuestions(Path.Combine(AppContext.BaseDirectory, "questions.json")); }
+catch (Exception ex) when (ex is IOException or JsonException or InvalidDataException) { return Fail(2, $"questions.json: {ex.Message}"); }
+
+var documentsRoot = Path.Combine(repoRoot, "scripts", "demo-documents");
+var documents = new List<(string File, string Title, string Language, IReadOnlyList<ChunkDraft> Drafts)>();
+foreach (var language in new[] { "en", "de" })
+{
+    var folder = Path.Combine(documentsRoot, language);
+    if (!Directory.Exists(folder)) return Fail(2, $"Missing folder scripts/demo-documents/{language}.");
+    foreach (var path in Directory.GetFiles(folder, "*.md").OrderBy(p => p, StringComparer.Ordinal))
+    {
+        var content = File.ReadAllText(path, Encoding.UTF8);
+        var title = TitleOf(content, Path.GetFileNameWithoutExtension(path));
+        var drafts = DocumentChunker.Split(title, content, documentOptions.ChunkSize, documentOptions.ChunkOverlap);
+        documents.Add(($"{language}/{Path.GetFileName(path)}", title, language, drafts));
+    }
+}
+
+var sections = documents.SelectMany(d => d.Drafts.Select(c => new RankedHit(d.File, c.Section, d.Language, 0))).ToList();
+var problems = questions.SelectMany(q => q.Accepted
+        .Where(a => !sections.Any(s => RetrievalMetrics.IsCorrect(new EvalQuestion(q.Id, q.Language, q.Question, new[] { a }), s)))
+        .Select(a => $"{q.Id}: no section \"{a.Section}\" in {a.File}"))
+    .ToList();
+if (problems.Count > 0) return Fail(2, "questions.json names sections that do not exist:\n  " + string.Join("\n  ", problems));
+
+var chunkCount = documents.Sum(d => d.Drafts.Count);
+Console.WriteLine($"{documents.Count} documents, {chunkCount} chunks, {questions.Count} questions ({questions.Count(q => q.Answerable)} answerable).");
+if (validateOnly)
+{
+    Console.WriteLine("questions.json is valid. No Azure calls were made.");
+    return 0;
+}
+
+Console.WriteLine($"Embedding model: {embeddings.ModelName}");
+var store = new InMemoryDocumentChunkStore();
+var search = new DocumentSearch(embeddings, store, documentOptions, NullLogger<DocumentSearch>.Instance);
+var results = new List<QuestionResult>();
+try
+{
+    // Index: the real chunker's EmbeddedText, embedded by the real service, as the import does
+    foreach (var doc in documents)
+    {
+        for (var i = 0; i < doc.Drafts.Count; i += EmbedBatchSize)
+        {
+            var batch = doc.Drafts.Skip(i).Take(EmbedBatchSize).ToList();
+            var vectors = await embeddings.EmbedAsync(batch.Select(b => b.EmbeddedText).ToList());
+            if (vectors.Count != batch.Count || vectors.Any(v => v.Length != DocumentOptions.EmbeddingDimensions))
+                return Fail(3, $"The embedding service returned an unexpected result for {doc.File} (expected {DocumentOptions.EmbeddingDimensions} numbers per text).");
+            for (var j = 0; j < batch.Count; j++)
+                store.Add(new DocumentChunk
+                {
+                    PropertyId = EvaluationPropertyId,
+                    DocumentId = doc.File,
+                    DocumentKey = Path.GetFileNameWithoutExtension(doc.File),
+                    DocumentTitle = doc.Title,
+                    SectionHeading = batch[j].Section,
+                    Language = doc.Language,
+                    ChunkIndex = batch[j].Index,
+                    Text = batch[j].Text,
+                    Embedding = vectors[j],
+                    EmbeddingModel = embeddings.ModelName,
+                    ContentHash = batch[j].ContentHash
+                });
+        }
+    }
+    Console.WriteLine($"Indexed {store.Count} chunks. Searching...");
+
+    // Search: one call per question through the real DocumentSearch
+    foreach (var q in questions)
+    {
+        var hits = await search.SearchAsync(new[] { EvaluationPropertyId }, q.Question);
+        results.Add(new QuestionResult(q, hits.Select(h => new RankedHit(h.DocumentId, h.Section, h.Language, h.Score)).ToList()));
+    }
+}
+catch (AssistantProviderException ex)
+{
+    return Fail(3, $"Embedding provider error ({ex.Failure}): {ex.Message}");
+}
+
+if (results.All(r => r.Hits.Count == 0)) return Fail(3, "Every search came back empty. Check that the embedding deployment is text-embedding-3-large (3072 dimensions).");
+
+var report = EvaluationReport.Build(results, embeddings.ModelName, documents.Count, chunkCount, TopK, configuredMinScore, DateTime.UtcNow);
+var resultsDir = Path.Combine(repoRoot, "AssistantEvaluation", "results");
+Directory.CreateDirectory(resultsDir);
+var stamp = report.GeneratedAtUtc.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+var markdownPath = Path.Combine(resultsDir, $"retrieval-{stamp}.md");
+var jsonPath = Path.Combine(resultsDir, $"retrieval-{stamp}.json");
+File.WriteAllText(markdownPath, report.ToMarkdown(), new UTF8Encoding(false));
+File.WriteAllText(jsonPath, report.ToJson(), new UTF8Encoding(false));
+
+Console.WriteLine();
+Console.Write(report.ToConsoleSummary());
+Console.WriteLine();
+Console.WriteLine($"Full report: {markdownPath}");
+Console.WriteLine($"             {jsonPath}");
+return 0;
+
+static int Fail(int code, string message)
+{
+    Console.Error.WriteLine(message);
+    return code;
+}
+
+static string? FindRepoRoot()
+{
+    foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
+    {
+        for (var dir = new DirectoryInfo(start); dir != null; dir = dir.Parent)
+            if (File.Exists(Path.Combine(dir.FullName, "testAngularAPI.sln"))) return dir.FullName;
+    }
+    return null;
+}
+
+// As the Assistant Documents screen: the first "# Heading", else the file name
+static string TitleOf(string content, string fileName)
+{
+    var match = Regex.Match(content.TrimStart('\uFEFF'), @"^\s*#\s+(.+)$", RegexOptions.Multiline);
+    var title = match.Success ? match.Groups[1].Value.Trim() : fileName;
+    return title.Length > 200 ? title[..200] : title;
+}
+
+static List<EvalQuestion> LoadQuestions(string path)
+{
+    var questions = JsonSerializer.Deserialize<List<EvalQuestion>>(File.ReadAllText(path, Encoding.UTF8), new JsonSerializerOptions(JsonSerializerDefaults.Web))
+                    ?? throw new InvalidDataException("the file is empty.");
+    foreach (var q in questions)
+    {
+        if (string.IsNullOrWhiteSpace(q.Id) || string.IsNullOrWhiteSpace(q.Question)) throw new InvalidDataException("every question needs an id and a question.");
+        if (q.Language is not ("en" or "de")) throw new InvalidDataException($"{q.Id}: language must be \"en\" or \"de\".");
+        if (q.Accepted == null) throw new InvalidDataException($"{q.Id}: \"accepted\" is missing (use [] for a question the documents cannot answer).");
+    }
+    var duplicate = questions.GroupBy(q => q.Id).FirstOrDefault(g => g.Count() > 1);
+    if (duplicate != null) throw new InvalidDataException($"the id {duplicate.Key} is used twice.");
+    return questions;
+}

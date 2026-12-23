@@ -4,8 +4,8 @@ using MongoDB.Bson.Serialization.Attributes;
 namespace PropertyMaster.Application.Assistant;
 
 /// <summary>
-/// Settings of the document search, section "AI:Documents". None are secret. MinScore is provisional until it has been
-/// tuned on real questions (the top scores are logged on every search, see docs/assistant.md).
+/// Settings of the document search, section "AI:Documents". None are secret. MinScore was measured with
+/// AssistantEvaluation on the demo documents (see AssistantEvaluation/README.md); the top scores are also logged on every search.
 /// </summary>
 public sealed class DocumentOptions
 {
@@ -19,9 +19,10 @@ public sealed class DocumentOptions
 
     /// <summary>
     /// A match below this score is dropped. Atlas cosine scores are (1 + cosine) / 2, so they run from 0.5 (unrelated)
-    /// to 1 (identical) in practice: a value like 0.5 filters almost nothing.
+    /// to 1 (identical) in practice: a value like 0.5 filters almost nothing. 0.69 kept a correct section for every answerable
+    /// test question of AssistantEvaluation (text-embedding-3-large).
     /// </summary>
-    public double MinScore { get; set; } = 0.70;
+    public double MinScore { get; set; } = 0.69;
 
     public int TopK { get; set; } = 5;
 

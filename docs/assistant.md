@@ -81,7 +81,7 @@ Backend only so far: there is no import screen and the chat panel does not show 
 `AI:EmbeddingDeploymentName` = the Azure OpenAI deployment of `text-embedding-3-large` (same endpoint and key as the chat model, provider `AzureOpenAI` only).
 Empty or missing: the `SearchHotelDocuments` tool is not offered, the system prompt has no document rules, and the assistant works exactly as before. An import of NEW or changed text answers 503; re-importing unchanged text still works.
 Terraform: variable `ai_embedding_deployment_name` -> App Setting `AI__EmbeddingDeploymentName` (only with `ai_api_key`). It was not applied and not validated (no terraform on the dev machine).
-Other settings, section `AI:Documents` (none secret): `MinScore` (default 0.70, **provisional**, see tuning), `TopK` 5, `NumCandidates` 100, `MaxContentChars` 100000, `ChunkSize` 1200, `ChunkOverlap` 150, `MaxChunksPerDocument` 150, `VectorIndexName` `document_chunks_vector`.
+Other settings, section `AI:Documents` (none secret): `MinScore` (default 0.69, measured with `AssistantEvaluation`, see tuning), `TopK` 5, `NumCandidates` 100, `MaxContentChars` 100000, `ChunkSize` 1200, `ChunkOverlap` 150, `MaxChunksPerDocument` 150, `VectorIndexName` `document_chunks_vector`.
 
 ### Collection `AssistantDocumentChunks` and the Atlas index
 One document per chunk: `propertyId`, `documentId`, `documentKey`, `documentTitle`, `sectionHeading`, `language`, `chunkIndex`, `text`, `embedding`, `embeddingModel`, `contentHash`, `importedAt`, `importedBy`.
@@ -116,7 +116,11 @@ Matches below `MinScore` are dropped; with none left the tool says nothing relev
 The chat response has an optional `sources` list (`documentId`, `propertyId`, `title`, `section`, `score`), filled by the server from the tool results of that turn (`AssistantTurnContext.Sources`), never parsed from the model's text. It lists every passage the tool returned, whether or not the model quoted it. Daily message limits, the booking tools and the confirmation flow are unchanged; embedding calls do not count as messages.
 
 ### Tuning MinScore
-Every search logs (Information) the number of candidates, the top 5 scores, the minimum and how many were kept, never the question or the text. Import the demo documents, ask about 10 related and 10 unrelated questions, note the top score of each (log lines `Document search: ...`), and set `AI:Documents:MinScore` between the highest unrelated top score and the lowest related one. 0.70 is a placeholder, not a measured value.
+Every search logs (Information) the number of candidates, the top 5 scores, the minimum and how many were kept, never the question or the text. Import the demo documents, ask about 10 related and 10 unrelated questions, note the top score of each (log lines `Document search: ...`), and set `AI:Documents:MinScore` between the highest unrelated top score and the lowest related one.
+
+`AssistantEvaluation/` does this without Atlas or the API: it embeds the demo documents with the real chunker, embedding service and `DocumentSearch`, runs 30 test questions (20 answerable in English and German, 10 not answerable) and reports Hit@1, Hit@5, MRR and what every MinScore from 0.50 to 0.90 would keep and drop. It only recommends a value; see [AssistantEvaluation/README.md](../AssistantEvaluation/README.md).
+
+The default 0.69 comes from that evaluation (text-embedding-3-large): it keeps a correct section for all 20 answerable questions and returns nothing for 7 of the 10 unanswerable ones. The three that still return a section (room service, gym, laundry) score 0.70 to 0.72, so the model's instruction to answer only from the returned text has to handle them. Related and unrelated scores overlap around 0.69 to 0.72, so re-run the evaluation after changing the embedding model, the chunking or the documents.
 
 ### Testing locally against a separate Atlas dev database
 Vector search needs Atlas (a plain local MongoDB cannot run `$vectorSearch`). Never point this at production data:
@@ -127,7 +131,9 @@ Vector search needs Atlas (a plain local MongoDB cannot run `$vectorSearch`). Ne
 5. Ask in the chat (or `POST Assistant/chat`) and read the `sources` and the `Document search:` log lines. The index needs about a minute to become queryable after the first import.
 The unit tests need none of this: `dotnet test APIUnitProject.Tests --filter "FullyQualifiedName~AssistantDocumentsTests"`.
 
-**Not verified live:** the Azure embedding call, the Atlas `$vectorSearch` and the chosen `MinScore` have not been run (no Atlas cluster or embedding key was available); only the unit tests with fakes and the shape of the pipeline stage are covered.
+**Verified:** the Azure embedding call and the chunker, `DocumentSearch` and `MinScore` against real text-embedding-3-large embeddings, with `AssistantEvaluation` (in-memory store that scores like Atlas cosine).
+
+**Not verified live:** the Atlas `$vectorSearch` itself; for it only the unit tests with fakes and the shape of the pipeline stage are covered.
 
 ### Assistant Documents screen (Admin Reports > Assistant Documents)
 Route `/propertyLanding/assistant-documents` (`app/src/app/core/Settings/AssistantDocuments/`). Pick a property, see its documents (title, language, sections, last updated), upload a `.md` file with a title and language (`en` or `de`), or delete a document after a confirmation. It calls the three endpoints above; the API decides access every time, the screen only shows its messages.
