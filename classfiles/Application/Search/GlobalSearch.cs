@@ -48,6 +48,20 @@ namespace PropertyMaster.Application.Search
             if (ids.Count > 0) anyOf.Add(f.In("guestId", ids));
             return f.And(f.In("propertyId", propertyIds), f.Or(anyOf));
         }
+
+        /// <summary>
+        /// Guests whose name matches (each word in the first or last name), for following them to their bookings. Only
+        /// the name: a user without Guest Master access must not be able to look up a guest by email or phone here.
+        /// </summary>
+        public static FilterDefinition<BsonDocument> GuestNames(string text)
+        {
+            var f = Builders<BsonDocument>.Filter;
+            var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(5)
+                .Select(w => new BsonRegularExpression(Regex.Escape(w), "i"))
+                .Select(p => f.Or(f.Regex("firstName", p), f.Regex("lastName", p)))
+                .ToList();
+            return words.Count == 0 ? f.Empty : f.And(words);
+        }
     }
 
     public class GlobalSearchQueryHandler : IRequestHandler<GlobalSearchQuery, GlobalSearchResult>
@@ -64,44 +78,57 @@ namespace PropertyMaster.Application.Search
             var text = GlobalSearchFilter.Normalise(r.Text);
             if (text == null || (r.GuestPropertyIds.Count == 0 && r.BookingPropertyIds.Count == 0)) return GlobalSearchResult.Empty;
 
-            var f = Builders<BsonDocument>.Filter;
-            var guests = _db.GetCollection<BsonDocument>(MongoCollections.GuestsCollection);
-            var byName = Builders<BsonDocument>.Sort.Ascending("firstName").Ascending("lastName").Ascending("guestId");
+            // The two searches don't depend on each other: run them side by side, so the slower one sets the time
+            var guestSearch = r.GuestPropertyIds.Count > 0 ? FindGuests(text, r.GuestPropertyIds, ct) : Task.FromResult(new List<GuestSearchHit>());
+            var bookingSearch = r.BookingPropertyIds.Count > 0 ? FindBookings(text, r.BookingPropertyIds, ct) : Task.FromResult(new List<BookingSearchHit>());
+            await Task.WhenAll(guestSearch, bookingSearch);
 
-            var guestHits = new List<GuestSearchHit>();
-            if (r.GuestPropertyIds.Count > 0)
+            return new GlobalSearchResult(await guestSearch, await bookingSearch);
+        }
+
+        private IMongoCollection<BsonDocument> Guests => _db.GetCollection<BsonDocument>(MongoCollections.GuestsCollection);
+
+        private async Task<List<GuestSearchHit>> FindGuests(string text, IReadOnlyList<int> propertyIds, CancellationToken ct)
+        {
+            var byName = Builders<BsonDocument>.Sort.Ascending("firstName").Ascending("lastName").Ascending("guestId");
+            var docs = await Guests.Find(Builders<BsonDocument>.Filter.And(GuestScope.Filter(propertyIds), GuestListFilter.Search(text)))
+                .Sort(byName).Limit(GlobalSearchFilter.MaxPerKind).ToListAsync(ct);
+            return docs.Select(d => new GuestSearchHit(GuestDoc.Long(d, "guestId"), FullName(d),
+                GuestDoc.Text(d, "email") is { Length: > 0 } e ? e : GuestDoc.Text(d, "phoneNumber"))).ToList();
+        }
+
+        private async Task<List<BookingSearchHit>> FindBookings(string text, IReadOnlyList<int> propertyIds, CancellationToken ct)
+        {
+            var f = Builders<BsonDocument>.Filter;
+
+            // Bookings only carry the guest id: find the guests whose name matches first (with their names, for the rows)
+            var namedGuests = await Guests.Find(f.And(GuestScope.Filter(propertyIds), GlobalSearchFilter.GuestNames(text)))
+                .Project(Builders<BsonDocument>.Projection.Include("guestId").Include("firstName").Include("lastName"))
+                .Limit(GuestsForBookings).ToListAsync(ct);
+            var names = NamesById(namedGuests);
+
+            var bookings = await _db.GetCollection<BsonDocument>(MongoCollections.BookingsCollection)
+                .Find(GlobalSearchFilter.Bookings(text, propertyIds, names.Keys))
+                .Sort(Builders<BsonDocument>.Sort.Descending("checkInDate")).Limit(GlobalSearchFilter.MaxPerKind).ToListAsync(ct);
+
+            // Only bookings found by id or room number can have a guest whose name we don't have yet
+            var missing = bookings.Select(b => GuestDoc.Long(b, "guestId")).Where(id => id > 0 && !names.ContainsKey(id)).Distinct().ToList();
+            if (missing.Count > 0)
             {
-                var docs = await guests.Find(f.And(GuestScope.Filter(r.GuestPropertyIds), GuestListFilter.Search(text)))
-                    .Sort(byName).Limit(GlobalSearchFilter.MaxPerKind).ToListAsync(ct);
-                guestHits = docs.Select(d => new GuestSearchHit(GuestDoc.Long(d, "guestId"), FullName(d),
-                    GuestDoc.Text(d, "email") is { Length: > 0 } e ? e : GuestDoc.Text(d, "phoneNumber"))).ToList();
+                var more = await Guests.Find(f.And(f.In("guestId", missing), f.In("propertyId", propertyIds)))
+                    .Project(Builders<BsonDocument>.Projection.Include("guestId").Include("firstName").Include("lastName")).ToListAsync(ct);
+                foreach (var (id, name) in NamesById(more)) names[id] = name;
             }
 
-            var bookingHits = new List<BookingSearchHit>();
-            if (r.BookingPropertyIds.Count > 0)
-            {
-                // Bookings only carry the guest id: find the guests whose name matches first
-                var namedGuests = await guests.Find(f.And(GuestScope.Filter(r.BookingPropertyIds), GuestListFilter.Search(text)))
-                    .Project(Builders<BsonDocument>.Projection.Include("guestId")).Limit(GuestsForBookings).ToListAsync(ct);
-
-                var bookings = await _db.GetCollection<BsonDocument>(MongoCollections.BookingsCollection)
-                    .Find(GlobalSearchFilter.Bookings(text, r.BookingPropertyIds, namedGuests.Select(g => GuestDoc.Long(g, "guestId"))))
-                    .Sort(Builders<BsonDocument>.Sort.Descending("checkInDate")).Limit(GlobalSearchFilter.MaxPerKind).ToListAsync(ct);
-
-                var bookedGuestIds = bookings.Select(b => GuestDoc.Long(b, "guestId")).Where(id => id > 0).Distinct().ToList();
-                var names = bookedGuestIds.Count == 0 ? new Dictionary<long, string>()
-                    : (await guests.Find(f.And(f.In("guestId", bookedGuestIds), f.In("propertyId", r.BookingPropertyIds))).ToListAsync(ct))
-                        .GroupBy(g => GuestDoc.Long(g, "guestId")).ToDictionary(g => g.Key, g => FullName(g.First()));
-
-                bookingHits = bookings.Select(b => new BookingSearchHit(GuestDoc.Text(b, "bookingId"),
+            return bookings.Select(b => new BookingSearchHit(GuestDoc.Text(b, "bookingId"),
                     names.TryGetValue(GuestDoc.Long(b, "guestId"), out var n) ? n : "",
                     GuestDoc.Text(b, "roomNumber"), GuestDoc.Date(b, "checkInDate"), GuestDoc.Date(b, "checkOutDate"),
                     GuestDoc.Text(b, "status") is { Length: > 0 } s ? s : "confirmed"))
-                    .Where(b => b.BookingId.Length > 0).ToList();
-            }
-
-            return new GlobalSearchResult(guestHits, bookingHits);
+                .Where(b => b.BookingId.Length > 0).ToList();
         }
+
+        private static Dictionary<long, string> NamesById(IEnumerable<BsonDocument> guests) =>
+            guests.GroupBy(g => GuestDoc.Long(g, "guestId")).Where(g => g.Key > 0).ToDictionary(g => g.Key, g => FullName(g.First()));
 
         private static string FullName(BsonDocument d) =>
             $"{GuestDoc.Text(d, "firstName")} {GuestDoc.Text(d, "lastName")}".Trim();

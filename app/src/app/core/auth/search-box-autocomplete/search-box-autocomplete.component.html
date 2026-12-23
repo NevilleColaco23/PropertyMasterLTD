@@ -42,7 +42,7 @@
               [id]="'ib-search-opt-' + i"
               [attr.aria-selected]="i === selectedIndex"
               [class.ib-search__item--active]="i === selectedIndex"
-              (mouseenter)="selectedIndex = i"
+              (mousemove)="onRowMouseMove($event, i)"
               (mousedown)="$event.preventDefault()"
               (click)="select(r)"
             >

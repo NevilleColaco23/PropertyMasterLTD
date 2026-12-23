@@ -1,13 +1,14 @@
-import { Component, ElementRef, ViewChild, Output, EventEmitter, Input, OnChanges, HostListener, inject, DestroyRef } from '@angular/core';
+import { Component, ElementRef, ViewChild, Output, EventEmitter, Input, OnChanges, HostListener, inject, DestroyRef, ChangeDetectorRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { Subject, catchError, debounceTime, of, switchMap } from 'rxjs';
+import { Subject, catchError, of, switchMap, timer } from 'rxjs';
 import { APP_CONFIG } from '../../../configuration/app.config.token';
 import { LOG_SEARCH } from '../../../common/Constants/Constants';
 import { LoggingService } from '../../system/service/logging.service';
 import { PropertySelectionComponent } from '../../../property/property-selection/property-selection.component';
+import { silentLoadingContext } from '../../interceptors/loading.interceptor';
 
 export interface GetSearchResultsDTO {
   label: string;
@@ -36,6 +37,8 @@ interface SearchRow {
 
 const MAX_PAGES = 8;
 const MIN_RECORD_QUERY = 2;
+/** Pause after the last key before asking the API (a newer key press cancels the request anyway). */
+const RECORD_WAIT_MS = 150;
 const NO_RECORDS: RecordResults = { guests: [], bookings: [] };
 
 export const SEARCH_GROUP_TITLES: Record<RowKind, string> = { page: 'Pages', guest: 'Guests', booking: 'Bookings' };
@@ -43,6 +46,8 @@ export const SEARCH_GROUP_TITLES: Record<RowKind, string> = { page: 'Pages', gue
 const STATUS_LABELS: Record<string, string> = {
   confirmed: 'Confirmed', unconfirmed: 'Unconfirmed', pending: 'Pending', checkedin: 'Checked in',
   checkedout: 'Checked out', cancelled: 'Cancelled', noshow: 'No-show',
+  // spellings found in older bookings
+  checkin: 'Checked in', checkout: 'Checked out', canceled: 'Cancelled',
 };
 
 /**
@@ -77,20 +82,26 @@ export class SearchBoxAutocompleteComponent implements OnChanges {
   private pageRows: SearchRow[] = [];
   private recordRows: SearchRow[] = [];
   private recordQuery$ = new Subject<string>();
+  private lastPointer = '';
 
   private http = inject(HttpClient);
   private apiUrl = inject(APP_CONFIG).apiUrl;
   private loggingService = inject(LoggingService);
+  private cdr = inject(ChangeDetectorRef);
 
   constructor() {
+    // The wait is inside switchMap, so every keystroke also cancels a request already on its way: a slow answer for
+    // an older query ("jan") can never show, or be opened with Enter, as the results for the newer one ("jane")
     this.recordQuery$.pipe(
-      debounceTime(250),
-      switchMap(q => q.length < MIN_RECORD_QUERY ? of(null) : this.fetchRecords(q)),
+      switchMap(q => q.length < MIN_RECORD_QUERY ? of(null) : timer(RECORD_WAIT_MS).pipe(switchMap(() => this.fetchRecords(q)))),
       takeUntilDestroyed(inject(DestroyRef))
     ).subscribe(res => {
       this.isLoadingRecords = false;
       this.recordRows = res ? this.toRecordRows(res) : [];
       this.mergeRows();
+      // The app is zoneless: without this the new rows only appear at the next key press or mouse move, so the
+      // highlight that ↑/↓ and Enter act on would not match what the user sees
+      this.cdr.markForCheck();
     });
   }
 
@@ -151,8 +162,10 @@ export class SearchBoxAutocompleteComponent implements OnChanges {
   private fetchRecords(q: string) {
     let params = new HttpParams().set('q', q);
     PropertySelectionComponent.getSelectedPropertyIds().forEach(id => params = params.append('propertyIds', id));
-    // A failed record search must not break page search: show pages only
-    return this.http.get<RecordResults>(`${this.apiUrl}/Search`, { params }).pipe(catchError(() => of(NO_RECORDS)));
+    // Runs as the user types, so it must not raise the full-screen loader (which would also swallow clicks on the
+    // results). A failed record search must not break page search: show pages only
+    return this.http.get<RecordResults>(`${this.apiUrl}/Search`, { params, context: silentLoadingContext() })
+      .pipe(catchError(() => of(NO_RECORDS)));
   }
 
   private toRecordRows(res: RecordResults): SearchRow[] {
@@ -247,6 +260,18 @@ export class SearchBoxAutocompleteComponent implements OnChanges {
         }
         break;
     }
+  }
+
+  /**
+   * The mouse picks the row only when it really moves. When ↑/↓ scroll the list under a resting pointer, the browser
+   * reports the mouse over the next row (mouseenter, or a mousemove at the same spot); following that would snap the
+   * highlight back and undo every other key press.
+   */
+  onRowMouseMove(event: MouseEvent, i: number): void {
+    const at = `${event.screenX},${event.screenY}`;
+    if (at === this.lastPointer) return;
+    this.lastPointer = at;
+    this.selectedIndex = i;
   }
 
   private scrollSelectedIntoView(): void {
