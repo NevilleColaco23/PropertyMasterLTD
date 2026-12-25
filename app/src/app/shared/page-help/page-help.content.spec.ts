@@ -2,11 +2,12 @@ import { HelpGuideData } from '../help-guide-dialog/help-guide-dialog.component'
 import * as bookings from './bookings-help.content';
 import * as master from './master-help.content';
 import * as admin from './admin-help.content';
+import * as auth from './auth-help.content';
 
 const REPORT_KEYS = ['revenue', 'occupancy', 'arrivals-departures', 'outstanding-payments', 'cancellations'];
 
 const guides = [
-  ...[bookings, master, admin].flatMap(m => Object.values(m)).filter((v): v is HelpGuideData => typeof v === 'object'),
+  ...[bookings, master, admin, auth].flatMap(m => Object.values(m)).filter((v): v is HelpGuideData => typeof v === 'object'),
   ...REPORT_KEYS.map(bookings.reportHelpFor)
 ];
 

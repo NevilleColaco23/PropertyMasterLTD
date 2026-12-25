@@ -25,6 +25,15 @@ describe('CreateUser', () => {
     expect(component).toBeTruthy();
   });
 
+  it('marks the second password box when the passwords differ', () => {
+    component.form.patchValue({ password: 'password1', confirmPassword: 'password2' });
+    component.form.markAllAsTouched();
+
+    expect(component.confirmMatcher.isErrorState(component.f.confirmPassword, null)).toBeTrue();
+    component.form.patchValue({ confirmPassword: 'password1' });
+    expect(component.confirmMatcher.isErrorState(component.f.confirmPassword, null)).toBeFalse();
+  });
+
   it('says that access to a recognised property is waiting for approval', () => {
     spyOn(TestBed.inject(AuthService), 'signUp').and.returnValue(of(new HttpResponse({
       body: { email: 'new@example.test', linkedProperties: ['Sea View'], unknownPropertyCodes: [] }

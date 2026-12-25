@@ -1,10 +1,8 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
-import { MatCardModule } from '@angular/material/card';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon'; // For search icon
-import { MatDivider } from '@angular/material/divider'; // For search icon
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { Router } from '@angular/router';
@@ -17,6 +15,8 @@ import { LOG_LOGIN_SUCCESS } from '../../../common/Constants/Constants';
 import { LoggingService } from '../../system/service/logging.service';
 import { AppVersionComponent } from '../../system/app-version/app-version';
 import { environment } from '../../../environments/environment';
+import { HelpButtonComponent } from '../../../shared/help-button/help-button.component';
+import { LOGIN_HELP } from '../../../shared/page-help/auth-help.content';
 
 
 
@@ -25,19 +25,27 @@ enum LocalLoginState {
   Waiting,
   Success,
   ErrorWrongData,
-  ErrorOther
+  ErrorOther,
+  ErrorGuest
 }
 
 @Component({
   selector: 'app-login-form',
   standalone: true,
-  imports: [MatCardModule, ReactiveFormsModule, MatFormFieldModule, MatIconModule, MatDivider, MatInputModule, MatButtonModule, AppVersionComponent],
+  imports: [HelpButtonComponent, ReactiveFormsModule, MatFormFieldModule, MatIconModule, MatInputModule, MatButtonModule, AppVersionComponent],
   templateUrl: './login-form.html',
-  styleUrl: './login-form.css'
+  styleUrls: ['../auth-page.css', './login-form.css']
 })
 
 export class LoginFormComponent  {
+  /** The text of the Help button. */
+  readonly help = LOGIN_HELP;
+  /** The app runs without zone.js change detection, so fields set after an API call need markForCheck to show. */
+  private cdr = inject(ChangeDetectorRef);
+
   hidePassword = true;
+  /** Why the last login failed, shown above the form. */
+  loginError = '';
 
   // Declare loginForm but initialize in constructor or after constructor
   loginForm;
@@ -58,6 +66,7 @@ export class LoginFormComponent  {
     if (this.loginForm.valid) {
     this.loaderService.show();
 
+    this.loginError = '';
     const loginData = this.loginForm.value;
       
     this.localLoginState = LocalLoginState.Waiting;
@@ -91,18 +100,15 @@ export class LoginFormComponent  {
         this.loginForm.enable();
 
         if (err.status == 401) {
-          // Check if it's an unactivated account error
-          if (err.error?.message && err.error.message.includes('activate')) {
-            alert('❌ Account Not Activated\n\n' + err.error.message);
-          }
+          // An account that is not activated yet says so; anything else is a wrong email or password
+          this.loginError = err.error?.message?.includes('activate') ? err.error.message : 'Wrong email or password.';
           this.localLoginState = LocalLoginState.ErrorWrongData;
-        } else if (err.status == 403 && err.error?.message) {
-          // Deactivated in User Account Master, or locked for a few minutes after too many failed sign-ins
-          alert('🔒 Account Locked\n\n' + err.error.message);
-          this.localLoginState = LocalLoginState.ErrorOther;
         } else {
+          // With a message: deactivated in User Account Master, locked for a few minutes, or too many requests
+          this.loginError = err.error?.message || 'Could not log in. Please try again.';
           this.localLoginState = LocalLoginState.ErrorOther;
         }
+        this.cdr.markForCheck();
       });
     }
   }
@@ -123,12 +129,14 @@ export class LoginFormComponent  {
         this.router.navigate(['/propertySelector']);
       },
       error: err => {
-        this.localLoginState = LocalLoginState.ErrorOther;
+        this.localLoginState = LocalLoginState.ErrorGuest;
+        this.cdr.markForCheck();
         console.error('Guest login failed', err);
         // Auto-clear the error after 6 s so the user can retry
         timer(6000).subscribe(() => {
-          if (this.localLoginState === LocalLoginState.ErrorOther)
+          if (this.localLoginState === LocalLoginState.ErrorGuest)
             this.localLoginState = LocalLoginState.None;
+          this.cdr.markForCheck();
         });
       }
     });

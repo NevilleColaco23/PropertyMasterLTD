@@ -1,18 +1,27 @@
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { environment } from '../../../environments/environment';
+import { HelpButtonComponent } from '../../../shared/help-button/help-button.component';
+import { ACTIVATE_ACCOUNT_HELP } from '../../../shared/page-help/auth-help.content';
 
 @Component({
   selector: 'app-activate-account',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [HelpButtonComponent, FormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule],
   templateUrl: './activate-account.html',
-  styleUrls: ['./activate-account.css']
+  styleUrls: ['../auth-page.css', './activate-account.css']
 })
 export class ActivateAccountComponent implements OnInit {
+  /** The text of the Help button. */
+  readonly help = ACTIVATE_ACCOUNT_HELP;
+
   loading = true;
   success = false;
   message = '';
@@ -21,6 +30,8 @@ export class ActivateAccountComponent implements OnInit {
   showResendForm = false;
   resendEmail = '';
   resendLoading = false;
+  /** A new link was asked for, so the page no longer says that activation failed. */
+  resendSent = false;
 
   constructor(
     private route: ActivatedRoute,
@@ -106,12 +117,15 @@ export class ActivateAccountComponent implements OnInit {
       next: (response) => {
         this.resendLoading = false;
         this.showResendForm = false;
+        this.resendSent = true;
         this.message = response.message || 'Activation email sent! Please check your inbox.';
         this.resendEmail = '';
+        this.cdr.markForCheck();
       },
       error: (error: HttpErrorResponse) => {
         this.resendLoading = false;
-        
+        this.cdr.markForCheck();
+
         if (error.error && error.error.message) {
           alert(error.error.message);
         } else {

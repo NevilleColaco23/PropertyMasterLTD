@@ -1,11 +1,10 @@
 import { Component, inject } from '@angular/core';
 import { AbstractControl, FormBuilder, ValidationErrors, Validators } from '@angular/forms';
-import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
-import { MatDividerModule } from '@angular/material/divider';
+import { ErrorStateMatcher } from '@angular/material/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -16,6 +15,8 @@ import { catchError } from 'rxjs/internal/operators/catchError';
 import { environment } from '../../../environments/environment';
 import { HttpClient } from '@angular/common/http';
 import { ErrorHandlingService } from '../../system/service/error-handling-service.service';
+import { HelpButtonComponent } from '../../../shared/help-button/help-button.component';
+import { CREATE_USER_HELP } from '../../../shared/page-help/auth-help.content';
 
 function passwordMatchValidator(group: AbstractControl): ValidationErrors | null {
   const password = group.get('password')?.value;
@@ -27,11 +28,9 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
 @Component({
   selector: 'app-create-user',
   templateUrl: './create-user.html',
-  styleUrls: ['./create-user.css'],
+  styleUrls: ['../auth-page.css', './create-user.css'],
   standalone: true,
-  imports: [MatCardModule, MatFormFieldModule, MatInputModule, ReactiveFormsModule, CommonModule,MatIconModule, MatButtonModule
-    , MatDividerModule
-  ],
+  imports: [HelpButtonComponent, MatFormFieldModule, MatInputModule, ReactiveFormsModule, CommonModule, MatIconModule, MatButtonModule],
 })
 
 
@@ -39,6 +38,14 @@ export class CreateUserComponent {
 private authService = inject(AuthService);
 private router = inject(Router);
 private errorHandling = inject(ErrorHandlingService);
+
+  /** The text of the Help button. */
+  readonly help = CREATE_USER_HELP;
+
+  /** The mismatch error sits on the form, not on this box, so the box needs telling when to show it. */
+  readonly confirmMatcher: ErrorStateMatcher = {
+    isErrorState: control => !!control?.touched && (control.invalid || this.form.hasError('passwordMismatch'))
+  };
 
   hidePassword = true;
   hideConfirmPassword = true;
