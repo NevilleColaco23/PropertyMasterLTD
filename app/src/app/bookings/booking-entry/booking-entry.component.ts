@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, OnDestroy, HostListener } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, OnInit, OnDestroy, HostListener } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, AbstractControl, FormControl } from '@angular/forms';
 import { BookingsService, PAYMENT_STATUSES, BOOKING_SOURCES } from '../services/bookings.service';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -13,11 +13,12 @@ import { MatNativeDateModule } from '@angular/material/core';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
-import { Subscription, merge } from 'rxjs';
-import { debounceTime, distinctUntilChanged, switchMap, catchError } from 'rxjs/operators';
+import { Subscription, from, merge } from 'rxjs';
+import { concatMap, debounceTime, distinctUntilChanged, switchMap, catchError, map, tap } from 'rxjs/operators';
 import { of } from 'rxjs';
 import { PropertySelectionComponent } from '../../property/property-selection/property-selection.component';
 import { GuestsService, GuestSummary } from '../../services/guests.service';
+import { GuestMasterService } from '../../core/Settings/GuestMaster/guest-master.service';
 import { RoomsService, RoomSummary } from '../../services/rooms.service';
 import { NotificationService } from '../../services/notification.service';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -54,10 +55,15 @@ const DRAFT_MAX_AGE_MS = 14 * 24 * 3600 * 1000;
 export interface BookingDocument {
   file: File;
   type: string;
+  /** Upload result; not set until the booking is saved. */
+  status?: 'uploading' | 'saved' | 'failed';
+  error?: string;
 }
 
 export const DOCUMENT_TYPES = ['Passport', 'National ID', 'Driving licence', 'Visa', 'Booking voucher', 'Payment proof', 'Other'];
-const MAX_DOC_BYTES = 10 * 1024 * 1024;
+// The API's limits (GuestFileRules)
+const MAX_DOC_BYTES = 5 * 1024 * 1024;
+const DOC_CONTENT_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 
 export const CURRENCIES = [
   { code: 'INR', label: 'INR – Indian rupee' },
@@ -101,9 +107,12 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
   readonly help = NEW_BOOKING_HELP;
 
   private fb = inject(FormBuilder);
+  /** The app runs without zone.js change detection, so fields set after an API call need markForCheck to show. */
+  private cdr = inject(ChangeDetectorRef);
   bookingsService = inject(BookingsService);
   router = inject(Router);
   private guestsService = inject(GuestsService);
+  private guestMaster = inject(GuestMasterService);
   private roomsService = inject(RoomsService);
   private notifications = inject(NotificationService);
   /** Guest demo account: can make bookings on the demo property, but no emails are sent */
@@ -509,8 +518,12 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
   private addFiles(files: FileList | null): void {
     if (!files) return;
     for (const file of Array.from(files)) {
+      if (!DOC_CONTENT_TYPES.includes(file.type)) {
+        this.notifications.error(`${file.name}: only PDF, JPEG, PNG or WebP files can be added`);
+        continue;
+      }
       if (file.size > MAX_DOC_BYTES) {
-        this.notifications.error(`${file.name} is larger than 10 MB`);
+        this.notifications.error(`${file.name} is larger than 5 MB`);
         continue;
       }
       this.documents.push({ file, type: this.documentType.value });
@@ -519,6 +532,43 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
 
   removeDocument(i: number): void {
     this.documents.splice(i, 1);
+  }
+
+  /** The guest the booking was saved for; their documents go to the same place as Guest Master's. */
+  private savedGuestId: number | null = null;
+
+  get documentsUploading(): boolean { return this.documents.some(d => d.status === 'uploading'); }
+
+  get failedDocuments(): number { return this.documents.filter(d => d.status === 'failed').length; }
+
+  /**
+   * Saves the attached files to the guest, one at a time; a refused file doesn't stop the others. Also used to try
+   * the failed ones again. Not cancelled when the page closes, so leaving early doesn't lose files.
+   */
+  uploadDocuments(): void {
+    const guestId = this.savedGuestId;
+    const pending = this.documents.filter(d => d.status !== 'saved');
+    if (guestId == null || !pending.length || this.documentsUploading) return;
+
+    pending.forEach(d => { d.status = 'uploading'; d.error = undefined; });
+    from(pending).pipe(
+      concatMap(d => this.guestMaster.addDocument(guestId, d.file, d.type).pipe(
+        map(() => ''),
+        catchError(err => of(this.uploadError(err))),
+        tap(error => { d.status = error ? 'failed' : 'saved'; d.error = error; this.cdr.markForCheck(); })))
+    ).subscribe({
+      complete: () => {
+        const n = this.failedDocuments;
+        if (n) this.notifications.error(`The booking is saved, but ${n} ${n === 1 ? 'document was' : 'documents were'} not`, 'Close');
+      }
+    });
+  }
+
+  private uploadError(err: any): string {
+    if (err?.status === 403) return 'You need edit access to Guest Master to save guest documents';
+    const errors = err?.error?.errors;
+    const first = errors ? (Object.values(errors)[0] as string[])?.[0] : null;
+    return first || err?.error?.message || 'Could not be uploaded';
   }
 
   formatSize(bytes: number): string {
@@ -587,6 +637,7 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
       this.notifications.error('Could not create the PDF. Please try again.');
     } finally {
       this.pdfBusy = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -599,11 +650,13 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
       next: () => {
         this.emailSending = false;
         this.emailSentTo = to;
+        this.cdr.markForCheck();
         this.notifications.success(`Booking details emailed to ${to}`);
       },
       error: (err: any) => {
         console.error('Failed to email booking', err);
         this.emailSending = false;
+        this.cdr.markForCheck();
         this.notifications.error('Could not send the email. Please try again.');
       }
     });
@@ -655,10 +708,14 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
         if (!this.pendingDraft) localStorage.removeItem(this.draftKey);
         this.draftSavedAt = null;
         this.showSaved(res?.data?.bookingId ?? res?.data?.BookingId ?? '', raw);
+        this.savedGuestId = raw.guestId;
+        this.uploadDocuments();
+        this.cdr.markForCheck();
       },
       error: (err: any) => {
         console.error('Failed to create booking', err);
         this.saving = false;
+        this.cdr.markForCheck();
         // keep the form so the user can correct it
         this.notifications.error('Could not save the booking. Please check the details and try again.');
       }

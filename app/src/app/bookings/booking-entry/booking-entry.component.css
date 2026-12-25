@@ -317,6 +317,10 @@ mat-form-field mat-icon[matPrefix] {
 .doc-name { font-size: 14px; font-weight: 500; color: #101828; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .doc-sub { font-size: 12px; color: #667085; }
 .docs-note { margin: 8px 0 0; font-size: 13px; color: #667085; text-align: right; }
+.saved-docs { margin: 20px 0; }
+.saved-docs h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: #101828; }
+.doc-list li > mat-icon.doc-ok { color: #12b76a; }
+.doc-list li > mat-icon.doc-failed, .doc-sub.doc-failed { color: #b42318; }
 
 @media (max-width: 900px) {
   .layout { grid-template-columns: 1fr; }

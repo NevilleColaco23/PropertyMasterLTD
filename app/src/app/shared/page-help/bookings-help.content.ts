@@ -92,7 +92,13 @@ export const NEW_BOOKING_HELP: HelpGuideData = {
     },
     {
       id: 'documents', title: 'Documents', icon: 'upload_file',
-      summary: 'Files added on the Documents step are not stored with the booking yet. To keep a passport or ID, upload it to the guest in Guest Master.'
+      summary: 'Files added on the Documents step are saved to the guest when you save the booking. You find them in Guest Master, on the guest\'s Documents tab.',
+      bullets: [
+        'PDF, JPEG, PNG and WebP work, up to 5 MB each. Choose the document type before you add the file.',
+        'The page shows whether each file was saved. If one was not, press Try again before you leave the page.',
+        'You need edit access to Guest Master. Without it the booking is saved, but the files are not.',
+        'Files are not kept in a draft, so add them again when you resume one.'
+      ]
     },
     {
       id: 'after', title: 'After saving', icon: 'check_circle',

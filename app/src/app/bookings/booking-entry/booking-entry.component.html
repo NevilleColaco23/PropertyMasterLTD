@@ -57,6 +57,27 @@
       </button>
     </div>
 
+    <!-- The files from the Documents step, saved to the guest -->
+    <div class="saved-docs" *ngIf="documents.length">
+      <h3>Guest documents</h3>
+      <ul class="doc-list">
+        <li *ngFor="let d of documents">
+          <mat-spinner *ngIf="d.status === 'uploading'" diameter="20"></mat-spinner>
+          <mat-icon *ngIf="d.status === 'saved'" class="doc-ok">check_circle</mat-icon>
+          <mat-icon *ngIf="d.status === 'failed'" class="doc-failed">error</mat-icon>
+          <div class="doc-info">
+            <span class="doc-name">{{ d.file.name }}</span>
+            <span class="doc-sub" [class.doc-failed]="d.status === 'failed'">
+              {{ d.type }} · {{ d.status === 'saved' ? 'Saved to the guest' : d.status === 'failed' ? 'Not saved: ' + d.error : 'Uploading...' }}
+            </span>
+          </div>
+        </li>
+      </ul>
+      <button mat-stroked-button type="button" *ngIf="failedDocuments && !documentsUploading" (click)="uploadDocuments()">
+        <mat-icon>refresh</mat-icon> Try again
+      </button>
+    </div>
+
     <!-- The guest demo never sends email (the API refuses it too) -->
     <div class="email-row" *ngIf="!isGuest">
       <mat-form-field appearance="outline">
@@ -340,7 +361,7 @@
             <ng-template matStepLabel>Documents</ng-template>
             <section class="section-card">
               <h2><mat-icon>upload_file</mat-icon> Guest documents <span class="optional">Optional</span></h2>
-              <p class="hint-text">Passport, ID, visa, vouchers or payment proof. PDF or image, up to 10 MB each.</p>
+              <p class="hint-text">Passport, ID, visa, vouchers or payment proof. PDF, JPEG, PNG or WebP, up to 5 MB each. They are saved to the guest's profile when you save the booking.</p>
 
               <mat-form-field appearance="outline" class="doc-type">
                 <mat-label>Document type</mat-label>
@@ -354,7 +375,7 @@
                      (drop)="onDrop($event)">
                 <mat-icon>cloud_upload</mat-icon>
                 <span><strong>Click to choose</strong> or drag files here</span>
-                <input type="file" multiple accept="image/*,.pdf" (change)="onFilesPicked($event)" hidden />
+                <input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" (change)="onFilesPicked($event)" hidden />
               </label>
 
               <ul class="doc-list" *ngIf="documents.length">
@@ -441,7 +462,7 @@
             {{ (f['totalPrice'].value / nights) | number:'1.0-2' }} per night
           </p>
 
-          <p class="docs-note" *ngIf="documents.length">{{ documents.length }} document{{ documents.length === 1 ? '' : 's' }} attached (not saved yet)</p>
+          <p class="docs-note" *ngIf="documents.length">{{ documents.length }} document{{ documents.length === 1 ? '' : 's' }} to save with the booking</p>
 
           <mat-checkbox formControlName="isConfirmed" class="confirmed">Mark as confirmed</mat-checkbox>
 
