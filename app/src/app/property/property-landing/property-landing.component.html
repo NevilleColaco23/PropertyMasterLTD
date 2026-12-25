@@ -157,5 +157,13 @@
 <app-assistant-chat />
 
 <main class="app-main">
+  @if (showTwoFactorReminder()) {
+    <div class="two-factor-reminder" role="status">
+      <mat-icon>phonelink_lock</mat-icon>
+      <span>You are a system admin without two-step login. Switch it on to protect every account.</span>
+      <a routerLink="/propertyLanding/profile">Open my profile</a>
+      <button mat-icon-button type="button" (click)="closeTwoFactorReminder()" aria-label="Close reminder"><mat-icon>close</mat-icon></button>
+    </div>
+  }
   <router-outlet></router-outlet>
 </main>

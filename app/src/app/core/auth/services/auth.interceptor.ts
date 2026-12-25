@@ -5,7 +5,7 @@ import { catchError, switchMap } from 'rxjs/operators';
 import { of, throwError } from 'rxjs';
 
 /** The calls that create or end a session. They carry no access token and a 401 from them never triggers a refresh. */
-const SESSION_ENDPOINT = /\/(auth\/(refresh|logout)|account\/(login|guest-login|loginExternal))(\?|$)/i;
+const SESSION_ENDPOINT = /\/(auth\/(refresh|logout)|account\/(login(\/two-factor)?|guest-login|loginExternal))(\?|$)/i;
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);

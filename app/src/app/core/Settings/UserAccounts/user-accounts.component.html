@@ -91,6 +91,7 @@
                   </span>
                 }
                 @if (u.isSystemAdmin) { <span class="badge admin"><mat-icon>verified_user</mat-icon> System admin</span> }
+                @if (u.twoFactorEnabled) { <span class="badge ok"><mat-icon>phonelink_lock</mat-icon> Two-step login</span> }
               </div>
             </div>
             <button mat-icon-button type="button" class="close" (click)="closeDetail()" aria-label="Close details"><mat-icon>close</mat-icon></button>
@@ -117,6 +118,11 @@
                     [matTooltip]="u.emailConfirmed ? 'Already activated' : (!u.email ? 'No email address' : '')">
               <mat-icon>forward_to_inbox</mat-icon> Resend activation email
             </button>
+            @if (canTurnOffTwoFactor(u)) {
+              <button mat-stroked-button type="button" class="danger-btn" [disabled]="busy()" (click)="turnOffTwoFactor(u)">
+                <mat-icon>phonelink_erase</mat-icon> Switch off two-step login
+              </button>
+            }
             <button mat-stroked-button type="button" [disabled]="busy()" (click)="toggleAdmin(u)">
               <mat-icon>{{ u.isSystemAdmin ? 'remove_moderator' : 'admin_panel_settings' }}</mat-icon>
               {{ u.isSystemAdmin ? 'Remove system admin' : 'Make system admin' }}

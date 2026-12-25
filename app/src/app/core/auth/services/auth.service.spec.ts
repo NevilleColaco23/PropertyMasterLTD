@@ -57,6 +57,23 @@ describe('AuthService (refresh-token sign-in)', () => {
     expect(JSON.stringify({ ...sessionStorage })).not.toContain('header.payload.sig');
   });
 
+  it('is not signed in while a two-step code is needed, and is after the code', async () => {
+    auth = TestBed.inject(AuthService);
+    auth.authenticate('owner@example.com', 'secret').subscribe();
+    (await request('/account/login')).flush({ twoFactorRequired: true, ticket: 't' });
+    await sleep(20);
+    expect(auth.isSignedIn()).toBeFalse();
+
+    auth.authenticateWithCode('t', '123456').subscribe();
+    const second = await request('/account/login/two-factor');
+    expect(second.request.body).toEqual({ ticket: 't', code: '123456' });
+    expect(second.request.withCredentials).toBeTrue();
+    second.flush(session('header.payload.sig'));
+    await sleep(20);
+    expect(auth.isSignedIn()).toBeTrue();
+    expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain('"t"');
+  });
+
   it('removes the token an earlier version left in localStorage', () => {
     localStorage.setItem('auth_tokenString', 'Bearer old');
     localStorage.setItem('auth_userData', '{}');

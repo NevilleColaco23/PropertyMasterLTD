@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { Router } from '@angular/router';
 import { isPlatformBrowser } from '@angular/common';
 
-import { AuthenticationSuccessData } from '../model/login-data';
+import { AuthenticationSuccessData, LoginAnswer, needsCode } from '../model/login-data';
 import { environment } from '../../../environments/environment';
 import { silentLoadingContext } from '../../interceptors/loading.interceptor';
 import { getAccessToken, setAccessToken } from '../token-store';
@@ -68,22 +68,28 @@ export class AuthService {
     return this._signInState.value;
   }
 
-  public authenticate(username: string, password: string): Observable<HttpResponse<AuthenticationSuccessData>> {
+  /** With two-step login on, the answer is a ticket for authenticateWithCode() and the user is not signed in yet. */
+  public authenticate(username: string, password: string): Observable<HttpResponse<LoginAnswer>> {
     return this.login(`${environment.apiUrl}/account/login`, { username, password });
   }
 
-  public guestLogin(): Observable<HttpResponse<AuthenticationSuccessData>> {
+  /** The second step: a code of the authenticator app, or a recovery code. */
+  public authenticateWithCode(ticket: string, code: string): Observable<HttpResponse<LoginAnswer>> {
+    return this.login(`${environment.apiUrl}/account/login/two-factor`, { ticket, code });
+  }
+
+  public guestLogin(): Observable<HttpResponse<LoginAnswer>> {
     return this.login(`${environment.apiUrl}/account/guest-login`, {});
   }
 
-  private login(url: string, body: object): Observable<HttpResponse<AuthenticationSuccessData>> {
+  private login(url: string, body: object): Observable<HttpResponse<LoginAnswer>> {
     // withCredentials: without it the browser ignores the refresh cookie the API sets. Under the session lock, so a
     // sign-out that is still being sent cannot revoke the session this login creates.
     return defer(() => from(this.withSessionLock(() =>
-      firstValueFrom(this._http.post<AuthenticationSuccessData>(url, body, { observe: 'response', withCredentials: true })))))
+      firstValueFrom(this._http.post<LoginAnswer>(url, body, { observe: 'response', withCredentials: true })))))
       .pipe(
         tap(res => {
-          if (res.body) {
+          if (res.body && !needsCode(res.body)) {
             this.signIn(res.body);
           }
         }),

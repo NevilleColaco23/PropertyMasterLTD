@@ -6,6 +6,7 @@ import { Router } from '@angular/router';
 import { of } from 'rxjs';
 
 import { AuthService } from '../core/auth/services/auth.service';
+import { TwoFactorService } from '../core/auth/services/two-factor.service';
 import { UserPropertyAccessService } from '../property/services/user-property-access.service';
 import { PostsService } from './posts.service';
 import { ProfileComponent } from './profile.component';
@@ -19,6 +20,7 @@ describe('Profile: change password', () => {
       imports: [ProfileComponent],
       providers: [provideZonelessChangeDetection(),
         { provide: AuthService, useValue: auth }, { provide: Router, useValue: {} }, { provide: PostsService, useValue: { posts$: of([]) } },
+        { provide: TwoFactorService, useValue: { load: () => of(null) } },
         { provide: UserPropertyAccessService, useValue: { getDropdownOptions: () => of([]) } }]
     });
     TestBed.overrideComponent(ProfileComponent, { set: { imports: [], schemas: [], template: '' } });

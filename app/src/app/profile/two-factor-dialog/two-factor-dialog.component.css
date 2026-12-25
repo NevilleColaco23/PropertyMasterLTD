@@ -1,0 +1,12 @@
+/* The dialog look comes from ../profile-settings-dialog. */
+.error { background: #fef3f2; border-color: #fecdca; color: #b42318; }
+.error mat-icon { flex-shrink: 0; color: #b42318; }
+.warning { background: #fffaeb; border-color: #fedf89; color: #93370d; }
+.warning mat-icon { flex-shrink: 0; color: #b54708; }
+
+.steps { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.5; color: #344054; }
+.qr { display: block; width: 200px; height: 200px; margin: 0 auto; background: #ffffff; }
+.key { display: block; margin-top: 4px; font-family: monospace; font-size: 14px; overflow-wrap: anywhere; user-select: all; color: #101828; }
+
+.codes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin: 0; padding: 14px; list-style: none; border: 1px solid #eaecf0; border-radius: 10px; font-family: monospace; font-size: 15px; text-align: center; color: #101828; }
+.code-actions { display: flex; flex-wrap: wrap; gap: 8px; }

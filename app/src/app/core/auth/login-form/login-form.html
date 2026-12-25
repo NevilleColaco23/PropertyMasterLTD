@@ -14,6 +14,30 @@
       <div class="error-banner" role="alert"><mat-icon>error</mat-icon><span>{{ loginError }}</span></div>
     }
 
+    @if (ticket) {
+      <form class="login-form" [formGroup]="codeForm" (ngSubmit)="submitCode()">
+        <p class="hint">
+          {{ useRecoveryCode ? 'Type one of the recovery codes you saved. Each code works once.' : 'Open your authenticator app and type the 6-digit code for Property Master.' }}
+        </p>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ useRecoveryCode ? 'Recovery code' : 'Code' }}</mat-label>
+          <input matInput formControlName="code" maxlength="20" spellcheck="false" autocapitalize="off"
+                 [attr.inputmode]="useRecoveryCode ? 'text' : 'numeric'" [autocomplete]="useRecoveryCode ? 'off' : 'one-time-code'" />
+          <mat-error>Please type a code</mat-error>
+        </mat-form-field>
+
+        <button mat-button type="button" class="forgot" (click)="switchCodeKind()">
+          {{ useRecoveryCode ? 'Use a code of the app' : 'Use a recovery code' }}
+        </button>
+
+        <button mat-flat-button type="submit" class="btn-primary wide"
+                [disabled]="codeForm.invalid || localLoginState === localLoginStates.Waiting">
+          <mat-icon>login</mat-icon> Log in
+        </button>
+        <button mat-button type="button" (click)="backToPassword()">Back</button>
+        <p class="hint lost">Lost your phone and your recovery codes? Ask a system administrator to switch two-step login off for you.</p>
+      </form>
+    } @else {
     <form class="login-form" [formGroup]="loginForm" (ngSubmit)="onSubmit()">
       <mat-form-field appearance="outline">
         <mat-label>Email</mat-label>
@@ -50,6 +74,7 @@
       <div class="error-banner guest-error" role="alert">
         <mat-icon>error</mat-icon><span>Guest login is temporarily unavailable. Please try again.</span>
       </div>
+    }
     }
   </section>
 

@@ -60,6 +60,8 @@
 }
 
 .change-password { margin-left: auto; flex-shrink: 0; }
+.two-factor-actions { display: flex; flex-direction: column; align-items: flex-end; margin-left: auto; flex-shrink: 0; }
+.few-codes { color: #b54708; font-weight: 600; }
 
 /* ---------- Profile card ---------- */
 .profile-header-card {

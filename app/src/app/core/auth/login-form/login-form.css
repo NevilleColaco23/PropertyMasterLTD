@@ -1,6 +1,7 @@
 /* The page look comes from ../auth-page.css. */
 .login-panel { padding: 24px; }
 .login-form { display: flex; flex-direction: column; gap: 8px; }
+.hint.lost { margin: 8px 0 0; text-align: center; }
 .forgot { align-self: flex-end; margin: -12px 0 4px; }
 
 .or { display: flex; align-items: center; gap: 10px; margin: 20px 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); }

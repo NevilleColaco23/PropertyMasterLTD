@@ -58,6 +58,21 @@ describe('UserAccountsComponent unlock', () => {
     http.expectNone(r => r.url.endsWith('/activate'));
   });
 
+  it('switches off two-step login for someone else after asking, and only when it is on', async () => {
+    spyOn(TestBed.inject(NotificationService), 'confirm').and.returnValue(of(true));
+    const button = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+      .find(b => b.textContent?.includes('Switch off two-step login'));
+    await open({ ...user(false), twoFactorEnabled: true });
+
+    button()!.click();
+    const req = http.expectOne(r => r.url.endsWith('/UserAccounts/7/two-factor'));
+    expect(req.request.method).toBe('DELETE');
+    req.flush({ message: 'off' });
+    http.expectOne(r => r.url.endsWith('/UserAccounts')).flush({ users: [user(false)], properties: [] });
+    await fixture.whenStable();
+    expect(button()).toBeUndefined();
+  });
+
   it('is not offered for a deactivated user', async () => {
     await open(user(false, false));
     expect(unlockButton()).toBeUndefined();

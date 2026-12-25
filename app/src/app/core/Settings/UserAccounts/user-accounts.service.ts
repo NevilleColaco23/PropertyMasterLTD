@@ -31,6 +31,7 @@ export interface UserAccount {
   assistantEnabled: boolean;
   assistantEnabledUntil: string | null;
   assistantDailyLimit: number | null;
+  twoFactorEnabled: boolean;
 }
 
 export interface PropertyOption { id: number; name: string; }
@@ -65,6 +66,11 @@ export class UserAccountsService {
 
   resendActivation(userId: number): Observable<MessageResponse> {
     return this.http.post<MessageResponse>(`${this.url}/${userId}/resend-activation`, null);
+  }
+
+  /** For someone who lost their phone. Also signs them out everywhere. */
+  turnOffTwoFactor(userId: number): Observable<MessageResponse> {
+    return this.http.delete<MessageResponse>(`${this.url}/${userId}/two-factor`);
   }
 
   setSystemAdmin(userId: number, isAdmin: boolean): Observable<MessageResponse> {

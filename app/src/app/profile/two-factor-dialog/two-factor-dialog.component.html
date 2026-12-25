@@ -1,0 +1,91 @@
+<div class="settings-dialog">
+  <div class="dialog-header">
+    <span class="header-badge"><mat-icon>phonelink_lock</mat-icon></span>
+    <div class="header-text">
+      <h2 class="dialog-title">{{ step === 'recovery' ? 'Save your recovery codes' : title }}</h2>
+      <p class="header-sub">
+        @if (step === 'recovery') { They are shown only now. }
+        @else if (action === 'enable') { You then log in with your password and a code from an app on your phone. }
+        @else { You need your password and a code. }
+      </p>
+    </div>
+    @if (step !== 'recovery') {
+      <button mat-icon-button class="close-btn" type="button" aria-label="Close" (click)="cancel()">
+        <mat-icon>close</mat-icon>
+      </button>
+    }
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="next()">
+    <div class="dialog-content">
+      @if (error) {
+        <p class="settings-note error" role="alert"><mat-icon>error</mat-icon>{{ error }}</p>
+      }
+
+      @if (step === 'scan' && setup && qr) {
+        <ol class="steps">
+          <li>Install an authenticator app on your phone, for example Google Authenticator or Microsoft Authenticator.</li>
+          <li>Scan this QR code with the app.</li>
+          <li>Type the 6-digit code that the app shows.</li>
+        </ol>
+        <svg class="qr" [attr.viewBox]="'0 0 ' + qr.size + ' ' + qr.size" shape-rendering="crispEdges" role="img" aria-label="QR code for your authenticator app">
+          <path [attr.d]="qr.path" fill="#000000" />
+        </svg>
+        <div class="settings-note"><span>Can't scan it? Type this key into the app: <code class="key">{{ keyText }}</code></span></div>
+      }
+
+      @if (needsPassword) {
+        <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
+          <mat-label>Current password</mat-label>
+          <input matInput [type]="hidePassword ? 'password' : 'text'" formControlName="password" autocomplete="current-password" cdkFocusInitial />
+          <button mat-icon-button matSuffix type="button" (click)="hidePassword = !hidePassword"
+                  [attr.aria-label]="hidePassword ? 'Show password' : 'Hide password'">
+            <mat-icon>{{ hidePassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+          </button>
+          <mat-error>Enter your current password</mat-error>
+        </mat-form-field>
+      }
+
+      @if (needsCode) {
+        <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
+          <mat-label>{{ step === 'scan' ? 'Code from the app' : 'Code from the app, or a recovery code' }}</mat-label>
+          <input matInput formControlName="code" maxlength="20" autocomplete="one-time-code" spellcheck="false" />
+          <mat-error>Enter a code</mat-error>
+        </mat-form-field>
+      }
+
+      @if (step === 'password' && action === 'codes') {
+        <p class="settings-note warning"><mat-icon>warning</mat-icon>Your old recovery codes stop working.</p>
+      }
+      @if (step === 'password' && action === 'disable') {
+        <p class="settings-note warning"><mat-icon>warning</mat-icon>After this, your password alone is enough to log in.</p>
+      }
+
+      @if (step === 'recovery') {
+        <ul class="codes">
+          @for (code of recoveryCodes; track code) { <li>{{ code }}</li> }
+        </ul>
+        <div class="code-actions">
+          <button mat-stroked-button type="button" (click)="copy()"><mat-icon>content_copy</mat-icon> {{ copied ? 'Copied' : 'Copy' }}</button>
+          <button mat-stroked-button type="button" (click)="download()"><mat-icon>download</mat-icon> Download</button>
+        </div>
+        <p class="settings-note warning">
+          <mat-icon>warning</mat-icon>
+          If you lose your phone, one of these codes gets you in. Each works once. Keep them safe, and not on your phone.
+        </p>
+      }
+    </div>
+
+    <div class="dialog-actions">
+      @if (step === 'recovery') {
+        <button mat-flat-button type="button" class="save-btn" (click)="finish()"><mat-icon>check</mat-icon> I saved them</button>
+      } @else {
+        <button mat-button type="button" class="cancel-btn" (click)="cancel()">Cancel</button>
+        <button mat-flat-button type="submit" class="save-btn" [disabled]="busy">
+          <mat-icon>check</mat-icon>
+          {{ busy ? 'Please wait...' : action === 'disable' ? 'Switch off' : step === 'scan' ? 'Switch on' : action === 'codes' ? 'Make new codes' : 'Next' }}
+        </button>
+      }
+    </div>
+  </form>
+</div>
