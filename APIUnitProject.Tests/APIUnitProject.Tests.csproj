@@ -19,6 +19,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\WebApi\WebApi.csproj" />
+    <!-- Only for the metric and in-memory store tests; the evaluation program itself (which calls Azure) never runs in tests -->
+    <ProjectReference Include="..\AssistantEvaluation\AssistantEvaluation.csproj" />
   </ItemGroup>
 
   <ItemGroup>
