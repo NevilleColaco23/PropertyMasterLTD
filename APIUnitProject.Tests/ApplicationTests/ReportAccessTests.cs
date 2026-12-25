@@ -1,8 +1,11 @@
 using System.Security.Claims;
+using APIUnitProject.Tests.ControllersTest;
 using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 using MongoDB.Bson;
+using MongoDB.Driver;
 using Moq;
 using PropertyMaster.Application.Reports;
 using PropertyMaster.WebApi.API.V1;
@@ -62,9 +65,10 @@ namespace APIUnitProject.Tests.ApplicationTests
 
     public class ReportsControllerTests
     {
-        private static ReportsController Controller(Mock<IReportAccessService> access, Mock<IMediator> mediator, string? userId = "7")
+        private static ReportsController Controller(Mock<IReportAccessService> access, Mock<IMediator> mediator, string? userId = "7",
+            IUserPropertyScope? scope = null)
         {
-            var controller = new ReportsController(mediator.Object, access.Object);
+            var controller = new ReportsController(mediator.Object, access.Object, scope ?? TestAccess.Scope(1, 2).Object);
             var identity = userId == null ? new ClaimsIdentity() : new ClaimsIdentity(new[] { new Claim("sub", userId) }, "test");
             controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(identity) } };
             return controller;
@@ -96,6 +100,77 @@ namespace APIUnitProject.Tests.ApplicationTests
             var result = await Controller(access, mediator).GetReport("revenue", Query(), default);
 
             Assert.Equal("revenue", Assert.IsType<ReportResult>(Assert.IsType<OkObjectResult>(result.Result).Value).Key);
+        }
+
+        /// <summary>Runs the revenue report as a user with the given scope; returns the property ids it was run for.</summary>
+        private static async Task<List<int>> PropertiesReported(IUserPropertyScope scope, ClaimsPrincipal? user, params int[] requested)
+        {
+            var access = new Mock<IReportAccessService>();
+            access.Setup(a => a.CanView(It.IsAny<int>(), "revenue", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            GetReportQuery? sent = null;
+            var mediator = new Mock<IMediator>();
+            mediator.Setup(m => m.Send(It.IsAny<GetReportQuery>(), It.IsAny<CancellationToken>()))
+                .Callback<IRequest<ReportResult>, CancellationToken>((q, _) => sent = (GetReportQuery)q)
+                .ReturnsAsync(new ReportResult { Key = "revenue" });
+
+            var controller = Controller(access, mediator, scope: scope);
+            if (user != null) controller.ControllerContext.HttpContext.User = user;
+            var query = new GetReportQuery { From = new DateTime(2026, 5, 1), To = new DateTime(2026, 5, 31), PropertyIds = requested.ToList() };
+            var result = await controller.GetReport("revenue", query, default);
+
+            Assert.IsType<OkObjectResult>(result.Result);
+            Assert.NotNull(sent);
+            return sent.PropertyIds;
+        }
+
+        [Fact]
+        public async Task GetReport_NoPropertyIdsSent_CoversOnlyTheUsersOwnProperties()
+        {
+            Assert.Equal(new[] { 1, 2 }, await PropertiesReported(TestAccess.Scope(1, 2).Object, null));
+        }
+
+        [Fact]
+        public async Task GetReport_AnotherPropertysId_IsIgnored()
+        {
+            Assert.Equal(new[] { 2 }, await PropertiesReported(TestAccess.Scope(1, 2).Object, null, 2, 99));
+            Assert.Empty(await PropertiesReported(TestAccess.Scope(1, 2).Object, null, 99));
+        }
+
+        [Fact]
+        public async Task GetReport_DemoGuest_CoversOnlyTheDemoProperty()
+        {
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["GuestSettings:DemoPropertyId"] = "-1" }).Build();
+            var scope = new MongoUserPropertyScope(new Mock<IMongoDatabase>().Object, config);
+            var guest = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim("sub", "5"), new Claim("role", "Guest") }, "test"));
+
+            Assert.Equal(new[] { -1 }, await PropertiesReported(scope, guest));
+            Assert.Equal(new[] { -1 }, await PropertiesReported(scope, guest, -1, 1));
+        }
+
+        [Theory]
+        [InlineData("revenue")]
+        [InlineData("occupancy")]
+        [InlineData("arrivals-departures")]
+        [InlineData("outstanding-payments")]
+        [InlineData("cancellations")]
+        public async Task GetReport_UserWithNoProperties_GetsAnEmptyReport_WithoutUsingTheDatabase(string reportKey)
+        {
+            // Strict: any use of the database fails the test
+            var handler = new GetReportQueryHandler(new Mock<IMongoDatabase>(MockBehavior.Strict).Object);
+            var access = new Mock<IReportAccessService>();
+            access.Setup(a => a.CanView(7, reportKey, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            var mediator = new Mock<IMediator>();
+            mediator.Setup(m => m.Send(It.IsAny<GetReportQuery>(), It.IsAny<CancellationToken>()))
+                .Returns<IRequest<ReportResult>, CancellationToken>((q, ct) => handler.Handle((GetReportQuery)q, ct));
+
+            var result = await Controller(access, mediator, scope: TestAccess.Scope().Object).GetReport(reportKey, Query(), default);
+
+            var report = Assert.IsType<ReportResult>(Assert.IsType<OkObjectResult>(result.Result).Value);
+            Assert.Equal(reportKey, report.Key);
+            Assert.NotEmpty(report.Columns);
+            Assert.NotEmpty(report.Summary);
+            Assert.All(report.Summary.Where(m => m.Format != "text"), m => Assert.Equal(0d, Convert.ToDouble(m.Value)));
         }
 
         [Fact]

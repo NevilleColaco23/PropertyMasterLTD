@@ -11,7 +11,7 @@ namespace PropertyMaster.Application.Reports
         public DateTime From { get; init; }
         public DateTime To { get; init; }
 
-        /// <summary>Empty means every property.</summary>
+        /// <summary>Empty means no data, never every property.</summary>
         public List<int> PropertyIds { get; init; } = new();
 
         /// <summary>Revenue only: day, week or month.</summary>
@@ -33,28 +33,37 @@ namespace PropertyMaster.Application.Reports
             var to = request.To.Date;
             if (to < from) (from, to) = (to, from);
 
+            // No property: the same report shape with nothing in it, without asking the database
+            if (request.PropertyIds.Count == 0)
+                return BuildReport(request, from, to, new List<ReportBooking>(), 0, new Dictionary<long, string>());
+
             var f = Builders<BsonDocument>.Filter;
 
             // Load from the start of the previous period of the same length, so the figures can be compared with it.
             // Anything that overlaps that span, or was cancelled in it, covers every report
-            var previous = ReportCalculators.PreviousPeriod(from, to);
-            var loadFrom = previous.From;
-            var filters = new List<FilterDefinition<BsonDocument>>
-            {
+            var loadFrom = ReportCalculators.PreviousPeriod(from, to).From;
+            var filter = f.And(
+                f.In("propertyId", request.PropertyIds),
                 f.Or(
                     f.And(f.Lt("checkInDate", to.AddDays(1)), f.Gte("checkOutDate", loadFrom)),
                     f.And(f.Gte("cancelledAt", loadFrom), f.Lt("cancelledAt", to.AddDays(1))),
-                    f.And(f.Gte("lastModified", loadFrom), f.Lt("lastModified", to.AddDays(1)), f.Eq("status", "cancelled")))
-            };
-            if (request.PropertyIds.Count > 0) filters.Add(f.In("propertyId", request.PropertyIds));
+                    f.And(f.Gte("lastModified", loadFrom), f.Lt("lastModified", to.AddDays(1)), f.Eq("status", "cancelled"))));
 
             var docs = await _database.GetCollection<BsonDocument>(MongoCollections.BookingsCollection)
-                .Find(f.And(filters)).ToListAsync(cancellationToken);
+                .Find(filter).ToListAsync(cancellationToken);
             var bookings = docs.Select(ReportBooking.FromDocument).ToList();
 
             var guestNames = await LoadGuestNames(bookings.Select(b => b.GuestId).Distinct().ToList(), cancellationToken);
             var roomCount = request.ReportKey == "occupancy" ? await CountRooms(request.PropertyIds, cancellationToken) : 0;
 
+            return BuildReport(request, from, to, bookings, roomCount, guestNames);
+        }
+
+        /// <summary>The report for the period, with the figures of the previous period next to it.</summary>
+        private static ReportResult BuildReport(GetReportQuery request, DateTime from, DateTime to,
+            List<ReportBooking> bookings, int roomCount, Dictionary<long, string> guestNames)
+        {
+            var previous = ReportCalculators.PreviousPeriod(from, to);
             var result = ReportCalculators.Build(request.ReportKey, from, to, request.GroupBy, bookings, roomCount, guestNames);
             var before = ReportCalculators.Build(request.ReportKey, previous.From, previous.To, request.GroupBy, bookings, roomCount, guestNames);
             ReportCalculators.AttachPrevious(result, before);
@@ -82,16 +91,13 @@ namespace PropertyMaster.Application.Reports
         private async Task<int> CountRooms(List<int> propertyIds, CancellationToken ct)
         {
             var f = Builders<BsonDocument>.Filter;
-            var filters = new List<FilterDefinition<BsonDocument>>
-            {
+            var filter = f.And(
                 f.Or(f.Eq("Active", true), f.Eq("isActive", true)),
-                f.Ne("IsDeleted", true)
-            };
-            if (propertyIds.Count > 0)
-                filters.Add(f.Or(f.In("PropertyId", propertyIds), f.In("propertyId", propertyIds)));
+                f.Ne("IsDeleted", true),
+                f.Or(f.In("PropertyId", propertyIds), f.In("propertyId", propertyIds)));
 
             return (int)await _database.GetCollection<BsonDocument>(MongoCollections.RoomCollection)
-                .CountDocumentsAsync(f.And(filters), cancellationToken: ct);
+                .CountDocumentsAsync(filter, cancellationToken: ct);
         }
 
         private static string Text(BsonDocument d, params string[] names)

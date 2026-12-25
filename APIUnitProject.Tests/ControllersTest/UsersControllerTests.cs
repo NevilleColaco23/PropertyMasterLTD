@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
@@ -59,6 +60,19 @@ namespace APIUnitProject.Tests.ControllersTest
             Assert.IsType<OkObjectResult>(mine.Result);
             Assert.Equal(403, Assert.IsType<ObjectResult>(other.Result).StatusCode);
             _mockMediator.Verify(m => m.Send(It.Is<GetUsersByPropertyQuery>(q => q.PropertyId == 99), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task GetByProperty_DemoGuest_GetsNoUsers()
+        {
+            // Even for a property in the guest's scope
+            _controller.ControllerContext.HttpContext.User =
+                new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim("sub", "5"), new Claim("role", "Guest") }, "test"));
+
+            var result = await _controller.GetByProperty(2);
+
+            Assert.Empty(Assert.IsType<List<GetUserDTO>>(Assert.IsType<OkObjectResult>(result.Result).Value));
+            _mockMediator.VerifyNoOtherCalls();
         }
     }
 }
