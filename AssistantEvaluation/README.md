@@ -66,7 +66,7 @@ Optional: `AI:Documents:ChunkSize`, `AI:Documents:ChunkOverlap` (defaults 1200 /
 `AI:Documents:MinScore` (only shown in the report for comparison; the search itself runs with 0).
 
 As environment variables use `__` for `:` (`AI__EmbeddingDeploymentName`). No value is ever printed or written to the
-report except the embedding deployment name.
+report except the embedding deployment name (and, for `--answers`, the chat deployment name).
 
 ## Run
 
@@ -86,6 +86,35 @@ A short summary on the console, and the full result in `AssistantEvaluation/resu
 - `retrieval-<yyyyMMdd-HHmmss>.json`: the same, machine-readable, with every question's top 5 hits and scores
 
 Neither holds document text, embeddings, endpoints or keys.
+
+## Answer quality (`--answers`)
+
+Asks the **real assistant** every question and has a judge mark each answer. It also needs `AI:DeploymentName` (the chat
+deployment, used for both the assistant and the judge).
+
+```bash
+dotnet run --project AssistantEvaluation -- --answers --take 3              # the first 3 questions only
+dotnet run --project AssistantEvaluation -- --answers --only en-01,en-n6   # these questions only
+dotnet run --project AssistantEvaluation -- --answers                      # all questions
+```
+
+- The answer comes from the real `SemanticKernelAssistantAgent`, with its real system prompt and tools, searching the
+  in-memory store with the real `AI:Documents:MinScore` (0.69 by default, not 0). The caller is a demo guest who may use
+  only one property, and `SearchProperties` returns only that property. No MongoDB, no running API.
+- **Groundedness**: `GroundednessEvaluator` (Microsoft.Extensions.AI.Evaluation.Quality) marks 1 to 5 how far the answer
+  uses only the passages the search returned. Its prompt was tuned for GPT-4o, so treat the mark as a guide. gpt-5-mini is a
+  reasoning model, so the judge client clears the evaluator's temperature, top-p, penalty and token-limit settings.
+- **Says it does not know / asks back**: one short judge prompt of our own, for every question.
+- **Pass**: an answerable question must search the documents, must not say it does not know or ask a question back
+  instead of answering (whatever the groundedness mark), and must pass groundedness (4 or 5). An unanswerable question must
+  say it does not know. **Error**: the assistant or judge call failed and nothing can be concluded. The run carries on.
+- On a 429 (too many requests) it waits (Retry-After when Azure gives one, else 5 s doubling up to 60 s), retries up to
+  5 times, then records the question as an error and carries on.
+- Azure requests: about 10 embedding requests to index (one per document), then per question about 3 assistant chat
+  calls, 1 embedding and 2 judge calls. 3 questions took 28 requests; all 32 take about 200.
+- Output: `results/answers-<yyyyMMdd-HHmmss>.md` and `.json`, with each question's outcome, whether the assistant searched,
+  its tool calls, the sections and scores of the passages, both marks with the judge's reasons, and the answer. The answers
+  can quote document text; passages, embeddings, endpoints and keys are not written.
 
 ## questions.json
 

@@ -10,16 +10,30 @@ using PropertyMaster.AssistantEvaluation;
 using PropertyMaster.Infrastructure.Assistant;
 
 // Measures how well the assistant's document search finds the right section for a question.
-// Exit codes: 0 done, 1 embeddings not configured, 2 bad input (questions.json, demo documents), 3 embedding provider error.
+// Exit codes: 0 done, 1 embeddings (or, with --answers, the chat deployment) not configured, 2 bad input (questions.json,
+// demo documents, arguments), 3 embedding provider error.
 // --validate checks questions.json against the demo documents without calling Azure.
+// --answers asks the real assistant every question and has a judge mark the answers (see README.md);
+// --only en-01,en-07 and --take 3 limit which questions it uses.
 
 const string WebApiUserSecretsId = "aspnet-MyWarehouse-E99EEC75-3176-485B-AAB4-5452F05E7109"; // same id as WebApi.csproj
-const int EvaluationPropertyId = -1;
+const int EvaluationPropertyId = 1001; // the answers run shows it to the assistant as the demo hotel's id, so a plain positive number
 const int EmbedBatchSize = 16; // as DocumentImportHandler
 const int TopK = 5;
 
 Console.OutputEncoding = Encoding.UTF8;
 var validateOnly = args.Contains("--validate");
+var answersMode = args.Contains("--answers");
+var onlyIds = ArgValue("--only") is { } only ? QuestionSelection.ParseIds(only) : null;
+int? take = null;
+if (ArgValue("--take") is { } takeText)
+{
+    if (!int.TryParse(takeText, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return Fail(2, "--take needs a whole number, for example --take 3.");
+    take = n;
+}
+if ((args.Contains("--only") && onlyIds is not { Count: > 0 }) || (args.Contains("--take") && take == null))
+    return Fail(2, "--only needs question ids (--only en-01,en-07) and --take a number (--take 3).");
+if (!answersMode && (onlyIds != null || take != null)) return Fail(2, "--only and --take are for --answers runs.");
 
 var repoRoot = FindRepoRoot();
 if (repoRoot == null) return Fail(2, "Could not find the repository root (testAngularAPI.sln). Run this from inside the repository.");
@@ -38,6 +52,8 @@ documentOptions.TopK = TopK;
 
 var embeddings = new AzureOpenAiEmbeddingService(Options.Create(aiOptions));
 if (!validateOnly && !embeddings.IsConfigured) return Fail(1, $"Embeddings are not configured: {embeddings.NotConfiguredReason}.");
+if (!validateOnly && answersMode && string.IsNullOrWhiteSpace(aiOptions.DeploymentName))
+    return Fail(1, "The answers run needs the chat deployment: AI:DeploymentName is empty.");
 
 // Questions and documents, checked before any Azure call
 List<EvalQuestion> questions;
@@ -68,6 +84,11 @@ if (problems.Count > 0) return Fail(2, "questions.json names sections that do no
 
 var chunkCount = documents.Sum(d => d.Drafts.Count);
 Console.WriteLine($"{documents.Count} documents, {chunkCount} chunks, {questions.Count} questions ({questions.Count(q => q.Answerable)} answerable).");
+List<EvalQuestion> selected;
+try { selected = QuestionSelection.Apply(questions, onlyIds, take); }
+catch (InvalidDataException ex) { return Fail(2, ex.Message); }
+if (answersMode) Console.WriteLine($"Answers run: {selected.Count} question(s): {string.Join(", ", selected.Select(q => q.Id))}.");
+
 if (validateOnly)
 {
     Console.WriteLine("questions.json is valid. No Azure calls were made.");
@@ -76,7 +97,10 @@ if (validateOnly)
 
 Console.WriteLine($"Embedding model: {embeddings.ModelName}");
 var store = new InMemoryDocumentChunkStore();
-var search = new DocumentSearch(embeddings, store, documentOptions, NullLogger<DocumentSearch>.Instance);
+// The answers run waits and retries when Azure says 429; the retrieval run keeps failing fast (exit 3) as before
+var retryingEmbeddings = answersMode ? new RetryingEmbeddingService(embeddings, Console.WriteLine) : null;
+IEmbeddingService embedder = retryingEmbeddings ?? (IEmbeddingService)embeddings;
+var search = new DocumentSearch(embedder, store, documentOptions, NullLogger<DocumentSearch>.Instance);
 var results = new List<QuestionResult>();
 try
 {
@@ -86,7 +110,7 @@ try
         for (var i = 0; i < doc.Drafts.Count; i += EmbedBatchSize)
         {
             var batch = doc.Drafts.Skip(i).Take(EmbedBatchSize).ToList();
-            var vectors = await embeddings.EmbedAsync(batch.Select(b => b.EmbeddedText).ToList());
+            var vectors = await embedder.EmbedAsync(batch.Select(b => b.EmbeddedText).ToList());
             if (vectors.Count != batch.Count || vectors.Any(v => v.Length != DocumentOptions.EmbeddingDimensions))
                 return Fail(3, $"The embedding service returned an unexpected result for {doc.File} (expected {DocumentOptions.EmbeddingDimensions} numbers per text).");
             for (var j = 0; j < batch.Count; j++)
@@ -106,10 +130,10 @@ try
                 });
         }
     }
-    Console.WriteLine($"Indexed {store.Count} chunks. Searching...");
+    Console.WriteLine($"Indexed {store.Count} chunks. {(answersMode ? "Asking the assistant..." : "Searching...")}");
 
     // Search: one call per question through the real DocumentSearch
-    foreach (var q in questions)
+    foreach (var q in answersMode ? new List<EvalQuestion>() : questions)
     {
         var hits = await search.SearchAsync(new[] { EvaluationPropertyId }, q.Question);
         results.Add(new QuestionResult(q, hits.Select(h => new RankedHit(h.DocumentId, h.Section, h.Language, h.Score)).ToList()));
@@ -119,6 +143,9 @@ catch (AssistantProviderException ex)
 {
     return Fail(3, $"Embedding provider error ({ex.Failure}): {ex.Message}");
 }
+
+if (answersMode)
+    return await RunAnswersAsync();
 
 if (results.All(r => r.Hits.Count == 0)) return Fail(3, "Every search came back empty. Check that the embedding deployment is text-embedding-3-large (3072 dimensions).");
 
@@ -137,6 +164,52 @@ Console.WriteLine();
 Console.WriteLine($"Full report: {markdownPath}");
 Console.WriteLine($"             {jsonPath}");
 return 0;
+
+// The answers run: the real assistant with the production MinScore (the retrieval run searches with 0), then the judge
+async Task<int> RunAnswersAsync()
+{
+    var answerOptions = new DocumentOptions();
+    configuration.GetSection(DocumentOptions.SectionName).Bind(answerOptions);
+    var answerSearch = new DocumentSearch(embedder, store, answerOptions, NullLogger<DocumentSearch>.Instance);
+
+    var attemptTimeout = TimeSpan.FromSeconds(Math.Max(5, aiOptions.TimeoutSeconds));
+    var chatHandler = new RetryOn429Handler("assistant chat", attemptTimeout, Console.WriteLine);
+    var judgeHandler = new RetryOn429Handler("judge", attemptTimeout, Console.WriteLine);
+    using var chatHttp = new HttpClient(chatHandler) { Timeout = Timeout.InfiniteTimeSpan };
+    using var judgeHttp = new HttpClient(judgeHandler) { Timeout = Timeout.InfiniteTimeSpan };
+
+    var chat = AssistantProviderFactory.Create(aiOptions, chatHttp);
+    var harness = new AnswerHarness(chat, aiOptions, embedder, answerSearch, EvaluationPropertyId);
+    var judge = new AnswerJudge(AnswerJudge.CreateClient(aiOptions.Endpoint!, aiOptions.ApiKey!, aiOptions.DeploymentName!, judgeHttp));
+
+    var answers = await AnswerRunner.RunAsync(selected, harness, judge, Console.WriteLine);
+
+    var calls = new AzureCallCounts(retryingEmbeddings!.Requests, chatHandler.Requests, judgeHandler.Requests,
+        retryingEmbeddings.Retries + chatHandler.Retries + judgeHandler.Retries);
+    var answerReport = new AnswerReport(DateTime.UtcNow, aiOptions.DeploymentName!.Trim(), embedder.ModelName, answerOptions.MinScore,
+        questions.Count, answers, calls);
+
+    var dir = Path.Combine(repoRoot!, "AssistantEvaluation", "results");
+    Directory.CreateDirectory(dir);
+    var answerStamp = answerReport.GeneratedAtUtc.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+    var md = Path.Combine(dir, $"answers-{answerStamp}.md");
+    var json = Path.Combine(dir, $"answers-{answerStamp}.json");
+    File.WriteAllText(md, answerReport.ToMarkdown(), new UTF8Encoding(false));
+    File.WriteAllText(json, answerReport.ToJson(), new UTF8Encoding(false));
+
+    Console.WriteLine();
+    Console.Write(answerReport.ToConsoleSummary());
+    Console.WriteLine();
+    Console.WriteLine($"Full report: {md}");
+    Console.WriteLine($"             {json}");
+    return 0;
+}
+
+string? ArgValue(string name)
+{
+    var i = Array.IndexOf(args, name);
+    return i >= 0 && i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? args[i + 1] : null;
+}
 
 static int Fail(int code, string message)
 {
