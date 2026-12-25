@@ -21,6 +21,7 @@ import { GuestsService, GuestSummary } from '../../services/guests.service';
 import { GuestMasterService } from '../../core/Settings/GuestMaster/guest-master.service';
 import { RoomsService, RoomSummary } from '../../services/rooms.service';
 import { NotificationService } from '../../services/notification.service';
+import { bookingDraftPrefix } from '../booking-draft-key';
 import { BOOKINGS_VIEW_ONLY_TEXT, BookingAccessService } from '../services/booking-access.service';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatStepperModule } from '@angular/material/stepper';
@@ -319,7 +320,7 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
   private skipDraftSave = false;
 
   private get draftKey(): string {
-    return `bookingDraft:${getCurrentUserId()}:${this.selectedPropertyId}`;
+    return `${bookingDraftPrefix(getCurrentUserId())}${this.selectedPropertyId}`;
   }
 
   /** Anything worth keeping: dates, a room or a guest. */

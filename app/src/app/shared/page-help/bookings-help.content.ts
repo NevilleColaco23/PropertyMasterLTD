@@ -95,7 +95,8 @@ export const NEW_BOOKING_HELP: HelpGuideData = {
       bullets: [
         'Your progress is saved as a draft in this browser while you type.',
         'If you leave, the page offers to resume the draft next time.',
-        'Start over clears the form and deletes the draft.'
+        'Start over clears the form and deletes the draft.',
+        'Signing out deletes your drafts from this browser. If your session only expires, they are kept.'
       ]
     },
     {

@@ -10,6 +10,8 @@ import { AuthenticationSuccessData } from '../model/login-data';
 import { environment } from '../../../environments/environment';
 import { silentLoadingContext } from '../../interceptors/loading.interceptor';
 import { getAccessToken, setAccessToken } from '../token-store';
+import { getCurrentUserId } from '../current-user';
+import { bookingDraftPrefix } from '../../../bookings/booking-draft-key';
 
 export interface SignUpDto {
   username: string;
@@ -181,6 +183,7 @@ public signUp(data: SignUpDto){
    */
   public signOut() : Observable<void> {
     this.generation++;
+    this.removeBookingDrafts(getCurrentUserId());   // before the session (and with it the user id) is forgotten
     this.clearSession();
 
     const done = this.withSessionLock(() => firstValueFrom(
@@ -188,6 +191,17 @@ public signUp(data: SignUpDto){
         .pipe(timeout(30000))))   // a hung logout must not hold the lock for every other tab
       .then(() => undefined, () => undefined);
     return from(done);
+  }
+
+  /**
+   * The user's unfinished bookings hold guest details, so signing out removes them from this browser. Only signing out:
+   * after an expired session the user can log in again and go on with the draft. Other users' drafts stay.
+   */
+  private removeBookingDrafts(userId: number): void {
+    if (!this.isBrowser || !userId) return;
+    Object.keys(localStorage)
+      .filter(key => key.startsWith(bookingDraftPrefix(userId)))
+      .forEach(key => localStorage.removeItem(key));
   }
 
   public isSignedIn() : boolean {
