@@ -41,11 +41,14 @@ namespace PropertyMaster.WebApi.API.V1
 
         /// <summary>
         /// Get active users who have access to the given property, for @mention autocomplete. Only for a property the
-        /// signed-in user has access to themselves.
+        /// signed-in user has access to themselves; the guest demo login gets an empty list.
         /// </summary>
         [HttpGet("by-property/{propertyId}")]
         public async Task<ActionResult<List<GetUserDTO>>> GetByProperty(int propertyId)
         {
+            // The guest login is open to anyone, so it gets no names or emails of the people who have access to a property
+            if (User.IsDemoGuest()) return Ok(new List<GetUserDTO>());
+
             var allowed = await _propertyScope.PropertyIdsAsync(User, this.ActingUserId(0), HttpContext.RequestAborted);
             if (!allowed.Contains(propertyId))
                 return StatusCode(StatusCodes.Status403Forbidden, new { message = "You do not have access to this property." });
