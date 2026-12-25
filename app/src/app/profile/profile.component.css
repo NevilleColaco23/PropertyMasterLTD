@@ -59,6 +59,8 @@
   }
 }
 
+.change-password { margin-left: auto; flex-shrink: 0; }
+
 /* ---------- Profile card ---------- */
 .profile-header-card {
   overflow: hidden;

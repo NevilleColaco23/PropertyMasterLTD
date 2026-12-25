@@ -90,7 +90,7 @@ public class UserService : IUserService
 
                     // Verify password manually for legacy users
                     var passwordHasher = new PasswordHasher<ApplicationUserIdentity>();
-                    var verificationResult = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, password);
+                    var verificationResult = passwordHasher.VerifyHashedPassword(user, user.PasswordHash ?? "", password); // none: no password was ever set
 
                     if (verificationResult == PasswordVerificationResult.Failed)
                     {

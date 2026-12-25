@@ -77,6 +77,10 @@ public class Startup
         services.AddSingleton<IEmailOutboxSignal, EmailOutboxSignal>();
         services.AddHttpClient<PropertyMaster.WebApi.Email.IOutboxEmailSender, PropertyMaster.WebApi.Email.ResendHttpEmailSender>();
         services.AddHostedService<PropertyMaster.WebApi.Email.EmailOutboxProcessor>();
+        // "Forgot password" requests, handled after the API has answered
+        services.AddSingleton<PropertyMaster.WebApi.Email.PasswordResetRequests>();
+        services.AddSingleton<PropertyMaster.WebApi.Email.IPasswordResetRequests>(sp => sp.GetRequiredService<PropertyMaster.WebApi.Email.PasswordResetRequests>());
+        services.AddHostedService(sp => sp.GetRequiredService<PropertyMaster.WebApi.Email.PasswordResetRequests>());
         // Per-IP limit on the anonymous endpoints that send email (sign-up, resend activation)
         PropertyMaster.WebApi.API.AccountEmailRateLimit.AddMyAccountEmailRateLimit(services);
         // Per-IP limit on the sign-in endpoints

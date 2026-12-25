@@ -59,14 +59,17 @@ There is no Service Bus or separate worker in the email path.
 
 ## Password reset
 
-1. **Ask**: the login page's "Forgot password?" opens `/forgot-password`, which calls `POST /api/v1/account/ForgotPassword` with `{ "email": "..." }` (anonymous). The answer is always the same, so it can't be used to find out who is registered; the real outcome is in the API log. `PasswordResetService` queues an email (`PasswordResetEmail`, row type `password-reset`, at most 3 an hour per address) with the link
+1. **Ask**: the login page's "Forgot password?" opens `/forgot-password`, which calls `POST /api/v1/account/ForgotPassword` with `{ "email": "..." }` (anonymous). The answer is always the same, so it can't be used to find out who is registered; the real outcome is in the API log. The address is looked up after the answer is sent (`WebApi/Email/PasswordResetRequests.cs`, in memory), so the response time doesn't tell either. `PasswordResetService` queues an email (`PasswordResetEmail`, row type `password-reset`, at most 3 an hour per address) with the link
    `{FrontendSettings:BaseUrl}/reset-password?userId={id}&token={token}`.
-2. **Choose**: `/reset-password` (`ResetPasswordComponent`) calls `POST /api/v1/account/ResetPassword` with `{ "userId", "token", "newPassword" }` (anonymous, same per-IP limit as login).
+2. **Choose**: `/reset-password` (`ResetPasswordComponent`) calls `POST /api/v1/account/ResetPassword` with `{ "userId", "token", "newPassword" }` (anonymous, same per-IP limit as login). The page takes the link out of the address bar as soon as it has read it.
 
 Rules:
 - The token is Identity's own, from a separate provider that makes it live 1 hour (`PasswordResetTokens`). It works once: a reset changes the security stamp it is tied to.
-- A reset also clears a lock after wrong passwords, confirms the email address (the link went to it), ends the user's sessions (an access token already issued lasts at most 15 minutes more) and revokes their API tokens.
-- The demo guest and deactivated logins can't be reset. No email is sent for them.
+- A reset also clears a lock after wrong passwords, ends the user's sessions (an access token already issued lasts at most 15 minutes more) and revokes their API tokens.
+- The demo guest, deactivated logins and accounts that were never activated can't be reset, and a reset never activates a login. No email is sent for them.
+- An account without a password can set its first one this way. A Google sign-in alone makes no account in `Users`, so it must have signed up with that address too.
+
+Changing the password while signed in: **Profile > Change password** calls `POST /api/v1/account/ChangePassword` with `{ "currentPassword", "newPassword" }`. The current password is checked like a sign-in (a wrong one counts towards the lock-out, and the login's per-IP limit applies). Afterwards the user's sessions and API tokens end, as after a reset. Not for the demo guest or an external sign-in.
 
 ## Account activation
 

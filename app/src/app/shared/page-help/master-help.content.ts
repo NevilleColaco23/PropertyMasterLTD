@@ -252,6 +252,11 @@ export const PROFILE_HELP: HelpGuideData = {
       note: 'These changes are not sent to your account yet. Your sign-in details stay the same.'
     },
     {
+      id: 'password', title: 'Change password', icon: 'lock_reset',
+      steps: ['Press Change password, next to your sign-in method.', 'Type your current password, then the new one twice.', 'Press Change and sign out, and log in with the new password.'],
+      note: 'You are signed out on all your devices (within 15 minutes) and your API tokens stop working. After several wrong passwords your account is locked for a few minutes. Not available to the demo guest or if you sign in with Google.'
+    },
+    {
       id: 'feed', title: 'Team Feed', icon: 'forum',
       summary: 'The posts on this page are the Team Feed. It has its own Help button, which explains posting, comments and mentions.'
     }

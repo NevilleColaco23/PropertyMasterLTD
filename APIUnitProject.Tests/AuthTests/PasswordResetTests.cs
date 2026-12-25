@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -8,13 +10,18 @@ using Microsoft.Extensions.Options;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using Moq;
+using PropertyMaster.Infrastructure.Authentication;
 using PropertyMaster.Infrastructure.Authentication.ApiTokens;
+using PropertyMaster.Infrastructure.Authentication.Core.Model;
 using PropertyMaster.Infrastructure.Authentication.Core.Services;
 using PropertyMaster.Infrastructure.Authentication.RefreshTokens;
 using PropertyMaster.Infrastructure.Models;
 using PropertyMaster.Infrastructure.Services;
+using PropertyMaster.WebApi.API;
 using PropertyMaster.WebApi.API.V1;
+using PropertyMaster.WebApi.Email;
 using System.Net;
+using System.Security.Claims;
 using System.Text.RegularExpressions;
 
 namespace APIUnitProject.Tests.AuthTests
@@ -29,6 +36,7 @@ namespace APIUnitProject.Tests.AuthTests
         private readonly Mock<IEmailQueueService> _emails = new();
         private readonly Mock<IRefreshTokenService> _sessions = new();
         private readonly Mock<IApiTokenService> _apiTokens = new();
+        private readonly Mock<IUserService> _signIn = new();
         private readonly Mock<IMongoCollection<BsonDocument>> _documents = new();
         private readonly UserManager<ApplicationUserIdentity> _users;
         private readonly PasswordResetService _service;
@@ -72,7 +80,7 @@ namespace APIUnitProject.Tests.AuthTests
             {
                 ["FrontendSettings:BaseUrl"] = "https://app.example/", ["GuestSettings:Username"] = "guest@example.test"
             }).Build();
-            _service = new PasswordResetService(_users, db.Object, _emails.Object, _sessions.Object, _apiTokens.Object, config,
+            _service = new PasswordResetService(_users, db.Object, _emails.Object, _sessions.Object, _apiTokens.Object, _signIn.Object, config,
                 NullLogger<PasswordResetService>.Instance);
         }
 
@@ -165,9 +173,8 @@ namespace APIUnitProject.Tests.AuthTests
         }
 
         [Fact]
-        public async Task AReset_ClearsAWrongPasswordLock_AndConfirmsTheEmail()
+        public async Task AReset_ClearsAWrongPasswordLock()
         {
-            User.EmailConfirmed = false;
             User.LockoutEnd = DateTimeOffset.UtcNow.AddMinutes(10);
             User.AccessFailedCount = 3;
 
@@ -175,7 +182,150 @@ namespace APIUnitProject.Tests.AuthTests
 
             Assert.Null(User.LockoutEnd);
             Assert.Equal(0, User.AccessFailedCount);
-            Assert.True(User.EmailConfirmed);
+        }
+
+        [Fact]
+        public async Task AnAccountThatWasNeverActivated_GetsNoEmail_AndIsNotActivatedByAReset()
+        {
+            var token = await TokenFromEmail();
+            User.EmailConfirmed = false;
+            _emailBody = null;
+
+            await _service.RequestAsync(Email);
+
+            Assert.Null(_emailBody);
+            Assert.Equal((false, PasswordResetService.InvalidLinkMessage), await _service.ResetAsync(7, token, NewPassword));
+            Assert.False(User.EmailConfirmed);
+            Assert.True(await PasswordIs("old-passw0rd"));
+        }
+
+        [Fact]
+        public async Task AnAccountWithoutAPassword_CanSetOne() // it only signed in with Google so far
+        {
+            User.PasswordHash = null;
+
+            Assert.True((await _service.ResetAsync(7, await TokenFromEmail(), NewPassword)).success);
+
+            Assert.True(await PasswordIs(NewPassword));
+        }
+
+        // ----- Change password -----
+
+        private void SignInAnswers(string password, MySignInResult result, string userId = "7") =>
+            _signIn.Setup(s => s.SignIn(Email, password)).ReturnsAsync((result, result == MySignInResult.Success ? new SignInData { UserId = userId } : null));
+
+        /// <summary>A password hash as ASP.NET Identity version 2 stored it.</summary>
+        private static string OldFormatHash(string password)
+        {
+            var hasher = new PasswordHasher<ApplicationUserIdentity>(Options.Create(new PasswordHasherOptions
+            {
+                CompatibilityMode = PasswordHasherCompatibilityMode.IdentityV2
+            }));
+            return hasher.HashPassword(new ApplicationUserIdentity(), password);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task ChangingThePassword_EndsTheOldAccess(bool oldFormat)
+        {
+            if (oldFormat) User.PasswordHash = OldFormatHash("old-passw0rd");
+            SignInAnswers("old-passw0rd", MySignInResult.Success);
+
+            Assert.True((await _service.ChangeAsync(7, Email, "old-passw0rd", NewPassword)).success);
+
+            Assert.True(await PasswordIs(NewPassword));
+            Assert.NotEqual("stamp", User.SecurityStamp);
+            _sessions.Verify(s => s.RevokeAllForUserAsync("7"), Times.Once);
+            _apiTokens.Verify(t => t.RevokeAsync(7, "owner", "live"), Times.Once);
+        }
+
+        [Fact]
+        public async Task ChangingThePassword_WorksForAnOldAccountWithoutASecurityStamp()
+        {
+            User.SecurityStamp = null;
+            _documents.Setup(c => c.UpdateOneAsync(It.IsAny<FilterDefinition<BsonDocument>>(), It.IsAny<UpdateDefinition<BsonDocument>>(),
+                    It.IsAny<UpdateOptions>(), It.IsAny<CancellationToken>()))
+                .Callback(() => User.SecurityStamp ??= "added")
+                .ReturnsAsync(new UpdateResult.Acknowledged(1, 1, null));
+            SignInAnswers("old-passw0rd", MySignInResult.Success);
+
+            Assert.True((await _service.ChangeAsync(7, Email, "old-passw0rd", NewPassword)).success);
+
+            Assert.True(await PasswordIs(NewPassword));
+        }
+
+        [Theory]
+        [InlineData(MySignInResult.Failed, "7", PasswordResetService.WrongPasswordMessage)]
+        [InlineData(MySignInResult.LockedOut, "7", PasswordResetService.LockedMessage)]
+        [InlineData(MySignInResult.Success, "8", PasswordResetService.WrongPasswordMessage)] // someone else's password
+        public async Task AWrongCurrentPassword_ChangesNothing(MySignInResult signIn, string userId, string message)
+        {
+            SignInAnswers("typed", signIn, userId);
+
+            Assert.Equal((false, message), await _service.ChangeAsync(7, Email, "typed", NewPassword));
+
+            _signIn.Verify(s => s.SignIn(Email, "typed"), Times.Once); // the sign-in check is what counts towards the lock-out
+            Assert.True(await PasswordIs("old-passw0rd"));
+            _sessions.Verify(s => s.RevokeAllForUserAsync(It.IsAny<string>()), Times.Never);
+        }
+
+        [Theory]
+        [InlineData("sh0rt", "at least 8 characters")]
+        [InlineData("no-numbers", "digit")]
+        public async Task AWeakNewPassword_IsRefused_WithoutTryingTheCurrentOne(string password, string reason)
+        {
+            var (success, message) = await _service.ChangeAsync(7, Email, "old-passw0rd", password);
+
+            Assert.False(success);
+            Assert.Contains(reason, message);
+            _signIn.Verify(s => s.SignIn(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task TheDemoGuest_CannotChangeItsPassword()
+        {
+            User.Email = "guest@example.test";
+            _signIn.Setup(s => s.SignIn(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync((MySignInResult.Success, new SignInData { UserId = "7" }));
+
+            Assert.False((await _service.ChangeAsync(7, "guest@example.test", "old-passw0rd", NewPassword)).success);
+
+            Assert.True(await PasswordIs("old-passw0rd"));
+            Assert.Single(typeof(PasswordController).GetMethod(nameof(PasswordController.ChangePassword))!
+                .GetCustomAttributes(typeof(NotForDemoGuestAttribute), false));
+        }
+
+        [Theory]
+        [InlineData("7", true, 200)]
+        [InlineData("7", false, 400)]                      // never 401, which the app takes as an expired session
+        [InlineData("ext:Google:owner@example.test", true, 403)]
+        public async Task TheChangeEndpoint_ClearsTheRefreshCookie_OnlyWhenTheUserMustLogInAgain(string sub, bool accepted, int status)
+        {
+            var passwords = new Mock<IPasswordResetService>();
+            passwords.Setup(p => p.ChangeAsync(7, Email, "old", "new")).ReturnsAsync((accepted, "message"));
+            var http = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim("sub", sub), new Claim("unique_name", Email) }, "test"))
+            };
+            var controller = new PasswordController(passwords.Object, new RefreshCookie(new RefreshCookieSettings()))
+            {
+                ControllerContext = new ControllerContext { HttpContext = http }
+            };
+
+            var answer = await controller.ChangePassword(new ChangePasswordDto { CurrentPassword = "old", NewPassword = "new" });
+
+            Assert.Equal(status, ((ObjectResult)answer).StatusCode);
+            Assert.Equal(status == 200, http.Response.Headers.SetCookie.ToString().Contains(RefreshCookie.Name));
+        }
+
+        [Theory]
+        [InlineData(typeof(PasswordController), nameof(PasswordController.ChangePassword), LoginRateLimit.PolicyName)]
+        [InlineData(typeof(PasswordResetController), nameof(PasswordResetController.ResetPassword), LoginRateLimit.PolicyName)]
+        [InlineData(typeof(PasswordResetController), nameof(PasswordResetController.ForgotPassword), AccountEmailRateLimit.PolicyName)]
+        public void EveryPasswordEndpoint_IsLimitedPerIp(Type controller, string action, string policy)
+        {
+            var limit = controller.GetMethod(action)!.GetCustomAttributes(typeof(EnableRateLimitingAttribute), false);
+            Assert.Equal(policy, Assert.IsType<EnableRateLimitingAttribute>(Assert.Single(limit)).PolicyName);
         }
 
         [Fact]
@@ -224,19 +374,39 @@ namespace APIUnitProject.Tests.AuthTests
         }
 
         [Fact]
-        public async Task AFailure_IsNotShownToWhoeverAsks()
+        public async Task ForgotPassword_AnswersBeforeTheAddressIsLookedUp_AndTheSameForEveryAddress()
         {
-            _emails.Setup(e => e.CountRecentAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<TimeSpan>())).ThrowsAsync(new Exception("database down"));
+            var lookedUp = new List<string>();
+            var hold = new TaskCompletionSource();
+            var both = new TaskCompletionSource();
+            var passwords = new Mock<IPasswordResetService>();
+            passwords.Setup(p => p.RequestAsync(It.IsAny<string>())).Returns(async (string email) =>
+            {
+                await hold.Task;
+                lookedUp.Add(email);
+                if (lookedUp.Count == 2) both.SetResult();
+                throw new Exception("a failure must not stop the next request");
+            });
+            await using var provider = new ServiceCollection().AddScoped(_ => passwords.Object).BuildServiceProvider();
+            using var requests = new PasswordResetRequests(provider.GetRequiredService<IServiceScopeFactory>(), NullLogger<PasswordResetRequests>.Instance);
+            await requests.StartAsync(default);
+            var controller = new PasswordResetController(passwords.Object, requests);
 
-            var answer = Assert.IsType<OkObjectResult>(await new PasswordResetController(_service).ForgotPassword(new ForgotPasswordDto { Email = Email }));
+            var known = Assert.IsType<OkObjectResult>(controller.ForgotPassword(new ForgotPasswordDto { Email = Email }));
+            var unknown = Assert.IsType<OkObjectResult>(controller.ForgotPassword(new ForgotPasswordDto { Email = "nobody@example.test" }));
 
-            Assert.Contains(PasswordResetController.ForgotPasswordMessage, answer.Value!.ToString());
+            Assert.Empty(lookedUp);
+            Assert.Equal(known.Value!.ToString(), unknown.Value!.ToString());
+            hold.SetResult();
+            await both.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(new[] { Email, "nobody@example.test" }, lookedUp);
+            await requests.StopAsync(default);
         }
 
         [Fact]
         public async Task TheEndpoint_AnswersBadRequest_ForABadLink()
         {
-            var answer = await new PasswordResetController(_service)
+            var answer = await new PasswordResetController(_service, Mock.Of<IPasswordResetRequests>())
                 .ResetPassword(new ResetPasswordDto { UserId = 8, Token = "YWJj", NewPassword = NewPassword });
 
             Assert.Contains(PasswordResetService.InvalidLinkMessage, Assert.IsType<BadRequestObjectResult>(answer).Value!.ToString());

@@ -107,6 +107,17 @@ describe('AuthService (refresh-token sign-in)', () => {
     expect(done).toBeTrue();
   });
 
+  it('ending a session the API has already ended signs out here, without calling the API', async () => {
+    auth = TestBed.inject(AuthService);
+    setAccessToken('some-token');
+
+    auth.endSession();
+
+    expect(auth.isSignedIn()).toBeFalse();
+    expect(router.navigate).toHaveBeenCalledWith(['/']);
+    backend.expectNone(`${environment.apiUrl}/auth/logout`);
+  });
+
   it('sign-out still completes when the API cannot be reached', async () => {
     auth = TestBed.inject(AuthService);
     setAccessToken('some-token');

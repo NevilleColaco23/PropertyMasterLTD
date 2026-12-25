@@ -64,6 +64,9 @@
               <span class="stat-label">Sign-in method</span>
               <span class="stat-value stat-value-small">{{ user.isExternalLogin ? user.externalAuthenticationProvider : 'Standard' }}</span>
             </div>
+            @if (!isGuest && !user.isExternalLogin) {
+              <button mat-button type="button" class="change-password" (click)="changePassword()">Change password</button>
+            }
           </div>
         </section>
 

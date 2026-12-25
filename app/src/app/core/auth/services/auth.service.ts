@@ -104,6 +104,22 @@ public signUp(data: SignUpDto){
       .pipe(shareReplay());
 }
 
+  /**
+   * Changes the signed-in user's password. The API then ends every session of the user (withCredentials: it also clears
+   * the refresh cookie), so they must log in again: see endSession().
+   */
+  changePassword(currentPassword: string, newPassword: string): Observable<{ message: string }> {
+    return this._http.post<{ message: string }>(`${environment.apiUrl}/account/ChangePassword`, { currentPassword, newPassword },
+      { withCredentials: true });
+  }
+
+  /** Forgets a session that the API has already ended, and opens the login page. */
+  endSession(): void {
+    this.generation++;
+    this.clearSession();
+    void this.router.navigate(['/']);
+  }
+
   /** Asks for an email with a link to choose a new password. The answer is the same whether or not the address has an account. */
   forgotPassword(email: string): Observable<{ message: string }> {
     return this._http.post<{ message: string }>(`${environment.apiUrl}/account/ForgotPassword`, { email });

@@ -8,22 +8,30 @@ using MongoDB.Driver;
 using PropertyMaster.Application;
 using PropertyMaster.Application.UserAccounts;
 using PropertyMaster.Infrastructure.Authentication.ApiTokens;
+using PropertyMaster.Infrastructure.Authentication.Core.Model;
 using PropertyMaster.Infrastructure.Authentication.RefreshTokens;
 using PropertyMaster.Infrastructure.Models;
 using PropertyMaster.Infrastructure.Services;
 
 namespace PropertyMaster.Infrastructure.Authentication.Core.Services;
 
-/// <summary>"Forgot password": emails a link that works once and for one hour, and sets the new password.</summary>
+/// <summary>
+/// "Forgot password" (emails a link that works once and for one hour, and sets the new password) and changing the
+/// password while signed in.
+/// </summary>
 public interface IPasswordResetService
 {
     /// <summary>
     /// Emails a reset link if the address has an account that may be reset. Says nothing about the outcome, because
-    /// anyone can ask: the real outcome is in the API log.
+    /// anyone can ask: the real outcome is in the API log. The time it takes would tell too, so the API answers first
+    /// and calls this afterwards (WebApi/Email/PasswordResetRequests).
     /// </summary>
     Task RequestAsync(string email);
 
     Task<(bool success, string message)> ResetAsync(int userId, string token, string newPassword);
+
+    /// <summary>For a signed-in user. The current password is checked like a sign-in, including the lock-out.</summary>
+    Task<(bool success, string message)> ChangeAsync(int userId, string username, string currentPassword, string newPassword);
 }
 
 public class PasswordResetService : IPasswordResetService
@@ -33,19 +41,23 @@ public class PasswordResetService : IPasswordResetService
 
     public const string InvalidLinkMessage = "This link is not valid any more. It works once, for one hour. Please request a new one.";
     public const string SuccessMessage = "Your password is changed. You can log in with it now.";
+    public const string WrongPasswordMessage = "Your current password is not correct.";
+    public const string LockedMessage = "Your account is locked for a few minutes after too many wrong passwords. Please try again later.";
 
     private readonly UserManager<ApplicationUserIdentity> _users;
     private readonly IMongoDatabase _db;
     private readonly IEmailQueueService _emails;
     private readonly IRefreshTokenService _refreshTokens;
     private readonly IApiTokenService _apiTokens;
+    private readonly IUserService _signIn;
     private readonly IConfiguration _configuration;
     private readonly ILogger<PasswordResetService> _logger;
 
     public PasswordResetService(UserManager<ApplicationUserIdentity> users, IMongoDatabase db, IEmailQueueService emails,
-        IRefreshTokenService refreshTokens, IApiTokenService apiTokens, IConfiguration configuration, ILogger<PasswordResetService> logger)
-        => (_users, _db, _emails, _refreshTokens, _apiTokens, _configuration, _logger)
-            = (users, db, emails, refreshTokens, apiTokens, configuration, logger);
+        IRefreshTokenService refreshTokens, IApiTokenService apiTokens, IUserService signIn, IConfiguration configuration,
+        ILogger<PasswordResetService> logger)
+        => (_users, _db, _emails, _refreshTokens, _apiTokens, _signIn, _configuration, _logger)
+            = (users, db, emails, refreshTokens, apiTokens, signIn, configuration, logger);
 
     private string FrontendBaseUrl =>
         _configuration["FrontendSettings:BaseUrl"]?.Trim('/') is { Length: > 0 } url ? url : "http://localhost:4200";
@@ -93,9 +105,8 @@ public class PasswordResetService : IPasswordResetService
         if (user == null || !MayReset(user) || string.IsNullOrEmpty(user.SecurityStamp) || Decode(token) is not { } identityToken)
             return (false, InvalidLinkMessage);
 
-        // Stored together with the new password, and only if the token is right. The link went to the account's own
-        // address, so using it also confirms that address
-        user.EmailConfirmed = true;
+        // Stored together with the new password, and only if the token is right. Only a lock after wrong passwords gets
+        // here: a deactivated login, or one that was never activated, is refused above
         user.LockoutEnd = null;
         user.AccessFailedCount = 0;
 
@@ -116,6 +127,35 @@ public class PasswordResetService : IPasswordResetService
         return (true, SuccessMessage);
     }
 
+    public async Task<(bool success, string message)> ChangeAsync(int userId, string username, string currentPassword, string newPassword)
+    {
+        // First, so a new password that can't be used never costs a try of the current one
+        var errors = new List<string>();
+        foreach (var rule in _users.PasswordValidators)
+            errors.AddRange((await rule.ValidateAsync(_users, new ApplicationUserIdentity(), newPassword)).Errors.Select(e => e.Description));
+        if (errors.Count > 0) return (false, string.Join(" ", errors));
+
+        var (signIn, data) = await _signIn.SignIn(username, currentPassword);
+        if (signIn == MySignInResult.LockedOut) return (false, LockedMessage);
+
+        // The name in the token could be someone else's address: the password must be that of the user who is asking
+        var user = signIn == MySignInResult.Success && data?.UserId == userId.ToString() ? await _users.FindByIdAsync(data.UserId) : null;
+        if (user != null) user = await WithStampsAsync(user);
+        if (user == null || IsGuest(user)) return (false, WrongPasswordMessage);
+
+        // Also changes the security stamp, so a session that is being refreshed right now ends too
+        var result = await _users.ChangePasswordAsync(user, currentPassword, newPassword);
+        if (!result.Succeeded)
+        {
+            _logger.LogWarning("Password change of user {UserId} failed: {Errors}", userId, string.Join(", ", result.Errors.Select(e => e.Code)));
+            return (false, "Could not change the password. Please try again, or contact your administrator.");
+        }
+
+        _logger.LogInformation("User {UserId} changed their password", userId);
+        await EndAccessAsync(user);
+        return (true, SuccessMessage);
+    }
+
     /// <summary>Signs the user out everywhere: whoever knew the old password must not stay in.</summary>
     private async Task EndAccessAsync(ApplicationUserIdentity user)
     {
@@ -132,16 +172,23 @@ public class PasswordResetService : IPasswordResetService
         }
     }
 
-    /// <summary>Not the shared demo guest (its password is a setting), and not a login that an admin deactivated.</summary>
+    /// <summary>
+    /// Not the shared demo guest (its password is a setting), not a login that an admin deactivated, and not one that was
+    /// never activated (that takes the activation link).
+    /// </summary>
     private bool MayReset(ApplicationUserIdentity user)
     {
-        var guest = _configuration["GuestSettings:Username"];
-        var isGuest = !string.IsNullOrWhiteSpace(guest) && string.Equals(user.Email, guest, StringComparison.OrdinalIgnoreCase);
-        var deactivated = user.LockoutEnd > DateTimeOffset.UtcNow + UserAccountHandlers.DeactivatedAfter;
-        if (isGuest || deactivated)
-            _logger.LogWarning("Password reset refused for user {UserId}: {Reason}", user.Id, isGuest ? "demo guest" : "deactivated");
-        return !isGuest && !deactivated;
+        var refused = IsGuest(user) ? "demo guest"
+            : user.LockoutEnd > DateTimeOffset.UtcNow + UserAccountHandlers.DeactivatedAfter ? "deactivated"
+            : !user.EmailConfirmed ? "not activated"
+            : null;
+        if (refused != null) _logger.LogWarning("Password reset refused for user {UserId}: {Reason}", user.Id, refused);
+        return refused == null;
     }
+
+    private bool IsGuest(ApplicationUserIdentity user) =>
+        _configuration["GuestSettings:Username"] is { } guest && !string.IsNullOrWhiteSpace(guest)
+        && string.Equals(user.Email, guest, StringComparison.OrdinalIgnoreCase);
 
     private IMongoCollection<BsonDocument> Documents => _db.GetCollection<BsonDocument>(MongoCollections.UsersCollection);
 

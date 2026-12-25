@@ -1,4 +1,5 @@
 import { provideZonelessChangeDetection } from '@angular/core';
+import { Location } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -9,6 +10,7 @@ import { ResetPasswordComponent } from './reset-password';
 describe('ResetPassword', () => {
   let fixture: ComponentFixture<ResetPasswordComponent>;
   let http: HttpTestingController;
+  let replaceState: jasmine.Spy;
 
   const open = async (query: Record<string, string>) => {
     TestBed.configureTestingModule({
@@ -16,6 +18,7 @@ describe('ResetPassword', () => {
       providers: [provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(),
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(query) } } }]
     });
+    replaceState = spyOn(TestBed.inject(Location), 'replaceState');
     fixture = TestBed.createComponent(ResetPasswordComponent);
     http = TestBed.inject(HttpTestingController);
     await fixture.whenStable();
@@ -47,6 +50,12 @@ describe('ResetPassword', () => {
     await fixture.whenStable();
     expect(text()).toContain('Password changed');
     expect(fixture.componentInstance.passwordForm.value.password).toBe('');
+  });
+
+  it('takes the token out of the address bar, and still uses it', async () => {
+    await open({ userId: '7', token: 'abc' });
+    expect(replaceState).toHaveBeenCalledOnceWith('/reset-password');
+    expect(fixture.componentInstance.step).toBe('choose');
   });
 
   it('shows why a link is refused, and offers a new one', async () => {

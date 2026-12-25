@@ -1,12 +1,13 @@
 using Microsoft.AspNetCore.RateLimiting;
 using PropertyMaster.Application.UserActivity.Attributes;
 using PropertyMaster.Infrastructure.Authentication.Core.Services;
+using PropertyMaster.WebApi.Email;
 
 namespace PropertyMaster.WebApi.API.V1
 {
     public record ForgotPasswordDto
     {
-        [Required, EmailAddress]
+        [Required, EmailAddress, MaxLength(254)]
         public string Email { get; init; } = null!;
     }
 
@@ -30,20 +31,24 @@ namespace PropertyMaster.WebApi.API.V1
     {
         /// <summary>The same for every address, so this can't be used to find out who is registered.</summary>
         public const string ForgotPasswordMessage =
-            "If that address has an account, a link to choose a new password is on its way. Check your inbox and spam folder.";
+            "If that address has an active account, a link to choose a new password is on its way. Check your inbox and spam folder.";
 
         private readonly IPasswordResetService _passwords;
 
-        public PasswordResetController(IPasswordResetService passwords) => _passwords = passwords;
+        private readonly IPasswordResetRequests _requests;
+
+        public PasswordResetController(IPasswordResetService passwords, IPasswordResetRequests requests)
+            => (_passwords, _requests) = (passwords, requests);
 
         [HttpPost("ForgotPassword")]
         [EnableRateLimiting(AccountEmailRateLimit.PolicyName)]
         [LogCreate("User Account", Description = "Asked for a password reset link")]
-        public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto dto)
+        public IActionResult ForgotPassword([FromBody] ForgotPasswordDto dto)
         {
             if (string.IsNullOrWhiteSpace(dto?.Email)) return BadRequest(new { message = "Email is required.", success = false });
 
-            await _passwords.RequestAsync(dto.Email);
+            // Looked up after this answer, so the response time doesn't say whether the address has an account
+            _requests.Add(dto.Email);
             return Ok(new { message = ForgotPasswordMessage, success = true });
         }
 

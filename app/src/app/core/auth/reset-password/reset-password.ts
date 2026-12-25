@@ -1,25 +1,22 @@
 import { ChangeDetectorRef, Component, inject } from '@angular/core';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { Location } from '@angular/common';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 
 import { AuthService } from '../services/auth.service';
+import { confirmPasswordMatcher, newPasswordValidators, samePassword } from '../password-rules';
 import { HelpButtonComponent } from '../../../shared/help-button/help-button.component';
 import { RESET_PASSWORD_HELP } from '../../../shared/page-help/auth-help.content';
 
-function samePassword(group: AbstractControl): ValidationErrors | null {
-  const { password, confirm } = group.value;
-  return !password || !confirm || password === confirm ? null : { mismatch: true };
-}
-
 /**
  * Forgot password, both halves. /forgot-password asks for the email address and sends a link; the link opens
- * /reset-password?userId=..&token=.., where the new password is chosen.
+ * /reset-password?userId=..&token=.., where the new password is chosen. The link is taken
+ * out of the address bar at once, so the token isn't left in the browser history or on a shared screen.
  */
 @Component({
   selector: 'app-reset-password',
@@ -55,14 +52,15 @@ export class ResetPasswordComponent {
   });
 
   passwordForm = this.fb.nonNullable.group({
-    password: ['', [Validators.required, Validators.minLength(8), Validators.pattern(/[0-9]/)]],
+    password: ['', newPasswordValidators],
     confirm: ['', Validators.required]
   }, { validators: samePassword });
 
-  /** The mismatch error sits on the form, not on this box, so the box needs telling when to show it. */
-  readonly confirmMatcher: ErrorStateMatcher = {
-    isErrorState: control => !!control?.touched && (control.invalid || this.passwordForm.hasError('mismatch'))
-  };
+  readonly confirmMatcher = confirmPasswordMatcher(() => this.passwordForm);
+
+  constructor() {
+    if (this.token) inject(Location).replaceState('/reset-password');
+  }
 
   sendLink(): void {
     if (this.emailForm.invalid || this.busy) return;
