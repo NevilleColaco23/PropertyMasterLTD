@@ -72,6 +72,7 @@ Tool calling against a live model (Ollama / Gemini) has not been run: see the ch
 ## Document questions (RAG) with sources (backend)
 The assistant can answer questions from a property's own documents (cancellation policy, house rules, ...) and names its sources.
 Backend only so far: there is no import screen and the chat panel does not show `sources` yet.
+For a user and admin manual of this feature see [document-search.md](document-search.md).
 
 **Concepts.** *RAG*: before the model answers, the server searches the documents and gives the best passages to the model, so it answers from them. *Chunk*: a short piece of a document; search works on chunks.
 *Embedding*: a list of numbers (3072 for text-embedding-3-large) that stands for the meaning of a text; similar meanings give similar lists. *Vector search*: finds the chunks whose numbers are closest to the question's.
