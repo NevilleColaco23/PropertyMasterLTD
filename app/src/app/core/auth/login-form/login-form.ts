@@ -15,8 +15,6 @@ import { LOG_LOGIN_SUCCESS } from '../../../common/Constants/Constants';
 import { LoggingService } from '../../system/service/logging.service';
 import { AppVersionComponent } from '../../system/app-version/app-version';
 import { environment } from '../../../environments/environment';
-import { HelpButtonComponent } from '../../../shared/help-button/help-button.component';
-import { LOGIN_HELP } from '../../../shared/page-help/auth-help.content';
 
 
 
@@ -32,14 +30,12 @@ enum LocalLoginState {
 @Component({
   selector: 'app-login-form',
   standalone: true,
-  imports: [HelpButtonComponent, ReactiveFormsModule, MatFormFieldModule, MatIconModule, MatInputModule, MatButtonModule, AppVersionComponent],
+  imports: [ReactiveFormsModule, MatFormFieldModule, MatIconModule, MatInputModule, MatButtonModule, AppVersionComponent],
   templateUrl: './login-form.html',
   styleUrls: ['../auth-page.css', './login-form.css']
 })
 
 export class LoginFormComponent  {
-  /** The text of the Help button. */
-  readonly help = LOGIN_HELP;
   /** The app runs without zone.js change detection, so fields set after an API call need markForCheck to show. */
   private cdr = inject(ChangeDetectorRef);
 

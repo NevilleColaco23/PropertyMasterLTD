@@ -5,35 +5,6 @@ import { HelpGuideData } from '../help-guide-dialog/help-guide-dialog.component'
  * KEEP THIS UP TO DATE: when one of these pages changes, update its text here.
  */
 
-export const LOGIN_HELP: HelpGuideData = {
-  title: 'Login help',
-  subtitle: 'How to log in, try the demo, or get an account.',
-  searchExample: 'guest',
-  sections: [
-    {
-      id: 'login', title: 'How to log in', icon: 'login',
-      steps: ['Enter the email address and password of your account.', 'Press Login.', 'Choose the properties you want to work with.']
-    },
-    {
-      id: 'problems', title: 'If you cannot log in', icon: 'error_outline',
-      bullets: [
-        'Wrong email or password: check both. The eye button shows the password you typed.',
-        'Account not activated: open the link in the activation email first.',
-        'Account locked: after too many wrong passwords, wait a few minutes and try again.',
-        'Account deactivated: ask your administrator.'
-      ]
-    },
-    {
-      id: 'guest', title: 'Continue as Guest', icon: 'visibility',
-      summary: 'Opens the app with a demo property, without an account. Guests cannot open every page.'
-    },
-    {
-      id: 'account', title: 'Get an account', icon: 'person_add',
-      summary: 'Press Create your account and fill in the form. You then get an activation email.'
-    }
-  ]
-};
-
 export const CREATE_USER_HELP: HelpGuideData = {
   title: 'Create New User help',
   subtitle: 'How to fill in the form, and what happens next.',
