@@ -17,12 +17,13 @@
   import { APP_CONFIG, AppConfig } from '../../configuration/app.config.token';
   import { ErrorHandlingService } from '../../core/system/service/error-handling-service.service';
   import { LoggingService } from '../../core/system/service/logging.service';
-  import { LOG_DELETE_BOOKING, LOG_EDIT_GRID, LOG_EDIT_VIEW } from '../../common/Constants/Constants';
+  import { LOG_EDIT_GRID, LOG_EDIT_VIEW } from '../../common/Constants/Constants';
   import { PropertySelectionComponent } from '../../property/property-selection/property-selection.component';
   import { MatDialog } from '@angular/material/dialog';
   import { CheckOutDialogComponent, CheckOutDialogData } from '../../bookings/check-out-dialog/check-out-dialog.component';
   import { CheckInDialogComponent, CheckInDialogData } from '../../bookings/check-in-dialog/check-in-dialog.component';
   import { BookingViewDialogComponent, BookingViewDialogData, BookingViewDialogResult } from '../../bookings/booking-view-dialog/booking-view-dialog.component';
+  import { CancelBookingDialogComponent, CancelBookingDialogData } from '../../dashboard/cancel-booking-dialog/cancel-booking-dialog.component';
   import { NotificationService } from '../../services/notification.service';
   import { BookingsService } from '../../bookings/services/bookings.service';
   import { HelpButtonComponent } from '../../shared/help-button/help-button.component';
@@ -471,6 +472,11 @@
       return booking.status !== 'cancelled' && booking.status !== 'checkedin' && booking.status !== 'checkedout';
     }
 
+    /** Same rule as the API: once the guest has checked in, or the booking is cancelled, it can't be cancelled. */
+    canCancel(booking: Booking): boolean {
+      return booking.status !== 'cancelled' && booking.status !== 'checkedin' && booking.status !== 'checkedout';
+    }
+
     /** Only a guest who is in the house can be checked out. */
     canCheckOut(booking: Booking): boolean {
       return booking.status === 'checkedin';
@@ -545,10 +551,18 @@
       this.router.navigate(['/propertyLanding/bookingsReport/edit', booking.bookingId]);
     }
 
-    deleteBooking(booking: Booking): void {
-      if (confirm(`Are you sure you want to delete booking ID: ${booking.bookingId}?`)) {
-        this.loggingService.logPageNavigation(`deleteBooking`, LOG_DELETE_BOOKING, `User deleted booking with ID: ${booking.bookingId}`);
-      }
+    /** Bookings are never erased: cancelling frees the room and keeps the record and its history (the API logs it). */
+    cancelBooking(booking: Booking): void {
+      this.dialog.open<CancelBookingDialogComponent, CancelBookingDialogData, string>(CancelBookingDialogComponent, {
+        width: '440px', maxWidth: '96vw',
+        data: { guestName: `guest ${booking.guestId}`, roomNumber: booking.roomNumber }
+      }).afterClosed().subscribe(reason => {
+        if (!reason) return;
+        this.bookingsService.cancelBooking(booking.bookingId, reason).subscribe({
+          next: () => { this.notifications.success('Booking cancelled'); this.getBookings(); this.loadUnconfirmedCount(); },
+          error: err => this.notifications.error(err?.error?.message || 'Could not cancel the booking', 'Close')
+        });
+      });
     }
 
     /**

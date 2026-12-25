@@ -33,10 +33,11 @@ export const BOOKINGS_REPORT_HELP: HelpGuideData = {
           ['Check in', 'Opens the check-in form.', 'The guest has not checked in, and the booking is not cancelled'],
           ['Check out', 'Opens the check-out form.', 'The guest is checked in'],
           ['Undo', 'Takes back the last check-in or check-out. It asks first.', 'The guest is checked in or checked out'],
-          ['Edit booking', 'Opens the booking to change the guest details, price and payment, or to confirm it.', 'Always']
+          ['Edit booking', 'Opens the booking to change the guest details, price and payment, or to confirm it.', 'Always'],
+          ['Cancel booking', 'Asks for a reason, then cancels the booking and frees the room. This cannot be undone.', 'The guest has not checked in, and the booking is not already cancelled']
         ]
       },
-      note: 'The Delete button does not remove a booking yet. To cancel one, right-click it on the Room Planner and choose Cancel Booking.'
+      note: 'Bookings are never deleted. A cancelled one stays in the list with its reason and history.'
     },
     {
       id: 'columns', title: 'Choose columns and export', icon: 'view_column',

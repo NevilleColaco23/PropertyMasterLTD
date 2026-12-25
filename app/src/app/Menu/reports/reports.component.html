@@ -182,9 +182,11 @@
               <button mat-icon-button class="action-edit" (click)="editBooking(booking)" matTooltip="Edit booking" aria-label="Edit booking">
                 <mat-icon>edit</mat-icon>
               </button>
-              <button mat-icon-button class="action-delete" (click)="deleteBooking(booking)" matTooltip="Delete booking" aria-label="Delete booking">
-                <mat-icon>delete</mat-icon>
-              </button>
+              @if (canCancel(booking)) {
+                <button mat-icon-button class="action-cancel" (click)="cancelBooking(booking)" matTooltip="Cancel booking" aria-label="Cancel booking">
+                  <mat-icon>cancel</mat-icon>
+                </button>
+              }
             </div>
           </td>
         </ng-container>

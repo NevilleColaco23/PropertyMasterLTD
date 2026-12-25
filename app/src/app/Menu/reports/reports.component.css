@@ -327,7 +327,7 @@ tr.mat-mdc-row:hover {
   color: #1d4ed8;
 }
 
-.row-actions .action-delete:hover {
+.row-actions .action-cancel:hover {
   background: #fef3f2;
   color: #b42318;
 }
