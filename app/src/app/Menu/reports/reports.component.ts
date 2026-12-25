@@ -26,6 +26,7 @@
   import { CancelBookingDialogComponent, CancelBookingDialogData } from '../../dashboard/cancel-booking-dialog/cancel-booking-dialog.component';
   import { NotificationService } from '../../services/notification.service';
   import { BookingsService } from '../../bookings/services/bookings.service';
+  import { BOOKINGS_VIEW_ONLY_TEXT, BookingAccessService } from '../../bookings/services/booking-access.service';
   import { HelpButtonComponent } from '../../shared/help-button/help-button.component';
   import { BOOKINGS_REPORT_HELP } from '../../shared/page-help/bookings-help.content';
 
@@ -93,6 +94,9 @@
     private dialog = inject(MatDialog);
     private notifications = inject(NotificationService);
     private bookingsService = inject(BookingsService);
+    /** Without write access the list is view only: no New Booking and no change buttons. */
+    readonly canChange = inject(BookingAccessService).canChange();
+    readonly viewOnlyText = BOOKINGS_VIEW_ONLY_TEXT;
 
     // Search text typed by the user. It is sent to the API only after a short pause in typing.
     private readonly searchTerms$ = new Subject<string>();
@@ -460,7 +464,7 @@
       this.loggingService.logPageNavigation(`viewBooking`, LOG_EDIT_VIEW, `User viewed booking with ID: ${booking.bookingId}`);
       this.dialog.open<BookingViewDialogComponent, BookingViewDialogData, BookingViewDialogResult>(BookingViewDialogComponent, {
         width: '640px', maxWidth: '96vw',
-        data: { bookingId: booking.bookingId }
+        data: { bookingId: booking.bookingId, readOnly: !this.canChange() }
       }).afterClosed().subscribe(result => {
         if (result === 'edit') this.editBooking(booking);
         else if (result === 'changed') this.getBookings();   // repriced: refresh the totals

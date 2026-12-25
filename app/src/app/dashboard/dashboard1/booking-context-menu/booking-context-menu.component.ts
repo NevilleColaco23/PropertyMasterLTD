@@ -12,6 +12,8 @@ export interface BookingContextMenuData {
   checkInDate: Date;
   checkOutDate: Date;
   status: string;
+  /** Without write access to bookings: only View Details. */
+  readOnly?: boolean;
   position: { x: number; y: number };
 }
 
@@ -50,6 +52,8 @@ export interface BookingContextMenuResult {
           <span class="shortcut">Enter</span>
         </button>
 
+        <!-- Everything below changes the booking -->
+        <ng-container *ngIf="!data.readOnly">
         <button class="menu-item" *ngIf="data.status !== 'checkin' && data.status !== 'checkout'" (click)="onAction('check-in')">
           <mat-icon>login</mat-icon>
           <span>Check in</span>
@@ -107,6 +111,7 @@ export interface BookingContextMenuResult {
           <span>Cancel Booking</span>
           <span class="shortcut">Del</span>
         </button>
+        </ng-container>
       </div>
     </div>
   `,

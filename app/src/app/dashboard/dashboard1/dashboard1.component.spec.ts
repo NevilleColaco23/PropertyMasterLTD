@@ -37,6 +37,22 @@ describe('Dashboard1Component: switching dashboards', () => {
     return { value, source: { value: shown } } as unknown as MatSelectChange;
   }
 
+  for (const canChange of [true, false]) {
+    it(`${canChange ? 'lets' : 'does not let'} a booking be dragged or resized ${canChange ? 'with' : 'without'} write access`, () => {
+      const c = create();
+      (c as any).canChangeBookings = () => canChange;
+      const bar = { bookingId: 'BK1', type: 'occupied', span: 2, startCol: 1 } as any;
+      const target = document.createElement('div');
+
+      c.onBookingDragStart(bar, 1, { preventDefault: () => {}, target } as any);
+      expect(c.isDragging).toBe(canChange);
+      c.onResizeStart(bar, 1, 'right', { preventDefault: () => {}, stopPropagation: () => {}, clientX: 0, target } as any);
+      expect(c.isResizing).toBe(canChange);
+      document.dispatchEvent(new MouseEvent('mouseup'));   // lets go: nothing changed
+      document.body.classList.remove('resizing');
+    });
+  }
+
   it('creates with no dashboard selected until the saved ones are loaded', () => {
     const c = create();
     expect(c).toBeTruthy();

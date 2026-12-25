@@ -151,6 +151,7 @@ export const ROOM_PLANNER_HELP_SECTIONS: HelpSection[] = [
         ['A booking I expect is missing', 'Check the month and the property, then press Refresh.'],
         ['I cannot move or resize a booking', 'The new room or dates clash with another booking or a maintenance block. Pick free days.'],
         ['I cannot drag a bar', 'Maintenance blocks cannot be dragged. Open them to remove the block.'],
+        ['I can only view bookings', 'Creating, moving, checking in, cancelling and blocking rooms need write access to the Bookings Report. An administrator sets this in Menu Access Mapping.'],
         ['The calendar is wider than my screen', 'Scroll sideways. A second scroll bar above the calendar saves you scrolling down to reach it.']
       ]
     }

@@ -18,8 +18,19 @@
     <app-help-button [help]="help" />
   </div>
 
+  <section class="resume-card view-only" *ngIf="canChange() === false && !saved" role="note">
+    <mat-icon class="resume-icon">visibility</mat-icon>
+    <div class="resume-text">
+      <h2>You can't make bookings</h2>
+      <p>{{ viewOnlyText }}</p>
+    </div>
+    <div class="resume-actions">
+      <button mat-stroked-button type="button" (click)="cancel()">Back to bookings</button>
+    </div>
+  </section>
+
   <!-- An unfinished booking from earlier (browser closed, app crashed, or staff left the page) -->
-  <section class="resume-card" *ngIf="pendingDraft && !saved">
+  <section class="resume-card" *ngIf="pendingDraft && !saved && canChange() !== false">
     <mat-icon class="resume-icon">history</mat-icon>
     <div class="resume-text">
       <h2>Continue your unfinished booking?</h2>
@@ -101,7 +112,7 @@
     </div>
   </section>
 
-  <form *ngIf="!saved" [formGroup]="bookingForm" (ngSubmit)="submit()" class="booking-form">
+  <form *ngIf="!saved && canChange() !== false" [formGroup]="bookingForm" (ngSubmit)="submit()" class="booking-form">
     <div class="layout">
       <div class="main-col">
         <mat-stepper #stepper class="booking-stepper" labelPosition="bottom" animationDuration="200ms"

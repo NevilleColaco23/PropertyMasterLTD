@@ -40,6 +40,10 @@ export const BOOKINGS_REPORT_HELP: HelpGuideData = {
       note: 'Bookings are never deleted. A cancelled one stays in the list with its reason and history.'
     },
     {
+      id: 'access', title: 'I only see View details', icon: 'visibility',
+      summary: 'Changing bookings needs write access to the Bookings Report. With read access you can search, open and export bookings, but New Booking and the other row buttons are not shown. An administrator sets this in Menu Access Mapping.'
+    },
+    {
       id: 'columns', title: 'Choose columns and export', icon: 'view_column',
       bullets: [
         'Columns lets you hide columns and change their order. Reset brings back the standard set.',
@@ -68,6 +72,10 @@ export const NEW_BOOKING_HELP: HelpGuideData = {
         'Press Save booking, on the last step or in the summary.'
       ],
       note: 'If something is missing when you save, the page takes you to the step that needs it.'
+    },
+    {
+      id: 'access', title: 'The form is not shown', icon: 'visibility',
+      summary: 'Changing bookings needs write access to the Bookings Report. With read access this page shows a message instead of the form. An administrator sets this in Menu Access Mapping.'
     },
     {
       id: 'guest', title: 'Guest details', icon: 'badge',
@@ -124,6 +132,10 @@ export const EDIT_BOOKING_HELP: HelpGuideData = {
         'Press Confirm booking. The button works once everything on the checklist is ticked.'
       ],
       note: 'Not ready yet? Save without confirming keeps what you entered and leaves the booking unconfirmed.'
+    },
+    {
+      id: 'access', title: 'The fields are locked', icon: 'visibility',
+      summary: 'Changing bookings needs write access to the Bookings Report. With read access you can see the details, but not save changes. An administrator sets this in Menu Access Mapping.'
     },
     {
       id: 'change', title: 'How to change a confirmed booking', icon: 'edit',

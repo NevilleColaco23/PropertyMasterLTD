@@ -1,5 +1,6 @@
 ﻿
 using Microsoft.AspNetCore.Mvc;
+using PropertyMaster.Application.Bookings;
 using PropertyMaster.Application.Common.Bookings;
 using PropertyMaster.Application.Bookings.Commands;
 using PropertyMaster.Application.Bookings.Queries;
@@ -11,6 +12,7 @@ namespace PropertyMaster.WebApi.API.V1
     [ApiController]
     [ApiVersion("1.0")]
     [Route("api/v{v:apiversion}/Bookings")]
+    [BookingWriteAccess]
     [DemoGuestChangesDemoPropertyOnly]
     [UserPropertyOnly]
     public class BookingsController : ControllerBase
@@ -28,6 +30,11 @@ namespace PropertyMaster.WebApi.API.V1
             propertyIds.AddRange(ids);
             return ids.Count > 0;
         }
+
+        /// <summary>Whether the signed-in user may change bookings, so the app only offers what the API accepts.</summary>
+        [HttpGet("access")]
+        public async Task<IActionResult> Access([FromServices] IBookingWriteAccess access) =>
+            Ok(new { canChange = await access.CanChangeAsync(this.ActingUserId(0), User.IsDemoGuest(), HttpContext.RequestAborted) });
 
         /// <summary>
         /// The bookings report. Only bookings of properties the user has access to (the demo property for the guest

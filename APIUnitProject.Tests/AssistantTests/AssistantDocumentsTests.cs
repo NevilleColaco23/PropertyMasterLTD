@@ -543,7 +543,7 @@ namespace APIUnitProject.Tests.AssistantTests
             var caller = new FakeCallerContext();
             var turn = new AssistantTurnContext();
             var tools = new AssistantTools(new Mock<MediatR.IMediator>().Object, caller, new FakePendingActions(), turn,
-                new Mock<PropertyMaster.Application.Guests.IGuestMasterAccess>().Object, _clock);
+                new Mock<PropertyMaster.Application.Guests.IGuestMasterAccess>().Object, Mock.Of<PropertyMaster.Application.Bookings.IBookingWriteAccess>(), _clock);
             var services = new ServiceCollection()
                 .AddSingleton(tools)
                 .AddSingleton(new AssistantDocumentTools(caller, Search(), turn))
@@ -617,7 +617,7 @@ namespace APIUnitProject.Tests.AssistantTests
             var caller = new FakeCallerContext { Allowed = { Own } };
             var documents = new AssistantDocumentTools(caller, Search(), new AssistantTurnContext());
             var bookings = new AssistantTools(new Mock<MediatR.IMediator>().Object, caller, new FakePendingActions(), new AssistantTurnContext(),
-                new Mock<PropertyMaster.Application.Guests.IGuestMasterAccess>().Object, _clock);
+                new Mock<PropertyMaster.Application.Guests.IGuestMasterAccess>().Object, Mock.Of<PropertyMaster.Application.Bookings.IBookingWriteAccess>(), _clock);
 
             var fromDocuments = JsonDocument.Parse(await documents.SearchHotelDocuments(Other, "q")).RootElement.GetProperty("error").GetString();
             var fromBookings = JsonDocument.Parse(await bookings.FindGuests(Other, "ab")).RootElement.GetProperty("error").GetString();

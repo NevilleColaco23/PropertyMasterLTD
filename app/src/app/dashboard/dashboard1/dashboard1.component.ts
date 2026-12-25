@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ViewEncapsulation, ChangeDetectorRef, ElementRef, ViewChild } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewEncapsulation, ChangeDetectorRef, ElementRef, ViewChild, inject } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -46,6 +46,7 @@ import { ROOM_PLANNER_HELP } from '../room-planner-help/room-planner-help.conten
 import { CheckOutDialogComponent,CheckOutDialogData } from '../../bookings/check-out-dialog/check-out-dialog.component';
 import { CheckInDialogComponent, CheckInDialogData } from '../../bookings/check-in-dialog/check-in-dialog.component';
 import { CancelBookingDialogComponent, CancelBookingDialogData } from '../cancel-booking-dialog/cancel-booking-dialog.component';
+import { BOOKINGS_VIEW_ONLY_TEXT, BookingAccessService } from '../../bookings/services/booking-access.service';
 import { QuickBookingDialogComponent, QuickBookingData } from '../quick-booking-dialog/quick-booking-dialog.component';
 import { GridsterConfigService } from '../../services/gridster-config.service';
 import { NotificationService } from '../../services/notification.service';
@@ -175,6 +176,10 @@ export class Dashboard1Component implements OnInit, OnDestroy {
   availablePlannerProperties: Array<{ id: number; name: string }> = []; // Properties available for planner
   selectedPlannerPropertyId: number | null = null; // Currently selected property in planner dropdown
   roomPlannerDataLoaded = false; // Track if data has been loaded at least once
+
+  /** Without write access to bookings the planner is view only: nothing can be created, dragged, checked in, cancelled or blocked. */
+  readonly canChangeBookings = inject(BookingAccessService).canChange();
+  readonly viewOnlyText = BOOKINGS_VIEW_ONLY_TEXT;
 
   // ===== Interactive Features State =====
   draggedBooking: BookingBar | null = null;
@@ -1816,6 +1821,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     const dialogData: BookingDetailsData = {
       propertyId: room.propertyId ?? Number(this.selectedPlannerPropertyId ?? this.getSelectedPropertyIds()[0]),
       userId: this.getCurrentUserId(),
+      readOnly: !this.canChangeBookings(),
       room: {
         roomNumber: room.roomNumber,
         roomName: room.roomName,
@@ -1972,6 +1978,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     const dialogData: BookingDetailsData = {
       propertyId: room.propertyId ?? Number(this.selectedPlannerPropertyId ?? this.getSelectedPropertyIds()[0]),
       userId: this.getCurrentUserId(),
+      readOnly: !this.canChangeBookings(),
       room: {
         roomNumber: room.roomNumber,
         roomName: room.roomName,
@@ -2291,7 +2298,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    */
   onBookingDragStart(bar: BookingBar, roomId: number, event: DragEvent): void {
     // Maintenance blocks are not bookings: they can't be moved by dragging
-    if (bar.type === 'maintenance') {
+    if (bar.type === 'maintenance' || !this.canChangeBookings()) {
       event.preventDefault();
       return;
     }
@@ -2551,6 +2558,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
   onResizeStart(bar: BookingBar, roomId: number, direction: 'left' | 'right', event: MouseEvent): void {
     event.stopPropagation(); // Prevent drag start
     event.preventDefault();
+    if (!this.canChangeBookings()) return;
 
 
     this.resizingBooking = bar;
@@ -2837,6 +2845,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       checkInDate: bar.checkInDate || bar.startDate,
       checkOutDate: bar.checkOutDate || bar.endDate,
       status: bar.type,
+      readOnly: !this.canChangeBookings(),
       position: { x: event.clientX, y: event.clientY }
     };
 
@@ -2936,6 +2945,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
     const dialogData: BookingDetailsData = {
       propertyId: room.propertyId ?? Number(this.selectedPlannerPropertyId ?? this.getSelectedPropertyIds()[0]),
       userId: this.getCurrentUserId(),
+      readOnly: !this.canChangeBookings(),
       room: {
         roomNumber: room.roomNumber,
         roomName: room.roomName,

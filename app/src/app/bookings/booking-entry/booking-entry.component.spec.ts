@@ -71,6 +71,22 @@ describe('BookingEntryComponent documents', () => {
     expect(error).not.toHaveBeenCalled();
   });
 
+  it('shows a message instead of the form without write access to bookings', async () => {
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('form')).not.toBeNull();
+    http.expectOne(r => r.url.endsWith('/Bookings/access')).flush({ canChange: false });
+    await fixture.whenStable();
+
+    expect(page.querySelector('form')).toBeNull();
+    expect(page.querySelector('.view-only')!.textContent).toContain('not change them');
+  });
+
+  it('says why when the API does not allow the booking', () => {
+    save().flush({ message: 'No write access' }, { status: 403, statusText: 'Forbidden' });
+
+    expect(error).toHaveBeenCalledOnceWith('No write access');
+  });
+
   it('uploads nothing when the booking is refused', () => {
     add(pdf('a.pdf'));
     save().flush({}, { status: 400, statusText: 'Bad Request' });

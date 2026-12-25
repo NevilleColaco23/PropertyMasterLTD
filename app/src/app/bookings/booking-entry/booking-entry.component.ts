@@ -21,6 +21,7 @@ import { GuestsService, GuestSummary } from '../../services/guests.service';
 import { GuestMasterService } from '../../core/Settings/GuestMaster/guest-master.service';
 import { RoomsService, RoomSummary } from '../../services/rooms.service';
 import { NotificationService } from '../../services/notification.service';
+import { BOOKINGS_VIEW_ONLY_TEXT, BookingAccessService } from '../services/booking-access.service';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatStepperModule } from '@angular/material/stepper';
 import { STEPPER_GLOBAL_OPTIONS } from '@angular/cdk/stepper';
@@ -117,6 +118,9 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
   private notifications = inject(NotificationService);
   /** Guest demo account: can make bookings on the demo property, but no emails are sent and no documents are uploaded */
   readonly isGuest = inject(AuthService).isGuestUser();
+  /** Without write access to bookings the page shows why instead of the form. */
+  readonly canChange = inject(BookingAccessService).canChange();
+  readonly viewOnlyText = BOOKINGS_VIEW_ONLY_TEXT;
 
   saving = false;
 
@@ -658,9 +662,14 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
         console.error('Failed to email booking', err);
         this.emailSending = false;
         this.cdr.markForCheck();
-        this.notifications.error('Could not send the email. Please try again.');
+        this.notifications.error(this.refusal(err) ?? 'Could not send the email. Please try again.');
       }
     });
+  }
+
+  /** Why the API did not allow it (no access to change bookings, or to this property). */
+  private refusal(err: any): string | undefined {
+    return err?.status === 403 ? err.error?.message || BOOKINGS_VIEW_ONLY_TEXT : undefined;
   }
 
   newBooking(): void {
@@ -718,7 +727,7 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
         this.saving = false;
         this.cdr.markForCheck();
         // keep the form so the user can correct it
-        this.notifications.error('Could not save the booking. Please check the details and try again.');
+        this.notifications.error(this.refusal(err) ?? 'Could not save the booking. Please check the details and try again.');
       }
     });
   }

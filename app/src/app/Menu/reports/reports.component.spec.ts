@@ -34,6 +34,33 @@ describe('ReportsComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  describe('write access', () => {
+    const rowButtons = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.row-actions button')).map(b => b.className.match(/action-\w+/)![0]);
+    const page = () => fixture.nativeElement as HTMLElement;
+
+    async function answer(canChange: boolean) {
+      component.dataSource.data = [{ bookingId: 'BK1', guestId: 7, roomNumber: '101', status: 'confirmed' } as Booking];
+      TestBed.inject(HttpTestingController).expectOne(r => r.url.endsWith('/Bookings/access')).flush({ canChange });
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    it('offers New Booking and the change buttons with write access', async () => {
+      await answer(true);
+      expect(page().querySelector('.new-booking-btn')).not.toBeNull();
+      expect(page().querySelector('.view-only')).toBeNull();
+      expect(rowButtons()).toEqual(['action-view', 'action-checkin', 'action-edit', 'action-cancel']);
+    });
+
+    it('is view only, and says so, without it', async () => {
+      await answer(false);
+      expect(page().querySelector('.new-booking-btn')).toBeNull();
+      expect(page().querySelector('.view-only')!.textContent).toContain('not change them');
+      expect(rowButtons()).toEqual(['action-view']);
+    });
+  });
+
   describe('cancel booking', () => {
     const booking = { bookingId: 'BK1', guestId: 7, roomNumber: '101', status: 'confirmed' } as Booking;
     const isCancel = (r: { url: string }) => r.url.endsWith('/Bookings/BK1/cancel');

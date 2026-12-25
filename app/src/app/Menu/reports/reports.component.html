@@ -11,13 +11,22 @@
     </div>
 
     <div class="header-actions">
-      <button mat-flat-button class="new-booking-btn" routerLink="/propertyLanding/bookingsReport/new">
-        <mat-icon>add</mat-icon>
-        New Booking
-      </button>
+      @if (canChange()) {
+        <button mat-flat-button class="new-booking-btn" routerLink="/propertyLanding/bookingsReport/new">
+          <mat-icon>add</mat-icon>
+          New Booking
+        </button>
+      }
       <app-help-button [help]="help" />
     </div>
   </header>
+
+  @if (canChange() === false) {
+    <div class="active-filter view-only" role="note">
+      <mat-icon>visibility</mat-icon>
+      <span>{{ viewOnlyText }}</span>
+    </div>
+  }
 
   @if (filterMode) {
     <div class="active-filter">
@@ -164,25 +173,27 @@
               <button mat-icon-button class="action-view" (click)="viewBooking(booking)" matTooltip="View details" aria-label="View details">
                 <mat-icon>visibility</mat-icon>
               </button>
-              @if (canUndo(booking)) {
+              @if (canChange() && canUndo(booking)) {
                 <button mat-icon-button class="action-undo" (click)="undoBooking(booking)" [matTooltip]="undoTooltip(booking)" [attr.aria-label]="undoTooltip(booking)">
                   <mat-icon>undo</mat-icon>
                 </button>
               }
-              @if (canCheckOut(booking)) {
+              @if (canChange() && canCheckOut(booking)) {
                 <button mat-icon-button class="action-checkout" (click)="checkOutBooking(booking)" matTooltip="Check out" aria-label="Check out">
                   <mat-icon>logout</mat-icon>
                 </button>
               }
-              @if (canCheckIn(booking)) {
+              @if (canChange() && canCheckIn(booking)) {
                 <button mat-icon-button class="action-checkin" (click)="checkInBooking(booking)" matTooltip="Check in" aria-label="Check in">
                   <mat-icon>login</mat-icon>
                 </button>
               }
-              <button mat-icon-button class="action-edit" (click)="editBooking(booking)" matTooltip="Edit booking" aria-label="Edit booking">
-                <mat-icon>edit</mat-icon>
-              </button>
-              @if (canCancel(booking)) {
+              @if (canChange()) {
+                <button mat-icon-button class="action-edit" (click)="editBooking(booking)" matTooltip="Edit booking" aria-label="Edit booking">
+                  <mat-icon>edit</mat-icon>
+                </button>
+              }
+              @if (canChange() && canCancel(booking)) {
                 <button mat-icon-button class="action-cancel" (click)="cancelBooking(booking)" matTooltip="Cancel booking" aria-label="Cancel booking">
                   <mat-icon>cancel</mat-icon>
                 </button>

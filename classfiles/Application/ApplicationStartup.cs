@@ -29,6 +29,7 @@ public static class ApplicationStartup
         services.AddScoped<PropertyMaster.Application.UserAccessReport.IUserAccessReportStore, PropertyMaster.Application.UserAccessReport.MongoUserAccessReportStore>();
         services.AddScoped<PropertyMaster.Application.Rooms.IRoomsMasterAccess, PropertyMaster.Application.Rooms.RoomsMasterAccess>();
         services.AddScoped<PropertyMaster.Application.Common.MenuPermissions.IMenuPageAccess, PropertyMaster.Application.Common.MenuPermissions.MongoMenuPageAccess>();
+        services.AddScoped<PropertyMaster.Application.Bookings.IBookingWriteAccess, PropertyMaster.Application.Bookings.BookingWriteAccess>();
 
         // AI assistant: access rules, daily counters (database), actions waiting for confirmation. The agent itself is registered in Infrastructure.
         Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton(services, TimeProvider.System);

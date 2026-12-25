@@ -46,6 +46,7 @@ namespace PropertyMaster.WebApi.API.V1
         /// Staff complete the rest of the details later.
         /// </summary>
         [HttpPost("quick")]
+        [BookingWriteAccess]
         public async Task<IActionResult> CreateQuick([FromBody] QuickGuestRequest request)
         {
             if (request == null || string.IsNullOrWhiteSpace(request.FirstName))

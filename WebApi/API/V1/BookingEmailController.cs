@@ -18,6 +18,7 @@ namespace PropertyMaster.WebApi.API.V1
     [ApiController]
     [ApiVersion("1.0")]
     [Route("api/v{v:apiversion}/Bookings")]
+    [BookingWriteAccess]
     [UserPropertyOnly]
     public class BookingEmailController : ControllerBase
     {

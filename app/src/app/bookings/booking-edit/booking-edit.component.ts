@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -13,6 +13,7 @@ import {
   BookingsService, BookingEditDTO, UpdateBookingDetailsPayload, PAYMENT_STATUSES, BOOKING_SOURCES
 } from '../services/bookings.service';
 import { NotificationService } from '../../services/notification.service';
+import { BOOKINGS_VIEW_ONLY_TEXT, BookingAccessService } from '../services/booking-access.service';
 import { HelpButtonComponent } from '../../shared/help-button/help-button.component';
 import { EDIT_BOOKING_HELP } from '../../shared/page-help/bookings-help.content';
 
@@ -61,6 +62,11 @@ export class BookingEditComponent implements OnInit {
     bookingSourceId: ['', [Validators.required]],
     specialRequests: ['']
   });
+
+  /** Without write access to bookings the details are shown but can't be changed. */
+  readonly canChange = inject(BookingAccessService).canChange();
+  readonly viewOnlyText = BOOKINGS_VIEW_ONLY_TEXT;
+  private readonly lockForm = effect(() => { if (this.canChange() === false) this.form.disable(); });
 
   get f() { return this.form.controls; }
 

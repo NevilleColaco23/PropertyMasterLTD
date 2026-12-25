@@ -3,9 +3,11 @@
   @if (!editMode) {
     <div class="quick-actions" #quickActions [class.is-stuck]="quickActionsStuck">
       <span class="quick-actions-label">Quick actions</span>
-      <button type="button" class="quick-action quick-action--primary" (click)="newBooking()">
-        <mat-icon>add_circle</mat-icon> New Booking
-      </button>
+      @if (canChangeBookings()) {
+        <button type="button" class="quick-action quick-action--primary" (click)="newBooking()">
+          <mat-icon>add_circle</mat-icon> New Booking
+        </button>
+      }
       <button type="button" class="quick-action" (click)="openTab(1)">
         <mat-icon>calendar_month</mat-icon> Room Planner
       </button>
@@ -376,7 +378,7 @@
               </div>
               <div class="planner-hint">
                 <mat-icon>mouse</mat-icon>
-                <span>Tip: right-click a booking for details, cancel and more</span>
+                <span>{{ canChangeBookings() === false ? viewOnlyText : 'Tip: right-click a booking for details, cancel and more' }}</span>
               </div>
             </div>
 
@@ -433,7 +435,9 @@
 
                     <!-- Booking Bars Overlay -->
                     <div class="booking-bars-layer" [style.--day-count]="plannerDays.length">
-                      <div class="booking-bar draggable resizable"
+                      <div class="booking-bar"
+                           [class.draggable]="canChangeBookings()"
+                           [class.resizable]="canChangeBookings()"
                            *ngFor="let bar of getBookingBars(room.id)"
                            [style.grid-column]="bar.startCol + ' / span ' + bar.span"
                            [class.occupied]="bar.type === 'occupied' || bar.type === 'confirmed'"
@@ -444,7 +448,7 @@
                            [class.continues-from-previous-month]="bar.continuesFromPreviousMonth"
                            [class.continues-next-month]="bar.continuesNextMonth"
                            [class.selected]="draggedBooking?.bookingId === bar.bookingId"
-                           [attr.draggable]="bar.type !== 'maintenance'"
+                           [attr.draggable]="!!canChangeBookings() && bar.type !== 'maintenance'"
                            (dragstart)="onBookingDragStart(bar, room.id, $event)"
                            (dragend)="onBookingDragEnd($event)"
                            (contextmenu)="onBookingRightClick(bar, room.id, $event)"
@@ -460,18 +464,18 @@
                         <!-- Resize Handle - Left (Start Date) -->
                         <div class="resize-handle resize-handle-left"
                              (mousedown)="onResizeStart(bar, room.id, 'left', $event)"
-                             *ngIf="!bar.continuesFromPreviousMonth && bar.type !== 'maintenance'"></div>
+                             *ngIf="canChangeBookings() && !bar.continuesFromPreviousMonth && bar.type !== 'maintenance'"></div>
 
                         <!-- Booking Label -->
                         <span class="bar-label">{{ bar.guestName }}</span>
 
                         <!-- Action Hint (shows on hover) -->
-                        <span class="action-hint">{{ bar.type === 'maintenance' ? 'Click for details' : 'Drag to move • Right-click for options' }}</span>
+                        <span class="action-hint">{{ bar.type === 'maintenance' || !canChangeBookings() ? 'Click for details' : 'Drag to move • Right-click for options' }}</span>
 
                         <!-- Resize Handle - Right (End Date) -->
                         <div class="resize-handle resize-handle-right"
                              (mousedown)="onResizeStart(bar, room.id, 'right', $event)"
-                             *ngIf="!bar.continuesNextMonth && bar.type !== 'maintenance'"></div>
+                             *ngIf="canChangeBookings() && !bar.continuesNextMonth && bar.type !== 'maintenance'"></div>
 
                         <div class="bar-marker start"></div>
                         <div class="bar-marker end"></div>
