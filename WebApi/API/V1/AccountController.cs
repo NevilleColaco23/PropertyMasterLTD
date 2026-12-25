@@ -195,6 +195,7 @@ public class AccountController : ControllerBase
 
     [AllowAnonymous]
     [HttpPost("ConfirmEmail")]
+    [EnableRateLimiting(LoginRateLimit.PolicyName)]
     [LogUpdate("User Account", Description = "User confirmed email")]
     public async Task<ActionResult> ConfirmEmail([FromQuery] int userId, [FromQuery] string token)
     {

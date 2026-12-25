@@ -41,6 +41,33 @@ namespace APIUnitProject.Tests.ControllersTest
             return controller;
         }
 
+        [Theory]
+        [InlineData(-5, 1)]
+        [InlineData(0, 1)]
+        [InlineData(100, 100)]
+        [InlineData(1_000_000, 100)]
+        public async Task ListSizes_AreLimited(int requested, int used)
+        {
+            await _controller.GetRecentActivity(Me, requested);
+            await _controller.GetRecentBookings(Me, requested);
+            await _controller.GetWidgetData("w", requested);
+
+            _mockMediator.Verify(m => m.Send(It.Is<GetRecentActivityQuery>(q => q.Limit == used), It.IsAny<CancellationToken>()), Times.Once);
+            _mockMediator.Verify(m => m.Send(It.Is<GetRecentBookingsQuery>(q => q.Limit == used), It.IsAny<CancellationToken>()), Times.Once);
+            _mockMediator.Verify(m => m.Send(It.Is<GetWidgetDataQuery>(q => q.Limit == used), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Theory]
+        [InlineData(-1, 1)]
+        [InlineData(90, 90)]
+        [InlineData(int.MaxValue, 366)]
+        public async Task DaysBack_IsLimited(int requested, int used)
+        {
+            await _controller.GetBookingTrends(Me, requested);
+
+            _mockMediator.Verify(m => m.Send(It.Is<GetBookingTrendsQuery>(q => q.DaysBack == used), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
         [Fact]
         public async Task GetUserDashboard_Found_ReturnsOk()
         {

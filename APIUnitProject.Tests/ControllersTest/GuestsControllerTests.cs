@@ -88,6 +88,24 @@ namespace APIUnitProject.Tests.ControllersTest
             Assert.Empty(_guests.Invocations);
         }
 
+        [Theory]
+        [InlineData(-1, 1)]
+        [InlineData(0, 1)]
+        [InlineData(20, 20)]
+        [InlineData(100000, 50)]
+        public async Task Search_ReturnsAtMostFiftyGuests(int requested, int used)
+        {
+            SignedInWithAccessToProperty1();
+            FindOptions<BsonDocument, BsonDocument>? options = null;
+            _guests.Setup(c => c.FindAsync(It.IsAny<FilterDefinition<BsonDocument>>(), It.IsAny<FindOptions<BsonDocument, BsonDocument>>(), It.IsAny<CancellationToken>()))
+                .Callback<FilterDefinition<BsonDocument>, FindOptions<BsonDocument, BsonDocument>, CancellationToken>((_, o, _) => options = o)
+                .ReturnsAsync(Mock.Of<IAsyncCursor<BsonDocument>>());
+
+            Assert.IsType<OkObjectResult>(await _controller.Search("smith", 1, requested));
+
+            Assert.Equal(used, options!.Limit);
+        }
+
         [Fact]
         public async Task QuickGuest_InAPropertyTheUserHasNoAccessTo_IsForbidden_AndNotSaved()
         {

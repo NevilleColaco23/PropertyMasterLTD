@@ -82,6 +82,7 @@ namespace APIUnitProject.Tests.AuthTests
         [InlineData(nameof(AccountController.LoginForm))]
         [InlineData(nameof(AccountController.ExternalLogin))]
         [InlineData(nameof(AccountController.GuestLogin))]
+        [InlineData(nameof(AccountController.ConfirmEmail))]
         public void EverySignInEndpoint_UsesTheLoginPolicy(string action)
         {
             var limit = typeof(AccountController).GetMethod(action)!.GetCustomAttributes(typeof(EnableRateLimitingAttribute), false);

@@ -39,7 +39,7 @@ namespace PropertyMaster.Application.Common.Bookings
                 filterString: request.SearchItem ?? "",
                 pageIndex: 1,
                 pageSize: MaxRows,
-                orderBy: BookingsCsv.SortField(request.OrderBy),
+                orderBy: request.OrderBy,
                 sortDirection: request.ActiveSortDirection == 1 ? 1 : -1,
                 propertyIds: request.PropertyIds,
                 getAllProperties: false,
@@ -76,7 +76,7 @@ namespace PropertyMaster.Application.Common.Bookings
             "bookingId", "guestId", "roomNumber", "bookingDate", "totalPrice", "isConfirmed", "lastModified", "checkInDate", "checkOutDate"
         };
 
-        /// <summary>A sort field the export accepts; anything else falls back to most recently changed.</summary>
+        /// <summary>A sort field the report and its export accept; anything else falls back to most recently changed.</summary>
         public static string SortField(string? requested) =>
             SortFields.FirstOrDefault(f => string.Equals(f, requested, StringComparison.OrdinalIgnoreCase)) ?? "lastModified";
 

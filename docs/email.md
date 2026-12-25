@@ -76,7 +76,7 @@ Changing the password while signed in: **Profile > Change password** calls `POST
 1. **Sign-up**: `POST /api/v1/account/SignUp` (anonymous). `UserService.SignUp` creates the user with ASP.NET Identity, makes a confirmation token with `UserManager.GenerateEmailConfirmationTokenAsync`, encodes it as URL-safe Base64 and queues an "Activate Your Account" email with the link
    `{FrontendSettings:BaseUrl}/activate?userId={id}&token={token}`.
 2. **Activation page**: the Angular `activate` route (`ActivateAccountComponent`) reads `userId` and `token` from the link and calls `POST /api/v1/account/ConfirmEmail?userId=..&token=..`.
-3. **Confirm**: `UserService.ConfirmEmail` decodes the token and calls `UserManager.ConfirmEmailAsync`. An already-confirmed account answers success ("already confirmed").
+3. **Confirm**: `UserService.ConfirmEmail` decodes the token and calls `UserManager.ConfirmEmailAsync`. An already-confirmed account answers success ("already confirmed") when the link is valid. An unknown user and any link that doesn't work get the same message. The login's per-IP limit applies.
 4. **Resend**: `POST /api/v1/account/ResendActivationEmail` with `{ "email": "..." }` (anonymous) issues a new token and queues a new email. Admins can also resend from User Accounts (`UserAccountsController.ResendActivation`).
 
 Property codes at sign-up:

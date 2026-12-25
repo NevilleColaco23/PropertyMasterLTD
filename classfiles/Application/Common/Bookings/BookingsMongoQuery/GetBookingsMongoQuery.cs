@@ -1,6 +1,7 @@
 ﻿using MongoDB.Bson;
 using PropertyMaster.Application.Common.Dependencies.DataAccess;
 using System.Data;
+using System.Text.RegularExpressions;
 
 namespace PropertyMaster.Application.Common.Bookings.BookingsQuery
 {
@@ -28,7 +29,7 @@ namespace PropertyMaster.Application.Common.Bookings.BookingsQuery
             _filterString = filterString;
             _pageIndex = pageIndex;
             _pageSize = pageSize;
-            _orderBy = orderBy;
+            _orderBy = BookingsCsv.SortField(orderBy);   // only fields the report can sort by
             _sortDirection = sortDirection;
             _propertyIds = propertyIds ?? new List<int>();
             _getAllProperties = getAllProperties;
@@ -59,12 +60,12 @@ namespace PropertyMaster.Application.Common.Bookings.BookingsQuery
             // Conditionally apply text/number search filter
             if (!string.IsNullOrWhiteSpace(_filterString))
             {
+                // The typed text is searched for as it is, not as a pattern
+                var text = new BsonRegularExpression(Regex.Escape(_filterString), "i");
                 var orConditions = new BsonArray
                 {
-                    new BsonDocument("bookingId",
-                        new BsonDocument("$regex", new BsonRegularExpression(_filterString, "i"))),
-                    new BsonDocument("roomNumber",
-                        new BsonDocument("$regex", new BsonRegularExpression(_filterString, "i"))),
+                    new BsonDocument("bookingId", new BsonDocument("$regex", text)),
+                    new BsonDocument("roomNumber", new BsonDocument("$regex", text)),
                 };
 
                 if (long.TryParse(_filterString, out var guestIdToSearch))

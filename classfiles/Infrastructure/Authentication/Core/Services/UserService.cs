@@ -690,6 +690,10 @@ public class UserService : IUserService
         }
     }
 
+    /// <summary>The same for an unknown user and any link that doesn't work, so the answer doesn't show which accounts exist.</summary>
+    public const string InvalidActivationLinkMessage =
+        "This activation link is not valid or has expired. If you have already activated your account, sign in. Otherwise request a new link.";
+
     public async Task<(bool success, string message)> ConfirmEmail(int userId, string token)
     {
         try
@@ -702,14 +706,7 @@ public class UserService : IUserService
             if (user == null)
             {
                 _logger.LogWarning("Email confirmation failed: User {UserId} not found", userId);
-                return (false, "User not found. Invalid activation link.");
-            }
-
-            // Check if already confirmed
-            if (user.EmailConfirmed)
-            {
-                _logger.LogInformation("User {UserId} email already confirmed", userId);
-                return (true, "Email already confirmed. You can log in now.");
+                return (false, InvalidActivationLinkMessage);
             }
 
             // Decode URL-safe token back to Identity token.
@@ -718,7 +715,25 @@ public class UserService : IUserService
             var paddingNeeded = padded.Length % 4;
             if (paddingNeeded > 0) padded += new string('=', 4 - paddingNeeded);
 
-            var decodedToken = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(padded));
+            string decodedToken;
+            try
+            {
+                decodedToken = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(padded));
+            }
+            catch (FormatException)
+            {
+                _logger.LogWarning("Email confirmation failed for user {UserId}: the token can't be read", userId);
+                return (false, InvalidActivationLinkMessage);
+            }
+
+            // Already confirmed (the link was opened twice): only said to someone who has a valid link
+            if (user.EmailConfirmed)
+            {
+                var validLink = await _userManager.VerifyUserTokenAsync(user, _userManager.Options.Tokens.EmailConfirmationTokenProvider,
+                    UserManager<ApplicationUserIdentity>.ConfirmEmailTokenPurpose, decodedToken);
+                _logger.LogInformation("User {UserId} email already confirmed (valid link: {ValidLink})", userId, validLink);
+                return validLink ? (true, "Email already confirmed. You can log in now.") : (false, InvalidActivationLinkMessage);
+            }
 
             // ⭐ HYBRID: Use Identity's built-in token verification
             var result = await _userManager.ConfirmEmailAsync(user, decodedToken);
@@ -727,7 +742,7 @@ public class UserService : IUserService
             {
                 var errors = string.Join(", ", result.Errors.Select(e => e.Description));
                 _logger.LogWarning("Email confirmation failed for user {UserId}: {Errors}", userId, errors);
-                return (false, "Invalid or expired token. Please request a new activation link.");
+                return (false, InvalidActivationLinkMessage);
             }
 
             _logger.LogInformation("Email confirmed successfully for user {UserId}", userId);

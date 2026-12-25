@@ -9,6 +9,7 @@ using PropertyMaster.Infrastructure.Versioning;
 using MongoDB.Driver;
 using MongoDB.Bson.Serialization.Conventions;
 using PropertyMaster.Infrastructure.Services;
+using PropertyMaster.WebApi.API;
 using System.Net.Mail;
 using System.Net;
  
@@ -111,6 +112,7 @@ public class Startup
 
     public void Configure(IApplicationBuilder app)
     {
+        app.UseMySecurityHeaders(Environment); // first, so every answer gets them
         app.UseDefaultFiles(); // this enables serving index.html by default
         // Enable serving static files from wwwroot
         app.UseStaticFiles();
