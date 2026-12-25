@@ -85,7 +85,7 @@
             <button mat-icon-button type="button" class="back" aria-label="Back" (click)="cancelForm()"><mat-icon>arrow_back</mat-icon></button>
             <div>
               <h2>{{ mode() === 'new' ? 'New guest' : 'Edit guest' }}</h2>
-              <p class="muted">{{ mode() === 'edit' ? 'Changes are saved to the guest’s profile.' : canUpload ? 'Add the photo and documents once the guest is saved.' : 'Only the first name is required.' }}</p>
+              <p class="muted">{{ mode() === 'edit' ? 'Changes are saved to the guest’s profile.' : canChangeFiles ? 'Add the photo and documents once the guest is saved.' : 'Only the first name is required.' }}</p>
             </div>
           </div>
 
@@ -159,15 +159,13 @@
           <div class="profile-head">
             <div class="photo">
               @if (g.photoId && photos()[g.photoId]; as url) { <img [src]="url" [alt]="'Photo of ' + name(g)" /> } @else { <span>{{ initials(g) }}</span> }
-              @if (g.canEdit) {
+              @if (g.canEdit && canChangeFiles) {
                 <div class="photo-tools">
-                  @if (canUpload) {
-                    <label class="photo-btn" [class.disabled]="busy()" [matTooltip]="g.photoId ? 'Change photo' : 'Add photo'">
-                      <mat-icon>photo_camera</mat-icon>
-                      <input class="file" type="file" accept="image/jpeg,image/png,image/webp" [disabled]="busy()"
-                             [attr.aria-label]="g.photoId ? 'Change photo' : 'Add photo'" (change)="onPhotoPicked($event)" />
-                    </label>
-                  }
+                  <label class="photo-btn" [class.disabled]="busy()" [matTooltip]="g.photoId ? 'Change photo' : 'Add photo'">
+                    <mat-icon>photo_camera</mat-icon>
+                    <input class="file" type="file" accept="image/jpeg,image/png,image/webp" [disabled]="busy()"
+                           [attr.aria-label]="g.photoId ? 'Change photo' : 'Add photo'" (change)="onPhotoPicked($event)" />
+                  </label>
                   @if (g.photoId) {
                     <button type="button" class="photo-btn" matTooltip="Remove photo" aria-label="Remove photo" [disabled]="busy()" (click)="removePhoto()"><mat-icon>delete</mat-icon></button>
                   }
@@ -221,7 +219,7 @@
             <mat-tab>
               <ng-template mat-tab-label>Documents <span class="tab-count">{{ g.documents.length }}</span></ng-template>
               <div class="tab-body">
-                @if (g.canEdit && canUpload) {
+                @if (g.canEdit && canChangeFiles) {
                   <div class="dropzone" [class.over]="dragging()" [class.disabled]="busy()"
                        (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
                     <mat-icon>cloud_upload</mat-icon>
@@ -260,7 +258,7 @@
                           <span class="doc-name" [title]="d.fileName">{{ d.fileName }}</span>
                           <span class="muted">{{ size(d.size) }} · {{ d.uploadedAt | date:'d MMM y' }}</span>
                         </div>
-                        @if (g.canEdit) {
+                        @if (g.canEdit && canChangeFiles) {
                           <button mat-icon-button type="button" class="doc-delete" matTooltip="Delete" [attr.aria-label]="'Delete ' + d.fileName"
                                   [disabled]="busy()" (click)="removeDocument(d, $event)"><mat-icon>delete_outline</mat-icon></button>
                         }

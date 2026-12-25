@@ -49,8 +49,8 @@ export class GuestMasterComponent implements OnInit, OnDestroy {
   private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
 
-  /** The guest demo can't upload photos or documents (the API refuses it too). */
-  readonly canUpload = !inject(AuthService).isGuestUser();
+  /** The guest demo can't upload or delete photos or documents (the API refuses it too). */
+  readonly canChangeFiles = !inject(AuthService).isGuestUser();
 
   readonly documentTypes = ['Passport', 'National ID', 'Driving licence', 'Visa', 'Booking voucher', 'Payment proof', 'Other'];
   readonly idTypes = ['Passport', 'National ID', 'Driving licence', 'Voter ID', 'Other'];

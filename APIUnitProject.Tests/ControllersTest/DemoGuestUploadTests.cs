@@ -93,6 +93,18 @@ namespace APIUnitProject.Tests.ControllersTest
             _mediator.Verify(m => m.Send(It.Is<AddGuestFileCommand>(c => c.Data.Length == 3), It.IsAny<CancellationToken>()), Times.Once);
         }
 
+        [Theory]
+        [InlineData(true, HttpStatusCode.Forbidden, 0)]
+        [InlineData(false, HttpStatusCode.NoContent, 1)]
+        public async Task DeletingAFile_IsForStaffOnly(bool guest, HttpStatusCode expected, int sent)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Delete, "/api/v1.0/GuestMaster/5/files/f1");
+            if (guest) request.Headers.Add("X-Test-Guest", "1");
+
+            Assert.Equal(expected, (await _client.SendAsync(request)).StatusCode);
+            _mediator.Verify(m => m.Send(It.IsAny<DeleteGuestFileCommand>(), It.IsAny<CancellationToken>()), Times.Exactly(sent));
+        }
+
         /// <summary>Reports when anything reads the request body.</summary>
         private sealed class WatchedStream : Stream
         {
