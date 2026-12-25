@@ -170,28 +170,6 @@ public abstract class RepositoryBaseMongo<TDocument, TId> : IRepository<TDocumen
         return data;
     }
 
-    public DataTable GetDataTablePaged(string tableName, INamedQuery filterQuery, DataTable template, int start, int numRecords,
-        out int totalCount, string sortField1 = null, bool bAscending = true, string sortField2 = null,
-        bool bAscending2 = true)
-    {
-        var stages = BsonSerializer.Deserialize<BsonArray>(filterQuery?.QueryStr ?? "[ {\"$match\": { }} ]").Select(p => p.AsBsonDocument).ToList();    // Add Empty Filter if no Query String is given
-
-        if (!string.IsNullOrWhiteSpace(sortField1))
-            stages.Add(BsonDocument.Parse($"{{ \"$sort\": {{ \"{sortField1}\": {(bAscending ? 1 : -1)}{(!string.IsNullOrWhiteSpace(sortField2) ? ", \"" + sortField2 + "\":" + (bAscending2 ? 1 : -1) : "")} }} }}"));
-
-        stages.Add(BsonDocument.Parse($"{{ $facet: {{ pagedResults: [ {{ $skip: {start} }}, {{ $limit: {numRecords} }}] , Summary: [ {{ $count: \"RowCount\" }} ] }} }}"));
-        stages.Add(BsonDocument.Parse("{ \"$unwind\" : { \"path\" : \"$Summary\" } }"));
-
-        var data = BsonCollection
-            .Aggregate(PipelineDefinition<BsonDocument, BsonDocument>.Create(stages), new AggregateOptions { AllowDiskUse = true })
-            .ToList();
-
-        totalCount = data.Count == 0 ? 0 : data[0].GetValue("Summary").AsBsonDocument.GetValue("RowCount").AsInt32;
-
-        return MakeDataTable(template, data.Count == 0 ? new List<BsonDocument>() : data[0].GetValue("pagedResults").AsBsonArray.Select(p => p.AsBsonDocument).ToList());
-
-    }
-
     //public T GetItemByIdDelete<T>(string tableName, INamedQuery filterQuery)
     //{
     //    var stages = BsonSerializer.Deserialize<BsonArray>(filterQuery?.QueryStr ?? "[ {\"$match\": { }} ]")
@@ -204,36 +182,6 @@ public abstract class RepositoryBaseMongo<TDocument, TId> : IRepository<TDocumen
 
     //    return data;
     //}
-
-    #region Private Methods
-    private static DataTable MakeDataTable(DataTable templateTable, List<BsonDocument> data)
-    {
-        DataTable resultTable = templateTable ?? new DataTable();
-        foreach (var item in data)
-        {
-            DataRow dr = resultTable.NewRow();
-            foreach (BsonElement element in item.Elements)
-            {
-                var colExists = resultTable.Columns.Contains(element.Name);
-
-                if (templateTable == null && !colExists)    // We created the DataTable and column doesn't exists -> Create column and set value
-                {
-                    resultTable.Columns.Add(new DataColumn(element.Name));
-                    dr[element.Name] = element.Value == BsonNull.Value ? DBNull.Value : element.Value;
-                }
-                else if (colExists)     // We were given the DataTable, set the value if the column exists
-                {
-                    dr[element.Name] = element.Value == BsonNull.Value ? DBNull.Value : element.Value;
-                }
-            }
-
-            resultTable.Rows.Add(dr);
-        }
-
-        return resultTable;
-    }
-
-    #endregion
 
     
 }
