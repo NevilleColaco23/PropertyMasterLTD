@@ -20,7 +20,7 @@ namespace APIUnitProject.Tests.ApplicationTests
             "{ _id: 7, PropertyAccessList: [ { Id: 1, IsActive: true }, { Id: 2, IsActive: false }, { Id: 3, IsActive: true } ] }");
 
         private static GuestAccess Decide(string level, bool active = true, int menuId = 50, BsonDocument? user = null) =>
-            GuestMasterAccess.Decide(Menus, new[] { new BsonDocument { ["MenuID"] = menuId, ["AccessLevel"] = level, ["isActive"] = active } }, user ?? User);
+            GuestMasterAccess.Decide(Menus, new[] { new BsonDocument { ["MenuID"] = menuId, ["AccessLevel"] = level, ["isActive"] = active } }, user ?? User, null);
 
         [Theory]
         [InlineData("read", true, false)]
@@ -47,7 +47,7 @@ namespace APIUnitProject.Tests.ApplicationTests
         {
             var guestMenu = BsonDocument.Parse($"{{ _id: 60, label: 'Guest', path: '/propertyLanding/guest', hasDropdown: true, subItems: [ {{ subLabel: 'Guest Master', subPath: '{GuestMasterAccess.MenuPath}' }} ] }}");
             var a = GuestMasterAccess.Decide(new[] { guestMenu },
-                new[] { new BsonDocument { ["MenuID"] = 60, ["AccessLevel"] = "write", ["isActive"] = true } }, User);
+                new[] { new BsonDocument { ["MenuID"] = 60, ["AccessLevel"] = "write", ["isActive"] = true } }, User, null);
             Assert.True(a.CanEdit);
         }
 

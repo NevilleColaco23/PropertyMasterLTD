@@ -309,10 +309,12 @@ export class MenuAccessMap implements OnInit, AfterViewInit {
     if (!row.isActive) return 'inactive';
 
     const now = new Date();
-    const from = row.from ? new Date(row.from) : null;
-    const to = row.to ? new Date(row.to) : null;
+    // The API's rule: a missing date (also sent as year 1) is no limit
+    const date = (d?: Date) => d && new Date(d).getUTCFullYear() > 1 ? new Date(d) : null;
+    const from = date(row.from);
+    const to = date(row.to);
 
-    if (from && now < from) return 'inactive';
+    if (from && now < from) return 'not-started';
     if (to && now > to) return 'expired';
 
     return 'active';
@@ -329,6 +331,7 @@ export class MenuAccessMap implements OnInit, AfterViewInit {
       case 'active': return 'check_circle';
       case 'inactive': return 'cancel';
       case 'expired': return 'schedule';
+      case 'not-started': return 'event_upcoming';
       default: return 'block';
     }
   }
@@ -339,6 +342,7 @@ export class MenuAccessMap implements OnInit, AfterViewInit {
       case 'active': return 'Active';
       case 'inactive': return 'Inactive';
       case 'expired': return 'Expired';
+      case 'not-started': return 'Not started yet';
       default: return 'Not Assigned';
     }
   }

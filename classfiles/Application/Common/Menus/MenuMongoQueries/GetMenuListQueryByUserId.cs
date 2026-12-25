@@ -1,6 +1,7 @@
 ﻿using MongoDB.Bson;
 using MongoDBBackend;
 using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.MenuPermissions;
 using System.Data;
 
 namespace PropertyMaster.Application.Common.Menus.MenuQueries
@@ -8,11 +9,13 @@ namespace PropertyMaster.Application.Common.Menus.MenuQueries
     internal class GetMenuListQueryByUserId : INamedQuery
     {
         private readonly int _userId;
+        private readonly DateTime? _asOfUtc;
         private readonly string _filterString;
 
-        public GetMenuListQueryByUserId(int userId)
+        public GetMenuListQueryByUserId(int userId, DateTime? asOfUtc)
         {
             _userId = userId;
+            _asOfUtc = asOfUtc;
         }
 
         public BsonArray? BsonPipeline => string.IsNullOrEmpty(_filterString) ? GetMenuItemsPipeline(_userId)
@@ -22,13 +25,12 @@ namespace PropertyMaster.Application.Common.Menus.MenuQueries
         {
             return new BsonArray
     {
-        // 1. Match user-specific active permissions (excluding hidden)
+        // 1. Match the user's permissions that count today (MenuPermissionRule), excluding hidden
         new BsonDocument(MongoStages.MATCH, new BsonDocument
         {
             { "UserId", userId },  // ✅ Changed to PascalCase to match MongoDB document
-            { "isActive", true },  // ✅ Changed to camelCase to match actual MongoDB document
             { "AccessLevel", new BsonDocument("$ne", "hidden") }  // ✅ Changed to PascalCase
-        }),
+        }.Merge(MenuPermissionRule.Match(_asOfUtc))),
 
         // 2. Join with Menus collection
         new BsonDocument(MongoStages.LOOKUP, new BsonDocument

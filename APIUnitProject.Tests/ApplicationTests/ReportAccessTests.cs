@@ -30,7 +30,7 @@ namespace APIUnitProject.Tests.ApplicationTests
         [Fact]
         public void OnlyReportsWithAnOpenPermission_AreAllowed()
         {
-            var allowed = ReportAccessService.AllowedKeys(Menus, new[] { Perm(101), Perm(103, "write") });
+            var allowed = ReportAccessService.AllowedKeys(Menus, new[] { Perm(101), Perm(103, "write") }, null);
             Assert.Equal(new[] { "revenue", "cancellations" }, allowed.OrderBy(k => k == "revenue" ? 0 : 1));
             Assert.DoesNotContain("occupancy", allowed);
         }
@@ -38,28 +38,28 @@ namespace APIUnitProject.Tests.ApplicationTests
         [Fact]
         public void HiddenOrInactivePermission_DoesNotCount()
         {
-            var allowed = ReportAccessService.AllowedKeys(Menus, new[] { Perm(101, "hidden"), Perm(102, active: false) });
+            var allowed = ReportAccessService.AllowedKeys(Menus, new[] { Perm(101, "hidden"), Perm(102, active: false) }, null);
             Assert.Empty(allowed);
         }
 
         [Fact]
         public void PermissionOnAnotherMenu_DoesNotOpenAReport()
         {
-            Assert.Empty(ReportAccessService.AllowedKeys(Menus, new[] { Perm(5) }));
+            Assert.Empty(ReportAccessService.AllowedKeys(Menus, new[] { Perm(5) }, null));
         }
 
         [Fact]
         public void ReportWithNoMenuDocument_IsClosedToEveryone()
         {
             // user holds permission 999, but no menu with that id exists for any report
-            Assert.Empty(ReportAccessService.AllowedKeys(Array.Empty<BsonDocument>(), new[] { Perm(999) }));
+            Assert.Empty(ReportAccessService.AllowedKeys(Array.Empty<BsonDocument>(), new[] { Perm(999) }, null));
         }
 
         [Fact]
         public void LegacyCamelCaseFields_AreRead()
         {
             var legacy = new BsonDocument { ["userId"] = 7, ["menuId"] = 102, ["accessLevel"] = "read", ["isActive"] = true };
-            Assert.Equal(new[] { "occupancy" }, ReportAccessService.AllowedKeys(Menus, new[] { legacy }));
+            Assert.Equal(new[] { "occupancy" }, ReportAccessService.AllowedKeys(Menus, new[] { legacy }, null));
         }
     }
 

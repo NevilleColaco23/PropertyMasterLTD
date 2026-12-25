@@ -33,23 +33,23 @@ namespace APIUnitProject.Tests.ApplicationTests
         [Fact]
         public void Decide_WritePermission_GivesViewAndEdit()
         {
-            var access = MongoMenuPageAccess.Decide(new[] { Menu(10) }, new[] { Permission(10, "Write") });
+            var access = MongoMenuPageAccess.Decide(new[] { Menu(10) }, new[] { Permission(10, "Write") }, null);
             Assert.Equal(new PageAccess(true, true), access);
         }
 
         [Fact]
         public void Decide_ReadPermission_GivesViewOnly()
         {
-            var access = MongoMenuPageAccess.Decide(new[] { Menu(10) }, new[] { Permission(10, "read") });
+            var access = MongoMenuPageAccess.Decide(new[] { Menu(10) }, new[] { Permission(10, "read") }, null);
             Assert.Equal(new PageAccess(true, false), access);
         }
 
         [Fact]
         public void Decide_InactivePermission_OrOtherMenu_GivesNothing()
         {
-            Assert.Equal(PageAccess.None, MongoMenuPageAccess.Decide(new[] { Menu(10) }, new[] { Permission(10, "write", active: false) }));
-            Assert.Equal(PageAccess.None, MongoMenuPageAccess.Decide(new[] { Menu(10) }, new[] { Permission(11, "write") }));
-            Assert.Equal(PageAccess.None, MongoMenuPageAccess.Decide(Array.Empty<BsonDocument>(), new[] { Permission(10, "write") }));
+            Assert.Equal(PageAccess.None, MongoMenuPageAccess.Decide(new[] { Menu(10) }, new[] { Permission(10, "write", active: false) }, null));
+            Assert.Equal(PageAccess.None, MongoMenuPageAccess.Decide(new[] { Menu(10) }, new[] { Permission(11, "write") }, null));
+            Assert.Equal(PageAccess.None, MongoMenuPageAccess.Decide(Array.Empty<BsonDocument>(), new[] { Permission(10, "write") }, null));
         }
 
         private static ClaimsPrincipal User(bool guest = false) => new(new ClaimsIdentity(

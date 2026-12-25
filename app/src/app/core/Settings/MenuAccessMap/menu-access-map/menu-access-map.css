@@ -461,7 +461,8 @@ button.add-btn:not(:disabled):hover {
   color: #b42318;
 }
 
-.status-expired {
+.status-expired,
+.status-not-started {
   background: #fffaeb;
   color: #b54708;
 }

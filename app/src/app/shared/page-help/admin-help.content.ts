@@ -27,10 +27,12 @@ export const MENU_ACCESS_HELP: HelpGuideData = {
           ['Read only', 'The user can view the page.'],
           ['Read & write', 'The user can view the page and change things on it.'],
           ['Inactive', 'The permission is switched off.'],
-          ['Expired', 'The end date has passed.'],
+          ['Expired', 'The end date has passed, so the user no longer has this access. Change the dates to extend it.'],
+          ['Not started yet', 'The start date is in the future. The access begins on that date.'],
           ['Not assigned', 'The user has no permission for this menu.']
         ]
-      }
+      },
+      note: 'For system admins the dates are not applied, so they cannot be locked out.'
     },
     {
       id: 'change', title: 'How to change or remove access', icon: 'edit',
@@ -189,7 +191,7 @@ export const USER_ACCESS_REPORT_HELP: HelpGuideData = {
         rows: [
           ['Can edit', 'The user can open the screen and change things.'],
           ['View only', 'The user can open the screen but not change anything.'],
-          ['Hidden or blocked', 'The menu is hidden from the user, or access was given but something blocks it. Hover over the label to see why.'],
+          ['Hidden or blocked', 'The menu is hidden from the user, or access was given but something blocks it, for example it has expired or not started yet. Hover over the label to see why.'],
           ['Not listed', 'The user has no access.']
         ]
       }

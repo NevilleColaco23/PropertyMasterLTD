@@ -2,7 +2,9 @@ using System.Text.RegularExpressions;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using PropertyMaster.Application.Common.Exceptions;
+using PropertyMaster.Application.Common.MenuPermissions;
 using PropertyMaster.Application.Guests;
+using PropertyMaster.Application.UserAccounts;
 
 namespace PropertyMaster.Application.StaffMaster
 {
@@ -29,7 +31,15 @@ namespace PropertyMaster.Application.StaffMaster
 
         private readonly IMongoDatabase _database;
 
-        public StaffMasterAccess(IMongoDatabase database) => _database = database;
+        private readonly ISystemAdminStore? _admins;
+        private readonly TimeProvider? _clock;
+
+        public StaffMasterAccess(IMongoDatabase database, ISystemAdminStore? admins = null, TimeProvider? clock = null)
+        {
+            _database = database;
+            _admins = admins;
+            _clock = clock;
+        }
 
         public async Task<StaffAccess> ForUser(int userId, CancellationToken cancellationToken = default)
         {
@@ -44,7 +54,8 @@ namespace PropertyMaster.Application.StaffMaster
                 .Find(f.Eq("_id", userId)).FirstOrDefaultAsync(cancellationToken);
 
             // Same rule as Guest Master: a "read" or "write" permission on the menu, plus the user's active properties
-            var access = GuestMasterAccess.Decide(menus, permissions, user);
+            var access = GuestMasterAccess.Decide(menus, permissions, user,
+                await MenuPermissionRule.AsOfAsync(_admins, _clock, userId, cancellationToken));
             return access.CanView ? new StaffAccess(true, access.CanEdit, access.CanEdit, access.PropertyIds) : StaffAccess.None;
         }
     }
