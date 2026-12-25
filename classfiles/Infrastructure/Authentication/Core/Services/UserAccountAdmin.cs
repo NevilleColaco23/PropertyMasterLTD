@@ -32,7 +32,14 @@ public class UserAccountAdmin : IUserAccountAdmin
         _refreshTokens = refreshTokens;
     }
 
-    private Task<ApplicationUserIdentity?> Find(int userId) => _userManager.FindByIdAsync(userId.ToString())!;
+    private async Task<ApplicationUserIdentity?> Find(int userId)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        // Old accounts have no security stamp, and Identity refuses to save a user without one. It is stored with the
+        // change being made
+        if (user != null && string.IsNullOrEmpty(user.SecurityStamp)) user.SecurityStamp = Guid.NewGuid().ToString();
+        return user;
+    }
 
     public async Task<bool> ExistsAsync(int userId, CancellationToken ct = default) => await Find(userId) != null;
 
