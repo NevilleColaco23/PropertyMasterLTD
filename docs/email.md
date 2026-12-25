@@ -78,6 +78,7 @@ Rules:
 | Message is `Failed` | `LastError` / the Resend response in the API log; the `Email:From` domain must be verified in Resend. A 4xx fails at once: fix the cause, then set `status` back to `1` (Queued), `attempts` to `0` and `nextRunAtUtc` to now to resend. |
 | Resend says "No account found" / nothing arrives after "a new link is on its way" | Expected: the anonymous endpoint never says why. Check the API log for "Resend activation" lines (not found, already confirmed or refused by the per-address limit). |
 | "I signed up but got a 'You already have an account' email" | Expected: the address already had an activated account. Sign in with it; no new account was made. |
+| Login answers 429 | The per-IP limit on the sign-in endpoints (30 per 15 minutes, `LoginRateLimit` settings). `Retry-After` says when to try again. |
 | Sign-up / resend answers 429 | The per-IP limit (10 an hour). It resets on its own. |
 | Activation link points to the wrong site | `FrontendSettings:BaseUrl` |
 | "Invalid or expired token" | The link is older than a day, or was cut when copied. Request a new link (resend). |

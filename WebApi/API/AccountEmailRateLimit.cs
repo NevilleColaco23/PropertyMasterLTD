@@ -21,7 +21,9 @@ namespace PropertyMaster.WebApi.API
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
                 options.OnRejected = async (context, ct) =>
                 {
-                    context.HttpContext.Response.Headers.RetryAfter = ((int)Window.TotalSeconds).ToString();
+                    // For every policy: the limiter that refused the request says when to try again
+                    if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                        context.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
                     await context.HttpContext.Response.WriteAsJsonAsync(new
                     {
                         success = false,

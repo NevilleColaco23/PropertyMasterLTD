@@ -44,6 +44,7 @@ public class AccountController : ControllerBase
 
     [AllowAnonymous]
     [HttpPost("login")]
+    [EnableRateLimiting(LoginRateLimit.PolicyName)]
     [LogCreate("User Session", Description = "User logged in")]
     public async Task<ActionResult<LoginResponseDto>> Login([FromBody] LoginDto login)
     {
@@ -58,6 +59,7 @@ public class AccountController : ControllerBase
     [AllowAnonymous]
     [ApiVersionNeutral]
     [HttpPost("/account/oauth2/access_token")]
+    [EnableRateLimiting(LoginRateLimit.PolicyName)]
     [ProducesResponseType(typeof(LoginResponseDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<LoginResponseDto>> LoginForm([FromForm] LoginDto login)
     {
@@ -77,6 +79,7 @@ public class AccountController : ControllerBase
 
     [AllowAnonymous]
     [HttpPost("loginExternal")]
+    [EnableRateLimiting(LoginRateLimit.PolicyName)]
     [LogCreate("User Session", Description = "User logged in via external provider")]
     public async Task<ActionResult<LoginResponseDto>> ExternalLogin(ExternalLoginDto login)
     {
@@ -115,6 +118,7 @@ public class AccountController : ControllerBase
 
     [AllowAnonymous]
     [HttpPost("guest-login")]
+    [EnableRateLimiting(LoginRateLimit.PolicyName)]
     [LogCreate("User Session", Description = "Guest user logged in")]
     public async Task<ActionResult<LoginResponseDto>> GuestLogin()
     {

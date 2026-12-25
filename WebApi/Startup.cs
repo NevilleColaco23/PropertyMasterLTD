@@ -79,6 +79,8 @@ public class Startup
         services.AddHostedService<PropertyMaster.WebApi.Email.EmailOutboxProcessor>();
         // Per-IP limit on the anonymous endpoints that send email (sign-up, resend activation)
         PropertyMaster.WebApi.API.AccountEmailRateLimit.AddMyAccountEmailRateLimit(services);
+        // Per-IP limit on the sign-in endpoints
+        PropertyMaster.WebApi.API.LoginRateLimit.AddMyLoginRateLimit(services, Configuration);
 
         // Register Demo Property Services for new user onboarding
         services.AddScoped<DemoPropertySeeder>();

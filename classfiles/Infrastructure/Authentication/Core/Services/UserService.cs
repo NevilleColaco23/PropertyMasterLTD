@@ -22,6 +22,7 @@ public class UserService : IUserService
     private readonly IMongoDatabase _mongoDatabase;
     private readonly IDemoPropertyService _demoPropertyService;
     private readonly IConfiguration _configuration;
+    private readonly PropertyMaster.Application.AdminSettings.IAppSettings? _settings;
 
     public UserService(
         UserManager<ApplicationUserIdentity> userManager, 
@@ -32,8 +33,10 @@ public class UserService : IUserService
         IEmailQueueService emailQueueService,
         IMongoDatabase mongoDatabase,
         IDemoPropertyService demoPropertyService,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        PropertyMaster.Application.AdminSettings.IAppSettings? settings = null)
     {
+        _settings = settings;
         _userManager = userManager;
         _signInManager = signInManager;
         _tokenService = tokenService;
@@ -69,11 +72,21 @@ public class UserService : IUserService
             if (user == null)
             {
                 _logger.LogWarning("User not found via Identity, checking MongoDB directly for legacy users...");
-                user = await FindLegacyUserAsync(username);
+                (user, var legacyUsers) = await FindLegacyUserAsync(username);
 
-                if (user != null)
+                if (user != null && legacyUsers != null)
                 {
+                    if (await IsSwitchedOffGuestAsync(user)) return (MySignInResult.Failed, null);
+
                     _logger.LogInformation("Legacy user found: UserId={UserId}. Consider migrating to Identity.", user.Id);
+
+                    // The same lock-out as Identity's: too many wrong passwords, or deactivated in User Account Master.
+                    // LockoutEnabled is not asked for, because old documents may not have it
+                    if (user.LockoutEnd > DateTimeOffset.UtcNow)
+                    {
+                        _logger.LogWarning("Sign-in failed: Account locked for legacy user {UserId}", user.Id);
+                        return (MySignInResult.LockedOut, null);
+                    }
 
                     // Verify password manually for legacy users
                     var passwordHasher = new PasswordHasher<ApplicationUserIdentity>();
@@ -82,7 +95,14 @@ public class UserService : IUserService
                     if (verificationResult == PasswordVerificationResult.Failed)
                     {
                         _logger.LogWarning("Sign-in failed: Invalid password for legacy user {UserId}", user.Id);
-                        return (MySignInResult.Failed, null);
+                        var nowLocked = await CountLegacyFailureAsync(legacyUsers, user.Id);
+                        return (nowLocked ? MySignInResult.LockedOut : MySignInResult.Failed, null);
+                    }
+
+                    if (user.AccessFailedCount > 0)
+                    {
+                        await legacyUsers.UpdateOneAsync(u => u.Id == user.Id,
+                            Builders<ApplicationUserIdentity>.Update.Set(u => u.AccessFailedCount, 0));
                     }
 
                     // Check email confirmed for legacy users
@@ -124,6 +144,8 @@ public class UserService : IUserService
                 return (MySignInResult.Failed, null);
             }
 
+            if (await IsSwitchedOffGuestAsync(user)) return (MySignInResult.Failed, null);
+
             _logger.LogInformation("User found via Identity: UserId={UserId}, UserName={UserName}", user.Id, user.UserName);
 
             // ⭐ HYBRID: Use Identity's SignInManager (handles lockouts, email confirmation, password verification automatically)
@@ -164,6 +186,50 @@ public class UserService : IUserService
         }
     }
 
+    /// <summary>
+    /// The demo guest account while the guest login is switched off (Admin Settings). It then cannot sign in at all,
+    /// also not with its email and password. It gets the same answer as a wrong password.
+    /// </summary>
+    private async Task<bool> IsSwitchedOffGuestAsync(ApplicationUserIdentity user)
+    {
+        if (!IsGuest(user) || _settings == null
+            || await _settings.IsEnabledAsync(PropertyMaster.Application.AdminSettings.AppSettingKeys.GuestLoginEnabled))
+            return false;
+
+        _logger.LogWarning("Sign-in refused: the demo guest login is switched off");
+        return true;
+    }
+
+    private bool IsGuest(ApplicationUserIdentity user)
+    {
+        var guestEmail = _configuration["GuestSettings:Username"];
+        return !string.IsNullOrWhiteSpace(guestEmail) &&
+               string.Equals(user.Email, guestEmail, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Counts a wrong password for a legacy user with Identity's limits (Identity/Startup.cs); true when that locked the
+    /// account. Written straight to the document: Identity's own AccessFailedAsync refuses users without a security
+    /// stamp. The count is raised in the database, so attempts made at the same moment are all counted.
+    /// </summary>
+    private async Task<bool> CountLegacyFailureAsync(IMongoCollection<ApplicationUserIdentity> users, int userId)
+    {
+        var limits = _userManager.Options.Lockout;
+        var update = Builders<ApplicationUserIdentity>.Update;
+
+        var updated = await users.FindOneAndUpdateAsync<ApplicationUserIdentity>(u => u.Id == userId,
+            update.Inc(u => u.AccessFailedCount, 1),
+            new FindOneAndUpdateOptions<ApplicationUserIdentity> { ReturnDocument = ReturnDocument.After });
+        if (updated == null || updated.AccessFailedCount < limits.MaxFailedAccessAttempts) return false;
+
+        await users.UpdateOneAsync(u => u.Id == userId, update
+            .Set(u => u.LockoutEnabled, true)
+            .Set(u => u.LockoutEnd, DateTimeOffset.UtcNow.Add(limits.DefaultLockoutTimeSpan))
+            .Set(u => u.AccessFailedCount, 0));
+        _logger.LogWarning("Legacy user {UserId} is locked after {Count} wrong passwords", userId, updated.AccessFailedCount);
+        return true;
+    }
+
     public async Task<bool> ConfirmPasswordAsync(int userId, string username, string password)
     {
         if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password)) return false;
@@ -188,11 +254,7 @@ public class UserService : IUserService
     /// <summary>Our own JWT (not Identity cookies) and the user data that goes with it.</summary>
     private SignInData CreateSignInData(ApplicationUserIdentity user)
     {
-        var guestEmail = _configuration["GuestSettings:Username"];
-        var isGuest = !string.IsNullOrWhiteSpace(guestEmail) &&
-                      string.Equals(user.Email, guestEmail, StringComparison.OrdinalIgnoreCase);
-
-        var customClaims = isGuest
+        var customClaims = IsGuest(user)
             ? new[] { ("role", "Guest") }
             : (IEnumerable<(string, string)>)Array.Empty<(string, string)>();
 
@@ -750,7 +812,7 @@ public class UserService : IUserService
         }
     }
 
-    private async Task<ApplicationUserIdentity?> FindLegacyUserAsync(string email)
+    private async Task<(ApplicationUserIdentity? User, IMongoCollection<ApplicationUserIdentity>? Collection)> FindLegacyUserAsync(string email)
     {
         try
         {
@@ -773,7 +835,7 @@ public class UserService : IUserService
                     {
                         _logger.LogInformation("✅ Found legacy user in collection '{CollectionName}': UserId={UserId}, Email={Email}, EmailConfirmed={EmailConfirmed}", 
                             collectionName, user.Id, user.Email, user.EmailConfirmed);
-                        return user;
+                        return (user, usersCollection);
                     }
                     else
                     {
@@ -787,12 +849,12 @@ public class UserService : IUserService
             }
 
             _logger.LogWarning("Legacy user not found in any collection for email: {Email}", email);
-            return null;
+            return (null, null);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error finding legacy user for email: {Email}", email);
-            return null;
+            return (null, null);
         }
     }
 }
