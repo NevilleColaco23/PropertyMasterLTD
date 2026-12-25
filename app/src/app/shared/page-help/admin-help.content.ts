@@ -58,12 +58,13 @@ export const USER_ACCOUNTS_HELP: HelpGuideData = {
       table: {
         headers: ['Button', 'What it does'],
         rows: [
+          ['Unlock login', 'Lets a locked user try again straight away. You only see it while the user is locked. It does not change the password.'],
           ['Deactivate login', 'The user can no longer sign in, and an open session stops within a minute. You can activate the login again.'],
           ['Resend activation email', 'Sends a new activation link. Only for users who have not activated yet.'],
           ['Make system admin', 'Lets the user see and change every account and make others system admins. Give this to few people.']
         ]
       },
-      note: 'Locked means too many failed sign-ins. It unlocks by itself at the time shown.'
+      note: 'Locked means too many failed sign-ins. It unlocks by itself at the time shown, or press Unlock login.'
     },
     {
       id: 'properties', title: 'How to change property access', icon: 'apartment',

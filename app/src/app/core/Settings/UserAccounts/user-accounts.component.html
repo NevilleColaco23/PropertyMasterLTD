@@ -105,6 +105,11 @@
 
           <h3>Account</h3>
           <div class="actions">
+            @if (u.isLockedOut) {
+              <button mat-flat-button type="button" class="btn-primary" [disabled]="busy()" (click)="unlock(u)">
+                <mat-icon>lock_open</mat-icon> Unlock login
+              </button>
+            }
             <button mat-stroked-button type="button" [class.danger-btn]="u.isActive" [disabled]="busy()" (click)="toggleActive(u)">
               <mat-icon>{{ u.isActive ? 'block' : 'lock_open' }}</mat-icon> {{ u.isActive ? 'Deactivate login' : 'Activate login' }}
             </button>

@@ -170,6 +170,13 @@ export class UserAccountsComponent implements OnInit {
     confirm$.subscribe(ok => { if (ok) this.run(this.api.setActive(user.id, activate)); });
   }
 
+  /** Ends a lock after too many failed sign-ins now. "Activate" does that too: it clears the lock and the failed count. */
+  unlock(user: UserAccount): void {
+    this.notify.confirm('Unlock login?', `${user.userName} can try to sign in again straight away. The password stays the same.`,
+      'Unlock', 'Cancel', 'lock_open', '#16a34a', 'primary')
+      .subscribe(ok => { if (ok) this.run(this.api.setActive(user.id, true)); });
+  }
+
   resendActivation(user: UserAccount): void {
     this.notify.confirm('Resend activation email?', `A new activation link will be emailed to ${user.email}.`,
       'Send', 'Cancel', 'mark_email_unread', '#2563eb', 'primary')
