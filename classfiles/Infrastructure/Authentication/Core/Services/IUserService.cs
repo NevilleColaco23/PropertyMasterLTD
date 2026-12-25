@@ -5,7 +5,17 @@ namespace PropertyMaster.Infrastructure.Authentication.Core.Services;
 public interface IUserService
 {
     /// <summary>Signs in with a password. The demo guest is refused here, like a wrong password: see <see cref="SignInGuestAsync"/>.</summary>
+    /// <remarks>With two-step login on, the answer is TwoFactorRequired with a ticket and no token: see <see cref="SignInWithCodeAsync"/>.</remarks>
     Task<(MySignInResult result, SignInData? data)> SignIn(string username, string password);
+
+    /// <summary>The second step: the ticket of a correct password, and a code of the authenticator app or a recovery code.</summary>
+    Task<(MySignInResult result, SignInData? data)> SignInWithCodeAsync(string? ticket, string? code);
+
+    /// <summary>
+    /// Only whether the password is right, and whose it is, checked and counted like a sign-in. A user with two-step
+    /// login gets Success too. For someone who is signed in already.
+    /// </summary>
+    Task<(MySignInResult result, int? userId)> CheckPasswordAsync(string username, string password);
 
     /// <summary>
     /// Signs in the demo guest for the guest-login button, without a password. A temporary lock is cleared. Refused for

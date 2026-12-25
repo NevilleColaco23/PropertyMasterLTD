@@ -108,6 +108,7 @@ namespace PropertyMaster.Infrastructure.Filters
 
                     // What the action said it did (which record, what changed), when it described itself
                     var details = context.HttpContext.RequestServices?.GetService(typeof(ActivityDetails)) as ActivityDetails;
+                    username = details?.ActingUser ?? username;
                     if (details?.IsDescribed == true)
                     {
                         entityType = details.EntityType ?? entityType;

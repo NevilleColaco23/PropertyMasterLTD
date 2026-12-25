@@ -7,5 +7,13 @@ public enum MySignInResult
     Failed,
     Success,
     LockedOut,
-    NotAllowed
+    NotAllowed,
+
+    /// <summary>The password is right, but nobody is signed in yet: a two-step code is needed.</summary>
+    TwoFactorRequired,
+    TwoFactorWrongCode,
+
+    /// <summary>The ticket is too old, used, or not valid any more: start with the password again.</summary>
+    TwoFactorExpired,
+    TwoFactorAppCodesUnavailable
 }

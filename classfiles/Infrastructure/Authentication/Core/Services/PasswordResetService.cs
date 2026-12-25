@@ -135,11 +135,11 @@ public class PasswordResetService : IPasswordResetService
             errors.AddRange((await rule.ValidateAsync(_users, new ApplicationUserIdentity(), newPassword)).Errors.Select(e => e.Description));
         if (errors.Count > 0) return (false, string.Join(" ", errors));
 
-        var (signIn, data) = await _signIn.SignIn(username, currentPassword);
+        var (signIn, signedInId) = await _signIn.CheckPasswordAsync(username, currentPassword);
         if (signIn == MySignInResult.LockedOut) return (false, LockedMessage);
 
         // The name in the token could be someone else's address: the password must be that of the user who is asking
-        var user = signIn == MySignInResult.Success && data?.UserId == userId.ToString() ? await _users.FindByIdAsync(data.UserId) : null;
+        var user = signIn == MySignInResult.Success && signedInId == userId ? await _users.FindByIdAsync(userId.ToString()) : null;
         if (user != null) user = await WithStampsAsync(user);
         if (user == null || IsGuest(user)) return (false, WrongPasswordMessage);
 

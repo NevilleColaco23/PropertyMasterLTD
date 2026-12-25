@@ -27,6 +27,7 @@ namespace APIUnitProject.Tests.ControllersTest
         private static readonly string[] Public =
         {
             "AccountController.Login", "AccountController.LoginForm", "AccountController.ExternalLogin",
+            "AccountController.LoginTwoFactor", // needs the ticket of a correct password
             "AccountController.GuestLogin", "AccountController.SignUp", "AccountController.ConfirmEmail",
             "AccountController.ResendActivationEmail", "HealthController.Get",
             // for people who forgot their password

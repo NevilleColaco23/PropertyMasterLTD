@@ -26,11 +26,14 @@ public class AccountController : ControllerBase
     private readonly PropertyMaster.Application.AdminSettings.IAppSettings? _settings;
     private readonly IRefreshTokenService _refreshTokens;
     private readonly RefreshCookie _refreshCookie;
+    private readonly PropertyMaster.Application.UserActivity.Services.ActivityDetails? _activity;
 
     public AccountController(IUserService userService, IExternalSignInService externalSignInService, IConfiguration configuration,
         IRefreshTokenService refreshTokens, RefreshCookie refreshCookie,
-        PropertyMaster.Application.AdminSettings.IAppSettings? settings = null)
+        PropertyMaster.Application.AdminSettings.IAppSettings? settings = null,
+        PropertyMaster.Application.UserActivity.Services.ActivityDetails? activity = null)
     {
+        _activity = activity;
         _refreshTokens = refreshTokens;
         _refreshCookie = refreshCookie;
         _userService = userService;
@@ -53,17 +56,33 @@ public class AccountController : ControllerBase
         return await ProduceLoginResponse(result);
     }
 
+    /// <summary>The second step of a login with two-step login on: the ticket that login gave, and a code.</summary>
+    [AllowAnonymous]
+    [HttpPost("login/two-factor")]
+    [EnableRateLimiting(LoginRateLimit.PolicyName)]
+    [LogCreate("User Session", Description = "User logged in with a two-step code")]
+    public async Task<ActionResult<LoginResponseDto>> LoginTwoFactor([FromBody] TwoFactorLoginDto step)
+    {
+        var result = await _userService.SignInWithCodeAsync(step.Ticket, step.Code);
+        if (_activity != null) _activity.ActingUser = result.data?.Username;
+
+        return await ProduceLoginResponse(result);
+    }
+
     /// <summary>
-    /// OAuth2.0 compliant login endpoint. Used for Swagger login.
+    /// OAuth2.0 compliant login endpoint. Used for Swagger login. A user with two-step login also sends the form field
+    /// "code"; Swagger's own login window has no field for it.
     /// </summary>
     [AllowAnonymous]
     [ApiVersionNeutral]
     [HttpPost("/account/oauth2/access_token")]
     [EnableRateLimiting(LoginRateLimit.PolicyName)]
     [ProducesResponseType(typeof(LoginResponseDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<LoginResponseDto>> LoginForm([FromForm] LoginDto login)
+    public async Task<ActionResult<LoginResponseDto>> LoginForm([FromForm] LoginDto login, [FromForm] string? code = null)
     {
         var (result, model) = await _userService.SignIn(login.Username, login.Password);
+        if (result == MySignInResult.TwoFactorRequired && !string.IsNullOrWhiteSpace(code))
+            (result, model) = await _userService.SignInWithCodeAsync(model!.TwoFactorTicket, code);
 
         return result switch
         {
@@ -72,6 +91,11 @@ public class AccountController : ControllerBase
                 AccessToken = model!.Token.AccessToken,
                 TokenType = model.Token.TokenType,
                 ExpiresIn = model.Token.GetRemainingLifetimeSeconds()
+            }),
+            MySignInResult.TwoFactorRequired => Unauthorized(new
+            {
+                error = "two_factor_required",
+                error_description = "This account uses two-step login. Send the current code in the form field \"code\"."
             }),
             _ => Unauthorized()
         };
@@ -102,11 +126,24 @@ public class AccountController : ControllerBase
                           "minutes after too many failed sign-ins."
             }),
             MySignInResult.NotAllowed => Unauthorized(new { message = "Please activate your account. Check your email for the activation link." }),
+            MySignInResult.TwoFactorRequired when data?.TwoFactorTicket is not null => CodeNeeded(data.TwoFactorTicket),
+            // Not 401: the password was right, and the login page takes 401 as a wrong password
+            MySignInResult.TwoFactorWrongCode => BadRequest(new { message = "That code is not right, or it was used already. Wait for a new code and try again." }),
+            MySignInResult.TwoFactorAppCodesUnavailable => BadRequest(new { message = "Codes of the app can't be checked right now. Please use a recovery code." }),
+            MySignInResult.TwoFactorExpired => BadRequest(new { message = "This login took too long or is not valid any more. Please enter your password again.", startAgain = true }),
             MySignInResult.Success when data is not null => await SignedIn(data),
             _ => throw new InvalidEnumArgumentException("Unknown sign-in result or sign-in data missing.")
         };
     }
 
+
+    /// <summary>The password was right. No access token and no refresh cookie before the code.</summary>
+    private OkObjectResult CodeNeeded(string ticket)
+    {
+        // Or the activity log would say that the user logged in
+        _activity?.Describe("passed the password step of", "log in to", "User Session", "", "their login; the two-step code comes next");
+        return Ok(new TwoFactorRequiredDto { Ticket = ticket });
+    }
 
     /// <summary>The access token goes in the body; the refresh token only ever in its httpOnly cookie.</summary>
     private async Task<ActionResult> SignedIn(SignInData data)

@@ -34,7 +34,7 @@ namespace APIUnitProject.Tests.AuthTests
             var signIn = new Mock<SignInManager<ApplicationUserIdentity>>(_users.Object, Mock.Of<IHttpContextAccessor>(),
                 Mock.Of<IUserClaimsPrincipalFactory<ApplicationUserIdentity>>(), null!, null!, null!, null!);
             _service = new UserService(_users.Object, signIn.Object, Mock.Of<ITokenService>(), Mock.Of<IMediator>(), NullLogger<UserService>.Instance,
-                Mock.Of<IEmailQueueService>(), Mock.Of<IMongoDatabase>(), Mock.Of<IDemoPropertyService>(), new ConfigurationBuilder().Build());
+                Mock.Of<IEmailQueueService>(), Mock.Of<IMongoDatabase>(), Mock.Of<IDemoPropertyService>(), new ConfigurationBuilder().Build(), Mock.Of<PropertyMaster.Infrastructure.Authentication.TwoFactor.ITwoFactorService>());
         }
 
         private static string InLink(string token) =>

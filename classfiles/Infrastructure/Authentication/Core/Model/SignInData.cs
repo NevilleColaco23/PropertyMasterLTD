@@ -14,4 +14,7 @@ public record SignInData
     public string? ExternalAuthenticationProvider { get; init; }
     public List<int>? PropertyAccessList { get; init; }
 
+    /// <summary>Only with TwoFactorRequired. There is no token then.</summary>
+    public string? TwoFactorTicket { get; init; }
+
 }
