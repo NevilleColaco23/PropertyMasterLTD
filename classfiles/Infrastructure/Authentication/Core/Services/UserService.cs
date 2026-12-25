@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using PropertyMaster.Application.UserAccounts;
 using PropertyMaster.Application.Users.CreateUser;
 using PropertyMaster.Infrastructure.Authentication.Core.Model;
 using PropertyMaster.Infrastructure.Models;
@@ -76,7 +77,7 @@ public class UserService : IUserService
 
                 if (user != null && legacyUsers != null)
                 {
-                    if (await IsSwitchedOffGuestAsync(user)) return (MySignInResult.Failed, null);
+                    if (IsRefusedGuest(user)) return (MySignInResult.Failed, null);
 
                     _logger.LogInformation("Legacy user found: UserId={UserId}. Consider migrating to Identity.", user.Id);
 
@@ -144,7 +145,7 @@ public class UserService : IUserService
                 return (MySignInResult.Failed, null);
             }
 
-            if (await IsSwitchedOffGuestAsync(user)) return (MySignInResult.Failed, null);
+            if (IsRefusedGuest(user)) return (MySignInResult.Failed, null);
 
             _logger.LogInformation("User found via Identity: UserId={UserId}, UserName={UserName}", user.Id, user.UserName);
 
@@ -187,17 +188,37 @@ public class UserService : IUserService
     }
 
     /// <summary>
-    /// The demo guest account while the guest login is switched off (Admin Settings). It then cannot sign in at all,
-    /// also not with its email and password. It gets the same answer as a wrong password.
+    /// The demo guest account never signs in with a password, only through <see cref="SignInGuestAsync"/>. It gets the
+    /// answer of a wrong password, before the password is looked at, so failed attempts can't lock the shared account.
     /// </summary>
-    private async Task<bool> IsSwitchedOffGuestAsync(ApplicationUserIdentity user)
+    private bool IsRefusedGuest(ApplicationUserIdentity user)
     {
-        if (!IsGuest(user) || _settings == null
-            || await _settings.IsEnabledAsync(PropertyMaster.Application.AdminSettings.AppSettingKeys.GuestLoginEnabled))
-            return false;
+        if (!IsGuest(user)) return false;
 
-        _logger.LogWarning("Sign-in refused: the demo guest login is switched off");
+        _logger.LogWarning("Sign-in refused: the demo guest can't sign in with a password");
         return true;
+    }
+
+    public async Task<(MySignInResult result, SignInData? data)> SignInGuestAsync(string email)
+    {
+        var user = await _userManager.FindByEmailAsync(email);
+        if (user == null || !IsGuest(user)
+            || (_settings != null && !await _settings.IsEnabledAsync(PropertyMaster.Application.AdminSettings.AppSettingKeys.GuestLoginEnabled)))
+            return (MySignInResult.Failed, null);
+
+        if (user.LockoutEnd > DateTimeOffset.UtcNow + UserAccountHandlers.DeactivatedAfter)
+        {
+            _logger.LogWarning("Guest sign-in refused: the account is deactivated");
+            return (MySignInResult.LockedOut, null);
+        }
+        if (user.LockoutEnd > DateTimeOffset.UtcNow)
+        {
+            // Left over from earlier wrong passwords. Cleared, because a locked account's session can't be refreshed
+            await _mongoDatabase.GetCollection<ApplicationUserIdentity>("Users").UpdateOneAsync(u => u.Id == user.Id,
+                Builders<ApplicationUserIdentity>.Update.Set(u => u.LockoutEnd, null).Set(u => u.AccessFailedCount, 0));
+        }
+
+        return (MySignInResult.Success, CreateSignInData(user));
     }
 
     private bool IsGuest(ApplicationUserIdentity user)

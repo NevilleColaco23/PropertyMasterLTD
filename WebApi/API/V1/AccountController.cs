@@ -130,12 +130,12 @@ public class AccountController : ControllerBase
         var demoPropertyId = int.TryParse(_configuration["GuestSettings:DemoPropertyId"], out var pid) ? pid : -1;
 
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
-            return StatusCode(503, "Guest login is not configured. Set GuestSettings in app configuration.");
+            return StatusCode(503, "Guest login is not configured. Set GuestSettings:Username and GuestSettings:Password (see the README).");
 
         // Auto-provision the guest account on first call — idempotent, safe every time
         await _userService.EnsureGuestUserAsync(username, password, demoPropertyId);
 
-        var result = await _userService.SignIn(username, password);
+        var result = await _userService.SignInGuestAsync(username);
         return await ProduceLoginResponse(result);
     }
 

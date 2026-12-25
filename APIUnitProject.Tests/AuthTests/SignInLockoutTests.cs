@@ -16,7 +16,7 @@ using PropertyMaster.Infrastructure.Services;
 
 namespace APIUnitProject.Tests.AuthTests
 {
-    /// <summary>Lock-out of legacy users (not found through Identity), and the demo guest account when it is switched off.</summary>
+    /// <summary>Lock-out of legacy users (not found through Identity), and the demo guest account, which has its own way in.</summary>
     public class SignInLockoutTests
     {
         private const string Email = "old@example.test";
@@ -85,7 +85,7 @@ namespace APIUnitProject.Tests.AuthTests
             {
                 if (field.Name == "AccessFailedCount") _user.AccessFailedCount = field.Value.ToInt32();
                 else if (field.Name == "LockoutEnabled") _user.LockoutEnabled = field.Value.AsBoolean;
-                else if (field.Name == "LockoutEnd") _user.LockoutEnd = new DateTimeOffset(field.Value.AsBsonArray[0].ToInt64(), TimeSpan.Zero);
+                else if (field.Name == "LockoutEnd") _user.LockoutEnd = field.Value.IsBsonNull ? null : new DateTimeOffset(field.Value.AsBsonArray[0].ToInt64(), TimeSpan.Zero);
                 else Assert.Fail($"unexpected change of {field.Name}");
             }
         }
@@ -127,23 +127,59 @@ namespace APIUnitProject.Tests.AuthTests
             Assert.Equal(0, _user.AccessFailedCount);
         }
 
-        [Theory]
-        [InlineData(true, true, MySignInResult.Success)]
-        [InlineData(false, true, MySignInResult.Failed)]
-        [InlineData(true, false, MySignInResult.Success)]
-        [InlineData(false, false, MySignInResult.Failed)]
-        public async Task GuestAccount_CanOnlySignIn_WhileTheGuestLoginIsOn(bool guestLoginOn, bool identityUser, MySignInResult expected)
+        private void GuestIsStored(bool identityUser = true, bool guestLoginOn = true)
         {
             _settings.Setup(s => s.IsEnabledAsync(AppSettingKeys.GuestLoginEnabled, It.IsAny<CancellationToken>())).ReturnsAsync(guestLoginOn);
             _user.Email = "Guest@example.test";
-            if (identityUser)
-            {
-                _userManager.Setup(m => m.FindByEmailAsync(It.IsAny<string>())).ReturnsAsync(_user);
-                _signInManager.Setup(s => s.CheckPasswordSignInAsync(_user, Password, true))
-                    .ReturnsAsync(Microsoft.AspNetCore.Identity.SignInResult.Success);
-            }
+            if (identityUser) _userManager.Setup(m => m.FindByEmailAsync(It.IsAny<string>())).ReturnsAsync(_user);
+        }
 
-            Assert.Equal(expected, (await _service.SignIn("guest@example.test", Password)).result);
+        [Theory]
+        [InlineData(true, Password)]
+        [InlineData(true, "wrong")]
+        [InlineData(false, Password)]
+        [InlineData(false, "wrong")]
+        public async Task Guest_IsRefusedBeforeThePasswordCheck_AndNeverLocked(bool identityUser, string password)
+        {
+            GuestIsStored(identityUser);
+
+            for (var i = 0; i < 6; i++)
+                Assert.Equal(MySignInResult.Failed, (await _service.SignIn("guest@example.test", password)).result);
+
+            Assert.Equal(0, _user.AccessFailedCount);
+            Assert.Null(_user.LockoutEnd);
+            _signInManager.Verify(s => s.CheckPasswordSignInAsync(It.IsAny<ApplicationUserIdentity>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task GuestButton_SignsIn_AlsoWhenTheAccountIsLocked(bool locked)
+        {
+            GuestIsStored();
+            if (locked) _user.LockoutEnd = DateTimeOffset.UtcNow.AddMinutes(10);
+
+            var (result, data) = await _service.SignInGuestAsync("guest@example.test");
+
+            Assert.Equal(MySignInResult.Success, result);
+            Assert.Equal("7", data!.UserId);
+            Assert.Null(_user.LockoutEnd); // or the session could not be refreshed
+        }
+
+        [Fact]
+        public async Task GuestButton_IsRefused_WhenDeactivated_SwitchedOff_OrForAnotherAccount()
+        {
+            GuestIsStored();
+            _user.LockoutEnd = DateTimeOffset.MaxValue;
+            Assert.Equal(MySignInResult.LockedOut, (await _service.SignInGuestAsync("guest@example.test")).result);
+
+            _user.LockoutEnd = null;
+            GuestIsStored(guestLoginOn: false);
+            Assert.Equal(MySignInResult.Failed, (await _service.SignInGuestAsync("guest@example.test")).result);
+
+            GuestIsStored();
+            _user.Email = Email;
+            Assert.Equal(MySignInResult.Failed, (await _service.SignInGuestAsync(Email)).result);
         }
 
         [Fact]

@@ -32,7 +32,7 @@ namespace APIUnitProject.Tests.ControllersTest
 
             // Provide guest credentials so GuestLogin endpoint behaves predictably in tests
             _mockConfiguration.Setup(c => c["GuestSettings:Username"]).Returns("guest@propertymaster.demo");
-            _mockConfiguration.Setup(c => c["GuestSettings:Password"]).Returns("Guest@Demo2024!");
+            _mockConfiguration.Setup(c => c["GuestSettings:Password"]).Returns("test-only");
 
             var refreshTokens = new Mock<IRefreshTokenService>();
             refreshTokens.Setup(r => r.IssueAsync(It.IsAny<SignInData>(), It.IsAny<string?>()))
@@ -43,6 +43,20 @@ namespace APIUnitProject.Tests.ControllersTest
             {
                 ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
             };
+        }
+
+        [Fact]
+        public async Task GuestLogin_DoesNotUseThePasswordSignIn()
+        {
+            _mockUserService.Setup(s => s.SignInGuestAsync("guest@propertymaster.demo")).ReturnsAsync((MySignInResult.Success, new SignInData
+            {
+                UserId = "9", Username = "guest", Email = "guest@propertymaster.demo", Token = new TokenModel("Bearer", "t", DateTime.UtcNow.AddMinutes(15))
+            }));
+
+            var result = await _controller.GuestLogin();
+
+            Assert.IsType<OkObjectResult>(result.Result);
+            _mockUserService.Verify(s => s.SignIn(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
 
         #region Login Endpoint Tests (/v{v:apiVersion}/account/login)

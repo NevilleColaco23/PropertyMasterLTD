@@ -4,7 +4,14 @@ namespace PropertyMaster.Infrastructure.Authentication.Core.Services;
 
 public interface IUserService
 {
+    /// <summary>Signs in with a password. The demo guest is refused here, like a wrong password: see <see cref="SignInGuestAsync"/>.</summary>
     Task<(MySignInResult result, SignInData? data)> SignIn(string username, string password);
+
+    /// <summary>
+    /// Signs in the demo guest for the guest-login button, without a password. A temporary lock is cleared. Refused for
+    /// any other account, while the guest login is switched off, and when an admin has deactivated the guest.
+    /// </summary>
+    Task<(MySignInResult result, SignInData? data)> SignInGuestAsync(string email);
 
     /// <summary>
     /// Whether the password is the right one for this user, checked like a sign-in (including the lock-out after

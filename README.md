@@ -91,8 +91,11 @@ You need the .NET 10 SDK, Node 24 (the version CI uses) and MongoDB, local or At
 cd WebApi
 dotnet user-secrets set "ConnectionStrings:MongoDb" "<MongoDB connection string>"
 dotnet user-secrets set "AuthenticationSettings:JwtSigningKeyBase64" "<base64 of 32+ random bytes>"
+dotnet user-secrets set "GuestSettings:Password" "<a password you choose, 8+ characters>"
 dotnet run
 ```
+
+The guest password is only used to create the demo guest account the first time. Without it, the guest login button answers "not configured". Nobody can sign in with it: the guest account only works through the button.
 
 The API starts on `http://localhost:5000`.
 
