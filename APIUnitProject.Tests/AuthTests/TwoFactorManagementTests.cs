@@ -181,6 +181,16 @@ namespace APIUnitProject.Tests.AuthTests
             Assert.DoesNotContain(typeof(UserAccountAdmin).GetConstructors().Single().GetParameters(), p => p.ParameterType == typeof(IApiTokenService));
 
         [Fact]
+        public void APasswordReset_CantReachTwoStepLogin() => // it stays on
+            Assert.DoesNotContain(typeof(PasswordResetService).GetConstructors().Single().GetParameters(),
+                p => p.ParameterType == typeof(ITwoFactorService) || p.ParameterType == typeof(ITwoFactorStore));
+
+        [Fact]
+        public void TheUserList_SaysOnlyWhetherItIsOn() =>
+            Assert.Equal(typeof(bool), Assert.Single(typeof(UserAccountDto).GetProperties(),
+                p => p.Name.Contains("Factor") || p.Name.Contains("Recovery") || p.Name.Contains("Key")).PropertyType);
+
+        [Fact]
         public async Task SessionsThatCantBeEnded_AreReported()
         {
             await _h.SwitchOn();

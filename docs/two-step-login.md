@@ -29,14 +29,14 @@ To start again with a new value, switch two-step login off for every user who ha
 
 ## Logging in
 
-1. `POST account/login` with the right password answers `{ "twoFactorRequired": true, "ticket": "..." }`: no access token and
+1. `POST /api/v1/account/login` with the right password answers `{ "twoFactorRequired": true, "ticket": "..." }`: no access token and
    no refresh cookie.
-2. `POST account/login/two-factor` with `{ "ticket", "code" }` signs in. The code is one of the app, or a recovery code.
+2. `POST /api/v1/account/login/two-factor` with `{ "ticket", "code" }` signs in. The code is one of the app, or a recovery code.
 
 The ticket lasts 5 minutes, belongs to one user and their security stamp, and works for one login. The second step checks
 again that the account is not locked, deactivated or not activated.
 
-`POST account/oauth2/access_token` (used by Swagger) takes the code as the extra form field `code`. Without it the answer is
+`POST /account/oauth2/access_token` (at the root, not under `/api/v1`; used by Swagger) takes the code as the extra form field `code`. Without it the answer is
 401 with `two_factor_required`. Swagger's own login box has no field for it.
 
 Google sign-in and the demo guest don't use it. API tokens and sessions that are already open keep working.
@@ -51,7 +51,7 @@ Google sign-in and the demo guest don't use it. API tokens and sessions that are
 
 ## Settings of the user
 
-Under `account/two-factor`, for the signed-in user:
+Under `/api/v1/account/two-factor`, for the signed-in user:
 
 | Request | Needs | What it does |
 | --- | --- | --- |
