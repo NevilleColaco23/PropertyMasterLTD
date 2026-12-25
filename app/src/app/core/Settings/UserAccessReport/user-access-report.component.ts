@@ -9,6 +9,8 @@ import { csvField, toDateInput } from '../AccessReport/access-report.component';
 import {
   AccessLevel, UserAccessCell, UserAccessReport, UserAccessReportService, UserAccessScreen, UserAccessUser
 } from './user-access-report.service';
+import { HelpButtonComponent } from '../../../shared/help-button/help-button.component';
+import { USER_ACCESS_REPORT_HELP } from '../../../shared/page-help/admin-help.content';
 
 export const LEVEL_LABELS: Record<AccessLevel, string> = {
   write: 'Can edit',
@@ -81,11 +83,14 @@ export function toAccessCsv(report: UserAccessReport): string {
 @Component({
   selector: 'app-user-access-report',
   standalone: true,
-  imports: [MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
+  imports: [HelpButtonComponent, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
   templateUrl: './user-access-report.component.html',
   styleUrl: './user-access-report.component.css'
 })
 export class UserAccessReportComponent implements OnInit {
+  /** The text of the Help button. */
+  readonly help = USER_ACCESS_REPORT_HELP;
+
   private api = inject(UserAccessReportService);
   private accounts = inject(UserAccountsService);
   private notify = inject(NotificationService);

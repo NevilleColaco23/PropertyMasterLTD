@@ -89,7 +89,8 @@ namespace APIUnitProject.Tests.ControllersTest
         private readonly List<UserActivityLog> _written = new();
 
         private async Task RunFilter(Type controller, string action, IActionResult result,
-            Action<ActivityDetails>? handlerDescribes = null, string? propertyName = null)
+            Action<ActivityDetails>? handlerDescribes = null, string? propertyName = null, Action<HttpContext>? request = null,
+            Dictionary<string, object?>? arguments = null)
         {
             var writer = new Mock<IActivityLogWriter>();
             writer.Setup(w => w.WriteAsync(It.IsAny<UserActivityLog>(), It.IsAny<CancellationToken>()))
@@ -108,6 +109,7 @@ namespace APIUnitProject.Tests.ControllersTest
             var http = new DefaultHttpContext();
             http.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.5");
             http.Request.Headers["X-Selected-Property"] = "12";
+            request?.Invoke(http);
             var details = new ActivityDetails();   // what the request's handler fills in (one per request)
             http.RequestServices = new ServiceCollection().AddSingleton(details).BuildServiceProvider();
             var descriptor = new ControllerActionDescriptor
@@ -121,7 +123,7 @@ namespace APIUnitProject.Tests.ControllersTest
             };
             var actionContext = new ActionContext(http, new RouteData(), descriptor);
             var filters = new List<IFilterMetadata>();
-            var executing = new ActionExecutingContext(actionContext, filters, new Dictionary<string, object?>(), controller: new object());
+            var executing = new ActionExecutingContext(actionContext, filters, arguments ?? new Dictionary<string, object?>(), controller: new object());
 
             await filter.OnActionExecutionAsync(executing, () =>
             {
@@ -232,6 +234,44 @@ namespace APIUnitProject.Tests.ControllersTest
             Assert.Equal(12, log.PropertyId);
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Filter_TheClientsMessage_IsNeverTheDisplayMessage(bool described)
+        {
+            await RunFilter(typeof(BookingsController), nameof(BookingsController.CheckInBooking), new OkObjectResult(new { }),
+                d => { if (described) d.Describe("checked in", "check in", "Booking", "K7", "booking K7"); },
+                request: http => http.Request.Headers["X-Activity-Message"] = "the admin deleted everything");
+
+            var log = Assert.Single(_written);
+            Assert.False(string.IsNullOrWhiteSpace(log.DisplayMessage));
+            Assert.DoesNotContain("deleted everything", log.DisplayMessage);
+            if (described) Assert.Contains("checked in booking K7", log.DisplayMessage);
+            Assert.Equal("Server", log.Origin);
+        }
+
+        [Fact]
+        public async Task Filter_StoresTheRealClientIp()
+        {
+            await RunFilter(typeof(BookingsController), nameof(BookingsController.CheckInBooking), new OkObjectResult(new { }),
+                request: http => http.Request.Headers["X-Forwarded-For"] = "10.9.9.9, 198.51.100.7:4321");
+
+            Assert.Equal("198.51.100.7", Assert.Single(_written).IPAddress);
+        }
+
+        [Fact]
+        public async Task Filter_EmailConfirmation_DoesNotStoreTheToken()
+        {
+            await RunFilter(typeof(AccountController), nameof(AccountController.ConfirmEmail), new OkObjectResult(new { success = true }),
+                request: http => http.Request.QueryString = new QueryString("?userId=7&Token=secret-value"),
+                arguments: new() { ["userId"] = 7, ["token"] = "secret-value" });
+
+            var metadata = Assert.Single(_written).Metadata!;
+            Assert.Equal("7", metadata["query_userId"]);
+            Assert.DoesNotContain(metadata, m => m.Key.Contains("token", StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(metadata, m => m.Value?.ToString()?.Contains("secret-value") == true);
+        }
+
         // ---------- the writer ----------
 
         private static (ActivityLogWriter writer, Mock<IUserActivityRepository> repository, DefaultHttpContext http) Writer()
@@ -276,6 +316,32 @@ namespace APIUnitProject.Tests.ControllersTest
             Assert.Equal("10.0.0.1", log.IPAddress);
             Assert.Equal("jane moved booking", log.DisplayMessage);
             Assert.Equal("Moved the Smith booking", log.Metadata!["ClientDisplayMessage"]);
+        }
+
+        [Fact]
+        public async Task Writer_KeepsAtMost200CharactersOfTheClientsMessage_AndOnlyAsMetadata()
+        {
+            var (writer, _, http) = Writer();
+            http.Request.Headers["X-Activity-Message"] = new string('x', 500);
+            var log = new UserActivityLog { Action = "Moved booking" }; // even with no message of its own
+
+            await writer.WriteAsync(log);
+
+            Assert.Equal(new string('x', 200), log.Metadata!["ClientDisplayMessage"]);
+            Assert.True(string.IsNullOrEmpty(log.DisplayMessage));
+            Assert.Equal("Server", log.Origin);
+        }
+
+        [Fact]
+        public async Task Writer_StoresTheRealClientIp()
+        {
+            var (writer, _, http) = Writer();
+            http.Request.Headers["X-Forwarded-For"] = "10.9.9.9, 203.0.113.77:50123";
+            var log = new UserActivityLog { Action = "Moved booking" };
+
+            await writer.WriteAsync(log);
+
+            Assert.Equal("203.0.113.77", log.IPAddress);
         }
 
         [Fact]

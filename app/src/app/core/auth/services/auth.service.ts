@@ -10,6 +10,8 @@ import { AuthenticationSuccessData } from '../model/login-data';
 import { environment } from '../../../environments/environment';
 import { silentLoadingContext } from '../../interceptors/loading.interceptor';
 import { getAccessToken, setAccessToken } from '../token-store';
+import { getCurrentUserId } from '../current-user';
+import { bookingDraftPrefix } from '../../../bookings/booking-draft-key';
 
 export interface SignUpDto {
   username: string;
@@ -104,6 +106,32 @@ public signUp(data: SignUpDto){
       .pipe(shareReplay());
 }
 
+  /**
+   * Changes the signed-in user's password. The API then ends every session of the user (withCredentials: it also clears
+   * the refresh cookie), so they must log in again: see endSession().
+   */
+  changePassword(currentPassword: string, newPassword: string): Observable<{ message: string }> {
+    return this._http.post<{ message: string }>(`${environment.apiUrl}/account/ChangePassword`, { currentPassword, newPassword },
+      { withCredentials: true });
+  }
+
+  /** Forgets a session that the API has already ended, and opens the login page. */
+  endSession(): void {
+    this.generation++;
+    this.clearSession();
+    void this.router.navigate(['/']);
+  }
+
+  /** Asks for an email with a link to choose a new password. The answer is the same whether or not the address has an account. */
+  forgotPassword(email: string): Observable<{ message: string }> {
+    return this._http.post<{ message: string }>(`${environment.apiUrl}/account/ForgotPassword`, { email });
+  }
+
+  /** Sets a new password with the user id and token of the emailed link. */
+  resetPassword(userId: number, token: string, newPassword: string): Observable<{ message: string }> {
+    return this._http.post<{ message: string }>(`${environment.apiUrl}/account/ResetPassword`, { userId, token, newPassword });
+  }
+
   private signIn(data: AuthenticationSuccessData) {
     setAccessToken(data.accessToken);
     this._signInState.next(data);
@@ -155,6 +183,7 @@ public signUp(data: SignUpDto){
    */
   public signOut() : Observable<void> {
     this.generation++;
+    this.removeBookingDrafts(getCurrentUserId());   // before the session (and with it the user id) is forgotten
     this.clearSession();
 
     const done = this.withSessionLock(() => firstValueFrom(
@@ -162,6 +191,17 @@ public signUp(data: SignUpDto){
         .pipe(timeout(30000))))   // a hung logout must not hold the lock for every other tab
       .then(() => undefined, () => undefined);
     return from(done);
+  }
+
+  /**
+   * The user's unfinished bookings hold guest details, so signing out removes them from this browser. Only signing out:
+   * after an expired session the user can log in again and go on with the draft. Other users' drafts stay.
+   */
+  private removeBookingDrafts(userId: number): void {
+    if (!this.isBrowser || !userId) return;
+    Object.keys(localStorage)
+      .filter(key => key.startsWith(bookingDraftPrefix(userId)))
+      .forEach(key => localStorage.removeItem(key));
   }
 
   public isSignedIn() : boolean {

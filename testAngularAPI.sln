@@ -25,6 +25,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AccessLogFunction", "Access
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AssistantEvaluation", "AssistantEvaluation\AssistantEvaluation.csproj", "{00BA75FC-20FF-40F8-9124-2A0B14660F60}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DatabaseBackupTool", "DatabaseBackupTool\DatabaseBackupTool.csproj", "{B974BB2B-51E2-4C62-B929-CD31C832AA34}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -153,6 +155,18 @@ Global
 		{00BA75FC-20FF-40F8-9124-2A0B14660F60}.Release|x64.Build.0 = Release|Any CPU
 		{00BA75FC-20FF-40F8-9124-2A0B14660F60}.Release|x86.ActiveCfg = Release|Any CPU
 		{00BA75FC-20FF-40F8-9124-2A0B14660F60}.Release|x86.Build.0 = Release|Any CPU
+		{B974BB2B-51E2-4C62-B929-CD31C832AA34}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B974BB2B-51E2-4C62-B929-CD31C832AA34}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B974BB2B-51E2-4C62-B929-CD31C832AA34}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{B974BB2B-51E2-4C62-B929-CD31C832AA34}.Debug|x64.Build.0 = Debug|Any CPU
+		{B974BB2B-51E2-4C62-B929-CD31C832AA34}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{B974BB2B-51E2-4C62-B929-CD31C832AA34}.Debug|x86.Build.0 = Debug|Any CPU
+		{B974BB2B-51E2-4C62-B929-CD31C832AA34}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B974BB2B-51E2-4C62-B929-CD31C832AA34}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B974BB2B-51E2-4C62-B929-CD31C832AA34}.Release|x64.ActiveCfg = Release|Any CPU
+		{B974BB2B-51E2-4C62-B929-CD31C832AA34}.Release|x64.Build.0 = Release|Any CPU
+		{B974BB2B-51E2-4C62-B929-CD31C832AA34}.Release|x86.ActiveCfg = Release|Any CPU
+		{B974BB2B-51E2-4C62-B929-CD31C832AA34}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

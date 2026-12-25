@@ -41,11 +41,11 @@ Processor behaviour:
 - On its first pass it creates the `EmailOutbox` indexes: `{status, nextRunAtUtc}` (picking up due messages), `{to, type, createdAtUtc}` (the per-address limit) and a TTL index on `sentAtUtc` that deletes **sent** messages after 7 days, because their bodies hold activation links and guest details. `Failed` messages are kept for troubleshooting; delete them by hand once dealt with.
 - User-entered text in the activation email (the username) is HTML-encoded.
 
-Abuse limits (sign-up and resend need no login):
-- **Per IP**: `SignUp` and `ResendActivationEmail` share a limit of 10 requests an hour per client IP; past that they answer 429. On Azure App Service (Linux) the client IP is the last `X-Forwarded-For` entry, which Azure adds.
+Abuse limits (sign-up, resend and forgot password need no login):
+- **Per IP**: `SignUp`, `ResendActivationEmail` and `ForgotPassword` share a limit of 10 requests an hour per client IP; past that they answer 429. On Azure App Service (Linux) the client IP is the last `X-Forwarded-For` entry, which Azure adds.
 - **Per address**: at most 3 activation emails (sign-up included) go to one address per hour, counted from the `EmailOutbox` rows. Admins resending from User Accounts see the reason when this refuses.
 - The anonymous `ResendActivationEmail` always answers with the same neutral message, whether or not the address has an account, is already confirmed or was limited, so it can't be used to find out who is registered. The real outcome is in the API log.
-- `SignUp` with an address that already has an account answers exactly like a new sign-up (200, same fields; the property codes are looked up but nothing is linked), so it can't be used to find out who is registered either. It also hashes the password, so the response time matches. Instead, the owner gets an email: a fresh activation link if the account was never activated (the resend path, with its limit), otherwise "You already have a Property Master account" (`AccountExistsEmail`, row type `account-exists`, at most 3 an hour per address). The API log has a "Sign-up with already-registered email" line.
+- `SignUp` with an address that already has an account answers exactly like a new sign-up (200, same fields; the property codes are looked up but nothing is added), so it can't be used to find out who is registered either. It also hashes the password, so the response time matches. Instead, the owner gets an email: a fresh activation link if the account was never activated (the resend path, with its limit), otherwise "You already have a Property Master account" (`AccountExistsEmail`, row type `account-exists`, at most 3 an hour per address). The API log has a "Sign-up with already-registered email" line.
 
 There is no Service Bus or separate worker in the email path.
 
@@ -57,13 +57,31 @@ There is no Service Bus or separate worker in the email path.
 | `Email:From` | Sender address, on a domain verified in Resend. Outside Development, missing or `onboarding@resend.dev` means nothing is sent |
 | `FrontendSettings:BaseUrl` | Base of the activation link (the Angular app's URL) |
 
+## Password reset
+
+1. **Ask**: the login page's "Forgot password?" opens `/forgot-password`, which calls `POST /api/v1/account/ForgotPassword` with `{ "email": "..." }` (anonymous). The answer is always the same, so it can't be used to find out who is registered; the real outcome is in the API log. The address is looked up after the answer is sent (`WebApi/Email/PasswordResetRequests.cs`, in memory), so the response time doesn't tell either. `PasswordResetService` queues an email (`PasswordResetEmail`, row type `password-reset`, at most 3 an hour per address) with the link
+   `{FrontendSettings:BaseUrl}/reset-password?userId={id}&token={token}`.
+2. **Choose**: `/reset-password` (`ResetPasswordComponent`) calls `POST /api/v1/account/ResetPassword` with `{ "userId", "token", "newPassword" }` (anonymous, same per-IP limit as login). The page takes the link out of the address bar as soon as it has read it.
+
+Rules:
+- The token is Identity's own, from a separate provider that makes it live 1 hour (`PasswordResetTokens`). It works once: a reset changes the security stamp it is tied to.
+- A reset also clears a lock after wrong passwords, ends the user's sessions (an access token already issued lasts at most 15 minutes more) and revokes their API tokens.
+- The demo guest, deactivated logins and accounts that were never activated can't be reset, and a reset never activates a login. No email is sent for them.
+- An account without a password can set its first one this way. A Google sign-in alone makes no account in `Users`, so it must have signed up with that address too.
+
+Changing the password while signed in: **Profile > Change password** calls `POST /api/v1/account/ChangePassword` with `{ "currentPassword", "newPassword" }`. The current password is checked like a sign-in (a wrong one counts towards the lock-out, and the login's per-IP limit applies). Afterwards the user's sessions and API tokens end, as after a reset. Not for the demo guest or an external sign-in.
+
 ## Account activation
 
 1. **Sign-up**: `POST /api/v1/account/SignUp` (anonymous). `UserService.SignUp` creates the user with ASP.NET Identity, makes a confirmation token with `UserManager.GenerateEmailConfirmationTokenAsync`, encodes it as URL-safe Base64 and queues an "Activate Your Account" email with the link
    `{FrontendSettings:BaseUrl}/activate?userId={id}&token={token}`.
 2. **Activation page**: the Angular `activate` route (`ActivateAccountComponent`) reads `userId` and `token` from the link and calls `POST /api/v1/account/ConfirmEmail?userId=..&token=..`.
-3. **Confirm**: `UserService.ConfirmEmail` decodes the token and calls `UserManager.ConfirmEmailAsync`. An already-confirmed account answers success ("already confirmed").
+3. **Confirm**: `UserService.ConfirmEmail` decodes the token and calls `UserManager.ConfirmEmailAsync`. An already-confirmed account answers success ("already confirmed") when the link is valid. An unknown user and any link that doesn't work get the same message. The login's per-IP limit applies.
 4. **Resend**: `POST /api/v1/account/ResendActivationEmail` with `{ "email": "..." }` (anonymous) issues a new token and queues a new email. Admins can also resend from User Accounts (`UserAccountsController.ResendActivation`).
+
+Property codes at sign-up:
+- A valid code adds the property to the new user's `PropertyAccessList` with `IsActive = false`. It gives no access until a system admin switches it on in User Account Master.
+- At most 5 different codes per sign-up; more answers 400.
 
 Rules:
 - Login needs a confirmed email (`SignIn.RequireConfirmedEmail = true` in `classfiles/Infrastructure/Identity/Startup.cs`).
@@ -78,6 +96,7 @@ Rules:
 | Message is `Failed` | `LastError` / the Resend response in the API log; the `Email:From` domain must be verified in Resend. A 4xx fails at once: fix the cause, then set `status` back to `1` (Queued), `attempts` to `0` and `nextRunAtUtc` to now to resend. |
 | Resend says "No account found" / nothing arrives after "a new link is on its way" | Expected: the anonymous endpoint never says why. Check the API log for "Resend activation" lines (not found, already confirmed or refused by the per-address limit). |
 | "I signed up but got a 'You already have an account' email" | Expected: the address already had an activated account. Sign in with it; no new account was made. |
+| Login answers 429 | The per-IP limit on the sign-in endpoints (30 per 15 minutes, `LoginRateLimit` settings). `Retry-After` says when to try again. |
 | Sign-up / resend answers 429 | The per-IP limit (10 an hour). It resets on its own. |
 | Activation link points to the wrong site | `FrontendSettings:BaseUrl` |
 | "Invalid or expired token" | The link is older than a day, or was cut when copied. Request a new link (resend). |

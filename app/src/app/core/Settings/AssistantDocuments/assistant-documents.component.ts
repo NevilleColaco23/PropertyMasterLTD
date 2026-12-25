@@ -13,6 +13,8 @@ import { NotificationService } from '../../../services/notification.service';
 import { PropertyModel, UserPropertyAccessService } from '../../../property/services/user-property-access.service';
 import { AssistantDocument, AssistantDocumentsService } from './assistant-documents.service';
 import { documentKeyFromFileName } from './document-key';
+import { HelpButtonComponent } from '../../../shared/help-button/help-button.component';
+import { ASSISTANT_DOCUMENTS_HELP } from '../../../shared/page-help/admin-help.content';
 
 /** The server's limits (DocumentOptions.MaxContentChars and DocumentsController.MaxRequestBytes). The server stays the judge. */
 export const MAX_CONTENT_CHARS = 100_000;
@@ -26,12 +28,15 @@ export const MAX_FILE_BYTES = 600_000;
 @Component({
   selector: 'app-assistant-documents',
   standalone: true,
-  imports: [DatePipe, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule,
+  imports: [HelpButtonComponent, DatePipe, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule,
     MatProgressBarModule, MatSelectModule],
   templateUrl: './assistant-documents.component.html',
   styleUrl: './assistant-documents.component.css'
 })
 export class AssistantDocumentsComponent implements OnInit {
+  /** The text of the Help button. */
+  readonly help = ASSISTANT_DOCUMENTS_HELP;
+
   private api = inject(AssistantDocumentsService);
   private propertiesApi = inject(UserPropertyAccessService);
   private accounts = inject(UserAccountsService);

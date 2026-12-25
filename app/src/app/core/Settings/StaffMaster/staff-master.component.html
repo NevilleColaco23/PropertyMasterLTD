@@ -13,6 +13,7 @@
       @if (canEdit()) {
         <button mat-flat-button type="button" class="btn-primary" (click)="newStaff()"><mat-icon>person_add</mat-icon> New staff member</button>
       }
+      <app-help-button [help]="help" />
     </div>
   </header>
 

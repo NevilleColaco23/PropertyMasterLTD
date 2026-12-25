@@ -7,9 +7,12 @@
         <p>Guest profiles, photos and identity documents for your properties.</p>
       </div>
     </div>
-    @if (canEdit()) {
-      <button mat-flat-button type="button" class="btn-primary" (click)="newGuest()"><mat-icon>person_add</mat-icon> New guest</button>
-    }
+    <div class="header-actions">
+      @if (canEdit()) {
+        <button mat-flat-button type="button" class="btn-primary" (click)="newGuest()"><mat-icon>person_add</mat-icon> New guest</button>
+      }
+      <app-help-button [help]="help" />
+    </div>
   </header>
 
   <div class="layout" [class.detail-open]="selectedId() !== null || mode() === 'new'">
@@ -82,7 +85,7 @@
             <button mat-icon-button type="button" class="back" aria-label="Back" (click)="cancelForm()"><mat-icon>arrow_back</mat-icon></button>
             <div>
               <h2>{{ mode() === 'new' ? 'New guest' : 'Edit guest' }}</h2>
-              <p class="muted">{{ mode() === 'new' ? 'Add the photo and documents once the guest is saved.' : 'Changes are saved to the guest’s profile.' }}</p>
+              <p class="muted">{{ mode() === 'edit' ? 'Changes are saved to the guest’s profile.' : canChangeFiles ? 'Add the photo and documents once the guest is saved.' : 'Only the first name is required.' }}</p>
             </div>
           </div>
 
@@ -156,7 +159,7 @@
           <div class="profile-head">
             <div class="photo">
               @if (g.photoId && photos()[g.photoId]; as url) { <img [src]="url" [alt]="'Photo of ' + name(g)" /> } @else { <span>{{ initials(g) }}</span> }
-              @if (g.canEdit) {
+              @if (g.canEdit && canChangeFiles) {
                 <div class="photo-tools">
                   <label class="photo-btn" [class.disabled]="busy()" [matTooltip]="g.photoId ? 'Change photo' : 'Add photo'">
                     <mat-icon>photo_camera</mat-icon>
@@ -216,7 +219,7 @@
             <mat-tab>
               <ng-template mat-tab-label>Documents <span class="tab-count">{{ g.documents.length }}</span></ng-template>
               <div class="tab-body">
-                @if (g.canEdit) {
+                @if (g.canEdit && canChangeFiles) {
                   <div class="dropzone" [class.over]="dragging()" [class.disabled]="busy()"
                        (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
                     <mat-icon>cloud_upload</mat-icon>
@@ -255,7 +258,7 @@
                           <span class="doc-name" [title]="d.fileName">{{ d.fileName }}</span>
                           <span class="muted">{{ size(d.size) }} · {{ d.uploadedAt | date:'d MMM y' }}</span>
                         </div>
-                        @if (g.canEdit) {
+                        @if (g.canEdit && canChangeFiles) {
                           <button mat-icon-button type="button" class="doc-delete" matTooltip="Delete" [attr.aria-label]="'Delete ' + d.fileName"
                                   [disabled]="busy()" (click)="removeDocument(d, $event)"><mat-icon>delete_outline</mat-icon></button>
                         }

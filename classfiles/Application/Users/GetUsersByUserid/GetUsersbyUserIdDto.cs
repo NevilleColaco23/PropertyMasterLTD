@@ -1,11 +1,10 @@
 ﻿using MongoDB.Bson.Serialization.Attributes;
 using MongoDB.Libmongocrypt;
-using PropertyMaster.Application.Common.Mapping;
 using PropertyMaster.Domain.Users;
 
 namespace PropertyMaster.Application.Users.GetUsersByUserid
 {
-    public class GetUsersbyUserIdDto : IMapFrom<Domain.Users.Users>
+    public class GetUsersbyUserIdDto
     {
         public int Id { get; init; }
 
@@ -31,11 +30,6 @@ namespace PropertyMaster.Application.Users.GetUsersByUserid
 
 
         public GetUsersbyUserIdDto() { } //Error1
-
-        public void Mapping(Profile profile)
-        {
-            profile.CreateMap<Domain.Users.Users, GetUsersbyUserIdDto>();
-        }
     }
 
     public class PropertyList

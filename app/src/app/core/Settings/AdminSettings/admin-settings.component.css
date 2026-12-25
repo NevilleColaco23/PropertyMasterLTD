@@ -48,3 +48,6 @@
 }
 .number-input:focus { outline: 2px solid #2563eb; outline-offset: 1px; }
 .number-input:disabled { opacity: 0.6; }
+
+/* ---------- Header buttons ---------- */
+.header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }

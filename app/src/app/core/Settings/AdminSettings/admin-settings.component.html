@@ -7,11 +7,12 @@
         <p>Turn parts of the app on or off. Changes save as soon as you flip a switch.</p>
       </div>
     </div>
-    @if (allowed()) {
-      <div class="header-actions">
+    <div class="header-actions">
+      @if (allowed()) {
         <button mat-stroked-button type="button" (click)="load()" [disabled]="loading()"><mat-icon>refresh</mat-icon> Refresh</button>
-      </div>
-    }
+      }
+      <app-help-button [help]="help" />
+    </div>
   </header>
 
   @if (allowed() === null) {
@@ -56,5 +57,7 @@
         </ul>
       </section>
     }
+
+    <app-database-backup />
   }
 </div>

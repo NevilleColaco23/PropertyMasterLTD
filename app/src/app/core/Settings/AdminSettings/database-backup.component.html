@@ -1,0 +1,64 @@
+<section class="card" aria-labelledby="backup-title">
+  <header>
+    <h2 id="backup-title">Database backup</h2>
+    <app-help-button [help]="help" />
+  </header>
+  <div class="body">
+    <p class="desc">Makes one encrypted file with all the data: bookings, guests, documents, users and settings. Only the person
+      with the private backup key can open it.</p>
+
+    @if (status(); as s) {
+      @if (!s.configured) {
+        <p class="note" role="status"><mat-icon>info</mat-icon> Backups are not set up yet. Create the backup key first (see docs/database-backup.md).</p>
+      } @else {
+        <form (submit)="$event.preventDefault(); backUp(password)">
+          <fieldset [disabled]="!!step()">
+            <legend>Save the backup to</legend>
+            <label class="choice">
+              <input type="radio" name="backup-target" [checked]="target() === 'download'" (change)="choose('download')" />
+              <mat-icon>download</mat-icon> This computer
+            </label>
+            <label class="choice" [class.off]="!s.googleClientId">
+              <input type="radio" name="backup-target" [checked]="target() === 'drive'" [disabled]="!s.googleClientId" (change)="choose('drive')" />
+              <mat-icon>add_to_drive</mat-icon> Google Drive
+              @if (!s.googleClientId) { <span class="meta">Not set up yet</span> }
+            </label>
+          </fieldset>
+
+          <div class="row">
+            <label class="password">
+              <span>Your password</span>
+              <input #password type="password" autocomplete="current-password" [disabled]="!!step()" />
+            </label>
+            <button mat-flat-button type="submit" [disabled]="!!step()"><mat-icon>backup</mat-icon> Back up now</button>
+          </div>
+        </form>
+      }
+    }
+
+    <div aria-live="polite">
+      @if (step()) {
+        <p class="desc">{{ step() }}</p>
+        <mat-progress-bar mode="indeterminate" />
+      }
+      @if (done(); as d) {
+        <p class="note ok"><mat-icon>check_circle</mat-icon>
+          <span>
+            {{ d.name }} ({{ size(d.size) }}), {{ d.at | date: 'medium' }}.
+            @if (d.drive) {
+              Saved in the folder “PropertyMaster Backups”@if (d.drive.account) { of {{ d.drive.account }}}.
+              @if (d.drive.link) { <a [href]="d.drive.link" target="_blank" rel="noopener">Open in Google Drive</a> }
+            } @else { Check your Downloads folder. }
+          </span>
+        </p>
+      }
+    </div>
+
+    @if (error()) {
+      <p class="note bad" role="alert"><mat-icon>error</mat-icon> <span>{{ error() }}</span></p>
+      @if (unsaved()) {
+        <button mat-stroked-button type="button" (click)="downloadUnsaved()"><mat-icon>download</mat-icon> Download the backup instead</button>
+      }
+    }
+  </div>
+</section>

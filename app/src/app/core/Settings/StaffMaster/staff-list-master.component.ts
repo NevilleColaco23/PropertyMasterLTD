@@ -14,6 +14,8 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 
 import { NotificationService } from '../../../services/notification.service';
 import { StaffListEntry, StaffListKind, StaffMasterService, apiErrorMessage } from './staff-master.service';
+import { HelpButtonComponent } from '../../../shared/help-button/help-button.component';
+import { DEPARTMENTS_HELP, POSITIONS_HELP } from '../../../shared/page-help/master-help.content';
 
 /**
  * The Departments or the Positions list (route data "kind"). Both are shared by all properties. An entry still used by
@@ -22,12 +24,15 @@ import { StaffListEntry, StaffListKind, StaffMasterService, apiErrorMessage } fr
 @Component({
   selector: 'app-staff-list-master',
   standalone: true,
-  imports: [NgTemplateOutlet, RouterLink, ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule,
+  imports: [HelpButtonComponent, NgTemplateOutlet, RouterLink, ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule,
     MatFormFieldModule, MatInputModule, MatSlideToggleModule],
   templateUrl: './staff-list-master.component.html',
   styleUrl: './staff-list-master.component.css'
 })
 export class StaffListMasterComponent implements OnInit {
+  /** The text of the Help button. */
+  get help() { return this.kind === 'departments' ? DEPARTMENTS_HELP : POSITIONS_HELP; }
+
   private service = inject(StaffMasterService);
   private notify = inject(NotificationService);
   private destroyRef = inject(DestroyRef);

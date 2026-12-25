@@ -1,6 +1,8 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
+using PropertyMaster.Application.Common.MenuPermissions;
 using PropertyMaster.Application.Common.PropertyAccess;
+using PropertyMaster.Application.UserAccounts;
 
 namespace PropertyMaster.Application.Guests
 {
@@ -27,7 +29,15 @@ namespace PropertyMaster.Application.Guests
 
         private readonly IMongoDatabase _database;
 
-        public GuestMasterAccess(IMongoDatabase database) => _database = database;
+        private readonly ISystemAdminStore? _admins;
+        private readonly TimeProvider? _clock;
+
+        public GuestMasterAccess(IMongoDatabase database, ISystemAdminStore? admins = null, TimeProvider? clock = null)
+        {
+            _database = database;
+            _admins = admins;
+            _clock = clock;
+        }
 
         public async Task<GuestAccess> ForUser(int userId, CancellationToken cancellationToken = default)
         {
@@ -41,15 +51,16 @@ namespace PropertyMaster.Application.Guests
             var user = await _database.GetCollection<BsonDocument>(MongoCollections.UsersCollection)
                 .Find(f.Eq("_id", userId)).FirstOrDefaultAsync(cancellationToken);
 
-            return Decide(menus, permissions, user);
+            return Decide(menus, permissions, user, await MenuPermissionRule.AsOfAsync(_admins, _clock, userId, cancellationToken));
         }
 
-        public static GuestAccess Decide(IEnumerable<BsonDocument> menus, IEnumerable<BsonDocument> permissions, BsonDocument? user)
+        public static GuestAccess Decide(IEnumerable<BsonDocument> menus, IEnumerable<BsonDocument> permissions, BsonDocument? user,
+            DateTime? asOfUtc)
         {
             var menuIds = menus.Where(m => m["_id"].IsNumeric).Select(m => m["_id"].ToInt64()).ToHashSet();
             var levels = permissions
                 .Where(p => p.TryGetValue("MenuID", out var id) && id.IsNumeric && menuIds.Contains(id.ToInt64())
-                            && p.TryGetValue("isActive", out var on) && on.IsBoolean && on.AsBoolean)
+                            && MenuPermissionRule.Counts(p, asOfUtc))
                 .Select(p => p.TryGetValue("AccessLevel", out var l) && l.IsString ? l.AsString.ToLowerInvariant() : "")
                 .ToList();
 

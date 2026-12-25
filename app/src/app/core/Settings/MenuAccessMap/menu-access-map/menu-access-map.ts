@@ -17,6 +17,8 @@ import { APP_CONFIG, AppConfig } from '../../../../configuration/app.config.toke
 import { ErrorHandlingService } from '../../../system/service/error-handling-service.service';
 import { AuthService } from '../../../auth/services/auth.service';
 import { PermissionDialogComponent, PermissionDialogData } from '../permission-dialog/permission-dialog.component';
+import { HelpButtonComponent } from '../../../../shared/help-button/help-button.component';
+import { MENU_ACCESS_HELP } from '../../../../shared/page-help/admin-help.content';
 
 interface User {
   id: number;
@@ -62,6 +64,7 @@ interface MenuPermissionRow extends Menu {
   selector: 'app-menu-access-map',
   standalone: true,
   imports: [
+    HelpButtonComponent,
     CommonModule,
     FormsModule,
     MatButtonModule,
@@ -80,6 +83,9 @@ interface MenuPermissionRow extends Menu {
   styleUrl: './menu-access-map.css',
 })
 export class MenuAccessMap implements OnInit, AfterViewInit {
+  /** The text of the Help button. */
+  readonly help = MENU_ACCESS_HELP;
+
   @ViewChild(MatPaginator) paginator!: MatPaginator;
   @ViewChild(MatSort) sort!: MatSort;
 
@@ -303,10 +309,12 @@ export class MenuAccessMap implements OnInit, AfterViewInit {
     if (!row.isActive) return 'inactive';
 
     const now = new Date();
-    const from = row.from ? new Date(row.from) : null;
-    const to = row.to ? new Date(row.to) : null;
+    // The API's rule: a missing date (also sent as year 1) is no limit
+    const date = (d?: Date) => d && new Date(d).getUTCFullYear() > 1 ? new Date(d) : null;
+    const from = date(row.from);
+    const to = date(row.to);
 
-    if (from && now < from) return 'inactive';
+    if (from && now < from) return 'not-started';
     if (to && now > to) return 'expired';
 
     return 'active';
@@ -323,6 +331,7 @@ export class MenuAccessMap implements OnInit, AfterViewInit {
       case 'active': return 'check_circle';
       case 'inactive': return 'cancel';
       case 'expired': return 'schedule';
+      case 'not-started': return 'event_upcoming';
       default: return 'block';
     }
   }
@@ -333,6 +342,7 @@ export class MenuAccessMap implements OnInit, AfterViewInit {
       case 'active': return 'Active';
       case 'inactive': return 'Inactive';
       case 'expired': return 'Expired';
+      case 'not-started': return 'Not started yet';
       default: return 'Not Assigned';
     }
   }

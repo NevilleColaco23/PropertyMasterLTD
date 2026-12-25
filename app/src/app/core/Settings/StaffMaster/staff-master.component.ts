@@ -19,6 +19,8 @@ import { NotificationService } from '../../../services/notification.service';
 import { PropertySelectionComponent } from '../../../property/property-selection/property-selection.component';
 import { PropertyModel, UserPropertyAccessService } from '../../../property/services/user-property-access.service';
 import { LinkableLogin, StaffCounts, StaffFields, StaffListEntry, StaffMasterService, StaffMember, StaffOptions, StaffStatus, apiErrorMessage } from './staff-master.service';
+import { HelpButtonComponent } from '../../../shared/help-button/help-button.component';
+import { STAFF_MASTER_HELP } from '../../../shared/page-help/master-help.content';
 
 /**
  * Staff Master: the staff of the selected property, with their department, position, shift and the properties they
@@ -28,12 +30,15 @@ import { LinkableLogin, StaffCounts, StaffFields, StaffListEntry, StaffMasterSer
 @Component({
   selector: 'app-staff-master',
   standalone: true,
-  imports: [DatePipe, RouterLink, ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule,
+  imports: [HelpButtonComponent, DatePipe, RouterLink, ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule,
     MatFormFieldModule, MatInputModule, MatSelectModule, MatAutocompleteModule, MatCheckboxModule, MatSlideToggleModule],
   templateUrl: './staff-master.component.html',
   styleUrl: './staff-master.component.css'
 })
 export class StaffMasterComponent implements OnInit {
+  /** The text of the Help button. */
+  readonly help = STAFF_MASTER_HELP;
+
   private service = inject(StaffMasterService);
   private propertyAccess = inject(UserPropertyAccessService);
   private notify = inject(NotificationService);

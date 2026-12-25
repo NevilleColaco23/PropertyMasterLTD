@@ -7,7 +7,7 @@ namespace PropertyMaster.Infrastructure.Authentication.Core.Model
         public int UserId { get; init; }
         public string? Email { get; init; }
 
-        /// <summary>Names of the properties the new user was given access to, from the property codes they entered.</summary>
+        /// <summary>Names of the properties found for the entered codes. Access to them waits for a system admin's approval.</summary>
         public List<string> LinkedProperties { get; init; } = new();
 
         /// <summary>Entered property codes that match no active property (so no access was given for them).</summary>

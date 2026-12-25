@@ -4,6 +4,7 @@ using System.Text.Json;
 using MediatR;
 using Microsoft.SemanticKernel;
 using PropertyMaster.Application.Assistant;
+using PropertyMaster.Application.Bookings;
 using PropertyMaster.Application.Bookings.Commands;
 using PropertyMaster.Application.Common.Bookings;
 using PropertyMaster.Application.Common.Exceptions;
@@ -15,7 +16,8 @@ namespace PropertyMaster.Infrastructure.Assistant;
 /// <summary>
 /// What the assistant can do. Every tool goes through the same MediatR queries and commands the controllers use, as
 /// the signed-in user, limited to the properties that user may work with (the demo property for the demo guest), so the
-/// assistant can never see or change more than the user could themselves.
+/// assistant can never see or change more than the user could themselves. Changing a booking needs the same write access
+/// as in the booking screens (<see cref="IBookingWriteAccess"/>), when it is prepared and again when it is confirmed.
 ///
 /// Changes (create / cancel a booking) are two steps: a Prepare… tool only describes the change and stores it; it runs
 /// when <see cref="ConfirmPendingAction"/> is called in a LATER request that carries the user's explicit confirmation
@@ -36,16 +38,18 @@ public class AssistantTools
     private readonly IAssistantPendingActions _pending;
     private readonly AssistantTurnContext _turn;
     private readonly IGuestMasterAccess _guestAccess;
+    private readonly IBookingWriteAccess _bookingAccess;
     private readonly TimeProvider _clock;
 
     public AssistantTools(IMediator mediator, IAssistantCallerContext caller, IAssistantPendingActions pending,
-        AssistantTurnContext turn, IGuestMasterAccess guestAccess, TimeProvider clock)
+        AssistantTurnContext turn, IGuestMasterAccess guestAccess, IBookingWriteAccess bookingAccess, TimeProvider clock)
     {
         _mediator = mediator;
         _caller = caller;
         _pending = pending;
         _turn = turn;
         _guestAccess = guestAccess;
+        _bookingAccess = bookingAccess;
         _clock = clock;
     }
 
@@ -159,6 +163,7 @@ public class AssistantTools
         [Description("New guest only: set true ONLY after the user has said this is a different person from the possible matches that were listed")] bool confirmNewGuest = false,
         CancellationToken ct = default)
     {
+        if (await RefuseChangeAsync(ct) is { } readOnly) return readOnly;
         if (await RefusePropertyAsync(propertyId, ct) is { } refused) return refused;
         if (!TryStay(checkIn, checkOut, out var from, out var to, out var problem)) return Error(problem);
         if (from.Date < _clock.GetUtcNow().UtcDateTime.Date) return Error("The check-in date is in the past.");
@@ -224,6 +229,7 @@ public class AssistantTools
         [Description("Why it is cancelled (optional)")] string? reason = null,
         CancellationToken ct = default)
     {
+        if (await RefuseChangeAsync(ct) is { } readOnly) return readOnly;
         var booking = await FindVisibleBookingAsync(bookingId, ct);
         if (booking == null) return Error($"Booking '{bookingId}' was not found.");
         if (string.Equals(booking.status, "cancelled", StringComparison.OrdinalIgnoreCase)) return Error("That booking is already cancelled.");
@@ -247,6 +253,8 @@ public class AssistantTools
         // Once only: two confirmations cannot both run it
         var taken = await _pending.TakeAsync(UserId, _turn.ConversationId, action.Id, ct);
         if (taken == null) return Error("That action was already used or has expired.");
+        // Again, because the access may have ended since the change was prepared
+        if (await RefuseChangeAsync(ct) is { } readOnly) return readOnly;
 
         try
         {
@@ -308,6 +316,10 @@ public class AssistantTools
             instruction = "Nothing has been changed yet. Show this summary to the user and ask them to confirm. After they confirm in their NEXT message, call ConfirmPendingAction."
         });
     }
+
+    /// <summary>An error JSON when the user may only view bookings; otherwise null.</summary>
+    private async Task<string?> RefuseChangeAsync(CancellationToken ct) =>
+        await _bookingAccess.CanChangeAsync(UserId, _caller.Caller.IsDemoGuest, ct) ? null : Error(BookingWriteAccess.RefusalMessage);
 
     /// <summary>An error JSON when the property is not one the user may work with; otherwise null.</summary>
     private async Task<string?> RefusePropertyAsync(int propertyId, CancellationToken ct) =>

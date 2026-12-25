@@ -7,8 +7,8 @@
         <p>The rooms of {{ propertyName() || 'your property' }}: room number, name, type, how many it sleeps and the nightly rate used for new bookings.</p>
       </div>
     </div>
-    @if (canView()) {
-      <div class="header-actions">
+    <div class="header-actions">
+      @if (canView()) {
         @if (properties().length > 1) {
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="property-picker">
             <mat-label>Property</mat-label>
@@ -20,8 +20,9 @@
         @if (canEdit() && propertyId() !== null) {
           <button mat-flat-button type="button" class="btn-primary" (click)="newRoom()"><mat-icon>add</mat-icon> New room</button>
         }
-      </div>
-    }
+      }
+      <app-help-button [help]="help" />
+    </div>
   </header>
 
   @if (canView() === null) {

@@ -25,6 +25,8 @@ export interface BookingDetailsData {
   /** Needed to block the room for maintenance / remove a block */
   propertyId?: number;
   userId?: number;
+  /** Without write access to bookings: the details only, no buttons that change something. */
+  readOnly?: boolean;
   date: Date;
   booking?: {
     type: string;
@@ -230,7 +232,7 @@ export interface BookingDetailsData {
       <ng-container *ngIf="data.booking?.type === 'maintenance'">
         <p class="error inline" *ngIf="error"><mat-icon>error_outline</mat-icon> {{ error }}</p>
         <button mat-button (click)="close()" [disabled]="saving">Close</button>
-        <button mat-button class="danger" *ngIf="!confirmingRemove" (click)="confirmingRemove = true">
+        <button mat-button class="danger" *ngIf="!data.readOnly && !confirmingRemove" (click)="confirmingRemove = true">
           <mat-icon>delete_outline</mat-icon> Remove block
         </button>
         <button mat-flat-button color="warn" *ngIf="confirmingRemove" (click)="removeBlock()" [disabled]="saving">
@@ -245,7 +247,7 @@ export interface BookingDetailsData {
         <mat-icon>build</mat-icon>
         Block room
       </button>
-      <button mat-flat-button color="primary" *ngIf="!data.booking && !blockMode" (click)="createBooking()">
+      <button mat-flat-button color="primary" *ngIf="!data.readOnly && !data.booking && !blockMode" (click)="createBooking()">
         <mat-icon>add</mat-icon>
         Create Booking
       </button>
@@ -265,7 +267,7 @@ export interface BookingDetailsData {
         <mat-icon>login</mat-icon>
         Check in
       </button>
-      <button mat-flat-button color="primary" *ngIf="data.booking && data.booking.type !== 'maintenance'" (click)="viewFullBooking()">
+      <button mat-flat-button color="primary" *ngIf="!data.readOnly && data.booking && data.booking.type !== 'maintenance'" (click)="viewFullBooking()">
         <mat-icon>{{ data.booking.type === 'unconfirmed' ? 'task_alt' : 'edit' }}</mat-icon>
         {{ data.booking.type === 'unconfirmed' ? 'Confirm booking' : 'Edit booking' }}
       </button>
@@ -487,12 +489,12 @@ export class BookingDetailsDialogComponent {
   /** A booking that is not yet checked in (maintenance blocks aren't bookings) */
   get canCheckIn(): boolean {
     const t = this.data.booking?.type;
-    return !!this.data.booking && t !== 'maintenance' && t !== 'checkin' && t !== 'checkout';
+    return !this.data.readOnly && !!this.data.booking && t !== 'maintenance' && t !== 'checkin' && t !== 'checkout';
   }
 
   /** In the house (the planner's blue "Check-in" style) */
   get canCheckOut(): boolean {
-    return this.data.booking?.type === 'checkin';
+    return !this.data.readOnly && this.data.booking?.type === 'checkin';
   }
 
   checkIn(): void {
@@ -504,8 +506,8 @@ export class BookingDetailsDialogComponent {
   }
 
   /** A mistake can be taken back: in the house (blue) -> undo check-in, checked out (amber) -> undo check-out */
-  get canUndoCheckIn(): boolean { return this.data.booking?.type === 'checkin'; }
-  get canUndoCheckOut(): boolean { return this.data.booking?.type === 'checkout'; }
+  get canUndoCheckIn(): boolean { return !this.data.readOnly && this.data.booking?.type === 'checkin'; }
+  get canUndoCheckOut(): boolean { return !this.data.readOnly && this.data.booking?.type === 'checkout'; }
 
   undo(kind: 'undo-checkin' | 'undo-checkout'): void {
     this.dialogRef.close({ action: kind, bookingId: this.data.booking?.bookingId, guestName: this.data.booking?.guestName });
@@ -513,7 +515,7 @@ export class BookingDetailsDialogComponent {
 
   /** Blocking needs to know the property and the user */
   get canBlock(): boolean {
-    return !!this.data.propertyId && !!this.data.userId;
+    return !this.data.readOnly && !!this.data.propertyId && !!this.data.userId;
   }
 
   startBlock(): void {

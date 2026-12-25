@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using PropertyMaster.Application.UserActivity.Attributes;
 using PropertyMaster.Application.UserActivity.Services;
 using PropertyMaster.Domain.UserActivity;
+using PropertyMaster.Infrastructure.Services;
 
 namespace PropertyMaster.Infrastructure.Filters
 {
@@ -102,11 +103,8 @@ namespace PropertyMaster.Infrastructure.Filters
                     // ⭐ NEW: Extract rich metadata from request/response
                     var metadata = ExtractMetadata(context, executedContext);
 
-                    // ⭐ PRIORITY 1: Check if client provided a display message
-                    var displayMessage = GetClientProvidedMessage(context);
-
-                    // ⭐ NEW: Determine origin (Client if message provided, otherwise Server)
-                    var origin = !string.IsNullOrEmpty(displayMessage) ? "Client" : "Server";
+                    // Always built here. Text the client sends (X-Activity-Message) is only kept as metadata, by the writer
+                    string? displayMessage = null;
 
                     // What the action said it did (which record, what changed), when it described itself
                     var details = context.HttpContext.RequestServices?.GetService(typeof(ActivityDetails)) as ActivityDetails;
@@ -120,11 +118,10 @@ namespace PropertyMaster.Infrastructure.Filters
                         if (isSuccess && !string.IsNullOrWhiteSpace(details.Changes))
                             metadata[ActivityDetails.ChangesKey] = details.Changes;
 
-                        if (string.IsNullOrEmpty(displayMessage))
-                            displayMessage = await _messageBuilder.BuildDescribedMessageAsync(details, isSuccess, username, metadata);
+                        displayMessage = await _messageBuilder.BuildDescribedMessageAsync(details, isSuccess, username, metadata);
                     }
 
-                    // ⭐ PRIORITY 2: If no client message, build one server-side
+                    // The action didn't describe itself: the generic message
                     if (string.IsNullOrEmpty(displayMessage))
                     {
                         displayMessage = await _messageBuilder.BuildMessageAsync(
@@ -154,7 +151,7 @@ namespace PropertyMaster.Infrastructure.Filters
                         metadata: metadata,
                         displayMessage: displayMessage,
                         propertyId: propertyId,
-                        origin: origin
+                        origin: "Server"
                     );
                 }
                 catch (Exception ex)
@@ -369,7 +366,7 @@ namespace PropertyMaster.Infrastructure.Filters
                 // Extract from route parameters
                 foreach (var routeParam in executingContext.RouteData.Values)
                 {
-                    if (routeParam.Key != "controller" && routeParam.Key != "action")
+                    if (routeParam.Key != "controller" && routeParam.Key != "action" && !IsSecret(routeParam.Key))
                     {
                         metadata[$"route_{routeParam.Key}"] = routeParam.Value?.ToString() ?? "";
                     }
@@ -378,6 +375,7 @@ namespace PropertyMaster.Infrastructure.Filters
                 // Extract from query string
                 foreach (var queryParam in executingContext.HttpContext.Request.Query)
                 {
+                    if (IsSecret(queryParam.Key)) continue;
                     metadata[$"query_{queryParam.Key}"] = queryParam.Value.ToString();
                 }
 
@@ -391,7 +389,7 @@ namespace PropertyMaster.Infrastructure.Filters
                 foreach (var arg in executingContext.ActionArguments)
                 {
                     // Skip large objects, just capture key fields
-                    if (arg.Value != null)
+                    if (arg.Value != null && !IsSecret(arg.Key))
                     {
                         var type = arg.Value.GetType();
 
@@ -472,23 +470,10 @@ namespace PropertyMaster.Infrastructure.Filters
         }
 
         /// <summary>
-        /// Extracts client-provided activity message from HTTP headers
-        /// Clients can send meaningful messages like "Added Ocean View Suite to 3rd floor"
+        /// Names of request values that are never stored, such as the token of an email confirmation link.
         /// </summary>
-        private string? GetClientProvidedMessage(ActionExecutingContext context)
-        {
-            // Check if client sent X-Activity-Message header
-            if (context.HttpContext.Request.Headers.TryGetValue("X-Activity-Message", out var messageHeader))
-            {
-                var message = messageHeader.ToString();
-                if (!string.IsNullOrWhiteSpace(message))
-                {
-                    return message;
-                }
-            }
-
-            return null;
-        }
+        private static bool IsSecret(string name) =>
+            name.Contains("token", StringComparison.OrdinalIgnoreCase) || name.Contains("password", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// Extracts selected property ID from X-Selected-Property HTTP header
@@ -528,7 +513,7 @@ namespace PropertyMaster.Infrastructure.Filters
 
         private string? GetIpAddress(ActionExecutingContext context)
         {
-            return context.HttpContext.Connection.RemoteIpAddress?.ToString();
+            return ClientIpAddress.Of(context.HttpContext);
         }
 
         private string? GetUserAgent(ActionExecutingContext context)

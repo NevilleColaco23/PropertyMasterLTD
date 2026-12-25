@@ -30,6 +30,32 @@ namespace APIUnitProject.Tests.ApplicationTests
         }
 
         [Fact]
+        public void TheSearchText_IsNotReadAsAPattern()
+        {
+            var query = new GetBookingsMongoQuery("", ".*(a+)+$", 1, 10, "lastModified", -1, new List<int> { 1 });
+
+            var conditions = query.BsonPipeline![0]["$match"]["$or"].AsBsonArray;
+
+            Assert.Equal(2, conditions.Count);
+            Assert.All(conditions, c => Assert.Equal(@"\.\*\(a\+\)\+\$", c[0]["$regex"].AsBsonRegularExpression.Pattern));
+        }
+
+        [Theory]
+        [InlineData("ROOMNUMBER", "roomNumber")]
+        [InlineData("checkInDate", "checkInDate")]
+        [InlineData("guest.passportNumber", "lastModified")]
+        [InlineData("$where", "lastModified")]
+        [InlineData(null, "lastModified")]
+        public void OnlyKnownFields_CanBeSortedBy(string? requested, string expected)
+        {
+            var query = new GetBookingsMongoQuery("", "", 1, 10, requested!, 1, new List<int> { 1 });
+
+            var sort = query.BsonPipeline!.Last()["$facet"]["results"][0]["$sort"].AsBsonDocument;
+
+            Assert.Equal(new BsonDocument(expected, 1), sort);
+        }
+
+        [Fact]
         public void Unconfirmed_ExcludesCancelledAndRequiresNotConfirmed()
         {
             var match = Match("unconfirmed")!;

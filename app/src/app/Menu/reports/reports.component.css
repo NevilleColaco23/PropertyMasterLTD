@@ -171,6 +171,7 @@ button.new-booking-btn:not(:disabled):hover {
 
 /* ---------- Table ---------- */
 .table-container {
+  position: relative; /* keeps the hidden "Actions" label inside, or it widens the page on a phone */
   overflow-x: auto;
   max-width: 100%;
 }
@@ -327,7 +328,7 @@ tr.mat-mdc-row:hover {
   color: #1d4ed8;
 }
 
-.row-actions .action-delete:hover {
+.row-actions .action-cancel:hover {
   background: #fef3f2;
   color: #b42318;
 }
@@ -568,4 +569,13 @@ button.link {
 button.link:disabled {
   color: #98a2b3;
   cursor: default;
+}
+
+/* ---------- Header buttons ---------- */
+.header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+
+@media (max-width: 768px) {
+  .header-actions { width: 100%; }
+  .header-actions button.new-booking-btn:not(:disabled) { flex: 1; width: auto; }
+  .filter-chips { flex-wrap: wrap; }
 }

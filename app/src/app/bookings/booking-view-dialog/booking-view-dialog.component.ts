@@ -11,6 +11,8 @@ import { downloadBookingPdf, receiptFromBooking } from '../booking-entry/booking
 
 export interface BookingViewDialogData {
   bookingId: string;
+  /** Without write access to bookings: no Reprice and no Edit. */
+  readOnly?: boolean;
 }
 
 /** What the dialog was closed with: 'edit' = open the booking for editing, 'changed' = it was repriced (refresh the list). */
@@ -65,7 +67,7 @@ export type BookingViewDialogResult = 'edit' | 'changed' | undefined;
 
         <section class="bv-section">
           <h3><mat-icon>payments</mat-icon> Payment
-            @if (statusKey() !== 'cancelled') {
+            @if (!data.readOnly && statusKey() !== 'cancelled') {
               <button mat-stroked-button type="button" class="bv-reprice" (click)="reprice()"><mat-icon>price_change</mat-icon> Reprice</button>
             }
           </h3>
@@ -96,9 +98,11 @@ export type BookingViewDialogResult = 'edit' | 'changed' | undefined;
       </button>
       <span class="bv-spacer"></span>
       <button mat-button type="button" (click)="close()">Close</button>
-      <button mat-flat-button type="button" class="bv-edit" (click)="edit()" [disabled]="!booking">
-        <mat-icon>edit</mat-icon> Edit booking
-      </button>
+      @if (!data.readOnly) {
+        <button mat-flat-button type="button" class="bv-edit" (click)="edit()" [disabled]="!booking">
+          <mat-icon>edit</mat-icon> Edit booking
+        </button>
+      }
     </footer>
   `,
   styles: [`

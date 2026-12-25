@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, OnDestroy, HostListener } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, OnInit, OnDestroy, HostListener } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, AbstractControl, FormControl } from '@angular/forms';
 import { BookingsService, PAYMENT_STATUSES, BOOKING_SOURCES } from '../services/bookings.service';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -13,13 +13,16 @@ import { MatNativeDateModule } from '@angular/material/core';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
-import { Subscription, merge } from 'rxjs';
-import { debounceTime, distinctUntilChanged, switchMap, catchError } from 'rxjs/operators';
+import { Subscription, from, merge } from 'rxjs';
+import { concatMap, debounceTime, distinctUntilChanged, switchMap, catchError, map, tap } from 'rxjs/operators';
 import { of } from 'rxjs';
 import { PropertySelectionComponent } from '../../property/property-selection/property-selection.component';
 import { GuestsService, GuestSummary } from '../../services/guests.service';
+import { GuestMasterService } from '../../core/Settings/GuestMaster/guest-master.service';
 import { RoomsService, RoomSummary } from '../../services/rooms.service';
 import { NotificationService } from '../../services/notification.service';
+import { bookingDraftPrefix } from '../booking-draft-key';
+import { BOOKINGS_VIEW_ONLY_TEXT, BookingAccessService } from '../services/booking-access.service';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatStepperModule } from '@angular/material/stepper';
 import { STEPPER_GLOBAL_OPTIONS } from '@angular/cdk/stepper';
@@ -27,6 +30,8 @@ import { BookingReceipt, downloadBookingPdf } from './booking-pdf';
 import { AuthService } from '../../core/auth/services/auth.service';
 import { getCurrentUserId } from '../../core/auth/current-user';
 import { RoomChartComponent } from './room-chart/room-chart.component';
+import { HelpButtonComponent } from '../../shared/help-button/help-button.component';
+import { NEW_BOOKING_HELP } from '../../shared/page-help/bookings-help.content';
 
 /** The booking form's steps, in order. */
 const STEP_LABELS = ['Stay', 'Room', 'Guest', 'Payment', 'Documents'];
@@ -52,10 +57,15 @@ const DRAFT_MAX_AGE_MS = 14 * 24 * 3600 * 1000;
 export interface BookingDocument {
   file: File;
   type: string;
+  /** Upload result; not set until the booking is saved. */
+  status?: 'uploading' | 'saved' | 'failed';
+  error?: string;
 }
 
 export const DOCUMENT_TYPES = ['Passport', 'National ID', 'Driving licence', 'Visa', 'Booking voucher', 'Payment proof', 'Other'];
-const MAX_DOC_BYTES = 10 * 1024 * 1024;
+// The API's limits (GuestFileRules)
+const MAX_DOC_BYTES = 5 * 1024 * 1024;
+const DOC_CONTENT_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 
 export const CURRENCIES = [
   { code: 'INR', label: 'INR – Indian rupee' },
@@ -89,20 +99,29 @@ function dateRangeValidator(group: AbstractControl) {
 @Component({
   selector: 'app-booking-entry',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatDatepickerModule, MatNativeDateModule, MatCheckboxModule, MatAutocompleteModule, MatProgressSpinnerModule, MatTooltipModule, MatStepperModule, RoomChartComponent],
+  imports: [HelpButtonComponent, CommonModule, ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatDatepickerModule, MatNativeDateModule, MatCheckboxModule, MatAutocompleteModule, MatProgressSpinnerModule, MatTooltipModule, MatStepperModule, RoomChartComponent],
   providers: [{ provide: STEPPER_GLOBAL_OPTIONS, useValue: { showError: true, displayDefaultIndicatorType: false } }],
   templateUrl: './booking-entry.component.html',
   styleUrls: ['./booking-entry.component.css']
 })
 export class BookingEntryComponent implements OnInit, OnDestroy {
+  /** The text of the Help button. */
+  readonly help = NEW_BOOKING_HELP;
+
   private fb = inject(FormBuilder);
+  /** The app runs without zone.js change detection, so fields set after an API call need markForCheck to show. */
+  private cdr = inject(ChangeDetectorRef);
   bookingsService = inject(BookingsService);
   router = inject(Router);
   private guestsService = inject(GuestsService);
+  private guestMaster = inject(GuestMasterService);
   private roomsService = inject(RoomsService);
   private notifications = inject(NotificationService);
-  /** Guest demo account: can make bookings on the demo property, but no emails are sent */
+  /** Guest demo account: can make bookings on the demo property, but no emails are sent and no documents are uploaded */
   readonly isGuest = inject(AuthService).isGuestUser();
+  /** Without write access to bookings the page shows why instead of the form. */
+  readonly canChange = inject(BookingAccessService).canChange();
+  readonly viewOnlyText = BOOKINGS_VIEW_ONLY_TEXT;
 
   saving = false;
 
@@ -232,8 +251,9 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
   }
 
   // ---- Steps ----
-  readonly stepLabels = STEP_LABELS;
-  readonly stepCount = STEP_LABELS.length;
+  /** Documents, the last step, is left out for the guest demo. */
+  readonly stepLabels = this.isGuest ? STEP_LABELS.filter(s => s !== 'Documents') : STEP_LABELS;
+  readonly stepCount = this.stepLabels.length;
   readonly quickNights = [1, 2, 3, 7];
   stepIndex = 0;
   /** Steps the user has tried to leave or submit; only these show errors in the step header. */
@@ -300,7 +320,7 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
   private skipDraftSave = false;
 
   private get draftKey(): string {
-    return `bookingDraft:${getCurrentUserId()}:${this.selectedPropertyId}`;
+    return `${bookingDraftPrefix(getCurrentUserId())}${this.selectedPropertyId}`;
   }
 
   /** Anything worth keeping: dates, a room or a guest. */
@@ -504,8 +524,12 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
   private addFiles(files: FileList | null): void {
     if (!files) return;
     for (const file of Array.from(files)) {
+      if (!DOC_CONTENT_TYPES.includes(file.type)) {
+        this.notifications.error(`${file.name}: only PDF, JPEG, PNG or WebP files can be added`);
+        continue;
+      }
       if (file.size > MAX_DOC_BYTES) {
-        this.notifications.error(`${file.name} is larger than 10 MB`);
+        this.notifications.error(`${file.name} is larger than 5 MB`);
         continue;
       }
       this.documents.push({ file, type: this.documentType.value });
@@ -514,6 +538,43 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
 
   removeDocument(i: number): void {
     this.documents.splice(i, 1);
+  }
+
+  /** The guest the booking was saved for; their documents go to the same place as Guest Master's. */
+  private savedGuestId: number | null = null;
+
+  get documentsUploading(): boolean { return this.documents.some(d => d.status === 'uploading'); }
+
+  get failedDocuments(): number { return this.documents.filter(d => d.status === 'failed').length; }
+
+  /**
+   * Saves the attached files to the guest, one at a time; a refused file doesn't stop the others. Also used to try
+   * the failed ones again. Not cancelled when the page closes, so leaving early doesn't lose files.
+   */
+  uploadDocuments(): void {
+    const guestId = this.savedGuestId;
+    const pending = this.documents.filter(d => d.status !== 'saved');
+    if (guestId == null || !pending.length || this.documentsUploading) return;
+
+    pending.forEach(d => { d.status = 'uploading'; d.error = undefined; });
+    from(pending).pipe(
+      concatMap(d => this.guestMaster.addDocument(guestId, d.file, d.type).pipe(
+        map(() => ''),
+        catchError(err => of(this.uploadError(err))),
+        tap(error => { d.status = error ? 'failed' : 'saved'; d.error = error; this.cdr.markForCheck(); })))
+    ).subscribe({
+      complete: () => {
+        const n = this.failedDocuments;
+        if (n) this.notifications.error(`The booking is saved, but ${n} ${n === 1 ? 'document was' : 'documents were'} not`, 'Close');
+      }
+    });
+  }
+
+  private uploadError(err: any): string {
+    if (err?.status === 403) return 'You need edit access to Guest Master to save guest documents';
+    const errors = err?.error?.errors;
+    const first = errors ? (Object.values(errors)[0] as string[])?.[0] : null;
+    return first || err?.error?.message || 'Could not be uploaded';
   }
 
   formatSize(bytes: number): string {
@@ -582,6 +643,7 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
       this.notifications.error('Could not create the PDF. Please try again.');
     } finally {
       this.pdfBusy = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -594,14 +656,21 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
       next: () => {
         this.emailSending = false;
         this.emailSentTo = to;
+        this.cdr.markForCheck();
         this.notifications.success(`Booking details emailed to ${to}`);
       },
       error: (err: any) => {
         console.error('Failed to email booking', err);
         this.emailSending = false;
-        this.notifications.error('Could not send the email. Please try again.');
+        this.cdr.markForCheck();
+        this.notifications.error(this.refusal(err) ?? 'Could not send the email. Please try again.');
       }
     });
+  }
+
+  /** Why the API did not allow it (no access to change bookings, or to this property). */
+  private refusal(err: any): string | undefined {
+    return err?.status === 403 ? err.error?.message || BOOKINGS_VIEW_ONLY_TEXT : undefined;
   }
 
   newBooking(): void {
@@ -650,12 +719,16 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
         if (!this.pendingDraft) localStorage.removeItem(this.draftKey);
         this.draftSavedAt = null;
         this.showSaved(res?.data?.bookingId ?? res?.data?.BookingId ?? '', raw);
+        this.savedGuestId = raw.guestId;
+        if (!this.isGuest) this.uploadDocuments();
+        this.cdr.markForCheck();
       },
       error: (err: any) => {
         console.error('Failed to create booking', err);
         this.saving = false;
+        this.cdr.markForCheck();
         // keep the form so the user can correct it
-        this.notifications.error('Could not save the booking. Please check the details and try again.');
+        this.notifications.error(this.refusal(err) ?? 'Could not save the booking. Please check the details and try again.');
       }
     });
   }

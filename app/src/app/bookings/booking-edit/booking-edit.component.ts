@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -13,6 +13,9 @@ import {
   BookingsService, BookingEditDTO, UpdateBookingDetailsPayload, PAYMENT_STATUSES, BOOKING_SOURCES
 } from '../services/bookings.service';
 import { NotificationService } from '../../services/notification.service';
+import { BOOKINGS_VIEW_ONLY_TEXT, BookingAccessService } from '../services/booking-access.service';
+import { HelpButtonComponent } from '../../shared/help-button/help-button.component';
+import { EDIT_BOOKING_HELP } from '../../shared/page-help/bookings-help.content';
 
 /**
  * Edit & confirm a booking. Mainly used to complete quick bookings (saved unconfirmed from the
@@ -22,13 +25,16 @@ import { NotificationService } from '../../services/notification.service';
 @Component({
   selector: 'app-booking-edit',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatSelectModule,
+  imports: [HelpButtonComponent, CommonModule, ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatSelectModule,
     MatButtonModule, MatIconModule, MatTooltipModule, MatProgressSpinnerModule],
   templateUrl: './booking-edit.component.html',
   // Same page / card / summary look as the New Booking form
   styleUrls: ['../booking-entry/booking-entry.component.css', './booking-edit.component.css']
 })
 export class BookingEditComponent implements OnInit {
+  /** The text of the Help button. */
+  readonly help = EDIT_BOOKING_HELP;
+
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
   private bookings = inject(BookingsService);
@@ -56,6 +62,11 @@ export class BookingEditComponent implements OnInit {
     bookingSourceId: ['', [Validators.required]],
     specialRequests: ['']
   });
+
+  /** Without write access to bookings the details are shown but can't be changed. */
+  readonly canChange = inject(BookingAccessService).canChange();
+  readonly viewOnlyText = BOOKINGS_VIEW_ONLY_TEXT;
+  private readonly lockForm = effect(() => { if (this.canChange() === false) this.form.disable(); });
 
   get f() { return this.form.controls; }
 

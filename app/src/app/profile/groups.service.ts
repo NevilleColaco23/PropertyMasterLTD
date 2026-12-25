@@ -26,6 +26,15 @@ export class GroupsService {
       .subscribe(groups => this.groupsSubject.next(groups));
   }
 
+  /** Whether the signed-in user may change groups (write access to Group Master). The API checks it again on every change. */
+  canEdit(): Observable<boolean> {
+    return this.http.get<{ canEdit: boolean }>(`${this.apiUrl}/access`)
+      .pipe(
+        map(access => access.canEdit),
+        catchError(() => of(false))
+      );
+  }
+
   addGroup(name: string, description: string = ''): Observable<number | null> {
     const trimmed = name.trim();
     if (!trimmed) {

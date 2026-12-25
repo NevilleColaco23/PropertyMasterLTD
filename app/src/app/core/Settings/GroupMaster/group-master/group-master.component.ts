@@ -14,11 +14,14 @@ import { MatSelectModule } from '@angular/material/select';
 import { GroupsService } from '../../../../profile/groups.service';
 import { PostsService } from '../../../../profile/posts.service';
 import { FeedPerson, Group } from '../../../../profile/post.model';
+import { HelpButtonComponent } from '../../../../shared/help-button/help-button.component';
+import { GROUP_MASTER_HELP } from '../../../../shared/page-help/master-help.content';
 
 @Component({
   selector: 'app-group-master',
   standalone: true,
   imports: [
+    HelpButtonComponent,
     CommonModule,
     FormsModule,
     MatButtonModule,
@@ -36,6 +39,9 @@ import { FeedPerson, Group } from '../../../../profile/post.model';
   styleUrl: './group-master.component.css'
 })
 export class GroupMasterComponent implements OnInit, AfterViewInit {
+  /** The text of the Help button. */
+  readonly help = GROUP_MASTER_HELP;
+
   @ViewChild(MatPaginator) paginator!: MatPaginator;
   @ViewChild(MatSort) sort!: MatSort;
 
@@ -44,7 +50,9 @@ export class GroupMasterComponent implements OnInit, AfterViewInit {
     ref?.nativeElement.focus();
   }
 
-  displayedColumns: string[] = ['id', 'name', 'description', 'members', 'actions'];
+  /** Write access to Group Master. Without it the page only shows the groups. */
+  canEdit = false;
+  displayedColumns: string[] = ['id', 'name', 'description', 'members'];
 
   /** People with access to the selected property: the only people who can be put in its groups. */
   people: FeedPerson[] = [];
@@ -74,6 +82,11 @@ export class GroupMasterComponent implements OnInit, AfterViewInit {
       this.cdr.markForCheck();
     });
     this.groupsService.refresh();
+    this.groupsService.canEdit().subscribe(canEdit => {
+      this.canEdit = canEdit;
+      this.displayedColumns = ['id', 'name', 'description', 'members', ...(canEdit ? ['actions'] : [])];
+      this.cdr.markForCheck();
+    });
     this.postsService.getPeople().subscribe(people => {
       this.people = people;
       this.cdr.markForCheck();

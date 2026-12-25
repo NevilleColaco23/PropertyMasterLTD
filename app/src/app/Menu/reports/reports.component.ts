@@ -17,14 +17,18 @@
   import { APP_CONFIG, AppConfig } from '../../configuration/app.config.token';
   import { ErrorHandlingService } from '../../core/system/service/error-handling-service.service';
   import { LoggingService } from '../../core/system/service/logging.service';
-  import { LOG_DELETE_BOOKING, LOG_EDIT_GRID, LOG_EDIT_VIEW } from '../../common/Constants/Constants';
+  import { LOG_EDIT_GRID, LOG_EDIT_VIEW } from '../../common/Constants/Constants';
   import { PropertySelectionComponent } from '../../property/property-selection/property-selection.component';
   import { MatDialog } from '@angular/material/dialog';
   import { CheckOutDialogComponent, CheckOutDialogData } from '../../bookings/check-out-dialog/check-out-dialog.component';
   import { CheckInDialogComponent, CheckInDialogData } from '../../bookings/check-in-dialog/check-in-dialog.component';
   import { BookingViewDialogComponent, BookingViewDialogData, BookingViewDialogResult } from '../../bookings/booking-view-dialog/booking-view-dialog.component';
+  import { CancelBookingDialogComponent, CancelBookingDialogData } from '../../dashboard/cancel-booking-dialog/cancel-booking-dialog.component';
   import { NotificationService } from '../../services/notification.service';
   import { BookingsService } from '../../bookings/services/bookings.service';
+  import { BOOKINGS_VIEW_ONLY_TEXT, BookingAccessService } from '../../bookings/services/booking-access.service';
+  import { HelpButtonComponent } from '../../shared/help-button/help-button.component';
+  import { BOOKINGS_REPORT_HELP } from '../../shared/page-help/bookings-help.content';
 
   export interface Booking {
     _id: string;
@@ -41,13 +45,16 @@
   @Component({
     selector: 'app-reports',
     standalone: true,
-    imports: [MatProgressBarModule, MatTableModule, MatIconModule, MatPaginatorModule, MatButtonModule,
+    imports: [HelpButtonComponent, MatProgressBarModule, MatTableModule, MatIconModule, MatPaginatorModule, MatButtonModule,
       MatTooltipModule, DatePipe, CurrencyPipe, CommonModule, MatSortModule, RouterModule],
     templateUrl: './reports.component.html',
     styleUrl: './reports.component.css'
   })
 
   export class ReportsComponent implements OnInit, AfterViewInit {
+    /** The text of the Help button. */
+    readonly help = BOOKINGS_REPORT_HELP;
+
 
     /** The data columns the user can show, hide or reorder (keys match the matColumnDef ids). The actions column is always last. */
     readonly allColumns: { key: string; label: string }[] = [
@@ -87,6 +94,9 @@
     private dialog = inject(MatDialog);
     private notifications = inject(NotificationService);
     private bookingsService = inject(BookingsService);
+    /** Without write access the list is view only: no New Booking and no change buttons. */
+    readonly canChange = inject(BookingAccessService).canChange();
+    readonly viewOnlyText = BOOKINGS_VIEW_ONLY_TEXT;
 
     // Search text typed by the user. It is sent to the API only after a short pause in typing.
     private readonly searchTerms$ = new Subject<string>();
@@ -454,7 +464,7 @@
       this.loggingService.logPageNavigation(`viewBooking`, LOG_EDIT_VIEW, `User viewed booking with ID: ${booking.bookingId}`);
       this.dialog.open<BookingViewDialogComponent, BookingViewDialogData, BookingViewDialogResult>(BookingViewDialogComponent, {
         width: '640px', maxWidth: '96vw',
-        data: { bookingId: booking.bookingId }
+        data: { bookingId: booking.bookingId, readOnly: !this.canChange() }
       }).afterClosed().subscribe(result => {
         if (result === 'edit') this.editBooking(booking);
         else if (result === 'changed') this.getBookings();   // repriced: refresh the totals
@@ -463,6 +473,11 @@
 
     /** Cancelled and already-checked-in bookings can't be checked in. */
     canCheckIn(booking: Booking): boolean {
+      return booking.status !== 'cancelled' && booking.status !== 'checkedin' && booking.status !== 'checkedout';
+    }
+
+    /** Same rule as the API: once the guest has checked in, or the booking is cancelled, it can't be cancelled. */
+    canCancel(booking: Booking): boolean {
       return booking.status !== 'cancelled' && booking.status !== 'checkedin' && booking.status !== 'checkedout';
     }
 
@@ -540,10 +555,18 @@
       this.router.navigate(['/propertyLanding/bookingsReport/edit', booking.bookingId]);
     }
 
-    deleteBooking(booking: Booking): void {
-      if (confirm(`Are you sure you want to delete booking ID: ${booking.bookingId}?`)) {
-        this.loggingService.logPageNavigation(`deleteBooking`, LOG_DELETE_BOOKING, `User deleted booking with ID: ${booking.bookingId}`);
-      }
+    /** Bookings are never erased: cancelling frees the room and keeps the record and its history (the API logs it). */
+    cancelBooking(booking: Booking): void {
+      this.dialog.open<CancelBookingDialogComponent, CancelBookingDialogData, string>(CancelBookingDialogComponent, {
+        width: '440px', maxWidth: '96vw',
+        data: { guestName: `guest ${booking.guestId}`, roomNumber: booking.roomNumber }
+      }).afterClosed().subscribe(reason => {
+        if (!reason) return;
+        this.bookingsService.cancelBooking(booking.bookingId, reason).subscribe({
+          next: () => { this.notifications.success('Booking cancelled'); this.getBookings(); this.loadUnconfirmedCount(); },
+          error: err => this.notifications.error(err?.error?.message || 'Could not cancel the booking', 'Close')
+        });
+      });
     }
 
     /**

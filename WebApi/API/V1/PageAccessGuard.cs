@@ -12,6 +12,9 @@ namespace PropertyMaster.WebApi.API.V1
 
         /// <summary>Property Master (/propertyLanding/property-master).</summary>
         public const string PropertyMaster = "property-master";
+
+        /// <summary>Group Master (/propertyLanding/group-master).</summary>
+        public const string GroupMaster = "group-master";
     }
 
     /// <summary>

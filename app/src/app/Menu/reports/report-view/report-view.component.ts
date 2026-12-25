@@ -10,6 +10,8 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { APP_CONFIG, AppConfig } from '../../../configuration/app.config.token';
 import { ErrorHandlingService } from '../../../core/system/service/error-handling-service.service';
 import { PropertySelectionComponent } from '../../../property/property-selection/property-selection.component';
+import { HelpButtonComponent } from '../../../shared/help-button/help-button.component';
+import { reportHelpFor } from '../../../shared/page-help/bookings-help.content';
 
 export interface ReportMetric {
   label: string;
@@ -50,11 +52,14 @@ const DEFAULT_RANGE: Record<string, RangePreset> = {
 @Component({
   selector: 'app-report-view',
   standalone: true,
-  imports: [MatIconModule, MatButtonModule, MatTooltipModule, MatProgressBarModule],
+  imports: [HelpButtonComponent, MatIconModule, MatButtonModule, MatTooltipModule, MatProgressBarModule],
   templateUrl: './report-view.component.html',
   styleUrl: './report-view.component.css'
 })
 export class ReportViewComponent implements OnInit {
+  /** The text of the Help button. */
+  get help() { return reportHelpFor(this.reportKey); }
+
   private http = inject(HttpClient);
   private route = inject(ActivatedRoute);
   private router = inject(Router);

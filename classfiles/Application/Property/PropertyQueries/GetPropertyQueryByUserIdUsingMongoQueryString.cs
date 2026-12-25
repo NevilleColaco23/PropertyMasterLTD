@@ -45,7 +45,13 @@ public class GetPropertyQueryByUserIdUsingMongoQueryString : INamedQuery
                                     "$$propertyId", 
                                     new BsonDocument("$map", new BsonDocument
                                     {
-                                        { "input", new BsonDocument("$ifNull", new BsonArray { "$PropertyAccessList", new BsonArray() }) },
+                                        // Only active entries: an inactive one was switched off, or waits for approval
+                                        { "input", new BsonDocument("$filter", new BsonDocument
+                                            {
+                                                { "input", new BsonDocument("$ifNull", new BsonArray { "$PropertyAccessList", new BsonArray() }) },
+                                                { "as", "entry" },
+                                                { "cond", new BsonDocument("$eq", new BsonArray { "$$entry.IsActive", true }) }
+                                            }) },
                                         { "as", "pa" },
                                         { "in", "$$pa.Id" }
                                     })

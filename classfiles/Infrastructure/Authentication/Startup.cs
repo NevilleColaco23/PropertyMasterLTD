@@ -39,6 +39,7 @@ internal static class Startup
         services.AddScoped<IRefreshTokenService, RefreshTokenService>();
         services.AddScoped<IApiTokenStore, MongoApiTokenStore>();
         services.AddScoped<IApiTokenService, ApiTokenService>();
+        services.AddScoped<IPasswordResetService, PasswordResetService>();
 
         // Check if the application is running as a console app
         bool isConsoleApp = configuration.GetValue<bool>("IsConsoleApp");

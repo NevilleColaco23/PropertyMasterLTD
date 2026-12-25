@@ -9,6 +9,10 @@
   <ItemGroup>
     <PackageReference Include="MongoDB.Bson" Version="2.19.1" />
     <PackageReference Include="MongoDB.Driver" Version="2.19.1" />
+    <!-- Newer than the versions MongoDB.Driver 2.x asks for. The driver's zlib compression does not work with
+         this SharpCompress, so do not turn zlib on in the connection string. -->
+    <PackageReference Include="SharpCompress" Version="0.48.1" />
+    <PackageReference Include="Snappier" Version="1.3.3" />
   </ItemGroup>
 
 </Project>

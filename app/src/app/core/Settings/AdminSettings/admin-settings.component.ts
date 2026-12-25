@@ -7,6 +7,9 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { NotificationService } from '../../../services/notification.service';
 import { UserAccountsService } from '../UserAccounts/user-accounts.service';
 import { AdminSettingsService, AppSetting } from './admin-settings.service';
+import { HelpButtonComponent } from '../../../shared/help-button/help-button.component';
+import { DatabaseBackupComponent } from './database-backup.component';
+import { ADMIN_SETTINGS_HELP } from '../../../shared/page-help/admin-help.content';
 
 /**
  * Admin Settings: the app's on/off switches, for the master admin (today, a system admin). A switch saves as soon as
@@ -15,11 +18,14 @@ import { AdminSettingsService, AppSetting } from './admin-settings.service';
 @Component({
   selector: 'app-admin-settings',
   standalone: true,
-  imports: [DatePipe, MatButtonModule, MatIconModule, MatProgressBarModule, MatSlideToggleModule],
+  imports: [DatabaseBackupComponent, HelpButtonComponent, DatePipe, MatButtonModule, MatIconModule, MatProgressBarModule, MatSlideToggleModule],
   templateUrl: './admin-settings.component.html',
   styleUrl: './admin-settings.component.css'
 })
 export class AdminSettingsComponent implements OnInit {
+  /** The text of the Help button. */
+  readonly help = ADMIN_SETTINGS_HELP;
+
   private api = inject(AdminSettingsService);
   private accounts = inject(UserAccountsService);
   private notify = inject(NotificationService);

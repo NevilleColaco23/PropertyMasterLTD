@@ -12,6 +12,7 @@
       @if (canEdit()) {
         <button mat-flat-button type="button" class="btn-primary" (click)="add()"><mat-icon>add</mat-icon> New {{ singular }}</button>
       }
+      <app-help-button [help]="help" />
     </div>
   </header>
 

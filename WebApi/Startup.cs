@@ -9,6 +9,7 @@ using PropertyMaster.Infrastructure.Versioning;
 using MongoDB.Driver;
 using MongoDB.Bson.Serialization.Conventions;
 using PropertyMaster.Infrastructure.Services;
+using PropertyMaster.WebApi.API;
 using System.Net.Mail;
 using System.Net;
  
@@ -77,8 +78,14 @@ public class Startup
         services.AddSingleton<IEmailOutboxSignal, EmailOutboxSignal>();
         services.AddHttpClient<PropertyMaster.WebApi.Email.IOutboxEmailSender, PropertyMaster.WebApi.Email.ResendHttpEmailSender>();
         services.AddHostedService<PropertyMaster.WebApi.Email.EmailOutboxProcessor>();
+        // "Forgot password" requests, handled after the API has answered
+        services.AddSingleton<PropertyMaster.WebApi.Email.PasswordResetRequests>();
+        services.AddSingleton<PropertyMaster.WebApi.Email.IPasswordResetRequests>(sp => sp.GetRequiredService<PropertyMaster.WebApi.Email.PasswordResetRequests>());
+        services.AddHostedService(sp => sp.GetRequiredService<PropertyMaster.WebApi.Email.PasswordResetRequests>());
         // Per-IP limit on the anonymous endpoints that send email (sign-up, resend activation)
         PropertyMaster.WebApi.API.AccountEmailRateLimit.AddMyAccountEmailRateLimit(services);
+        // Per-IP limit on the sign-in endpoints
+        PropertyMaster.WebApi.API.LoginRateLimit.AddMyLoginRateLimit(services, Configuration);
 
         // Register Demo Property Services for new user onboarding
         services.AddScoped<DemoPropertySeeder>();
@@ -94,6 +101,10 @@ public class Startup
         services.AddScoped<PropertyMaster.Application.Assistant.IAssistantCallerContext, PropertyMaster.WebApi.API.V1.HttpAssistantCallerContext>();
         PropertyMaster.Infrastructure.Assistant.AssistantStartup.AddMyAssistant(services, Configuration);
 
+        // Database backup on the Admin Settings page (docs/database-backup.md)
+        services.AddSingleton(new PropertyMaster.Application.DatabaseBackups.BackupSettings(
+            Configuration["Backup:PublicKey"], Configuration["Backup:GoogleClientId"]));
+
         services.AddMyInfrastructureDependencies(Configuration, Environment);
         services.AddMyApplicationDependencies();
 
@@ -105,6 +116,7 @@ public class Startup
 
     public void Configure(IApplicationBuilder app)
     {
+        app.UseMySecurityHeaders(Environment); // first, so every answer gets them
         app.UseDefaultFiles(); // this enables serving index.html by default
         // Enable serving static files from wwwroot
         app.UseStaticFiles();

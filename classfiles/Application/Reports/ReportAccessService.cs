@@ -1,5 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
+using PropertyMaster.Application.Common.MenuPermissions;
+using PropertyMaster.Application.UserAccounts;
 
 namespace PropertyMaster.Application.Reports
 {
@@ -16,7 +18,15 @@ namespace PropertyMaster.Application.Reports
     {
         private readonly IMongoDatabase _database;
 
-        public ReportAccessService(IMongoDatabase database) => _database = database;
+        private readonly ISystemAdminStore? _admins;
+        private readonly TimeProvider? _clock;
+
+        public ReportAccessService(IMongoDatabase database, ISystemAdminStore? admins = null, TimeProvider? clock = null)
+        {
+            _database = database;
+            _admins = admins;
+            _clock = clock;
+        }
 
         public async Task<IReadOnlyList<string>> AllowedReportKeys(int userId, CancellationToken cancellationToken = default)
         {
@@ -29,21 +39,21 @@ namespace PropertyMaster.Application.Reports
             var permissions = await _database.GetCollection<BsonDocument>(MongoCollections.MenuPermissionsCollection)
                 .Find(f.Or(f.Eq("UserId", userId), f.Eq("userId", userId))).ToListAsync(cancellationToken);
 
-            return AllowedKeys(menus, permissions);
+            return AllowedKeys(menus, permissions, await MenuPermissionRule.AsOfAsync(_admins, _clock, userId, cancellationToken));
         }
 
         public async Task<bool> CanView(int userId, string reportKey, CancellationToken cancellationToken = default) =>
             (await AllowedReportKeys(userId, cancellationToken)).Contains(reportKey);
 
         /// <summary>
-        /// A report is allowed when its menu exists and the user has an active permission on it that is not "hidden" —
+        /// A report is allowed when its menu exists and the user has a permission on it that counts today and is not "hidden" —
         /// the same rule the navigation menu uses. A report with no menu document is closed to everyone.
         /// Documents may carry either the PascalCase or the older camelCase field names.
         /// </summary>
-        public static IReadOnlyList<string> AllowedKeys(IEnumerable<BsonDocument> menus, IEnumerable<BsonDocument> userPermissions)
+        public static IReadOnlyList<string> AllowedKeys(IEnumerable<BsonDocument> menus, IEnumerable<BsonDocument> userPermissions, DateTime? asOfUtc)
         {
             var openMenuIds = userPermissions
-                .Where(p => Bool(p, "isActive", "IsActive") && !string.Equals(Text(p, "AccessLevel", "accessLevel"), "hidden", StringComparison.OrdinalIgnoreCase))
+                .Where(p => MenuPermissionRule.Counts(p, asOfUtc) && !string.Equals(Text(p, "AccessLevel", "accessLevel"), "hidden", StringComparison.OrdinalIgnoreCase))
                 .Select(p => Number(p, "MenuID", "menuId"))
                 .Where(id => id != null)
                 .ToHashSet();
@@ -56,13 +66,6 @@ namespace PropertyMaster.Application.Reports
                 .Select(m => keyByPath[m["path"].AsString])
                 .Distinct()
                 .ToList();
-        }
-
-        private static bool Bool(BsonDocument d, params string[] names)
-        {
-            foreach (var n in names)
-                if (d.TryGetValue(n, out var v) && v.IsBoolean) return v.AsBoolean;
-            return false;
         }
 
         private static string Text(BsonDocument d, params string[] names)

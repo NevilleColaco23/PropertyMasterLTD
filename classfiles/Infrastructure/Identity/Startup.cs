@@ -2,6 +2,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MongoDB.Driver;
+using PropertyMaster.Infrastructure.Authentication.Core.Services;
 using PropertyMaster.Infrastructure.Identity.Model;
 using PropertyMaster.Infrastructure.Models;
 using System.Diagnostics.CodeAnalysis;
@@ -46,7 +47,8 @@ internal static class Startup
         (
             // The same database as everything else (WebApi/Startup.cs): AppSettings:MongoDbDatabaseName, default ListingDB
             _.GetConnectionString(GetValueString("MongoDb", _)), GetValueString("MongoDbDatabaseName", _) ?? "ListingDB"
-        ).AddDefaultTokenProviders();
+        ).AddDefaultTokenProviders()
+        .AddPasswordResetTokens();
     }
 
     public static string GetValueString(string keyName, IConfiguration _config, string sectionName = "AppSettings")

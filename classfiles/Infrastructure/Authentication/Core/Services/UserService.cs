@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using PropertyMaster.Application.UserAccounts;
 using PropertyMaster.Application.Users.CreateUser;
 using PropertyMaster.Infrastructure.Authentication.Core.Model;
 using PropertyMaster.Infrastructure.Models;
@@ -22,6 +23,7 @@ public class UserService : IUserService
     private readonly IMongoDatabase _mongoDatabase;
     private readonly IDemoPropertyService _demoPropertyService;
     private readonly IConfiguration _configuration;
+    private readonly PropertyMaster.Application.AdminSettings.IAppSettings? _settings;
 
     public UserService(
         UserManager<ApplicationUserIdentity> userManager, 
@@ -32,8 +34,10 @@ public class UserService : IUserService
         IEmailQueueService emailQueueService,
         IMongoDatabase mongoDatabase,
         IDemoPropertyService demoPropertyService,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        PropertyMaster.Application.AdminSettings.IAppSettings? settings = null)
     {
+        _settings = settings;
         _userManager = userManager;
         _signInManager = signInManager;
         _tokenService = tokenService;
@@ -69,20 +73,37 @@ public class UserService : IUserService
             if (user == null)
             {
                 _logger.LogWarning("User not found via Identity, checking MongoDB directly for legacy users...");
-                user = await FindLegacyUserAsync(username);
+                (user, var legacyUsers) = await FindLegacyUserAsync(username);
 
-                if (user != null)
+                if (user != null && legacyUsers != null)
                 {
+                    if (IsRefusedGuest(user)) return (MySignInResult.Failed, null);
+
                     _logger.LogInformation("Legacy user found: UserId={UserId}. Consider migrating to Identity.", user.Id);
+
+                    // The same lock-out as Identity's: too many wrong passwords, or deactivated in User Account Master.
+                    // LockoutEnabled is not asked for, because old documents may not have it
+                    if (user.LockoutEnd > DateTimeOffset.UtcNow)
+                    {
+                        _logger.LogWarning("Sign-in failed: Account locked for legacy user {UserId}", user.Id);
+                        return (MySignInResult.LockedOut, null);
+                    }
 
                     // Verify password manually for legacy users
                     var passwordHasher = new PasswordHasher<ApplicationUserIdentity>();
-                    var verificationResult = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, password);
+                    var verificationResult = passwordHasher.VerifyHashedPassword(user, user.PasswordHash ?? "", password); // none: no password was ever set
 
                     if (verificationResult == PasswordVerificationResult.Failed)
                     {
                         _logger.LogWarning("Sign-in failed: Invalid password for legacy user {UserId}", user.Id);
-                        return (MySignInResult.Failed, null);
+                        var nowLocked = await CountLegacyFailureAsync(legacyUsers, user.Id);
+                        return (nowLocked ? MySignInResult.LockedOut : MySignInResult.Failed, null);
+                    }
+
+                    if (user.AccessFailedCount > 0)
+                    {
+                        await legacyUsers.UpdateOneAsync(u => u.Id == user.Id,
+                            Builders<ApplicationUserIdentity>.Update.Set(u => u.AccessFailedCount, 0));
                     }
 
                     // Check email confirmed for legacy users
@@ -124,6 +145,8 @@ public class UserService : IUserService
                 return (MySignInResult.Failed, null);
             }
 
+            if (IsRefusedGuest(user)) return (MySignInResult.Failed, null);
+
             _logger.LogInformation("User found via Identity: UserId={UserId}, UserName={UserName}", user.Id, user.UserName);
 
             // ⭐ HYBRID: Use Identity's SignInManager (handles lockouts, email confirmation, password verification automatically)
@@ -164,6 +187,70 @@ public class UserService : IUserService
         }
     }
 
+    /// <summary>
+    /// The demo guest account never signs in with a password, only through <see cref="SignInGuestAsync"/>. It gets the
+    /// answer of a wrong password, before the password is looked at, so failed attempts can't lock the shared account.
+    /// </summary>
+    private bool IsRefusedGuest(ApplicationUserIdentity user)
+    {
+        if (!IsGuest(user)) return false;
+
+        _logger.LogWarning("Sign-in refused: the demo guest can't sign in with a password");
+        return true;
+    }
+
+    public async Task<(MySignInResult result, SignInData? data)> SignInGuestAsync(string email)
+    {
+        var user = await _userManager.FindByEmailAsync(email);
+        if (user == null || !IsGuest(user)
+            || (_settings != null && !await _settings.IsEnabledAsync(PropertyMaster.Application.AdminSettings.AppSettingKeys.GuestLoginEnabled)))
+            return (MySignInResult.Failed, null);
+
+        if (user.LockoutEnd > DateTimeOffset.UtcNow + UserAccountHandlers.DeactivatedAfter)
+        {
+            _logger.LogWarning("Guest sign-in refused: the account is deactivated");
+            return (MySignInResult.LockedOut, null);
+        }
+        if (user.LockoutEnd > DateTimeOffset.UtcNow)
+        {
+            // Left over from earlier wrong passwords. Cleared, because a locked account's session can't be refreshed
+            await _mongoDatabase.GetCollection<ApplicationUserIdentity>("Users").UpdateOneAsync(u => u.Id == user.Id,
+                Builders<ApplicationUserIdentity>.Update.Set(u => u.LockoutEnd, null).Set(u => u.AccessFailedCount, 0));
+        }
+
+        return (MySignInResult.Success, CreateSignInData(user));
+    }
+
+    private bool IsGuest(ApplicationUserIdentity user)
+    {
+        var guestEmail = _configuration["GuestSettings:Username"];
+        return !string.IsNullOrWhiteSpace(guestEmail) &&
+               string.Equals(user.Email, guestEmail, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Counts a wrong password for a legacy user with Identity's limits (Identity/Startup.cs); true when that locked the
+    /// account. Written straight to the document: Identity's own AccessFailedAsync refuses users without a security
+    /// stamp. The count is raised in the database, so attempts made at the same moment are all counted.
+    /// </summary>
+    private async Task<bool> CountLegacyFailureAsync(IMongoCollection<ApplicationUserIdentity> users, int userId)
+    {
+        var limits = _userManager.Options.Lockout;
+        var update = Builders<ApplicationUserIdentity>.Update;
+
+        var updated = await users.FindOneAndUpdateAsync<ApplicationUserIdentity>(u => u.Id == userId,
+            update.Inc(u => u.AccessFailedCount, 1),
+            new FindOneAndUpdateOptions<ApplicationUserIdentity> { ReturnDocument = ReturnDocument.After });
+        if (updated == null || updated.AccessFailedCount < limits.MaxFailedAccessAttempts) return false;
+
+        await users.UpdateOneAsync(u => u.Id == userId, update
+            .Set(u => u.LockoutEnabled, true)
+            .Set(u => u.LockoutEnd, DateTimeOffset.UtcNow.Add(limits.DefaultLockoutTimeSpan))
+            .Set(u => u.AccessFailedCount, 0));
+        _logger.LogWarning("Legacy user {UserId} is locked after {Count} wrong passwords", userId, updated.AccessFailedCount);
+        return true;
+    }
+
     public async Task<bool> ConfirmPasswordAsync(int userId, string username, string password)
     {
         if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password)) return false;
@@ -188,11 +275,7 @@ public class UserService : IUserService
     /// <summary>Our own JWT (not Identity cookies) and the user data that goes with it.</summary>
     private SignInData CreateSignInData(ApplicationUserIdentity user)
     {
-        var guestEmail = _configuration["GuestSettings:Username"];
-        var isGuest = !string.IsNullOrWhiteSpace(guestEmail) &&
-                      string.Equals(user.Email, guestEmail, StringComparison.OrdinalIgnoreCase);
-
-        var customClaims = isGuest
+        var customClaims = IsGuest(user)
             ? new[] { ("role", "Guest") }
             : (IEnumerable<(string, string)>)Array.Empty<(string, string)>();
 
@@ -227,7 +310,7 @@ public class UserService : IUserService
 
                 await NotifyExistingAccountAsync(existingUser, email);
 
-                var (resolved, notFound) = await ApplyPropertyCodesAsync(propertyCode, grantToUserId: null);
+                var (resolved, notFound) = await ApplyPropertyCodesAsync(propertyCode, requestForUserId: null);
                 return (SignUpResult.Success, new SignUpResultData
                 {
                     Email = email,
@@ -303,14 +386,25 @@ public class UserService : IUserService
         }
     }
 
+    /// <summary>At most this many property codes in one sign-up.</summary>
+    public const int MaxPropertyCodes = 5;
+
+    /// <summary>The property codes typed at sign-up (comma-separated), each once.</summary>
+    public static List<string> ParsePropertyCodes(string? propertyCode) =>
+        (propertyCode ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
     /// <summary>
-    /// Works through the comma-separated property codes typed at sign-up. With <paramref name="grantToUserId"/> the
-    /// user is given access to each property found; without it (sign-up with an address that already has an account)
-    /// the codes are only looked up, so the answer looks the same either way.
+    /// Works through the comma-separated property codes typed at sign-up. With <paramref name="requestForUserId"/> each
+    /// property found is added to the user's list switched off, until a system admin approves it in User Account
+    /// Master; without it (sign-up with an address that already has an account) the codes are only looked up, so the
+    /// answer looks the same either way.
     /// Blank = no property (the user sees an empty property selector). What happened to each code is returned, so
     /// the sign-up screen can say so instead of failing silently.
     /// </summary>
-    private async Task<(List<string> linked, List<string> unknown)> ApplyPropertyCodesAsync(string? propertyCode, int? grantToUserId)
+    private async Task<(List<string> linked, List<string> unknown)> ApplyPropertyCodesAsync(string? propertyCode, int? requestForUserId)
     {
         var linked = new List<string>();
         var unknown = new List<string>();
@@ -318,36 +412,34 @@ public class UserService : IUserService
         {
             if (string.IsNullOrWhiteSpace(propertyCode))
             {
-                _logger.LogInformation("No property code provided for user {UserId} — PropertyAccessList will be empty.", grantToUserId);
+                _logger.LogInformation("No property code provided for user {UserId} — PropertyAccessList will be empty.", requestForUserId);
                 return (linked, unknown);
             }
 
-            var codes = propertyCode
-                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            // The API refuses more than this before it gets here
+            var codes = ParsePropertyCodes(propertyCode).Take(MaxPropertyCodes).ToList();
 
             _logger.LogInformation("Processing {Count} property code(s) for user {UserId}: {Codes}",
-                codes.Count, grantToUserId, string.Join(", ", codes));
+                codes.Count, requestForUserId, string.Join(", ", codes));
 
             foreach (var code in codes)
             {
                 var validPropertyId = await _demoPropertyService.ValidateAndGetPropertyIdAsync(code);
                 if (!validPropertyId.HasValue)
                 {
-                    _logger.LogWarning("Property code '{Code}' not found or inactive — skipping for user {UserId}", code, grantToUserId);
+                    _logger.LogWarning("Property code '{Code}' not found or inactive — skipping for user {UserId}", code, requestForUserId);
                     unknown.Add(code);
                     continue;
                 }
 
-                if (grantToUserId is { } userId)
+                if (requestForUserId is { } userId)
                 {
-                    if (!await _demoPropertyService.GrantUserAccessToPropertyAsync(userId, validPropertyId.Value))
+                    if (!await _demoPropertyService.RequestUserAccessToPropertyAsync(userId, validPropertyId.Value))
                     {
                         unknown.Add(code);
                         continue;
                     }
-                    _logger.LogInformation("Property access granted to user {UserId} for code '{Code}' (ID: {PropertyId})",
+                    _logger.LogInformation("Property access of user {UserId} for code '{Code}' (ID: {PropertyId}) waits for approval",
                         userId, code, validPropertyId.Value);
                 }
 
@@ -356,7 +448,7 @@ public class UserService : IUserService
         }
         catch (Exception propertyEx)
         {
-            _logger.LogError(propertyEx, "Error granting property access to user {UserId}", grantToUserId);
+            _logger.LogError(propertyEx, "Error adding property access for user {UserId}", requestForUserId);
             // Don't fail signup if property access fails
         }
         return (linked, unknown);
@@ -619,6 +711,10 @@ public class UserService : IUserService
         }
     }
 
+    /// <summary>The same for an unknown user and any link that doesn't work, so the answer doesn't show which accounts exist.</summary>
+    public const string InvalidActivationLinkMessage =
+        "This activation link is not valid or has expired. If you have already activated your account, sign in. Otherwise request a new link.";
+
     public async Task<(bool success, string message)> ConfirmEmail(int userId, string token)
     {
         try
@@ -631,14 +727,7 @@ public class UserService : IUserService
             if (user == null)
             {
                 _logger.LogWarning("Email confirmation failed: User {UserId} not found", userId);
-                return (false, "User not found. Invalid activation link.");
-            }
-
-            // Check if already confirmed
-            if (user.EmailConfirmed)
-            {
-                _logger.LogInformation("User {UserId} email already confirmed", userId);
-                return (true, "Email already confirmed. You can log in now.");
+                return (false, InvalidActivationLinkMessage);
             }
 
             // Decode URL-safe token back to Identity token.
@@ -647,7 +736,25 @@ public class UserService : IUserService
             var paddingNeeded = padded.Length % 4;
             if (paddingNeeded > 0) padded += new string('=', 4 - paddingNeeded);
 
-            var decodedToken = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(padded));
+            string decodedToken;
+            try
+            {
+                decodedToken = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(padded));
+            }
+            catch (FormatException)
+            {
+                _logger.LogWarning("Email confirmation failed for user {UserId}: the token can't be read", userId);
+                return (false, InvalidActivationLinkMessage);
+            }
+
+            // Already confirmed (the link was opened twice): only said to someone who has a valid link
+            if (user.EmailConfirmed)
+            {
+                var validLink = await _userManager.VerifyUserTokenAsync(user, _userManager.Options.Tokens.EmailConfirmationTokenProvider,
+                    UserManager<ApplicationUserIdentity>.ConfirmEmailTokenPurpose, decodedToken);
+                _logger.LogInformation("User {UserId} email already confirmed (valid link: {ValidLink})", userId, validLink);
+                return validLink ? (true, "Email already confirmed. You can log in now.") : (false, InvalidActivationLinkMessage);
+            }
 
             // ⭐ HYBRID: Use Identity's built-in token verification
             var result = await _userManager.ConfirmEmailAsync(user, decodedToken);
@@ -656,7 +763,7 @@ public class UserService : IUserService
             {
                 var errors = string.Join(", ", result.Errors.Select(e => e.Description));
                 _logger.LogWarning("Email confirmation failed for user {UserId}: {Errors}", userId, errors);
-                return (false, "Invalid or expired token. Please request a new activation link.");
+                return (false, InvalidActivationLinkMessage);
             }
 
             _logger.LogInformation("Email confirmed successfully for user {UserId}", userId);
@@ -750,7 +857,7 @@ public class UserService : IUserService
         }
     }
 
-    private async Task<ApplicationUserIdentity?> FindLegacyUserAsync(string email)
+    private async Task<(ApplicationUserIdentity? User, IMongoCollection<ApplicationUserIdentity>? Collection)> FindLegacyUserAsync(string email)
     {
         try
         {
@@ -773,7 +880,7 @@ public class UserService : IUserService
                     {
                         _logger.LogInformation("✅ Found legacy user in collection '{CollectionName}': UserId={UserId}, Email={Email}, EmailConfirmed={EmailConfirmed}", 
                             collectionName, user.Id, user.Email, user.EmailConfirmed);
-                        return user;
+                        return (user, usersCollection);
                     }
                     else
                     {
@@ -787,12 +894,12 @@ public class UserService : IUserService
             }
 
             _logger.LogWarning("Legacy user not found in any collection for email: {Email}", email);
-            return null;
+            return (null, null);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error finding legacy user for email: {Email}", email);
-            return null;
+            return (null, null);
         }
     }
 }

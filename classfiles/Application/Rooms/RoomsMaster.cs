@@ -1,7 +1,9 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
 using PropertyMaster.Application.Common.Dependencies.DataAccess;
+using PropertyMaster.Application.Common.MenuPermissions;
 using PropertyMaster.Application.Guests;
+using PropertyMaster.Application.UserAccounts;
 using PropertyMaster.Domain.Bookings;
 
 namespace PropertyMaster.Application.Rooms;
@@ -21,7 +23,15 @@ public class RoomsMasterAccess : IRoomsMasterAccess
 
     private readonly IMongoDatabase _db;
 
-    public RoomsMasterAccess(IMongoDatabase db) => _db = db;
+    private readonly ISystemAdminStore? _admins;
+    private readonly TimeProvider? _clock;
+
+    public RoomsMasterAccess(IMongoDatabase db, ISystemAdminStore? admins = null, TimeProvider? clock = null)
+    {
+        _db = db;
+        _admins = admins;
+        _clock = clock;
+    }
 
     public async Task<GuestAccess> ForUser(int userId, CancellationToken ct = default)
     {
@@ -33,7 +43,7 @@ public class RoomsMasterAccess : IRoomsMasterAccess
             .Find(f.Eq("UserId", userId)).ToListAsync(ct);
         var user = await _db.GetCollection<BsonDocument>(MongoCollections.UsersCollection)
             .Find(f.Eq("_id", userId)).FirstOrDefaultAsync(ct);
-        return GuestMasterAccess.Decide(menus, permissions, user);
+        return GuestMasterAccess.Decide(menus, permissions, user, await MenuPermissionRule.AsOfAsync(_admins, _clock, userId, ct));
     }
 }
 

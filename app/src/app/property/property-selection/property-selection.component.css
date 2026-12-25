@@ -313,3 +313,5 @@ h1 {
     width: 100%;
   }
 }
+
+.topbar-actions { display: flex; align-items: center; gap: 8px; }

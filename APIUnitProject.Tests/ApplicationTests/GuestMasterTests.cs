@@ -20,7 +20,7 @@ namespace APIUnitProject.Tests.ApplicationTests
             "{ _id: 7, PropertyAccessList: [ { Id: 1, IsActive: true }, { Id: 2, IsActive: false }, { Id: 3, IsActive: true } ] }");
 
         private static GuestAccess Decide(string level, bool active = true, int menuId = 50, BsonDocument? user = null) =>
-            GuestMasterAccess.Decide(Menus, new[] { new BsonDocument { ["MenuID"] = menuId, ["AccessLevel"] = level, ["isActive"] = active } }, user ?? User);
+            GuestMasterAccess.Decide(Menus, new[] { new BsonDocument { ["MenuID"] = menuId, ["AccessLevel"] = level, ["isActive"] = active } }, user ?? User, null);
 
         [Theory]
         [InlineData("read", true, false)]
@@ -47,7 +47,7 @@ namespace APIUnitProject.Tests.ApplicationTests
         {
             var guestMenu = BsonDocument.Parse($"{{ _id: 60, label: 'Guest', path: '/propertyLanding/guest', hasDropdown: true, subItems: [ {{ subLabel: 'Guest Master', subPath: '{GuestMasterAccess.MenuPath}' }} ] }}");
             var a = GuestMasterAccess.Decide(new[] { guestMenu },
-                new[] { new BsonDocument { ["MenuID"] = 60, ["AccessLevel"] = "write", ["isActive"] = true } }, User);
+                new[] { new BsonDocument { ["MenuID"] = 60, ["AccessLevel"] = "write", ["isActive"] = true } }, User, null);
             Assert.True(a.CanEdit);
         }
 
@@ -319,16 +319,14 @@ namespace APIUnitProject.Tests.ApplicationTests
         }
 
         [Fact]
-        public async Task DemoGuestLogin_CanUploadFiles_ForTheDemoPropertyOnly()
+        public async Task StaffWithWriteAccess_CanUploadFiles()
         {
             var mediator = new Mock<IMediator>();
-            AddGuestFileCommand? sent = null;
-            mediator.Setup(m => m.Send(It.IsAny<AddGuestFileCommand>(), It.IsAny<CancellationToken>()))
-                .Callback<IRequest<string>, CancellationToken>((cmd, _) => sent = (AddGuestFileCommand)cmd).ReturnsAsync("f1");
-            var c = Controller(GuestAccess.None, mediator, new Claim("role", "Guest"));
+            mediator.Setup(m => m.Send(It.IsAny<AddGuestFileCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync("f1");
+            var c = Controller(new GuestAccess(true, true, new[] { 1 }), mediator);
 
             Assert.IsType<OkObjectResult>(await c.AddDocument(5, Upload(), "Passport", default));
-            Assert.Equal(new[] { -1 }, sent!.Access.PropertyIds);
+            Assert.IsType<OkObjectResult>(await c.SetPhoto(5, Upload(), default));
         }
 
         [Fact]

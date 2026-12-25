@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using PropertyMaster.Application.UserAccounts;
 
 namespace PropertyMaster.Application.Common.MenuPermissions
 {
@@ -18,8 +19,8 @@ namespace PropertyMaster.Application.Common.MenuPermissions
     }
 
     /// <summary>
-    /// Access to a page comes from Menu Access Mapping: an active MenuPermissions entry of the user for the menu that
-    /// opens the page, with AccessLevel "read" or "write". The menu is found by its path ending in the page's route,
+    /// Access to a page comes from Menu Access Mapping: a MenuPermissions entry of the user that counts today
+    /// (<see cref="MenuPermissionRule"/>) for the menu that opens the page, with AccessLevel "read" or "write". The menu is found by its path ending in the page's route,
     /// as a top-level menu (path) or a sub-item (subItems.subPath; sub-items follow their parent's permission), the
     /// same way GuestMasterAccess finds Guest Master. Always read from the database, never from what the client sends.
     /// </summary>
@@ -27,7 +28,15 @@ namespace PropertyMaster.Application.Common.MenuPermissions
     {
         private readonly IMongoDatabase _database;
 
-        public MongoMenuPageAccess(IMongoDatabase database) => _database = database;
+        private readonly ISystemAdminStore? _admins;
+        private readonly TimeProvider? _clock;
+
+        public MongoMenuPageAccess(IMongoDatabase database, ISystemAdminStore? admins = null, TimeProvider? clock = null)
+        {
+            _database = database;
+            _admins = admins;
+            _clock = clock;
+        }
 
         public async Task<PageAccess> ForUser(int userId, string route, CancellationToken cancellationToken = default)
         {
@@ -40,18 +49,18 @@ namespace PropertyMaster.Application.Common.MenuPermissions
             var permissions = await _database.GetCollection<BsonDocument>(MongoCollections.MenuPermissionsCollection)
                 .Find(f.Eq("UserId", userId)).ToListAsync(cancellationToken);
 
-            return Decide(menus, permissions);
+            return Decide(menus, permissions, await MenuPermissionRule.AsOfAsync(_admins, _clock, userId, cancellationToken));
         }
 
         /// <summary>A menu path that ends with the route: "property-master", "/propertyLanding/property-master", ...</summary>
         public static string RoutePattern(string route) => "(^|/)" + Regex.Escape(route.Trim().Trim('/')) + "/?$";
 
-        public static PageAccess Decide(IEnumerable<BsonDocument> menus, IEnumerable<BsonDocument> permissions)
+        public static PageAccess Decide(IEnumerable<BsonDocument> menus, IEnumerable<BsonDocument> permissions, DateTime? asOfUtc)
         {
             var menuIds = menus.Where(m => m.Contains("_id") && m["_id"].IsNumeric).Select(m => m["_id"].ToInt64()).ToHashSet();
             var levels = permissions
                 .Where(p => p.TryGetValue("MenuID", out var id) && id.IsNumeric && menuIds.Contains(id.ToInt64())
-                            && p.TryGetValue("isActive", out var on) && on.IsBoolean && on.AsBoolean)
+                            && MenuPermissionRule.Counts(p, asOfUtc))
                 .Select(p => p.TryGetValue("AccessLevel", out var l) && l.IsString ? l.AsString.ToLowerInvariant() : "")
                 .ToList();
 

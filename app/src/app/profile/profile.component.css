@@ -59,6 +59,8 @@
   }
 }
 
+.change-password { margin-left: auto; flex-shrink: 0; }
+
 /* ---------- Profile card ---------- */
 .profile-header-card {
   overflow: hidden;
@@ -353,3 +355,7 @@
     padding: 12px;
   }
 }
+
+/* Back link on the left, Help on the right */
+.profile-top { display: flex; align-items: center; margin-bottom: 12px; }
+.profile-top .back-btn { margin-bottom: 0; }

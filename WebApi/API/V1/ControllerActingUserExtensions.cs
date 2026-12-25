@@ -12,11 +12,14 @@ namespace PropertyMaster.WebApi.API.V1
         /// identity (e.g. an unauthenticated local call), so attribution can't be wrong just because the browser
         /// sent a stale or default id.
         /// </summary>
-        public static int ActingUserId(this ControllerBase controller, int requestedUserId)
+        public static int ActingUserId(this ControllerBase controller, int requestedUserId) =>
+            controller.User.UserId() ?? requestedUserId;
+
+        /// <summary>The account the request is signed in as; null without one (also for an external sign-in).</summary>
+        public static int? UserId(this ClaimsPrincipal? user)
         {
-            var claim = controller.User?.FindFirstValue(ClaimTypes.NameIdentifier)
-                        ?? controller.User?.FindFirstValue(JwtRegisteredClaimNames.Sub);
-            return int.TryParse(claim, out var id) ? id : requestedUserId;
+            var claim = user?.FindFirstValue(ClaimTypes.NameIdentifier) ?? user?.FindFirstValue(JwtRegisteredClaimNames.Sub);
+            return int.TryParse(claim, out var id) ? id : null;
         }
     }
 }

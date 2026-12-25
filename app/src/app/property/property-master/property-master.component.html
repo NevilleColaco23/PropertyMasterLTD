@@ -8,10 +8,13 @@
       </div>
     </div>
 
-    <button mat-flat-button class="add-btn" (click)="openAddDialog()">
-      <mat-icon>add</mat-icon>
-      Add Property
-    </button>
+    <div class="header-actions">
+      <button mat-flat-button class="add-btn" (click)="openAddDialog()">
+        <mat-icon>add</mat-icon>
+        Add Property
+      </button>
+      <app-help-button [help]="help" />
+    </div>
   </header>
 
   <div class="stat-grid">

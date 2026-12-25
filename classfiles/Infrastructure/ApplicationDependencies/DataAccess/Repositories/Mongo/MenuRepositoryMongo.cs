@@ -9,8 +9,8 @@ namespace PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repos
 {
     internal class MenuRepositoryMongo : RepositoryBaseMongo<Menus, int>, IMenuRepository
     {
-        public MenuRepositoryMongo(IMongoDatabase database, IMapper mapper, ICounterService counterService)
-            : base(database, mapper, MongoCollections.MenuCollection, counterService)
+        public MenuRepositoryMongo(IMongoDatabase database, ICounterService counterService)
+            : base(database, MongoCollections.MenuCollection, counterService)
         {
         }
     }

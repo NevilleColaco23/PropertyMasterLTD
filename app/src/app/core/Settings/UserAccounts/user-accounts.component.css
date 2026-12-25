@@ -129,3 +129,6 @@ h3 + .muted { margin: -4px 0 10px; }
 .ai-fields input { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; min-width: 170px; }
 .ai-fields input:focus { outline: 2px solid #2563eb; outline-offset: 1px; }
 .ai-fields input:disabled { opacity: 0.55; }
+
+/* ---------- Header buttons ---------- */
+.header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }

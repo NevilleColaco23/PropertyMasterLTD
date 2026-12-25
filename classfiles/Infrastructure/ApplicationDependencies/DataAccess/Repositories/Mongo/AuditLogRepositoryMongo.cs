@@ -9,8 +9,8 @@ namespace PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repos
 {
     internal class AuditLogRepositoryMongo : RepositoryBaseMongo<AuditLog, int>, IAuditLogRepository
     {
-        public AuditLogRepositoryMongo(IMongoDatabase database, IMapper mapper, ICounterService counterService)
-            : base(database, mapper, MongoCollections.AuditLogsCollection, counterService)
+        public AuditLogRepositoryMongo(IMongoDatabase database, ICounterService counterService)
+            : base(database, MongoCollections.AuditLogsCollection, counterService)
         {
         }
     }

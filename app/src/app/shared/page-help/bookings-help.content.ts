@@ -1,0 +1,239 @@
+import { HelpGuideData } from '../help-guide-dialog/help-guide-dialog.component';
+
+/**
+ * Help texts of the booking pages and the reports.
+ * KEEP THIS UP TO DATE: when a button, filter or step on one of these pages changes, update its text here.
+ */
+
+export const BOOKINGS_REPORT_HELP: HelpGuideData = {
+  title: 'Bookings Report help',
+  subtitle: 'How to find bookings, check guests in and out, and export the list.',
+  searchExample: 'check in',
+  sections: [
+    {
+      id: 'overview', title: 'What this page is', icon: 'list_alt',
+      summary: 'Every booking of the properties you have selected, in one list. You can search and filter it, act on a single booking, or download the list.'
+    },
+    {
+      id: 'find', title: 'How to find a booking', icon: 'search',
+      bullets: [
+        'The buttons above the list show all bookings, only those that need confirmation, or only checked in, checked out or cancelled ones.',
+        'Search bookings narrows the list as you type.',
+        'Booked from / to filters by the date the booking was made, not by the stay dates. Clear dates removes it.',
+        'Click a column heading to sort by it.'
+      ],
+      note: 'If you came here from a dashboard widget, a filter may already be on. It is shown above the list, and the X next to it clears it.'
+    },
+    {
+      id: 'actions', title: 'What each row button does', icon: 'touch_app',
+      table: {
+        headers: ['Button', 'What it does', 'When you see it'],
+        rows: [
+          ['View details', 'Opens the booking details.', 'Always'],
+          ['Check in', 'Opens the check-in form.', 'The guest has not checked in, and the booking is not cancelled'],
+          ['Check out', 'Opens the check-out form.', 'The guest is checked in'],
+          ['Undo', 'Takes back the last check-in or check-out. It asks first.', 'The guest is checked in or checked out'],
+          ['Edit booking', 'Opens the booking to change the guest details, price and payment, or to confirm it.', 'Always'],
+          ['Cancel booking', 'Asks for a reason, then cancels the booking and frees the room. This cannot be undone.', 'The guest has not checked in, and the booking is not already cancelled']
+        ]
+      },
+      note: 'Bookings are never deleted. A cancelled one stays in the list with its reason and history.'
+    },
+    {
+      id: 'access', title: 'I only see View details', icon: 'visibility',
+      summary: 'Changing bookings needs write access to the Bookings Report. With read access you can search, open and export bookings, but New Booking and the other row buttons are not shown. An administrator sets this in Menu Access Mapping.'
+    },
+    {
+      id: 'columns', title: 'Choose columns and export', icon: 'view_column',
+      bullets: [
+        'Columns lets you hide columns and change their order. Reset brings back the standard set.',
+        'Export CSV downloads every booking that matches your filters, not only the page you see, with the columns you have on screen.'
+      ]
+    },
+    {
+      id: 'new', title: 'How to add a booking', icon: 'add_circle',
+      steps: ['Press New Booking.', 'Go through the steps: stay, room, guest and payment.', 'Press Save booking.']
+    }
+  ]
+};
+
+export const NEW_BOOKING_HELP: HelpGuideData = {
+  title: 'New Booking help',
+  subtitle: 'How to go through the steps, and what happens to an unfinished booking.',
+  searchExample: 'draft',
+  sections: [
+    {
+      id: 'steps', title: 'How to make a booking', icon: 'event_available',
+      steps: [
+        'Stay: pick the check-in and check-out dates (or a quick length) and the number of adults and children.',
+        'Room: click a free room. Hover over a room to see its status.',
+        'Guest: type at least 2 characters of the name, phone or email and pick the guest from the list.',
+        'Payment: check the rate, total and tax, then choose the payment status and booking source. Requests and notes are optional.',
+        'Press Save booking, on the last step or in the summary.'
+      ],
+      note: 'If something is missing when you save, the page takes you to the step that needs it.'
+    },
+    {
+      id: 'access', title: 'The form is not shown', icon: 'visibility',
+      summary: 'Changing bookings needs write access to the Bookings Report. With read access this page shows a message instead of the form. An administrator sets this in Menu Access Mapping.'
+    },
+    {
+      id: 'guest', title: 'Guest details', icon: 'badge',
+      summary: 'When you pick a guest, their details are filled in from Guest Master. Highlighted fields are not on their record yet. Whatever you enter is saved to the guest.',
+      note: 'The guest has to exist first. If they are not in the list, add them in Guest Master.'
+    },
+    {
+      id: 'price', title: 'How the price works', icon: 'payments',
+      bullets: [
+        'The rate per night comes from the room, and the total is the rate times the number of nights.',
+        'You can type your own total. The wand button puts the suggested total back.',
+        'Tax is entered by hand and is added to the total price.'
+      ]
+    },
+    {
+      id: 'draft', title: 'Drafts', icon: 'history',
+      bullets: [
+        'Your progress is saved as a draft in this browser while you type.',
+        'If you leave, the page offers to resume the draft next time.',
+        'Start over clears the form and deletes the draft.',
+        'Signing out deletes your drafts from this browser. If your session only expires, they are kept.'
+      ]
+    },
+    {
+      id: 'documents', title: 'Documents', icon: 'upload_file',
+      summary: 'Files added on the Documents step are saved to the guest when you save the booking. You find them in Guest Master, on the guest\'s Documents tab.',
+      bullets: [
+        'PDF, JPEG, PNG and WebP work, up to 5 MB each. Choose the document type before you add the file.',
+        'The page shows whether each file was saved. If one was not, press Try again before you leave the page.',
+        'You need edit access to Guest Master. Without it the booking is saved, but the files are not.',
+        'Files are not kept in a draft, so add them again when you resume one.'
+      ],
+      note: 'The demo guest cannot upload documents, so this step is not shown in the demo.'
+    },
+    {
+      id: 'after', title: 'After saving', icon: 'check_circle',
+      bullets: [
+        'Download PDF gives you the booking as a file.',
+        'Email booking to sends it to the address you enter. The demo guest cannot send email.',
+        'Mark as confirmed, in the summary, decides whether the booking is saved as confirmed or still needs confirmation.'
+      ]
+    }
+  ]
+};
+
+export const EDIT_BOOKING_HELP: HelpGuideData = {
+  title: 'Edit Booking help',
+  subtitle: 'How to complete, confirm or change a booking.',
+  searchExample: 'confirm',
+  sections: [
+    {
+      id: 'confirm', title: 'How to confirm a booking', icon: 'task_alt',
+      steps: [
+        'Fill in what the checklist on the side still shows as open: guest name, phone or email, total price, payment status and booking source.',
+        'Press Confirm booking. The button works once everything on the checklist is ticked.'
+      ],
+      note: 'Not ready yet? Save without confirming keeps what you entered and leaves the booking unconfirmed.'
+    },
+    {
+      id: 'access', title: 'The fields are locked', icon: 'visibility',
+      summary: 'Changing bookings needs write access to the Bookings Report. With read access you can see the details, but not save changes. An administrator sets this in Menu Access Mapping.'
+    },
+    {
+      id: 'change', title: 'How to change a confirmed booking', icon: 'edit',
+      steps: ['Change the guest details, price, payment, number of guests or special requests.', 'Press Save changes.']
+    },
+    {
+      id: 'stay', title: 'Changing the room or dates', icon: 'swap_horiz',
+      summary: 'The room and dates cannot be changed on this page. On the Room Planner, drag the booking to another room, or drag its ends to change the dates.'
+    }
+  ]
+};
+
+/** The parts that work the same on every report. */
+const REPORT_COMMON: HelpGuideData['sections'] = [
+  {
+    id: 'period', title: 'Choose the period', icon: 'date_range',
+    bullets: [
+      'Use a button such as This month or Last 30 days, or set your own From and To dates.',
+      'The figures at the top also show the change from the previous period of the same length.',
+      'The report covers the properties you have selected. Use Change Properties in the top bar to switch.'
+    ]
+  },
+  {
+    id: 'table', title: 'Work with the table', icon: 'table_view',
+    bullets: [
+      'Search this report keeps only the rows that contain your text. The totals follow the search.',
+      'Click a column heading to sort, and click it again to turn the order around.',
+      'Columns lets you hide or reorder columns. Your choice is remembered for each report in this browser.',
+      'Export CSV downloads the rows and columns you are looking at.'
+    ]
+  }
+];
+
+function reportHelp(name: string, subtitle: string, summary: string, rows: string[][], note?: string): HelpGuideData {
+  return {
+    title: `${name} help`,
+    subtitle,
+    searchExample: 'export',
+    sections: [
+      { id: 'overview', title: 'What this report shows', icon: 'insights', summary, table: { headers: ['Figure', 'Meaning'], rows }, note },
+      ...REPORT_COMMON
+    ]
+  };
+}
+
+const REPORT_HELP: Record<string, HelpGuideData> = {
+  'revenue': reportHelp('Revenue report', 'What was booked, what was received and what is still owed.',
+    'Revenue, tax and payments by the check-in date of the stay. Cancelled bookings are left out.',
+    [
+      ['Revenue', 'The total of the bookings that check in during the period.'],
+      ['Tax', 'The tax on those bookings.'],
+      ['Received', 'What has been paid so far.'],
+      ['Outstanding', 'What is still to be paid.']
+    ],
+    'Group by shows one row per day, week or month.'),
+  'occupancy': reportHelp('Occupancy report', 'How full the rooms are, night by night.',
+    'The rooms occupied each night compared with the rooms you have. Cancelled bookings are left out.',
+    [
+      ['Average occupancy', 'The share of your rooms that was occupied, over all nights of the period.'],
+      ['Room nights sold', 'One room for one night counts as one.'],
+      ['Average daily rate', 'The average price of an occupied room per night.'],
+      ['Rooms', 'How many rooms the report counts.']
+    ],
+    'The day a guest leaves is not counted as an occupied night. The report covers at most 366 days at a time.'),
+  'arrivals-departures': reportHelp('Arrivals & departures report', 'Who is coming and who is leaving.',
+    'The guests due to check in or out in the period, by date, with what they still owe. Cancelled bookings are left out.',
+    [
+      ['Arrivals', 'Bookings that check in during the period.'],
+      ['Departures', 'Bookings that check out during the period.'],
+      ['Guests arriving', 'The number of people on the arriving bookings.'],
+      ['Balance due', 'What is still to be paid on the booking.']
+    ],
+    'A booking that arrives and leaves in the period has two rows, so its balance is in the total twice.'),
+  'outstanding-payments': reportHelp('Outstanding payments report', 'Which bookings are not fully paid.',
+    'The bookings that check in during the period and still have something to pay, largest balance first.',
+    [
+      ['Total owed', 'The sum of all open balances.'],
+      ['Bookings with a balance', 'How many bookings are not fully paid.'],
+      ['Largest balance', 'The highest amount owed on one booking.']
+    ]),
+  'cancellations': reportHelp('Cancellations report', 'What was cancelled, why, and what it cost.',
+    'The bookings cancelled during the period, with the reason given.',
+    [
+      ['Cancellations', 'How many bookings were cancelled.'],
+      ['Value lost', 'The total price of the cancelled bookings.'],
+      ['Nights freed', 'How many nights became free again.']
+    ])
+};
+
+const GENERAL_REPORT_HELP: HelpGuideData = {
+  title: 'Report help',
+  subtitle: 'How to choose a period and work with the table.',
+  searchExample: 'export',
+  sections: REPORT_COMMON
+};
+
+/** The help of one report, by its key in the URL (reports/:reportKey). */
+export function reportHelpFor(reportKey: string): HelpGuideData {
+  return REPORT_HELP[reportKey] ?? GENERAL_REPORT_HELP;
+}

@@ -164,6 +164,12 @@ export class BookingsService {
       `${this.apiUrl}/${encodeURIComponent(bookingId)}/checkin`, payload);
   }
 
+  /** Cancels a booking that has not been checked in. The reason is kept in its history. */
+  cancelBooking(bookingId: string, reason: string) {
+    return this.http.put<{ success: boolean; message: string }>(
+      `${this.apiUrl}/${encodeURIComponent(bookingId)}/cancel`, { userId: getCurrentUserId(), cancellationReason: reason });
+  }
+
   /** Takes a checked-in booking back to confirmed (a check-in done by mistake). */
   undoCheckIn(bookingId: string) {
     return this.http.put<{ success: boolean; message: string }>(

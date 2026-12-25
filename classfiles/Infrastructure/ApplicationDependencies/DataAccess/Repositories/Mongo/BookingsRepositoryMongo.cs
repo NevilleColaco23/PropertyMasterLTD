@@ -10,8 +10,8 @@ namespace PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repos
 {
     public class BookingsRepositoryMongo : RepositoryBaseMongo<Bookings, long>, IBookingsRepository
     {
-        public BookingsRepositoryMongo(IMongoDatabase database, IMapper mapper, ICounterService counterService)
-            : base(database, mapper, MongoCollections.BookingsCollection, counterService)
+        public BookingsRepositoryMongo(IMongoDatabase database, ICounterService counterService)
+            : base(database, MongoCollections.BookingsCollection, counterService)
         {
         }
     }

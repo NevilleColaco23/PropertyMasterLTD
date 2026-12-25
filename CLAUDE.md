@@ -36,7 +36,7 @@ The dev frontend calls `http://localhost:5000/api/v1` (`app/src/app/environments
 ## Repository layout gotchas
 
 - **The API project is `WebApi/` at the repo root.** `classfiles/` holds the shared libraries (Domain, Application, Infrastructure, MongoDBBackend).
-- `docs/` holds the feature docs (email, activity logging, demo property, widgets, CI/CD), `docs/design/` and `docs/notes/`. `scripts/mongo/{seed,fixes,debug}/` and `scripts/*.mongodb.js` hold ad-hoc MongoDB shell scripts (seeding, data fixes, debugging). Neither is part of the build.
+- `docs/` holds the feature docs (email, activity logging, demo property, widgets, CI/CD), `docs/design/` and `docs/notes/`. `scripts/mongo/{queries,seed,fixes,debug}/` and `scripts/*.mongodb.js` hold ad-hoc MongoDB shell scripts (everyday queries, seeding, data fixes, debugging). Neither is part of the build.
 - C# namespaces use the `PropertyMaster.*` prefix (e.g. `PropertyMaster.Application.Bookings.Commands`). The assemblies keep their old names (`MyWarehouse.WebApi.dll` etc.), because `web.config`, `entrypoint.sh` and the deploy start them by name; the user-secrets id and the JWT issuer/audience (`MyWarehouse`) are also unchanged.
 
 ## Backend architecture
@@ -49,6 +49,7 @@ Project dependency chain (everything is in `classfiles/` except `WebApi/`, `Mess
 - **Infrastructure** registers everything via the `AddMy*` / `UseMy*` extension methods called from `WebApi/Startup.cs` (auth, Swagger, versioning, CORS, error handling, persistence, application dependencies). Configuration flows through the static `Config` wrapper (`Config.Init(configuration)`) plus `AddMyInfrastructureConfiguration` (Azure Key Vault, user secrets). MongoDB uses `IgnoreExtraElementsConvention` globally, and the database name comes from `AppSettings:MongoDbDatabaseName` (default `ListingDB`).
 - **Activity logging**: controller actions carry attributes such as `[LogList("Bookings")]` / `[LogCreate(...)]` / `[ActivityLog(...)]` (`Application/UserActivity/Attributes`). `Infrastructure/Filters/ActivityLoggingActionFilter.cs` turns them into `UserActivityEvent`s. These go to Azure Service Bus (consumed by `AccessLogFunction`), or are written straight to MongoDB when Service Bus isn't configured (local dev). Human-readable messages are built by `ActivityDisplayMessageBuilder` / `ActivityMessageTemplates`.
 - **Email**: `EmailQueueService` inserts a row into the MongoDB `EmailOutbox` collection and signals `WebApi/Email/EmailOutboxProcessor`, a background service in the API that sends through the Resend REST API with retries. There is no Service Bus step.
+- **Database backup**: `DatabaseBackupController` (Admin Settings page) returns an encrypted backup of the whole database; the browser downloads it or uploads it to Google Drive. `DatabaseBackupTool` makes the key pair and decrypts. See `docs/database-backup.md`.
 - The health check is at `/health`.
 - **Tests** in `APIUnitProject.Tests` construct controllers or handlers directly with a mocked `IMediator`/repositories (`ControllersTest/`, `ApplicationTests/`, `DomainTests/`).
 

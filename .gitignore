@@ -406,3 +406,9 @@ AssistantEvaluation/results/
 # SonarQube scanner output and editor backups
 .sonarqube/
 *.backup
+
+# Database backups and private keys
+*.pmbackup
+*.archive.gz
+*.archive.gz.partial
+*.pem

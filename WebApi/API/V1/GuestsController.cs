@@ -46,6 +46,7 @@ namespace PropertyMaster.WebApi.API.V1
         /// Staff complete the rest of the details later.
         /// </summary>
         [HttpPost("quick")]
+        [BookingWriteAccess]
         public async Task<IActionResult> CreateQuick([FromBody] QuickGuestRequest request)
         {
             if (request == null || string.IsNullOrWhiteSpace(request.FirstName))
@@ -95,7 +96,7 @@ namespace PropertyMaster.WebApi.API.V1
         }
 
         /// <summary>
-        /// Search the guests of one property by name, email or phone number (case-insensitive)
+        /// Search the guests of one property by name, email or phone number (case-insensitive). At most 50 are returned.
         /// </summary>
         [HttpGet("search")]
         public async Task<IActionResult> Search([FromQuery] string q, [FromQuery] int propertyId, [FromQuery] int limit = 20)
@@ -120,7 +121,7 @@ namespace PropertyMaster.WebApi.API.V1
                 );
                 filter = Builders<BsonDocument>.Filter.And(filter, GuestScope.Filter(new[] { propertyId }));
 
-                var docs = await collection.Find(filter).Limit(limit).ToListAsync();
+                var docs = await collection.Find(filter).Limit(Math.Clamp(limit, 1, MaxSearchResults)).ToListAsync();
 
                 var results = docs.Select(d => new
                 {
@@ -168,6 +169,8 @@ namespace PropertyMaster.WebApi.API.V1
                 phoneNumber = GetString(doc, "phoneNumber")
             });
         }
+
+        private const int MaxSearchResults = 50;
 
         // --- helpers ---
         private static string GetString(BsonDocument d, string key)

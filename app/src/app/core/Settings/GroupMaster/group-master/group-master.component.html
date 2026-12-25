@@ -8,10 +8,15 @@
       </div>
     </div>
 
-    <button mat-flat-button type="button" class="add-btn" (click)="toggleNewGroupForm()">
-      <mat-icon>{{ showNewGroupForm ? 'close' : 'group_add' }}</mat-icon>
-      {{ showNewGroupForm ? 'Close' : 'New Group' }}
-    </button>
+    <div class="header-actions">
+      @if (canEdit) {
+        <button mat-flat-button type="button" class="add-btn" (click)="toggleNewGroupForm()">
+          <mat-icon>{{ showNewGroupForm ? 'close' : 'group_add' }}</mat-icon>
+          {{ showNewGroupForm ? 'Close' : 'New Group' }}
+        </button>
+      }
+      <app-help-button [help]="help" />
+    </div>
   </header>
 
   @if (showNewGroupForm) {
@@ -117,6 +122,7 @@
         <ng-container matColumnDef="members">
           <th mat-header-cell *matHeaderCellDef>Members</th>
           <td mat-cell *matCellDef="let group">
+            @if (canEdit) {
             <mat-form-field appearance="outline" class="members-field" subscriptSizing="dynamic">
               <mat-select multiple [(value)]="memberSelections[group.id]" (closed)="saveMembers(group)"
                           [attr.aria-label]="'Members of ' + group.name" placeholder="Add people">
@@ -130,6 +136,9 @@
                 }
               </mat-select>
             </mat-form-field>
+            } @else {
+              <span>{{ group.members.length }} {{ group.members.length === 1 ? 'member' : 'members' }}</span>
+            }
             @if (savingMembersFor === group.id) {
               <mat-progress-spinner mode="indeterminate" diameter="18" class="members-saving"></mat-progress-spinner>
             }

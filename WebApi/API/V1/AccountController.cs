@@ -44,6 +44,7 @@ public class AccountController : ControllerBase
 
     [AllowAnonymous]
     [HttpPost("login")]
+    [EnableRateLimiting(LoginRateLimit.PolicyName)]
     [LogCreate("User Session", Description = "User logged in")]
     public async Task<ActionResult<LoginResponseDto>> Login([FromBody] LoginDto login)
     {
@@ -58,6 +59,7 @@ public class AccountController : ControllerBase
     [AllowAnonymous]
     [ApiVersionNeutral]
     [HttpPost("/account/oauth2/access_token")]
+    [EnableRateLimiting(LoginRateLimit.PolicyName)]
     [ProducesResponseType(typeof(LoginResponseDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<LoginResponseDto>> LoginForm([FromForm] LoginDto login)
     {
@@ -77,6 +79,7 @@ public class AccountController : ControllerBase
 
     [AllowAnonymous]
     [HttpPost("loginExternal")]
+    [EnableRateLimiting(LoginRateLimit.PolicyName)]
     [LogCreate("User Session", Description = "User logged in via external provider")]
     public async Task<ActionResult<LoginResponseDto>> ExternalLogin(ExternalLoginDto login)
     {
@@ -115,6 +118,7 @@ public class AccountController : ControllerBase
 
     [AllowAnonymous]
     [HttpPost("guest-login")]
+    [EnableRateLimiting(LoginRateLimit.PolicyName)]
     [LogCreate("User Session", Description = "Guest user logged in")]
     public async Task<ActionResult<LoginResponseDto>> GuestLogin()
     {
@@ -126,12 +130,12 @@ public class AccountController : ControllerBase
         var demoPropertyId = int.TryParse(_configuration["GuestSettings:DemoPropertyId"], out var pid) ? pid : -1;
 
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
-            return StatusCode(503, "Guest login is not configured. Set GuestSettings in app configuration.");
+            return StatusCode(503, "Guest login is not configured. Set GuestSettings:Username and GuestSettings:Password (see the README).");
 
         // Auto-provision the guest account on first call — idempotent, safe every time
         await _userService.EnsureGuestUserAsync(username, password, demoPropertyId);
 
-        var result = await _userService.SignIn(username, password);
+        var result = await _userService.SignInGuestAsync(username);
         return await ProduceLoginResponse(result);
     }
 
@@ -154,6 +158,9 @@ public class AccountController : ControllerBase
         {
             return BadRequest("Username, email, and password and phone are required.");
         }
+
+        if (UserService.ParsePropertyCodes(signUpDto.PropertyCode).Count > UserService.MaxPropertyCodes)
+            return BadRequest($"Enter at most {UserService.MaxPropertyCodes} property codes. An administrator can add more properties later.");
 
         var user = new IdentityUser
         {
@@ -188,6 +195,7 @@ public class AccountController : ControllerBase
 
     [AllowAnonymous]
     [HttpPost("ConfirmEmail")]
+    [EnableRateLimiting(LoginRateLimit.PolicyName)]
     [LogUpdate("User Account", Description = "User confirmed email")]
     public async Task<ActionResult> ConfirmEmail([FromQuery] int userId, [FromQuery] string token)
     {

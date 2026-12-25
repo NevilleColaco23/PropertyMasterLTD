@@ -41,6 +41,19 @@ describe('BookingDetailsDialogComponent history', () => {
 
   const history = () => fixture.nativeElement.querySelector('app-booking-history') as HTMLElement | null;
 
+  const buttons = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('mat-dialog-actions button')).map(b => b.textContent!);
+
+  for (const [name, d] of Object.entries({
+    'a booking': data(), 'a checked-in booking': data('checkin'), 'a checked-out booking': data('checkout'),
+    'a maintenance block': data('maintenance'), 'a free day': { ...data(), booking: undefined }
+  })) {
+    it(`offers no change for ${name} without write access`, () => {
+      create({ ...d, propertyId: 1, userId: 1, readOnly: true });
+      expect(buttons().map(b => b.trim())).toEqual(['Close']);
+      expect(fixture.nativeElement.querySelector('.status-pill--button')).toBeNull();
+    });
+  }
+
   it('shows a collapsed History for a booking, and asks for nothing until it is opened', () => {
     create(data());
     expect(history()).not.toBeNull();

@@ -3,6 +3,7 @@ using MediatR;
 using System.Text.Json;
 using Moq;
 using PropertyMaster.Application.Assistant;
+using PropertyMaster.Application.Bookings;
 using PropertyMaster.Application.Bookings.Commands;
 using PropertyMaster.Application.Common.Bookings;
 using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
@@ -28,10 +29,12 @@ namespace APIUnitProject.Tests.AssistantTests
         private readonly FakePendingActions _pending = new();
         private readonly AssistantTurnContext _turn = new() { RequestId = "turn-1", ConversationId = Convo.A };
         private readonly Mock<IGuestMasterAccess> _guestAccess = new();
+        private readonly Mock<IBookingWriteAccess> _bookingAccess = new();
         private readonly FakeClock _clock = new();
 
         public AssistantToolsTests()
         {
+            MayChangeBookings(true);
             _guestAccess.Setup(g => g.ForUser(It.IsAny<int>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new GuestAccess(true, true, new[] { OwnProperty, OtherProperty, DemoProperty }));
             _mediator.Setup(m => m.Send(It.IsAny<GetRoomAvailabilityQuery>(), It.IsAny<CancellationToken>()))
@@ -45,7 +48,59 @@ namespace APIUnitProject.Tests.AssistantTests
         }
 
         private AssistantTools Tools() =>
-            new(_mediator.Object, _caller, _pending, _turn, _guestAccess.Object, _clock);
+            new(_mediator.Object, _caller, _pending, _turn, _guestAccess.Object, _bookingAccess.Object, _clock);
+
+        private void MayChangeBookings(bool allowed) =>
+            _bookingAccess.Setup(b => b.CanChangeAsync(It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(allowed);
+
+        // ----- Changing bookings needs the same write access as the booking screens -----
+
+        [Fact]
+        public async Task Without_write_access_neither_a_booking_nor_a_cancellation_can_be_prepared()
+        {
+            MayChangeBookings(false);
+            BookingVisible("BK1");
+
+            var create = Parse(await Tools().PrepareCreateBooking(OwnProperty, "101", "2026-12-20", "2026-12-22", 2, guestId: 5));
+            var cancel = Parse(await Tools().PrepareCancelBooking("BK1"));
+
+            Assert.Equal(BookingWriteAccess.RefusalMessage, create.GetProperty("error").GetString());
+            Assert.Equal(BookingWriteAccess.RefusalMessage, cancel.GetProperty("error").GetString());
+            Assert.Empty(_pending.Items);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Write_access_that_ended_after_preparing_stops_the_confirmation(bool create)
+        {
+            BookingVisible("BK1");
+            var prepared = Parse(create
+                ? await Tools().PrepareCreateBooking(OwnProperty, "101", "2026-12-20", "2026-12-22", 2, guestId: 5)
+                : await Tools().PrepareCancelBooking("BK1"));
+            Assert.Equal("awaiting_confirmation", prepared.GetProperty("status").GetString());
+            MayChangeBookings(false);
+            var nextTurn = new AssistantTurnContext { RequestId = "turn-2", ConversationId = Convo.A, LastUserMessage = "yes" };
+            var tools = new AssistantTools(_mediator.Object, _caller, _pending, nextTurn, _guestAccess.Object, _bookingAccess.Object, _clock);
+
+            var result = Parse(await tools.ConfirmPendingAction());
+
+            Assert.Equal(BookingWriteAccess.RefusalMessage, result.GetProperty("error").GetString());
+            _mediator.Verify(m => m.Send(It.IsAny<CreateBookingCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+            _mediator.Verify(m => m.Send(It.IsAny<CancelBookingCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task The_demo_guest_is_named_as_such_to_the_write_check()
+        {
+            _caller.Caller = new AssistantCaller(9, true);
+            _caller.Allowed = new() { DemoProperty };
+
+            await Tools().PrepareCreateBooking(DemoProperty, "101", "2026-12-20", "2026-12-22", 2, guestId: 5);
+
+            _bookingAccess.Verify(b => b.CanChangeAsync(9, true, It.IsAny<CancellationToken>()), Times.Once);
+            Assert.Single(_pending.Items);
+        }
 
         private static JsonElement Parse(string json) => JsonDocument.Parse(json).RootElement;
 

@@ -14,6 +14,7 @@ namespace APIUnitProject.Tests.ControllersTest
     {
         private const int Admin = 19;
         private const int Other = 42;
+        private static readonly DateTime Now = new(2026, 6, 1, 12, 0, 0, DateTimeKind.Utc);
 
         private readonly Mock<IMediator> _mediator = new();
         private readonly Mock<ISystemAdminStore> _admins = new();
@@ -73,7 +74,7 @@ namespace APIUnitProject.Tests.ControllersTest
             var r = UserAccessRules.Build(
                 new[] { User(1) },
                 new[] { Menu(10, "Bookings", "/propertyLanding/bookingsReport"), Menu(11, "Guest Master", "/propertyLanding/guest-master") },
-                new[] { new PermissionRecord(1, 10, "write", true), new PermissionRecord(1, 11, "READ", true) });
+                new[] { new PermissionRecord(1, 10, "write", true), new PermissionRecord(1, 11, "READ", true) }, Now);
 
             Assert.Equal(AccessLevels.Write, Cell(r, 1, 10)!.Level);
             Assert.Equal(AccessLevels.Read, Cell(r, 1, 11)!.Level);
@@ -85,7 +86,7 @@ namespace APIUnitProject.Tests.ControllersTest
         public void SwitchedOffPermission_IsNone_WithANote()
         {
             var r = UserAccessRules.Build(new[] { User(1) }, new[] { Menu(10, "Bookings", "/b") },
-                new[] { new PermissionRecord(1, 10, "write", false) });
+                new[] { new PermissionRecord(1, 10, "write", false) }, Now);
 
             var cell = Cell(r, 1, 10)!;
             Assert.Equal(AccessLevels.None, cell.Level);
@@ -94,10 +95,37 @@ namespace APIUnitProject.Tests.ControllersTest
         }
 
         [Fact]
+        public void ExpiredOrNotStartedPermission_IsNone_WithItsReason()
+        {
+            var r = UserAccessRules.Build(new[] { User(1), User(2, admin: true) }, new[] { Menu(10, "Bookings", "/b"), Menu(11, "Guests", "/g") }, new[]
+            {
+                new PermissionRecord(1, 10, "write", true, Now.AddDays(-9), Now.AddDays(-1)),
+                new PermissionRecord(1, 11, "read", true, Now.AddDays(1), Now.AddDays(9)),
+                new PermissionRecord(2, 10, "write", true, Now.AddDays(-9), Now.AddDays(-1))
+            }, Now);
+
+            Assert.Equal((AccessLevels.None, "Expired"), (Cell(r, 1, 10)!.Level, Cell(r, 1, 10)!.Note));
+            Assert.Equal((AccessLevels.None, "Not started yet"), (Cell(r, 1, 11)!.Level, Cell(r, 1, 11)!.Note));
+            Assert.Equal(AccessLevels.Write, Cell(r, 2, 10)!.Level);   // a system admin's access doesn't end with the dates
+        }
+
+        [Fact]
+        public void TwoPermissions_OneExpired_TheOtherCounts()
+        {
+            var r = UserAccessRules.Build(new[] { User(1) }, new[] { Menu(10, "Bookings", "/b") }, new[]
+            {
+                new PermissionRecord(1, 10, "write", true, null, Now.AddDays(-1)), new PermissionRecord(1, 10, "read", true)
+            }, Now);
+
+            var cell = Assert.Single(r.Access);
+            Assert.Equal((AccessLevels.Read, null), (cell.Level, cell.Note));
+        }
+
+        [Fact]
         public void HiddenPermission_IsHidden()
         {
             var r = UserAccessRules.Build(new[] { User(1) }, new[] { Menu(10, "Bookings", "/b") },
-                new[] { new PermissionRecord(1, 10, "hidden", true) });
+                new[] { new PermissionRecord(1, 10, "hidden", true) }, Now);
 
             Assert.Equal(AccessLevels.Hidden, Cell(r, 1, 10)!.Level);
         }
@@ -107,7 +135,7 @@ namespace APIUnitProject.Tests.ControllersTest
         {
             var menus = new[] { Menu(10, "User Account Master", SystemAdminMenus.UserAccountMasterPath) };
             var r = UserAccessRules.Build(new[] { User(1), User(2, admin: true) }, menus,
-                new[] { new PermissionRecord(1, 10, "write", true), new PermissionRecord(2, 10, "write", true) });
+                new[] { new PermissionRecord(1, 10, "write", true), new PermissionRecord(2, 10, "write", true) }, Now);
 
             Assert.True(r.Screens.Single().AdminOnly);
             Assert.Equal(AccessLevels.None, Cell(r, 1, 10)!.Level);
@@ -119,7 +147,7 @@ namespace APIUnitProject.Tests.ControllersTest
         public void MenuSwitchedOffForEveryone_IsNone()
         {
             var r = UserAccessRules.Build(new[] { User(1) }, new[] { Menu(10, "Old", "/old", visible: false) },
-                new[] { new PermissionRecord(1, 10, "write", true) });
+                new[] { new PermissionRecord(1, 10, "write", true) }, Now);
 
             Assert.Equal(AccessLevels.None, Cell(r, 1, 10)!.Level);
         }
@@ -128,7 +156,7 @@ namespace APIUnitProject.Tests.ControllersTest
         public void SeveralPermissions_TheStrongestActiveOneCounts()
         {
             var r = UserAccessRules.Build(new[] { User(1) }, new[] { Menu(10, "Bookings", "/b") },
-                new[] { new PermissionRecord(1, 10, "read", true), new PermissionRecord(1, 10, "write", true), new PermissionRecord(1, 10, "write", false) });
+                new[] { new PermissionRecord(1, 10, "read", true), new PermissionRecord(1, 10, "write", true), new PermissionRecord(1, 10, "write", false) }, Now);
 
             Assert.Equal(AccessLevels.Write, Assert.Single(r.Access).Level);
         }
@@ -137,7 +165,7 @@ namespace APIUnitProject.Tests.ControllersTest
         public void DeactivatedLogin_KeepsItsLevel_WithANote()
         {
             var r = UserAccessRules.Build(new[] { User(1, active: false) }, new[] { Menu(10, "Bookings", "/b") },
-                new[] { new PermissionRecord(1, 10, "write", true) });
+                new[] { new PermissionRecord(1, 10, "write", true) }, Now);
 
             Assert.Equal(AccessLevels.Write, Cell(r, 1, 10)!.Level);
             Assert.Equal("Login is deactivated", Cell(r, 1, 10)!.Note);
@@ -153,7 +181,7 @@ namespace APIUnitProject.Tests.ControllersTest
                 Menu(3, "Staff", null, order: 2, subItems: new[] { "Staff Master", "Departments" })
             };
 
-            var r = UserAccessRules.Build(new[] { User(1) }, menus, Array.Empty<PermissionRecord>());
+            var r = UserAccessRules.Build(new[] { User(1) }, menus, Array.Empty<PermissionRecord>(), Now);
 
             Assert.DoesNotContain(r.Screens, s => s.MenuId == 1);
             Assert.Equal("Admin Reports", r.Screens.Single(s => s.MenuId == 2).Section);
@@ -165,7 +193,7 @@ namespace APIUnitProject.Tests.ControllersTest
         public void PermissionsForUnknownUsersOrMenus_AreLeftOut()
         {
             var r = UserAccessRules.Build(new[] { User(1) }, new[] { Menu(10, "Bookings", "/b") },
-                new[] { new PermissionRecord(99, 10, "write", true), new PermissionRecord(1, 77, "write", true) });
+                new[] { new PermissionRecord(99, 10, "write", true), new PermissionRecord(1, 77, "write", true) }, Now);
 
             Assert.Empty(r.Access);
         }

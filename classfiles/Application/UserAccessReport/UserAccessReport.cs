@@ -1,5 +1,6 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
+using PropertyMaster.Application.Common.MenuPermissions;
 using PropertyMaster.Application.UserAccounts;
 
 namespace PropertyMaster.Application.UserAccessReport;
@@ -51,7 +52,7 @@ public sealed record GetUserAccessReportQuery : IRequest<UserAccessReportDto>;
 public sealed record MenuRecord(
     int Id, string Label, string? Path, int? ParentMenuId, int Order, bool IsVisible, List<(string Label, int Order)> SubItems);
 
-public sealed record PermissionRecord(int UserId, int MenuId, string AccessLevel, bool IsActive);
+public sealed record PermissionRecord(int UserId, int MenuId, string AccessLevel, bool IsActive, DateTime? From = null, DateTime? To = null);
 
 public interface IUserAccessReportStore
 {
@@ -98,7 +99,9 @@ public class MongoUserAccessReportStore : IUserAccessReportStore
                 x.Menu!.Value,
                 (Text(x.Doc, "AccessLevel", "accessLevel") ?? "").Trim().ToLowerInvariant(),
                 // The app's menu query needs isActive: true, so a missing or non-true value means switched off
-                Bool(x.Doc, "isActive", "IsActive")))
+                Bool(x.Doc, "isActive", "IsActive"),
+                MenuPermissionRule.Date(x.Doc, "From", "from"),
+                MenuPermissionRule.Date(x.Doc, "To", "to")))
             .ToList();
     }
 
@@ -130,11 +133,12 @@ public static class UserAccessRules
 {
     /// <summary>
     /// Builds the report the way the app decides what a user sees (GetMenuListQueryByUserId and
-    /// GetInitialDataForLandingPageQuery): an active permission that is not "hidden", on a visible menu, and for
-    /// system-admin-only menus, a system admin. With several permissions for one menu, the strongest counts.
+    /// GetInitialDataForLandingPageQuery): a permission that counts today (MenuPermissionRule) and is not "hidden", on a
+    /// visible menu, and for system-admin-only menus, a system admin. With several permissions for one menu, the
+    /// strongest that counts is used.
     /// </summary>
     public static UserAccessReportDto Build(IReadOnlyList<UserAccountDto> users, IReadOnlyList<MenuRecord> menus,
-        IReadOnlyList<PermissionRecord> permissions)
+        IReadOnlyList<PermissionRecord> permissions, DateTime nowUtc)
     {
         var menuById = menus.GroupBy(m => m.Id).ToDictionary(g => g.Key, g => g.First());
         var parentIds = menus.Where(m => m.ParentMenuId.HasValue).Select(m => m.ParentMenuId!.Value).ToHashSet();
@@ -166,7 +170,10 @@ public static class UserAccessRules
             var user = userById[group.Key.UserId];
             var screen = screenById[group.Key.MenuId];
 
-            var active = group.Where(p => p.IsActive).Select(p => Normalise(p.AccessLevel)).ToList();
+            // As in the app, a system admin's access doesn't end with the dates
+            var states = group.Select(p => (Level: Normalise(p.AccessLevel),
+                State: MenuPermissionRule.StateOf(p.IsActive, p.From, p.To, user.IsSystemAdmin ? null : nowUtc))).ToList();
+            var active = states.Where(p => p.State == MenuPermissionState.Counts).Select(p => p.Level).ToList();
             var granted = (active.Count > 0 ? active : group.Select(p => Normalise(p.AccessLevel)))
                 .OrderByDescending(AccessLevels.Rank).First();
 
@@ -175,7 +182,9 @@ public static class UserAccessRules
             if (active.Count == 0)
             {
                 level = AccessLevels.None;
-                note = "Permission is switched off";
+                note = states.Any(p => p.State == MenuPermissionState.NotStarted) ? "Not started yet"
+                    : states.Any(p => p.State == MenuPermissionState.Expired) ? "Expired"
+                    : "Permission is switched off";
             }
             else if (!screen.IsVisible)
             {
@@ -229,8 +238,11 @@ public class UserAccessReportHandler : IRequestHandler<GetUserAccessReportQuery,
     private readonly IMediator _mediator;
     private readonly IUserAccessReportStore _store;
 
-    public UserAccessReportHandler(IMediator mediator, IUserAccessReportStore store)
+    private readonly TimeProvider _clock;
+
+    public UserAccessReportHandler(IMediator mediator, IUserAccessReportStore store, TimeProvider? clock = null)
     {
+        _clock = clock ?? TimeProvider.System;
         _mediator = mediator;
         _store = store;
     }
@@ -241,6 +253,6 @@ public class UserAccessReportHandler : IRequestHandler<GetUserAccessReportQuery,
         var accounts = await _mediator.Send(new GetUserAccountsQuery(), ct);
         var menus = await _store.MenusAsync(ct);
         var permissions = await _store.PermissionsAsync(ct);
-        return UserAccessRules.Build(accounts.Users, menus, permissions);
+        return UserAccessRules.Build(accounts.Users, menus, permissions, _clock.GetUtcNow().UtcDateTime);
     }
 }

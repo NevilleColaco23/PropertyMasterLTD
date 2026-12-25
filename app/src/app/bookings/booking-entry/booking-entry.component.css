@@ -317,15 +317,31 @@ mat-form-field mat-icon[matPrefix] {
 .doc-name { font-size: 14px; font-weight: 500; color: #101828; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .doc-sub { font-size: 12px; color: #667085; }
 .docs-note { margin: 8px 0 0; font-size: 13px; color: #667085; text-align: right; }
+.saved-docs { margin: 20px 0; }
+.saved-docs h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: #101828; }
+.doc-list li > mat-icon.doc-ok { color: #12b76a; }
+.doc-list li > mat-icon.doc-failed, .doc-sub.doc-failed { color: #b42318; }
 
 @media (max-width: 900px) {
-  .layout { grid-template-columns: 1fr; }
+  .layout { grid-template-columns: minmax(0, 1fr); }
   .summary-col { position: static; }
 }
 
 @media (max-width: 600px) {
   .row { flex-direction: column; gap: 0; }
   .row mat-form-field.narrow { flex: 1; }
+
+  /* The draft status gets its own line, or it squeezes the title to one word per line */
+  .page-header { flex-wrap: wrap; }
+  .draft-status { order: 1; flex: 1 0 100%; }
+  .draft-status .discard-btn { margin-left: auto; }
+  .step-count { white-space: nowrap; }
+
+  /* The five steps share the width of the screen instead of widening the page */
+  .booking-stepper ::ng-deep .mat-horizontal-stepper-header-container { padding: 0 4px; }
+  .booking-stepper ::ng-deep .mat-horizontal-stepper-header { flex: 1 1 0; min-width: 0; padding: 16px 2px; }
+  .booking-stepper ::ng-deep .mat-stepper-horizontal-line { display: none; }
+  .booking-stepper ::ng-deep .mat-step-label { min-width: 0; font-size: 12px; }
 }
 
 /* Guest fields that are blank on the guest record */

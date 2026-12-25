@@ -1,8 +1,6 @@
-﻿using PropertyMaster.Application.Common.Mapping;
+﻿namespace PropertyMaster.Application.Property.GetProperty;
 
-namespace PropertyMaster.Application.Property.GetProperty;
-
-public class GetPropertyDto : IMapFrom<Domain.Property.Property>
+public class GetPropertyDto
 {
     public int Id { get; init; }
     public string Name { get; init; }
@@ -19,23 +17,6 @@ public class GetPropertyDto : IMapFrom<Domain.Property.Property>
     public int? DeletedBy { get; init; }
 
     public GetPropertyDto() { }
-
-    public void Mapping(Profile profile)
-    {
-        profile.CreateMap<Domain.Property.Property, GetPropertyDto>()
-            .ForMember(dest => dest.CompanyLogoURL, opt => opt.MapFrom(src => src.CompanyLogoURL))
-            .ForMember(dest => dest.Active, opt => opt.MapFrom(src => src.Active))
-            .ForMember(dest => dest.PropertyCode, opt => opt.MapFrom(src => src.PropertyCode))
-            .ForMember(dest => dest.CreatedAt, opt => opt.MapFrom(src => src.CreatedAt))
-            .ForMember(dest => dest.CreatedBy, opt => opt.MapFrom(src => src.CreatedBy))
-            .ForMember(dest => dest.UpdatedAt, opt => opt.MapFrom(src => src.UpdatedAt))
-            .ForMember(dest => dest.UpdatedBy, opt => opt.MapFrom(src => src.UpdatedBy))
-            .ForMember(dest => dest.IsDeleted, opt => opt.MapFrom(src => src.IsDeleted))
-            .ForMember(dest => dest.DeletedAt, opt => opt.MapFrom(src => src.DeletedAt))
-            .ForMember(dest => dest.DeletedBy, opt => opt.MapFrom(src => src.DeletedBy))
-            // Rooms live in the Room collection; the property queries fill them with a $lookup (PropertyRoomsLookup)
-            .ForMember(dest => dest.Rooms, opt => opt.Ignore());
-    }
 }
 
 public class RoomDto

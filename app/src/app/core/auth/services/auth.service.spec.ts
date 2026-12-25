@@ -107,6 +107,51 @@ describe('AuthService (refresh-token sign-in)', () => {
     expect(done).toBeTrue();
   });
 
+  describe('booking drafts', () => {
+    const token = (sub: string) => `h.${btoa(JSON.stringify({ sub }))}.s`;
+    const drafts = () => Object.keys(localStorage).filter(k => k.startsWith('bookingDraft:')).sort();
+
+    beforeEach(() => {
+      for (const key of ['bookingDraft:7:1', 'bookingDraft:7:-1', 'bookingDraft:70:1', 'bookingDraft:8:1', 'other'])
+        localStorage.setItem(key, '{}');
+      auth = TestBed.inject(AuthService);
+      setAccessToken(token('7'));
+    });
+
+    it('signing out removes the drafts of that user only', async () => {
+      auth.signOut().subscribe();
+      (await request('/auth/logout')).flush({});
+
+      expect(drafts()).toEqual(['bookingDraft:70:1', 'bookingDraft:8:1']);
+      expect(localStorage.getItem('other')).toBe('{}');
+    });
+
+    it('an expired session keeps them', async () => {
+      auth.refresh().subscribe();
+      (await request('/auth/refresh')).flush(null, { status: 401, statusText: 'Unauthorized' });
+      await sleep(20);
+
+      expect(auth.isSignedIn()).toBeFalse();
+      expect(drafts().length).toBe(4);
+    });
+
+    it('a session the API has ended (changed password) keeps them', () => {
+      auth.endSession();
+      expect(drafts().length).toBe(4);
+    });
+  });
+
+  it('ending a session the API has already ended signs out here, without calling the API', async () => {
+    auth = TestBed.inject(AuthService);
+    setAccessToken('some-token');
+
+    auth.endSession();
+
+    expect(auth.isSignedIn()).toBeFalse();
+    expect(router.navigate).toHaveBeenCalledWith(['/']);
+    backend.expectNone(`${environment.apiUrl}/auth/logout`);
+  });
+
   it('sign-out still completes when the API cannot be reached', async () => {
     auth = TestBed.inject(AuthService);
     setAccessToken('some-token');

@@ -23,6 +23,10 @@ namespace PropertyMaster.WebApi.API.V1
     [Route("api/v{v:apiVersion}/dashboard")]
     public class DashboardController : ControllerBase
     {
+        // A number outside these is brought back to the nearest one
+        private const int MaxLimit = 100;
+        private const int MaxDaysBack = 366;
+
         private readonly IMediator _mediator;
         private readonly IUserPropertyScope _propertyScope;
 
@@ -340,7 +344,7 @@ namespace PropertyMaster.WebApi.API.V1
         /// Get the signed-in user's recent activity for the dashboard
         /// </summary>
         /// <param name="userId">Ignored: the signed-in user is used</param>
-        /// <param name="limit">Number of items to return</param>
+        /// <param name="limit">Number of items to return (1 to 100)</param>
         /// <returns>List of recent activities</returns>
         [HttpGet("activity/recent")]
         [ProducesResponseType(typeof(List<ActivityItemResponse>), 200)]
@@ -354,7 +358,7 @@ namespace PropertyMaster.WebApi.API.V1
             var result = await _mediator.Send(new GetRecentActivityQuery
             {
                 UserId = SignedInUserId,
-                Limit = limit,
+                Limit = Math.Clamp(limit, 1, MaxLimit),
                 PropertyIds = await AllowedPropertyIds(null)
             });
             return Ok(result);
@@ -364,7 +368,7 @@ namespace PropertyMaster.WebApi.API.V1
         /// Get recent bookings for dashboard
         /// </summary>
         /// <param name="userId">Ignored: the signed-in user is used</param>
-        /// <param name="limit">Number of items to return</param>
+        /// <param name="limit">Number of items to return (1 to 100)</param>
         /// <param name="propertyIds">Optional property IDs to narrow to</param>
         /// <returns>List of recent bookings</returns>
         [HttpGet("activity/recent-bookings")]
@@ -381,7 +385,7 @@ namespace PropertyMaster.WebApi.API.V1
             var result = await _mediator.Send(new GetRecentBookingsQuery
             {
                 UserId = SignedInUserId,
-                Limit = limit,
+                Limit = Math.Clamp(limit, 1, MaxLimit),
                 PropertyIds = allowed
             });
             return Ok(result);
@@ -391,7 +395,7 @@ namespace PropertyMaster.WebApi.API.V1
         /// Universal widget data: runs the DataSource definition stored on the widget's WidgetLibrary document
         /// </summary>
         /// <param name="widgetId">The widget's WidgetId</param>
-        /// <param name="limit">Maximum number of rows to return</param>
+        /// <param name="limit">Maximum number of rows to return (1 to 100)</param>
         /// <param name="propertyIds">Optional property IDs to narrow to</param>
         [HttpGet("widgets/{widgetId}/data")]
         [ProducesResponseType(typeof(WidgetDataResponse), 200)]
@@ -409,7 +413,7 @@ namespace PropertyMaster.WebApi.API.V1
                 var result = await _mediator.Send(new GetWidgetDataQuery
                 {
                     WidgetId = widgetId,
-                    Limit = limit,
+                    Limit = Math.Clamp(limit, 1, MaxLimit),
                     PropertyIds = allowed
                 });
                 return result == null ? NotFound(new { message = $"Widget '{widgetId}' has no data source" }) : Ok(result);
@@ -457,7 +461,7 @@ namespace PropertyMaster.WebApi.API.V1
         /// Get booking trends for chart widget
         /// </summary>
         /// <param name="userId">Ignored: the signed-in user is used</param>
-        /// <param name="daysBack">Number of days to look back (default: 30)</param>
+        /// <param name="daysBack">Number of days to look back (1 to 366, default: 30)</param>
         /// <param name="groupBy">Grouping: day, week, or month (default: day)</param>
         /// <param name="propertyIds">Optional property IDs to narrow to</param>
         /// <returns>Booking trends data</returns>
@@ -476,7 +480,7 @@ namespace PropertyMaster.WebApi.API.V1
             var result = await _mediator.Send(new GetBookingTrendsQuery
             {
                 UserId = SignedInUserId,
-                DaysBack = daysBack,
+                DaysBack = Math.Clamp(daysBack, 1, MaxDaysBack),
                 GroupBy = groupBy,
                 PropertyIds = allowed
             });

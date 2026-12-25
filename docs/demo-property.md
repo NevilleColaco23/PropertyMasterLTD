@@ -122,6 +122,8 @@ has none in the `Room` collection yet:
 - **Guest login** (`UserService.EnsureGuestUserAsync` → `EnsureDemoRoomsAsync`) creates six default rooms
   (`R101` Standard Single, `R102` Standard Double, `R201` Deluxe King, `R202` Deluxe Twin, `R301` Junior Suite,
   `R401` Presidential Suite) if the demo property has no rooms on the first guest login.
+- The guest account (`GuestSettings:Username`) only signs in through the guest login button (`UserService.SignInGuestAsync`).
+  The normal login refuses it before the password check, so nobody can lock it with wrong passwords.
 
 The room planner, booking form, reports, dashboard KPIs and the property list/selector all read rooms from the
 `Room` collection.
