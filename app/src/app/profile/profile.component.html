@@ -1,8 +1,11 @@
 <div class="profile-page">
-  <button mat-button class="back-btn" type="button" (click)="goBack()">
-    <mat-icon>arrow_back</mat-icon>
-    Back to dashboard
-  </button>
+  <div class="profile-top">
+    <button mat-button class="back-btn" type="button" (click)="goBack()">
+      <mat-icon>arrow_back</mat-icon>
+      Back to dashboard
+    </button>
+    <app-help-button [help]="help" />
+  </div>
 
   @if (user$ | async; as user) {
     <div class="profile-layout">

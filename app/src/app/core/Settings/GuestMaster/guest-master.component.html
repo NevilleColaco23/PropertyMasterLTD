@@ -7,9 +7,12 @@
         <p>Guest profiles, photos and identity documents for your properties.</p>
       </div>
     </div>
-    @if (canEdit()) {
-      <button mat-flat-button type="button" class="btn-primary" (click)="newGuest()"><mat-icon>person_add</mat-icon> New guest</button>
-    }
+    <div class="header-actions">
+      @if (canEdit()) {
+        <button mat-flat-button type="button" class="btn-primary" (click)="newGuest()"><mat-icon>person_add</mat-icon> New guest</button>
+      }
+      <app-help-button [help]="help" />
+    </div>
   </header>
 
   <div class="layout" [class.detail-open]="selectedId() !== null || mode() === 'new'">

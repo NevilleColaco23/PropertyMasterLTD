@@ -17,6 +17,8 @@ import { APP_CONFIG, AppConfig } from '../../../../configuration/app.config.toke
 import { ErrorHandlingService } from '../../../system/service/error-handling-service.service';
 import { AuthService } from '../../../auth/services/auth.service';
 import { PermissionDialogComponent, PermissionDialogData } from '../permission-dialog/permission-dialog.component';
+import { HelpButtonComponent } from '../../../../shared/help-button/help-button.component';
+import { MENU_ACCESS_HELP } from '../../../../shared/page-help/admin-help.content';
 
 interface User {
   id: number;
@@ -62,6 +64,7 @@ interface MenuPermissionRow extends Menu {
   selector: 'app-menu-access-map',
   standalone: true,
   imports: [
+    HelpButtonComponent,
     CommonModule,
     FormsModule,
     MatButtonModule,
@@ -80,6 +83,9 @@ interface MenuPermissionRow extends Menu {
   styleUrl: './menu-access-map.css',
 })
 export class MenuAccessMap implements OnInit, AfterViewInit {
+  /** The text of the Help button. */
+  readonly help = MENU_ACCESS_HELP;
+
   @ViewChild(MatPaginator) paginator!: MatPaginator;
   @ViewChild(MatSort) sort!: MatSort;
 

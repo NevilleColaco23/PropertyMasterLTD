@@ -10,6 +10,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { Observable } from 'rxjs';
 import { NotificationService } from '../../../services/notification.service';
 import { PropertyOption, UserAccount, UserAccountsService, UserPropertyAccess } from './user-accounts.service';
+import { HelpButtonComponent } from '../../../shared/help-button/help-button.component';
+import { USER_ACCOUNTS_HELP } from '../../../shared/page-help/admin-help.content';
 
 type StatusFilter = 'all' | 'active' | 'deactivated' | 'pending' | 'admins';
 
@@ -20,12 +22,15 @@ type StatusFilter = 'all' | 'active' | 'deactivated' | 'pending' | 'admins';
 @Component({
   selector: 'app-user-accounts',
   standalone: true,
-  imports: [DatePipe, MatButtonModule, MatIconModule, MatProgressBarModule, MatSlideToggleModule, MatSelectModule,
+  imports: [HelpButtonComponent, DatePipe, MatButtonModule, MatIconModule, MatProgressBarModule, MatSlideToggleModule, MatSelectModule,
     MatFormFieldModule, MatTooltipModule],
   templateUrl: './user-accounts.component.html',
   styleUrl: './user-accounts.component.css'
 })
 export class UserAccountsComponent implements OnInit {
+  /** The text of the Help button. */
+  readonly help = USER_ACCOUNTS_HELP;
+
   private api = inject(UserAccountsService);
   private notify = inject(NotificationService);
 

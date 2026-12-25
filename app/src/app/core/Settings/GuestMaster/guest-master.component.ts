@@ -17,6 +17,8 @@ import { Observable, Subject, catchError, concatMap, debounceTime, distinctUntil
 import { NotificationService } from '../../../services/notification.service';
 import { PropertySelectionComponent } from '../../../property/property-selection/property-selection.component';
 import { GuestCounts, GuestDetails, GuestDocument, GuestFields, GuestFilter, GuestListItem, GuestMasterService } from './guest-master.service';
+import { HelpButtonComponent } from '../../../shared/help-button/help-button.component';
+import { GUEST_MASTER_HELP } from '../../../shared/page-help/master-help.content';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const PHOTO_SIZE = 512;
@@ -31,12 +33,15 @@ const KEY_FIELDS: { key: keyof GuestFields; label: string }[] = [
 @Component({
   selector: 'app-guest-master',
   standalone: true,
-  imports: [DatePipe, ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule,
+  imports: [HelpButtonComponent, DatePipe, ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule,
     MatTabsModule, MatFormFieldModule, MatInputModule, MatSelectModule],
   templateUrl: './guest-master.component.html',
   styleUrl: './guest-master.component.css'
 })
 export class GuestMasterComponent implements OnInit, OnDestroy {
+  /** The text of the Help button. */
+  readonly help = GUEST_MASTER_HELP;
+
   private service = inject(GuestMasterService);
   private notify = inject(NotificationService);
   private sanitizer = inject(DomSanitizer);

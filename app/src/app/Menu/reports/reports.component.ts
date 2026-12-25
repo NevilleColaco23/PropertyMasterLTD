@@ -25,6 +25,8 @@
   import { BookingViewDialogComponent, BookingViewDialogData, BookingViewDialogResult } from '../../bookings/booking-view-dialog/booking-view-dialog.component';
   import { NotificationService } from '../../services/notification.service';
   import { BookingsService } from '../../bookings/services/bookings.service';
+  import { HelpButtonComponent } from '../../shared/help-button/help-button.component';
+  import { BOOKINGS_REPORT_HELP } from '../../shared/page-help/bookings-help.content';
 
   export interface Booking {
     _id: string;
@@ -41,13 +43,16 @@
   @Component({
     selector: 'app-reports',
     standalone: true,
-    imports: [MatProgressBarModule, MatTableModule, MatIconModule, MatPaginatorModule, MatButtonModule,
+    imports: [HelpButtonComponent, MatProgressBarModule, MatTableModule, MatIconModule, MatPaginatorModule, MatButtonModule,
       MatTooltipModule, DatePipe, CurrencyPipe, CommonModule, MatSortModule, RouterModule],
     templateUrl: './reports.component.html',
     styleUrl: './reports.component.css'
   })
 
   export class ReportsComponent implements OnInit, AfterViewInit {
+    /** The text of the Help button. */
+    readonly help = BOOKINGS_REPORT_HELP;
+
 
     /** The data columns the user can show, hide or reorder (keys match the matColumnDef ids). The actions column is always last. */
     readonly allColumns: { key: string; label: string }[] = [

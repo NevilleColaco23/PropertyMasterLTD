@@ -10,11 +10,14 @@
       </div>
     </div>
 
-    <button mat-stroked-button class="export-btn" (click)="exportCsv()" [disabled]="!rows().length"
-            matTooltip="Exports the columns and rows you are looking at">
-      <mat-icon>download</mat-icon>
-      Export CSV
-    </button>
+    <div class="header-actions">
+      <button mat-stroked-button class="export-btn" (click)="exportCsv()" [disabled]="!rows().length"
+              matTooltip="Exports the columns and rows you are looking at">
+        <mat-icon>download</mat-icon>
+        Export CSV
+      </button>
+      <app-help-button [help]="help" />
+    </div>
   </header>
 
   <section class="filters" aria-label="Report filters">

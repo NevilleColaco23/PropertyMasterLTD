@@ -10,10 +10,13 @@
       </div>
     </div>
 
-    <button mat-flat-button class="new-booking-btn" routerLink="/propertyLanding/bookingsReport/new">
-      <mat-icon>add</mat-icon>
-      New Booking
-    </button>
+    <div class="header-actions">
+      <button mat-flat-button class="new-booking-btn" routerLink="/propertyLanding/bookingsReport/new">
+        <mat-icon>add</mat-icon>
+        New Booking
+      </button>
+      <app-help-button [help]="help" />
+    </div>
   </header>
 
   @if (filterMode) {

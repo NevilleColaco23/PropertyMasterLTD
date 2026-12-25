@@ -7,8 +7,8 @@
         <p>The hotel documents the assistant answers from, for {{ propertyName() || 'your property' }}. Uploading a file with the same name again replaces that document.</p>
       </div>
     </div>
-    @if (properties()?.length) {
-      <div class="header-actions">
+    <div class="header-actions">
+      @if (properties()?.length) {
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="property-picker">
           <mat-label>Property</mat-label>
           <mat-select [value]="propertyId()" (selectionChange)="selectProperty($event.value)" [disabled]="uploading()">
@@ -16,8 +16,9 @@
           </mat-select>
         </mat-form-field>
         <button mat-stroked-button type="button" (click)="load()" [disabled]="loading()"><mat-icon>refresh</mat-icon> Refresh</button>
-      </div>
-    }
+      }
+      <app-help-button [help]="help" />
+    </div>
   </header>
 
   @if (properties() === null) {

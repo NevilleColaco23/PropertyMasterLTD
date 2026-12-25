@@ -14,6 +14,8 @@ import { catchError, map, of, finalize } from 'rxjs';
 import { APP_CONFIG, AppConfig } from '../../configuration/app.config.token';
 import { ErrorHandlingService } from '../../core/system/service/error-handling-service.service';
 import { PropertyDialogComponent, PropertyDialogData } from './property-dialog/property-dialog.component';
+import { HelpButtonComponent } from '../../shared/help-button/help-button.component';
+import { PROPERTY_MASTER_HELP } from '../../shared/page-help/master-help.content';
 
 interface Property {
   id: number;
@@ -42,6 +44,7 @@ interface RoomData {
   selector: 'app-property-master',
   standalone: true,
   imports: [
+    HelpButtonComponent,
     CommonModule,
     FormsModule,
     MatButtonModule,
@@ -58,6 +61,9 @@ interface RoomData {
   styleUrl: './property-master.component.css',
 })
 export class PropertyMasterComponent implements OnInit, AfterViewInit {
+  /** The text of the Help button. */
+  readonly help = PROPERTY_MASTER_HELP;
+
   @ViewChild(MatPaginator) paginator!: MatPaginator;
   @ViewChild(MatSort) sort!: MatSort;
 

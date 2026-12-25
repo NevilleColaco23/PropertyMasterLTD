@@ -12,7 +12,8 @@
 .page { padding: 24px; max-width: 960px; margin: 0 auto; box-sizing: border-box; text-align: left; color: var(--ink); }
 
 .page-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
-.title { display: flex; align-items: center; gap: 14px; }
+/* A long subtitle wraps instead of pushing the buttons to a new line */
+.title { flex: 1 1 320px; min-width: 0; display: flex; align-items: center; gap: 14px; }
 .title-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: #fff; box-shadow: 0 6px 16px rgba(109, 40, 217, 0.25); }
 .title h1 { margin: 0; font-size: 22px; font-weight: 700; }
 .title p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }

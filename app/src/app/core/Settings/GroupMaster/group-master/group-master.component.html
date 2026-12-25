@@ -8,10 +8,13 @@
       </div>
     </div>
 
-    <button mat-flat-button type="button" class="add-btn" (click)="toggleNewGroupForm()">
-      <mat-icon>{{ showNewGroupForm ? 'close' : 'group_add' }}</mat-icon>
-      {{ showNewGroupForm ? 'Close' : 'New Group' }}
-    </button>
+    <div class="header-actions">
+      <button mat-flat-button type="button" class="add-btn" (click)="toggleNewGroupForm()">
+        <mat-icon>{{ showNewGroupForm ? 'close' : 'group_add' }}</mat-icon>
+        {{ showNewGroupForm ? 'Close' : 'New Group' }}
+      </button>
+      <app-help-button [help]="help" />
+    </div>
   </header>
 
   @if (showNewGroupForm) {

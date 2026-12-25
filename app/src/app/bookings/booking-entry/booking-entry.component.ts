@@ -27,6 +27,8 @@ import { BookingReceipt, downloadBookingPdf } from './booking-pdf';
 import { AuthService } from '../../core/auth/services/auth.service';
 import { getCurrentUserId } from '../../core/auth/current-user';
 import { RoomChartComponent } from './room-chart/room-chart.component';
+import { HelpButtonComponent } from '../../shared/help-button/help-button.component';
+import { NEW_BOOKING_HELP } from '../../shared/page-help/bookings-help.content';
 
 /** The booking form's steps, in order. */
 const STEP_LABELS = ['Stay', 'Room', 'Guest', 'Payment', 'Documents'];
@@ -89,12 +91,15 @@ function dateRangeValidator(group: AbstractControl) {
 @Component({
   selector: 'app-booking-entry',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatDatepickerModule, MatNativeDateModule, MatCheckboxModule, MatAutocompleteModule, MatProgressSpinnerModule, MatTooltipModule, MatStepperModule, RoomChartComponent],
+  imports: [HelpButtonComponent, CommonModule, ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatDatepickerModule, MatNativeDateModule, MatCheckboxModule, MatAutocompleteModule, MatProgressSpinnerModule, MatTooltipModule, MatStepperModule, RoomChartComponent],
   providers: [{ provide: STEPPER_GLOBAL_OPTIONS, useValue: { showError: true, displayDefaultIndicatorType: false } }],
   templateUrl: './booking-entry.component.html',
   styleUrls: ['./booking-entry.component.css']
 })
 export class BookingEntryComponent implements OnInit, OnDestroy {
+  /** The text of the Help button. */
+  readonly help = NEW_BOOKING_HELP;
+
   private fb = inject(FormBuilder);
   bookingsService = inject(BookingsService);
   router = inject(Router);

@@ -14,6 +14,7 @@
         Booking {{ booking.bookingId }} · Room {{ booking.roomNumber }}
       </p>
     </div>
+    <app-help-button [help]="help" />
   </div>
 
   <div class="state" *ngIf="loading"><mat-spinner diameter="36"></mat-spinner><p>Loading booking...</p></div>

@@ -210,3 +210,6 @@ dd.blank { font-weight: 400; color: var(--faint); font-style: italic; }
   .photo-tools { opacity: 1; } /* no hover on touch */
   .doc-delete { opacity: 1; }
 }
+
+/* ---------- Header buttons ---------- */
+.header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }

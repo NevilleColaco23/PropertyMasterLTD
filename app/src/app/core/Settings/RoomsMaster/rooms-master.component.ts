@@ -15,6 +15,8 @@ import { NotificationService } from '../../../services/notification.service';
 import { PropertySelectionComponent } from '../../../property/property-selection/property-selection.component';
 import { PropertyModel, UserPropertyAccessService } from '../../../property/services/user-property-access.service';
 import { RoomFields, RoomMaster, RoomsMasterService } from './rooms-master.service';
+import { HelpButtonComponent } from '../../../shared/help-button/help-button.component';
+import { ROOMS_MASTER_HELP } from '../../../shared/page-help/master-help.content';
 
 type StatusFilter = 'all' | 'active' | 'inactive';
 
@@ -25,12 +27,15 @@ type StatusFilter = 'all' | 'active' | 'inactive';
 @Component({
   selector: 'app-rooms-master',
   standalone: true,
-  imports: [DecimalPipe, ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressBarModule, MatSlideToggleModule,
+  imports: [HelpButtonComponent, DecimalPipe, ReactiveFormsModule, MatButtonModule, MatIconModule, MatProgressBarModule, MatSlideToggleModule,
     MatSelectModule, MatFormFieldModule, MatInputModule, MatAutocompleteModule, MatTooltipModule],
   templateUrl: './rooms-master.component.html',
   styleUrl: './rooms-master.component.css'
 })
 export class RoomsMasterComponent implements OnInit {
+  /** The text of the Help button. */
+  readonly help = ROOMS_MASTER_HELP;
+
   private api = inject(RoomsMasterService);
   private propertiesApi = inject(UserPropertyAccessService);
   private notify = inject(NotificationService);

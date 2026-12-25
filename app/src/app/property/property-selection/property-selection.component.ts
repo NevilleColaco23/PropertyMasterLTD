@@ -12,16 +12,21 @@ import { APP_CONFIG, AppConfig } from '../../configuration/app.config.token';
 import { ActivityMessages } from '../../constants/activity-messages';
 import { AuthService } from '../../core/auth/services/auth.service';
 import { NotificationService } from '../../services/notification.service';
+import { HelpButtonComponent } from '../../shared/help-button/help-button.component';
+import { PROPERTY_SELECTION_HELP } from '../../shared/page-help/master-help.content';
 
 
 @Component({
   selector: 'app-property-selection',
   standalone: true,
-  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatCheckboxModule],
+  imports: [HelpButtonComponent, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatCheckboxModule],
   templateUrl: './property-selection.component.html',
   styleUrls: ['./property-selection.component.css']
 })
 export class PropertySelectionComponent implements OnInit {
+  /** The text of the Help button. */
+  readonly help = PROPERTY_SELECTION_HELP;
+
 
   toppings = new FormControl<PropertyModel[] | null>([]);
   toppingList: PropertyModel[] = [];

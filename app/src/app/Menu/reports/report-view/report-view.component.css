@@ -420,3 +420,6 @@ tfoot td {
   background: #ffffff;
   font: inherit;
 }
+
+/* ---------- Header buttons ---------- */
+.header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }

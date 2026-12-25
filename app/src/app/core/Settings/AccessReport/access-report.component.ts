@@ -10,6 +10,8 @@ import { UserAccountsService } from '../UserAccounts/user-accounts.service';
 import {
   AccessReportFilters, AccessReportOptions, AccessReportPage, AccessReportRow, AccessReportService
 } from './access-report.service';
+import { HelpButtonComponent } from '../../../shared/help-button/help-button.component';
+import { ACCESS_REPORT_HELP } from '../../../shared/page-help/admin-help.content';
 
 export type Period = 'today' | '7d' | '30d' | 'custom';
 
@@ -65,11 +67,14 @@ export function toCsv(rows: AccessReportRow[]): string {
 @Component({
   selector: 'app-access-report',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
+  imports: [HelpButtonComponent, DatePipe, DecimalPipe, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
   templateUrl: './access-report.component.html',
   styleUrl: './access-report.component.css'
 })
 export class AccessReportComponent implements OnInit, OnDestroy {
+  /** The text of the Help button. */
+  readonly help = ACCESS_REPORT_HELP;
+
   private api = inject(AccessReportService);
   private accounts = inject(UserAccountsService);
   private notify = inject(NotificationService);

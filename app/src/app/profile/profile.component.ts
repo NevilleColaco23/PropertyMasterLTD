@@ -14,6 +14,8 @@ import { ProfileSettingsDialogComponent, ProfileSettingsData } from './profile-s
 import { TeamFeedWidgetComponent } from '../widgets/team-feed-widget/team-feed-widget.component';
 import { PropertyModel, UserPropertyAccessService } from '../property/services/user-property-access.service';
 import { PropertySelectionComponent } from '../property/property-selection/property-selection.component';
+import { HelpButtonComponent } from '../shared/help-button/help-button.component';
+import { PROFILE_HELP } from '../shared/page-help/master-help.content';
 
 /**
  * The user's profile, with the Team Feed of the selected property beside it. The feed is the same Team Feed widget as
@@ -23,6 +25,7 @@ import { PropertySelectionComponent } from '../property/property-selection/prope
   selector: 'app-profile',
   standalone: true,
   imports: [
+    HelpButtonComponent,
     CommonModule,
     MatButtonModule,
     MatIconModule,
@@ -34,6 +37,9 @@ import { PropertySelectionComponent } from '../property/property-selection/prope
   styleUrls: ['./profile.component.css']
 })
 export class ProfileComponent implements OnInit {
+  /** The text of the Help button. */
+  readonly help = PROFILE_HELP;
+
   user$!: Observable<AuthenticationSuccessData | null>;
   isGuest = false;
   posts$!: Observable<Post[]>;

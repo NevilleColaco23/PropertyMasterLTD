@@ -21,6 +21,8 @@
 }
 
 .page-title {
+  flex: 1 1 320px; /* a long subtitle wraps instead of pushing the buttons to a new line */
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -484,4 +486,12 @@ mat-paginator {
   padding: 8px 16px;
   font-size: 13px;
   color: #b42318;
+}
+
+/* ---------- Header buttons ---------- */
+.header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+
+@media (max-width: 768px) {
+  .header-actions { width: 100%; }
+  .header-actions button.add-btn:not(:disabled) { flex: 1; width: auto; }
 }
