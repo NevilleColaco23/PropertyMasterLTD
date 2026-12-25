@@ -18,14 +18,12 @@ namespace PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repos
 public abstract class RepositoryBaseMongo<TDocument, TId> : IRepository<TDocument, TId> where TDocument : class, IEntity<TId>
 {
     protected IMongoCollection<TDocument> Collection;
-    private readonly IMapper _mapper;
     private readonly ICounterService _counterService;
     protected IMongoCollection<BsonDocument> BsonCollection;
 
-    protected RepositoryBaseMongo(IMongoDatabase database, IMapper mapper, string collectionName, ICounterService counterService)
+    protected RepositoryBaseMongo(IMongoDatabase database, string collectionName, ICounterService counterService)
     {
         Collection = database.GetCollection<TDocument>(collectionName);
-        _mapper = mapper;
         BsonCollection = database.GetCollection<BsonDocument>(collectionName);
         _counterService = counterService;
     }
@@ -126,22 +124,22 @@ public abstract class RepositoryBaseMongo<TDocument, TId> : IRepository<TDocumen
         throw new NotImplementedException();
     }
 
-    public Task<TDto?> GetProjectedAsync<TDto>(int id, bool readOnly = false) where TDto : IMapFrom<TDocument>
+    public Task<TDto?> GetProjectedAsync<TDto>(int id, bool readOnly = false) where TDto : IMapFrom<TDocument, TDto>
     {
         throw new NotImplementedException();
     }
 
     // Example MongoDB-specific implementation
-    public virtual async Task<TDto?> GetProjectedAsync<TDto>(TId id, bool readOnly = false) where TDto : IMapFrom<TDocument>
+    public virtual async Task<TDto?> GetProjectedAsync<TDto>(TId id, bool readOnly = false) where TDto : IMapFrom<TDocument, TDto>
     {
         var filter = Builders<TDocument>.Filter.Eq<TId>(doc => doc.Id, id);
         var document = await Collection.Find(filter).FirstOrDefaultAsync();
 
-        return document != null ? _mapper.Map<TDto>(document) : default;
+        return document != null ? TDto.FromEntity(document) : default;
     }
 
     public async Task<IListResponseModel<TDto>> GetProjectedListAsync<TDto>(ListQueryModel<TDto> model, Expression<Func<TDocument, bool>>? additionalFilter = null,
-        bool readOnly = false) where TDto : IMapFrom<TDocument>
+        bool readOnly = false) where TDto : IMapFrom<TDocument, TDto>
     {
         // Build the filter
         var filter = additionalFilter ?? (doc => true);
@@ -163,7 +161,7 @@ public abstract class RepositoryBaseMongo<TDocument, TId> : IRepository<TDocumen
             .ToListAsync();
 
         // Project the results to the desired DTO type
-        var projectedItems = _mapper.Map<List<TDto>>(await items);
+        var projectedItems = (await items).ConvertAll(TDto.FromEntity);
 
         // Return the results in a IListResponseModel<TDto>
         return new ListResponseModel<TDto>(model, (int)totalItems, projectedItems);

@@ -10,7 +10,6 @@ public static class ApplicationStartup
 {
     public static void AddMyApplicationDependencies(this IServiceCollection services)
     {
-        services.AddAutoMapper(Assembly.GetExecutingAssembly());
         services.AddValidatorsFromAssembly(Assembly.GetExecutingAssembly());
         services.AddMediatR(Assembly.GetExecutingAssembly());
 
@@ -42,8 +41,5 @@ public static class ApplicationStartup
         services.AddScoped<PropertyMaster.Application.Assistant.IDocumentSearch, PropertyMaster.Application.Assistant.DocumentSearch>();
         services.AddScoped<PropertyMaster.Application.Assistant.IUserPropertyIds, PropertyMaster.Application.Assistant.MongoUserPropertyIds>();
         services.AddScoped<PropertyMaster.Application.Assistant.IDocumentWriteAccess, PropertyMaster.Application.Assistant.DocumentWriteAccess>();
-
-        // Register AutoMapper
-        services.AddAutoMapper(typeof(ApplicationStartup));
     }
 }

@@ -9,8 +9,8 @@ namespace PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repos
 
 public class GroupRepositoryMongo : RepositoryBaseMongo<Group, int>, IGroupRepository
 {
-    public GroupRepositoryMongo(IMongoDatabase database, IMapper mapper, ICounterService counterService)
-        : base(database, mapper, MongoCollections.GroupsCollection, counterService)
+    public GroupRepositoryMongo(IMongoDatabase database, ICounterService counterService)
+        : base(database, MongoCollections.GroupsCollection, counterService)
     {
     }
 

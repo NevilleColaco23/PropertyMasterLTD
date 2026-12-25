@@ -9,8 +9,8 @@ namespace PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repos
 {
     public class UsersRepositoryMongo : RepositoryBaseMongo<Users, int>, IUsersRepository
     {
-        public UsersRepositoryMongo(IMongoDatabase database, IMapper mapper, ICounterService counterService)
-            : base(database, mapper, MongoCollections.UsersCollection, counterService)
+        public UsersRepositoryMongo(IMongoDatabase database, ICounterService counterService)
+            : base(database, MongoCollections.UsersCollection, counterService)
         {
         }
     }

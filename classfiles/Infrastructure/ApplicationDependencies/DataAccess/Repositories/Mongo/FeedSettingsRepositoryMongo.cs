@@ -9,8 +9,8 @@ namespace PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repos
 
 public class FeedSettingsRepositoryMongo : RepositoryBaseMongo<FeedSettings, int>, IFeedSettingsRepository
 {
-    public FeedSettingsRepositoryMongo(IMongoDatabase database, IMapper mapper, ICounterService counterService)
-        : base(database, mapper, MongoCollections.SystemSettingsCollection, counterService)
+    public FeedSettingsRepositoryMongo(IMongoDatabase database, ICounterService counterService)
+        : base(database, MongoCollections.SystemSettingsCollection, counterService)
     {
     }
 

@@ -24,12 +24,12 @@ public interface IRepository<TEntity, in TId> where TEntity : IEntity<TId>
     /// <summary>
     /// Finds the entity of the given Id, and returns it mapped to the specified mappable type, or returns default if not found.
     /// </summary>
-    Task<TDto?> GetProjectedAsync<TDto>(TId id, bool readOnly = false) where TDto : IMapFrom<TEntity>;
+    Task<TDto?> GetProjectedAsync<TDto>(TId id, bool readOnly = false) where TDto : IMapFrom<TEntity, TDto>;
 
     /// <summary>
     /// Finds the list of entities corresponding to the provided query, and returns them mapped to the specified mappable type.
     /// </summary>
-    Task<IListResponseModel<TDto>> GetProjectedListAsync<TDto>(ListQueryModel<TDto> model, Expression<Func<TEntity, bool>>? additionalFilter = null, bool readOnly = false) where TDto : IMapFrom<TEntity>;
+    Task<IListResponseModel<TDto>> GetProjectedListAsync<TDto>(ListQueryModel<TDto> model, Expression<Func<TEntity, bool>>? additionalFilter = null, bool readOnly = false) where TDto : IMapFrom<TEntity, TDto>;
 
     PagedResult<T> GetPagedListBy<T>(string tableName, INamedQuery filterQuery);
 

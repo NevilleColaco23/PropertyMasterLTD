@@ -1,14 +1,11 @@
 ﻿namespace PropertyMaster.Application.Common.Mapping;
 
 /// <summary>
-/// Interface for DTOs, expressing that the DTO maps from a certain domain entity.
+/// For DTOs that are created from a domain entity: each one says how in its own FromEntity.
 /// </summary>
 /// <typeparam name="TEntity">Type of the domain entity this DTO maps from.</typeparam>
-public interface IMapFrom<TEntity>
+/// <typeparam name="TDto">The DTO itself.</typeparam>
+public interface IMapFrom<TEntity, TDto> where TDto : IMapFrom<TEntity, TDto>
 {
-    /// <summary>
-    /// Default mapping implementation. If special mapping is required, 
-    /// override this with an explicit Mapping() method declaration in the implementing DTO class.
-    /// </summary>
-    void Mapping(Profile profile) => profile.CreateMap(typeof(TEntity), GetType());
+    static abstract TDto FromEntity(TEntity entity);
 }

@@ -10,8 +10,8 @@ namespace PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repos
 {
     public class SystemMessagesRepositoryMongo : RepositoryBaseMongo<SystemMessages, ObjectId>, ISystemMessagesRepository
     {
-        public SystemMessagesRepositoryMongo(IMongoDatabase database, IMapper mapper, ICounterService counterService)
-            : base(database, mapper, MongoCollections.SystemMessagesCollection, counterService)
+        public SystemMessagesRepositoryMongo(IMongoDatabase database, ICounterService counterService)
+            : base(database, MongoCollections.SystemMessagesCollection, counterService)
         {
         }
     }

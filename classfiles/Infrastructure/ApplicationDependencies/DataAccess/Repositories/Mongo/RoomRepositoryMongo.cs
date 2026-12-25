@@ -9,8 +9,8 @@ namespace PropertyMaster.Infrastructure.ApplicationDependencies.DataAccess.Repos
 
 public class RoomRepositoryMongo : RepositoryBaseMongo<Room, int>, IRoomRepository
 {
-    public RoomRepositoryMongo(IMongoDatabase database, IMapper mapper, ICounterService counterService)
-        : base(database, mapper, MongoCollections.RoomCollection, counterService)
+    public RoomRepositoryMongo(IMongoDatabase database, ICounterService counterService)
+        : base(database, MongoCollections.RoomCollection, counterService)
     {
     }
 
