@@ -17,6 +17,10 @@ public static class MongoCollections
     public const string EmailOutboxCollection = "EmailOutbox";
     public const string RefreshTokensCollection = "RefreshTokens";
     public const string ApiTokensCollection = "ApiTokens";   // read-only API tokens (metadata only, never the token)
+    // Two-step login, one document per user (_id = user id): encrypted key and hashed recovery codes. Not in Users,
+    // because whole user documents are saved in several places and a field one of them doesn't know would be lost
+    public const string TwoFactorLoginsCollection = "TwoFactorLogins";
+    public const string TwoFactorKeyCheckCollection = "TwoFactorKeyCheck";   // tells whether TwoFactor:EncryptionKey is the right one
     public const string AuditLogsCollection = "AuditLogs";
     public const string PropertyAuditCollection = "PropertyAudit";
     public const string RoomAuditCollection = "RoomAudit";
