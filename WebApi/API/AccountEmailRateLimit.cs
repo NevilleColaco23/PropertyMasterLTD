@@ -1,6 +1,6 @@
-using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
+using PropertyMaster.Infrastructure.Services;
 
 namespace PropertyMaster.WebApi.API
 {
@@ -43,24 +43,7 @@ namespace PropertyMaster.WebApi.API
             return services;
         }
 
-        /// <summary>
-        /// The caller's IP. On Azure App Service (Linux) RemoteIpAddress is Azure's front end, and the real client
-        /// is the last X-Forwarded-For entry, which Azure appends (earlier entries can be forged by the client).
-        /// Azure may add a port ("1.2.3.4:5678", "[::1]:5678"), which is dropped.
-        /// </summary>
-        public static string ClientIp(HttpContext http)
-        {
-            var forwarded = http.Request.Headers["X-Forwarded-For"].ToString();
-            if (!string.IsNullOrWhiteSpace(forwarded))
-            {
-                var last = forwarded.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault();
-                if (!string.IsNullOrEmpty(last))
-                {
-                    if (IPAddress.TryParse(last, out var ip)) return ip.ToString();
-                    if (IPEndPoint.TryParse(last, out var endPoint)) return endPoint.Address.ToString();
-                }
-            }
-            return http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        }
+        /// <summary>The caller's IP (see <see cref="ClientIpAddress"/>), or "unknown".</summary>
+        public static string ClientIp(HttpContext http) => ClientIpAddress.Of(http) ?? "unknown";
     }
 }

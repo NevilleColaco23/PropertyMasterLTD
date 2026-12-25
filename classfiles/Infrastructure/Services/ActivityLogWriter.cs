@@ -27,6 +27,8 @@ namespace PropertyMaster.Infrastructure.Services
     {
         public const string SelectedPropertyHeader = "X-Selected-Property";
         public const string ActivityMessageHeader = "X-Activity-Message";
+        public const string ClientMessageKey = "ClientDisplayMessage";
+        public const int MaxClientMessageLength = 200;
 
         private readonly IUserActivityRepository _repository;
         private readonly IHttpContextAccessor _httpContextAccessor;
@@ -94,7 +96,7 @@ namespace PropertyMaster.Infrastructure.Services
             var http = _httpContextAccessor.HttpContext;
             if (http == null) return;
 
-            activity.IPAddress ??= http.Connection.RemoteIpAddress?.ToString();
+            activity.IPAddress ??= ClientIpAddress.Of(http);
             activity.UserAgent ??= http.Request.Headers["User-Agent"].FirstOrDefault();
             activity.SessionId ??= SessionId(http);
 
@@ -106,20 +108,13 @@ namespace PropertyMaster.Infrastructure.Services
                     activity.PropertyId = propertyId;
             }
 
-            // A message the client sent with the request: it is the display message when the caller has none,
-            // otherwise it is kept next to the caller's own message.
+            // A message the client sent with the request is only ever kept as metadata. It never becomes the display
+            // message, because a client can write anything in it.
             if (http.Request.Headers.TryGetValue(ActivityMessageHeader, out var clientMessage) && !string.IsNullOrWhiteSpace(clientMessage))
             {
-                if (string.IsNullOrWhiteSpace(activity.DisplayMessage))
-                {
-                    activity.DisplayMessage = clientMessage.ToString();
-                    activity.Origin = "Client";
-                }
-                else if (activity.DisplayMessage != clientMessage.ToString())
-                {
-                    activity.Metadata ??= new Dictionary<string, object>();
-                    activity.Metadata.TryAdd("ClientDisplayMessage", clientMessage.ToString());
-                }
+                var text = clientMessage.ToString();
+                activity.Metadata ??= new Dictionary<string, object>();
+                activity.Metadata.TryAdd(ClientMessageKey, text.Length > MaxClientMessageLength ? text[..MaxClientMessageLength] : text);
             }
         }
 

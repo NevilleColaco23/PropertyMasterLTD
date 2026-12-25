@@ -33,13 +33,13 @@ The shortcuts are `LogCreate`, `LogUpdate`, `LogDelete`, `LogView`, `LogList`, `
 3. collects:
    - the user: id from the `sub` claim, name from `unique_name`
    - the entity type and id, the action and the module
-   - the IP address, user agent and duration
+   - the client's IP address (`ClientIpAddress`: the last `X-Forwarded-For` entry, which Azure adds), user agent and duration
    - the selected property, from the `X-Selected-Property` header
-   - request and response metadata
-4. takes the display message from the `X-Activity-Message` header if the client sent one (origin "Client"). Otherwise it builds the message with `ActivityDisplayMessageBuilder` and `ActivityMessageTemplates` (origin "Server");
+   - request and response metadata, except values whose name contains "token" or "password" (such as the token of an email confirmation link)
+4. builds the display message with `ActivityDisplayMessageBuilder` and `ActivityMessageTemplates` (origin "Server"). Text sent by the client never becomes the display message;
 5. saves the entry, as described in the next section.
 
-The Angular side: `property-context.interceptor.ts` adds `X-Selected-Property` to every request, and services that know better wording set `X-Activity-Message` (see `activity-message.service.ts`).
+The Angular side: `property-context.interceptor.ts` adds `X-Selected-Property` to every request, and services can send their own wording in `X-Activity-Message`, which is kept as metadata only (see `activity-message.service.ts`).
 
 ## Where the entry goes: one writer
 
@@ -48,7 +48,7 @@ Every activity-log record is saved by `IActivityLogWriter` (`classfiles/Applicat
 The writer:
 
 - fills in what the caller left empty from the current request: IP address, user agent, session (or the request's trace id), the selected property from `X-Selected-Property` (also kept in the metadata as `selected_PropertyId`), and origin "Server";
-- uses an `X-Activity-Message` header as the display message when the caller has none (origin "Client"); when the caller has its own message, the client's is kept in the metadata as `ClientDisplayMessage`;
+- keeps an `X-Activity-Message` header in the metadata as `ClientDisplayMessage`, at most 200 characters. It is never the display message. Older records may still have origin "Client", from when it could be;
 - gives the record a unique `MessageId` (a GUID);
 - sends it to Service Bus when that is configured, otherwise saves it through `IUserActivityRepository` (every record's id comes from the one `UserActivityLogs` counter), as described below;
 - records which of those paths the record took in its `Source` field (`Direct`, `DirectFallback` or `ServiceBus`; see Storage);
@@ -161,5 +161,5 @@ Not part of the activity log, but its companion: **Admin Reports > User Access R
 1. Put the matching attribute on the controller action, for example `[LogUpdate("Room")]`. Don't log plain reads (lists, detail views, dashboards, reports); log a read only when it exposes sensitive data, like the guest document view.
    If the handler logs the action itself, don't add an attribute as well, or it is logged twice. Code that logs outside the filter must write through `IActivityLogWriter` (or `UserActivityService`), never to the collection directly.
 2. If the result's id property isn't `Id` or `{EntityType}Id`, set `EntityIdProperty`.
-3. For a clearer message, send `X-Activity-Message` from the Angular service, or add a template to `ActivityMessageTemplates`.
+3. For a clearer message, add a template to `ActivityMessageTemplates`, or describe the action as in step 4.
 4. To say which record was changed and how, take `ActivityDetails? activity = null` in the handler, call `activity.Describe(...)` once the record is loaded and set `activity.Changes` (see the booking handlers). The message and the widget pick it up with no other change.
