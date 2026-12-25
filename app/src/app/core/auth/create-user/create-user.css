@@ -1,4 +1,18 @@
 /* The page look comes from ../auth-page.css. */
+
+/* ---------- After signing up ---------- */
+.email { color: var(--ink); overflow-wrap: anywhere; }
+.codes { list-style: none; margin: 24px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; text-align: left; }
+.codes li { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; }
+.codes li + li { border-top: 1px solid var(--line); }
+.codes mat-icon { flex-shrink: 0; color: var(--muted); }
+.codes mat-icon.waiting { color: #b54708; }
+.codes mat-icon.unknown { color: var(--danger); }
+.codes div { min-width: 0; overflow-wrap: anywhere; }
+.codes strong { display: block; font-size: 14px; font-weight: 600; }
+.codes span { font-size: 13px; color: var(--muted); }
+.state .actions { justify-content: center; margin-top: 24px; }
+
 @media (max-width: 600px) {
   /* The main button first, on its own line */
   .actions .btn-primary { order: -1; width: 100%; }

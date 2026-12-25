@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { AbstractControl, FormBuilder, ValidationErrors, Validators } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatButtonModule } from '@angular/material/button';
@@ -47,6 +47,19 @@ private errorHandling = inject(ErrorHandlingService);
     isErrorState: control => !!control?.touched && (control.invalid || this.form.hasError('passwordMismatch'))
   };
 
+  /** The app runs without zone.js change detection, so fields set after an API call need markForCheck to show. */
+  private cdr = inject(ChangeDetectorRef);
+
+  submitting = false;
+  /** Why the sign-up failed, shown above the form. */
+  error = '';
+  /**
+   * Set once the sign-up went through; the page then shows what happens next instead of the form. The API answers
+   * the same way when the address already has an account (its owner is told by email), so the wording on the page
+   * must be true in both cases.
+   */
+  done: { email: string; linked: string[]; unknown: string[] } | null = null;
+
   hidePassword = true;
   hideConfirmPassword = true;
   private fb = inject(FormBuilder);
@@ -89,38 +102,28 @@ private errorHandling = inject(ErrorHandlingService);
       propertyCode: this.f.propertyCode.value || ''  // ✅ Include property code (empty string if not provided)
     };
 
+    this.error = '';
+    this.submitting = true;
     this.authService.signUp(signUpPayload).subscribe({
       next: res => {
-        // Access to a property waits until a system admin approves it. Say which property codes were recognised and which matched no property, so a mistyped code is noticed
-        // now rather than after activation. The API answers the same way when the address already has an account
-        // (the owner is told by email instead), so the wording must be true in both cases.
-        const linked = res.body?.linkedProperties ?? [];
-        const unknown = res.body?.unknownPropertyCodes ?? [];
-        const lines = ['✅ Thanks for signing up!', ''];
-        if (linked.length) {
-          lines.push(`Property codes recognised: ${linked.join(', ')}. ` +
-            'Access is waiting for approval by an administrator; you will see the property after they approve it.');
-        }
-        if (unknown.length) {
-          lines.push(`These property codes were not found, so they were not linked: ${unknown.join(', ')}. ` +
-            'Check the code with your property administrator; they can give you access later.');
-        }
-        if (!linked.length && !unknown.length) {
-          lines.push('No property code was provided — you can be added to a property later by an administrator.');
-        }
-        lines.push('', 'Please check your email inbox: the email we sent tells you how to sign in.');
-
-        alert(lines.join('\n'));
-
-        // Navigate to login page after user closes the alert
-        this.router.navigateByUrl('/', { replaceUrl: true });
+        this.submitting = false;
+        this.done = {
+          email: signUpPayload.email,
+          linked: res.body?.linkedProperties ?? [],
+          unknown: res.body?.unknownPropertyCodes ?? []
+        };
+        this.form.reset();   // don't keep the password around
+        this.cdr.markForCheck();
+        window.scrollTo(0, 0);
       },
       error: err => {
         console.error('SignUp failed:', err);
-
-        // Show error message
-        const errorMessage = err.error?.message || err.error || 'Signup failed. Please try again.';
-        alert('❌ Signup failed:\n\n' + errorMessage);
+        this.submitting = false;
+        // The API answers with plain text or with a message
+        const reason = typeof err.error === 'string' ? err.error : err.error?.message;
+        this.error = reason || 'Could not create the account. Please try again.';
+        this.cdr.markForCheck();
+        window.scrollTo(0, 0);
       },
     });
   }

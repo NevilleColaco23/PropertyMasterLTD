@@ -1,14 +1,59 @@
-<div class="page">
+<div class="page" [class.narrow]="done">
   <header class="page-header">
     <div class="title">
       <span class="title-icon"><mat-icon>person_add</mat-icon></span>
       <div>
         <h1>Create New User</h1>
-        <p>Enter your details to create an account.</p>
+        <p>{{ done ? 'One more step: open the email we sent you.' : 'Enter your details to create an account.' }}</p>
       </div>
     </div>
     <app-help-button [help]="help" />
   </header>
+
+  @if (done; as d) {
+    <section class="panel state" role="status">
+      <mat-icon class="state-icon ok">mark_email_read</mat-icon>
+      <h2>Thanks for signing up</h2>
+      <p>Please check the inbox of <strong class="email">{{ d.email }}</strong>. The email we sent tells you how to sign in.</p>
+
+      <ul class="codes">
+        @if (d.linked.length) {
+          <li>
+            <mat-icon class="waiting">hourglass_top</mat-icon>
+            <div>
+              <strong>Waiting for approval: {{ d.linked.join(', ') }}</strong>
+              <span>You will see the property after an administrator approves your access.</span>
+            </div>
+          </li>
+        }
+        @if (d.unknown.length) {
+          <li>
+            <mat-icon class="unknown">error</mat-icon>
+            <div>
+              <strong>Property code not found: {{ d.unknown.join(', ') }}</strong>
+              <span>Check the code with your property administrator. They can give you access later.</span>
+            </div>
+          </li>
+        }
+        @if (!d.linked.length && !d.unknown.length) {
+          <li>
+            <mat-icon>info</mat-icon>
+            <div>
+              <strong>No property code entered</strong>
+              <span>An administrator can add you to a property later.</span>
+            </div>
+          </li>
+        }
+      </ul>
+
+      <div class="actions">
+        <button mat-flat-button type="button" class="btn-primary" (click)="goToLogin()"><mat-icon>login</mat-icon> Go to login</button>
+      </div>
+    </section>
+  } @else {
+  @if (error) {
+    <div class="error-banner" role="alert"><mat-icon>error</mat-icon><span>{{ error }}</span></div>
+  }
 
   <form [formGroup]="form" (ngSubmit)="submit()">
     <section class="panel group" aria-labelledby="account-title">
@@ -96,7 +141,8 @@
       <button mat-stroked-button type="button" (click)="goToLogin()"><mat-icon>arrow_back</mat-icon> Back</button>
       <span class="spacer"></span>
       <button mat-stroked-button type="button" (click)="form.reset()">Reset</button>
-      <button mat-flat-button type="submit" class="btn-primary" [disabled]="form.invalid"><mat-icon>person_add</mat-icon> Create user</button>
+      <button mat-flat-button type="submit" class="btn-primary" [disabled]="form.invalid || submitting"><mat-icon>person_add</mat-icon> Create user</button>
     </div>
   </form>
+  }
 </div>

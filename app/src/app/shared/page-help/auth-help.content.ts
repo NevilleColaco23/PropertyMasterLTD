@@ -63,7 +63,7 @@ export const CREATE_USER_HELP: HelpGuideData = {
     },
     {
       id: 'next', title: 'After you press Create user', icon: 'mail',
-      steps: ['A message says which property codes were recognised.', 'Open the email we send you and follow the link in it.', 'Log in with your email and password.']
+      steps: ['The page shows which property codes were recognised.', 'Open the email we send you and follow the link in it.', 'Log in with your email and password.']
     }
   ]
 };

@@ -1,10 +1,10 @@
+import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpResponse } from '@angular/common/http';
-import { Router } from '@angular/router';
-import { of } from 'rxjs';
+import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
+import { Observable, of, throwError } from 'rxjs';
 
 import { CreateUserComponent as CreateUser } from './create-user';
-import { AuthService } from '../services/auth.service';
+import { AuthService, SignUpResponse } from '../services/auth.service';
 
 describe('CreateUser', () => {
   let component: CreateUser;
@@ -12,7 +12,8 @@ describe('CreateUser', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [CreateUser]
+      imports: [CreateUser],
+      providers: [provideZonelessChangeDetection()]
     })
     .compileComponents();
 
@@ -34,21 +35,39 @@ describe('CreateUser', () => {
     expect(component.confirmMatcher.isErrorState(component.f.confirmPassword, null)).toBeFalse();
   });
 
-  it('says that access to a recognised property is waiting for approval', () => {
-    spyOn(TestBed.inject(AuthService), 'signUp').and.returnValue(of(new HttpResponse({
-      body: { email: 'new@example.test', linkedProperties: ['Sea View'], unknownPropertyCodes: [] }
-    })));
-    spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
-    const alertSpy = spyOn(window, 'alert');
+  /** Fills in the form, signs up with the given API answer and returns the element the page then shows. */
+  const signUp = async (answer: Observable<HttpResponse<SignUpResponse>>, selector: string) => {
+    spyOn(TestBed.inject(AuthService), 'signUp').and.returnValue(answer);
     component.form.setValue({
       username: 'newuser', email: 'new@example.test', password: 'password1', confirmPassword: 'password1',
       phone: '+1 555 123 4567', propertyCode: 'ABC123'
     });
-
     component.submit();
+    await fixture.whenStable();
+    return (fixture.nativeElement as HTMLElement).querySelector(selector)?.textContent ?? '';
+  };
+  const accepted = (linkedProperties: string[], unknownPropertyCodes: string[]) =>
+    of(new HttpResponse({ body: { email: 'new@example.test', linkedProperties, unknownPropertyCodes } }));
 
-    const message = alertSpy.calls.mostRecent().args[0] as string;
-    expect(message).toContain('Sea View');
-    expect(message).toContain('waiting for approval');
+  it('shows what happens next, with the recognised and unknown property codes', async () => {
+    const page = await signUp(accepted(['Sea View'], ['XYZ']), '.state');
+
+    expect(page).toContain('new@example.test');
+    expect(page).toContain('Waiting for approval: Sea View');
+    expect(page).toContain('not found: XYZ');
+    expect(page).not.toContain('No property code');
+    expect(component.form.value.password).toBeNull();
+  });
+
+  it('says so when no property code was entered', async () => {
+    expect(await signUp(accepted([], []), '.state')).toContain('No property code entered');
+  });
+
+  it('shows why the API refused, and keeps what was typed', async () => {
+    const refused = throwError(() => new HttpErrorResponse({ status: 403, error: 'New sign-ups are switched off right now.' }));
+
+    expect(await signUp(refused, '[role=alert]')).toContain('switched off');
+    expect(component.done).toBeNull();
+    expect(component.form.value.username).toBe('newuser');
   });
 });
