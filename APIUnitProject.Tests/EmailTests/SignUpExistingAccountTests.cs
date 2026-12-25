@@ -39,7 +39,7 @@ namespace APIUnitProject.Tests.EmailTests
                 _emails.Object,
                 Mock.Of<IMongoDatabase>(),
                 Mock.Of<IDemoPropertyService>(),
-                config);
+                config, Mock.Of<PropertyMaster.Infrastructure.Authentication.TwoFactor.ITwoFactorService>());
         }
 
         private void ExistingUser(bool confirmed) =>

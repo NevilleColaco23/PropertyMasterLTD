@@ -68,6 +68,13 @@ variable "resend_api_key" {
   default   = ""
 }
 
+variable "two_factor_encryption_key" {
+  description = "Encrypts the authenticator keys of two-step login: 32 random bytes in base64. Every API on the same database needs the same value. Empty = the setting is not added and nobody can switch two-step login on."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
 variable "guest_password" {
   type      = string
   sensitive = true

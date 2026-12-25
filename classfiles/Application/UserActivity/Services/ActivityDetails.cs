@@ -23,6 +23,9 @@ namespace PropertyMaster.Application.UserActivity.Services
         /// <summary>The record acted on, readable, e.g. "booking K7Q2M9XP4A (John Smith, Room 101)".</summary>
         public string? Target { get; private set; }
 
+        /// <summary>Who did it, for a request that is not signed in and doesn't name the user (the code step of a login).</summary>
+        public string? ActingUser { get; set; }
+
         public string? EntityType { get; private set; }
         public string? EntityRef { get; private set; }
 

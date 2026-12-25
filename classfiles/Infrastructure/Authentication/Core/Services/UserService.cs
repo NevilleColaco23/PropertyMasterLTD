@@ -7,6 +7,7 @@ using MongoDB.Driver;
 using PropertyMaster.Application.UserAccounts;
 using PropertyMaster.Application.Users.CreateUser;
 using PropertyMaster.Infrastructure.Authentication.Core.Model;
+using PropertyMaster.Infrastructure.Authentication.TwoFactor;
 using PropertyMaster.Infrastructure.Models;
 using PropertyMaster.Infrastructure.Services;
 
@@ -23,6 +24,7 @@ public class UserService : IUserService
     private readonly IMongoDatabase _mongoDatabase;
     private readonly IDemoPropertyService _demoPropertyService;
     private readonly IConfiguration _configuration;
+    private readonly ITwoFactorService _twoFactor;
     private readonly PropertyMaster.Application.AdminSettings.IAppSettings? _settings;
 
     public UserService(
@@ -35,9 +37,11 @@ public class UserService : IUserService
         IMongoDatabase mongoDatabase,
         IDemoPropertyService demoPropertyService,
         IConfiguration configuration,
+        ITwoFactorService twoFactor,
         PropertyMaster.Application.AdminSettings.IAppSettings? settings = null)
     {
         _settings = settings;
+        _twoFactor = twoFactor;
         _userManager = userManager;
         _signInManager = signInManager;
         _tokenService = tokenService;
@@ -62,9 +66,57 @@ public class UserService : IUserService
 
     public async Task<(MySignInResult result, SignInData? data)> SignIn(string username, string password)
     {
+        var (result, user) = await CheckPasswordOfAsync(username, password);
+        if (result != MySignInResult.Success || user == null) return (result, null);
+
+        // The one place where a correct password becomes a token
+        if (await _twoFactor.IsEnabledAsync(user.Id))
+        {
+            _logger.LogInformation("Password of user {UserId} accepted; a two-step code is needed", user.Id);
+            return (MySignInResult.TwoFactorRequired, new SignInData { UserId = user.Id.ToString(), TwoFactorTicket = _twoFactor.CreateTicket(user) });
+        }
+
+        _logger.LogInformation("Sign-in successful for user {UserId}", user.Id);
+        return (MySignInResult.Success, CreateSignInData(user));
+    }
+
+    public async Task<(MySignInResult result, SignInData? data)> SignInWithCodeAsync(string? ticket, string? code)
+    {
+        if (_twoFactor.ReadTicket(ticket) is not { } passed) return (MySignInResult.TwoFactorExpired, null);
+
+        // Everything is checked again: the account can have changed since the password was accepted
+        var user = await _userManager.FindByIdAsync(passed.UserId.ToString());
+        if (user == null || (user.SecurityStamp ?? "") != passed.Stamp) return (MySignInResult.TwoFactorExpired, null);
+        if (!user.EmailConfirmed) return (MySignInResult.NotAllowed, null);
+        if (user.LockoutEnd > DateTimeOffset.UtcNow) return (MySignInResult.LockedOut, null); // or deactivated
+
+        var check = await _twoFactor.CheckAsync(user, code, passed.Id);
+        if (check == TwoFactorCheck.Accepted)
+        {
+            _logger.LogInformation("Sign-in with a two-step code successful for user {UserId}", user.Id);
+            return (MySignInResult.Success, CreateSignInData(user));
+        }
+        return (check switch
+        {
+            TwoFactorCheck.LockedOut => MySignInResult.LockedOut,
+            TwoFactorCheck.AppCodesUnavailable => MySignInResult.TwoFactorAppCodesUnavailable,
+            TwoFactorCheck.StartAgain => MySignInResult.TwoFactorExpired,
+            _ => MySignInResult.TwoFactorWrongCode
+        }, null);
+    }
+
+    public async Task<(MySignInResult result, int? userId)> CheckPasswordAsync(string username, string password)
+    {
+        var (result, user) = await CheckPasswordOfAsync(username, password);
+        return (result, result == MySignInResult.Success ? user?.Id : null);
+    }
+
+    /// <summary>Whether the password is right and the account may be used. Makes no token and doesn't look at a two-step code.</summary>
+    private async Task<(MySignInResult result, ApplicationUserIdentity? user)> CheckPasswordOfAsync(string username, string password)
+    {
         try
         {
-            _logger.LogInformation("Sign-in attempt for user: {Username}", username);
+            _logger.LogInformation("Password check for user: {Username}", username);
 
             // ⭐ HYBRID: Try Identity first
             var user = await _userManager.FindByEmailAsync(username);
@@ -96,11 +148,12 @@ public class UserService : IUserService
                     if (verificationResult == PasswordVerificationResult.Failed)
                     {
                         _logger.LogWarning("Sign-in failed: Invalid password for legacy user {UserId}", user.Id);
-                        var nowLocked = await CountLegacyFailureAsync(legacyUsers, user.Id);
+                        var nowLocked = await CountFailureAsync(legacyUsers, user.Id);
                         return (nowLocked ? MySignInResult.LockedOut : MySignInResult.Failed, null);
                     }
 
-                    if (user.AccessFailedCount > 0)
+                    // With two-step login on, only the code clears the count: see below
+                    if (user.AccessFailedCount > 0 && !await _twoFactor.IsEnabledAsync(user.Id))
                     {
                         await legacyUsers.UpdateOneAsync(u => u.Id == user.Id,
                             Builders<ApplicationUserIdentity>.Update.Set(u => u.AccessFailedCount, 0));
@@ -113,29 +166,7 @@ public class UserService : IUserService
                         return (MySignInResult.NotAllowed, null);
                     }
 
-                    _logger.LogInformation("Legacy user sign-in successful: UserId={UserId}", user.Id);
-
-                    // Generate JWT token
-                    var legacyToken = _tokenService.CreateAuthenticationToken(user.Id.ToString(), user.Email ?? user.UserName ?? "");
-
-                    // Extract property access
-                    var legacyPropertyAccessList = user.PropertyAccessList?
-                        .Where(p => p.IsActive)
-                        .Select(p => p.Id)
-                        .ToList();
-
-                    return (
-                        MySignInResult.Success,
-                        data: new SignInData()
-                        {
-                            Username = user.UserName,
-                            Email = user.Email,
-                            Token = legacyToken,
-                            UserId = user.Id.ToString(),
-                            SecurityStamp = user.SecurityStamp,
-                            PropertyAccessList = legacyPropertyAccessList,
-                        }
-                    );
+                    return (MySignInResult.Success, user);
                 }
             }
 
@@ -148,6 +179,19 @@ public class UserService : IUserService
             if (IsRefusedGuest(user)) return (MySignInResult.Failed, null);
 
             _logger.LogInformation("User found via Identity: UserId={UserId}, UserName={UserName}", user.Id, user.UserName);
+
+            // Identity's own check clears the failed count for a right password. With two-step login on that would give
+            // someone who knows the password as many tries of the code as they like, so here only the code clears it
+            if (await _twoFactor.IsEnabledAsync(user.Id))
+            {
+                if (!user.EmailConfirmed) return (MySignInResult.NotAllowed, null);
+                if (user.LockoutEnd > DateTimeOffset.UtcNow) return (MySignInResult.LockedOut, null);
+                if (await _userManager.CheckPasswordAsync(user, password)) return (MySignInResult.Success, user);
+
+                _logger.LogWarning("Sign-in failed: Invalid credentials for user {UserId}", user.Id);
+                var locked = await CountFailureAsync(_mongoDatabase.GetCollection<ApplicationUserIdentity>("Users"), user.Id);
+                return (locked ? MySignInResult.LockedOut : MySignInResult.Failed, null);
+            }
 
             // ⭐ HYBRID: Use Identity's SignInManager (handles lockouts, email confirmation, password verification automatically)
             var result = await _signInManager.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
@@ -169,16 +213,7 @@ public class UserService : IUserService
                 return (MySignInResult.Failed, null);
             }
 
-            _logger.LogInformation("Sign-in successful for user {UserId}", user.Id);
-
-            var data = CreateSignInData(user);
-
-            if (data.PropertyAccessList is { Count: > 0 } properties)
-            {
-                _logger.LogInformation("User {UserId} has access to {PropertyCount} properties", user.Id, properties.Count);
-            }
-
-            return (MySignInResult.Success, data);
+            return (MySignInResult.Success, user);
         }
         catch (Exception ex)
         {
@@ -229,11 +264,11 @@ public class UserService : IUserService
     }
 
     /// <summary>
-    /// Counts a wrong password for a legacy user with Identity's limits (Identity/Startup.cs); true when that locked the
+    /// Counts a wrong password for a legacy user, or one with two-step login, with Identity's limits (Identity/Startup.cs); true when that locked the
     /// account. Written straight to the document: Identity's own AccessFailedAsync refuses users without a security
     /// stamp. The count is raised in the database, so attempts made at the same moment are all counted.
     /// </summary>
-    private async Task<bool> CountLegacyFailureAsync(IMongoCollection<ApplicationUserIdentity> users, int userId)
+    private async Task<bool> CountFailureAsync(IMongoCollection<ApplicationUserIdentity> users, int userId)
     {
         var limits = _userManager.Options.Lockout;
         var update = Builders<ApplicationUserIdentity>.Update;
@@ -247,7 +282,7 @@ public class UserService : IUserService
             .Set(u => u.LockoutEnabled, true)
             .Set(u => u.LockoutEnd, DateTimeOffset.UtcNow.Add(limits.DefaultLockoutTimeSpan))
             .Set(u => u.AccessFailedCount, 0));
-        _logger.LogWarning("Legacy user {UserId} is locked after {Count} wrong passwords", userId, updated.AccessFailedCount);
+        _logger.LogWarning("User {UserId} is locked after {Count} wrong passwords", userId, updated.AccessFailedCount);
         return true;
     }
 
@@ -257,8 +292,7 @@ public class UserService : IUserService
 
         // The same check as a sign-in (Identity users and legacy users, lock-out after repeated failures). The
         // password must also belong to the user who is asking: a token's name could name someone else's account.
-        var (result, data) = await SignIn(username, password);
-        return result == MySignInResult.Success && data?.UserId == userId.ToString();
+        return await CheckPasswordAsync(username, password) == (MySignInResult.Success, userId);
     }
 
     public async Task<SignInData?> RefreshSignInAsync(int userId)

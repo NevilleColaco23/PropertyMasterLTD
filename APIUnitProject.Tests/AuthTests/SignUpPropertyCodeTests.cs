@@ -44,7 +44,7 @@ namespace APIUnitProject.Tests.AuthTests
 
             _service = new UserService(_userManager.Object, null!, Mock.Of<ITokenService>(), Mock.Of<IMediator>(),
                 NullLogger<UserService>.Instance, Mock.Of<IEmailQueueService>(), Mock.Of<IMongoDatabase>(), _properties.Object,
-                new ConfigurationBuilder().Build());
+                new ConfigurationBuilder().Build(), Mock.Of<PropertyMaster.Infrastructure.Authentication.TwoFactor.ITwoFactorService>());
         }
 
         private void AlreadyRegistered() => _userManager.Setup(m => m.FindByEmailAsync(Email))

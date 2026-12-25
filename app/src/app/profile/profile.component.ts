@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -8,11 +8,13 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Observable, catchError, of, shareReplay } from 'rxjs';
 import { AuthService } from '../core/auth/services/auth.service';
+import { TwoFactorService } from '../core/auth/services/two-factor.service';
 import { AuthenticationSuccessData } from '../core/auth/model/login-data';
 import { PostsService } from './posts.service';
 import { Post } from './post.model';
 import { ProfileSettingsDialogComponent, ProfileSettingsData } from './profile-settings-dialog/profile-settings-dialog.component';
 import { ChangePasswordDialogComponent } from './change-password-dialog/change-password-dialog.component';
+import { TwoFactorAction, TwoFactorDialogComponent } from './two-factor-dialog/two-factor-dialog.component';
 import { TeamFeedWidgetComponent } from '../widgets/team-feed-widget/team-feed-widget.component';
 import { PropertyModel, UserPropertyAccessService } from '../property/services/user-property-access.service';
 import { PropertySelectionComponent } from '../property/property-selection/property-selection.component';
@@ -41,6 +43,7 @@ import { PROFILE_HELP } from '../shared/page-help/master-help.content';
 export class ProfileComponent implements OnInit {
   /** The text of the Help button. */
   readonly help = PROFILE_HELP;
+  readonly twoFactor = inject(TwoFactorService);
 
   user$!: Observable<AuthenticationSuccessData | null>;
   isGuest = false;
@@ -65,6 +68,8 @@ export class ProfileComponent implements OnInit {
   ngOnInit(): void {
     this.user$ = this.authService.signInState;
     this.isGuest = this.authService.isGuestUser();
+    // Without an answer the row is not shown
+    if (!this.isGuest) this.twoFactor.load().subscribe({ error: () => {} });
     this.posts$ = this.postsService.posts$;
     this.properties$ = this.propertyAccess.getDropdownOptions().pipe(catchError(() => of([] as PropertyModel[])), shareReplay(1));
     this.currentPropertyId = PropertySelectionComponent.getSelectedPropertyIds()?.[0] ?? null;
@@ -87,6 +92,13 @@ export class ProfileComponent implements OnInit {
         // The API has ended the session already
         this.authService.endSession();
         this.snackBar.open(message, 'OK', { duration: 8000 });
+      });
+  }
+
+  openTwoFactor(action: TwoFactorAction): void {
+    this.dialog.open(TwoFactorDialogComponent, { width: '460px', maxWidth: '96vw', data: action })
+      .afterClosed().subscribe((message: string | undefined) => {
+        if (message) this.snackBar.open(message, 'OK', { duration: 8000 });
       });
   }
 

@@ -1,9 +1,9 @@
 import {
   Component, ViewChildren, QueryList, ViewChild, ElementRef,  AfterViewInit, OnDestroy, inject,OnInit
-,ChangeDetectorRef, HostListener } from '@angular/core';
+,ChangeDetectorRef, HostListener, computed, signal } from '@angular/core';
 import { Router, RouterOutlet, RouterLink, RouterLinkActive, ActivatedRoute } from '@angular/router';
 import { MatMenuTrigger } from '@angular/material/menu';
-import { takeUntil, Subject, catchError, map, Observable } from 'rxjs';
+import { takeUntil, Subject, catchError, filter, map, Observable, switchMap } from 'rxjs';
 import { APP_CONFIG, AppConfig } from '../../configuration/app.config.token';
 import { HttpClient, HttpParams } from "@angular/common/http";
 import { ErrorHandlingService } from '../../core/system/service/error-handling-service.service';
@@ -15,6 +15,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../core/auth/services/auth.service';
+import { TwoFactorService } from '../../core/auth/services/two-factor.service';
+import { UserAccountsService } from '../../core/Settings/UserAccounts/user-accounts.service';
 import { NotificationBellComponent } from '../../core/notifications/notification-bell.component';
 import { AssistantChatComponent } from '../../core/assistant/assistant-chat.component';
 
@@ -63,6 +65,16 @@ export class PropertyLandingComponent implements AfterViewInit, OnDestroy, OnIni
 
   private appConfig = inject<AppConfig>(APP_CONFIG);
   private route = inject(ActivatedRoute);
+  private twoFactor = inject(TwoFactorService);
+  private userAccounts = inject(UserAccountsService);
+
+  /** A reminder for system admins only. It never blocks anything, and stays closed until the browser tab is closed. */
+  private readonly remindTwoFactor = signal(false);
+  readonly showTwoFactorReminder = computed(() => {
+    const status = this.twoFactor.status();
+    return this.remindTwoFactor() && !!status?.available && !status.enabled;
+  });
+  private get reminderKey(): string { return `two_factor_reminder_closed_${this.authService.getUserId()}`; }
 
   constructor(
     private router: Router,
@@ -76,6 +88,7 @@ export class PropertyLandingComponent implements AfterViewInit, OnDestroy, OnIni
   }
 
   ngOnInit(): void {
+    this.checkTwoFactor();
 
     this.getMenuItems().subscribe({
       next: (data) => {
@@ -125,6 +138,20 @@ export class PropertyLandingComponent implements AfterViewInit, OnDestroy, OnIni
         this.cdr.detectChanges();
       }
     });
+  }
+
+  private checkTwoFactor(): void {
+    if (this.isGuest || sessionStorage.getItem(this.reminderKey)) return;
+    this.userAccounts.me().pipe(
+      filter(me => me.isSystemAdmin),
+      switchMap(() => this.twoFactor.load()),
+      takeUntil(this.destroy$)
+    ).subscribe({ next: () => this.remindTwoFactor.set(true), error: () => {} });
+  }
+
+  closeTwoFactorReminder(): void {
+    sessionStorage.setItem(this.reminderKey, '1');
+    this.remindTwoFactor.set(false);
   }
 
   onSearchSelected(selectedResult: GetSearchResultsDTO) {

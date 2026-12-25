@@ -37,7 +37,7 @@ namespace APIUnitProject.Tests.AuthTests
             var users = new UserManager<ApplicationUserIdentity>(_store.Object, null!, null!, null!, null!, null!, null!, null!,
                 NullLogger<UserManager<ApplicationUserIdentity>>.Instance);
             _admin = new UserAccountAdmin(users, Mock.Of<IUserService>(), Mock.Of<IDeactivatedAccountCheck>(),
-                NullLogger<UserAccountAdmin>.Instance, Mock.Of<IRefreshTokenService>());
+                NullLogger<UserAccountAdmin>.Instance, Mock.Of<IRefreshTokenService>(), Mock.Of<PropertyMaster.Infrastructure.Authentication.TwoFactor.ITwoFactorService>());
         }
 
         [Fact]

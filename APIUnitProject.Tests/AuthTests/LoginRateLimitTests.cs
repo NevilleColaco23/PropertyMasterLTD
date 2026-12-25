@@ -80,6 +80,7 @@ namespace APIUnitProject.Tests.AuthTests
         [Theory]
         [InlineData(nameof(AccountController.Login))]
         [InlineData(nameof(AccountController.LoginForm))]
+        [InlineData(nameof(AccountController.LoginTwoFactor))]
         [InlineData(nameof(AccountController.ExternalLogin))]
         [InlineData(nameof(AccountController.GuestLogin))]
         [InlineData(nameof(AccountController.ConfirmEmail))]

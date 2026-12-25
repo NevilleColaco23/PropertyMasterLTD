@@ -5,7 +5,9 @@ using MongoDB.Bson;
 using MongoDB.Driver;
 using PropertyMaster.Application;
 using PropertyMaster.Application.UserAccounts;
+using PropertyMaster.Application.UserActivity.Services;
 using PropertyMaster.Infrastructure.Authentication.RefreshTokens;
+using PropertyMaster.Infrastructure.Authentication.TwoFactor;
 using PropertyMaster.Infrastructure.Models;
 
 namespace PropertyMaster.Infrastructure.Authentication.Core.Services;
@@ -21,15 +23,20 @@ public class UserAccountAdmin : IUserAccountAdmin
     private readonly IDeactivatedAccountCheck _deactivated;
     private readonly ILogger<UserAccountAdmin> _logger;
     private readonly IRefreshTokenService _refreshTokens;
+    private readonly ITwoFactorService _twoFactor;
+    private readonly ActivityDetails? _activity;
 
     public UserAccountAdmin(UserManager<ApplicationUserIdentity> userManager, IUserService userService,
-        IDeactivatedAccountCheck deactivated, ILogger<UserAccountAdmin> logger, IRefreshTokenService refreshTokens)
+        IDeactivatedAccountCheck deactivated, ILogger<UserAccountAdmin> logger, IRefreshTokenService refreshTokens,
+        ITwoFactorService twoFactor, ActivityDetails? activity = null)
     {
         _userManager = userManager;
         _userService = userService;
         _deactivated = deactivated;
         _logger = logger;
         _refreshTokens = refreshTokens;
+        _twoFactor = twoFactor;
+        _activity = activity;
     }
 
     private async Task<ApplicationUserIdentity?> Find(int userId)
@@ -117,6 +124,30 @@ public class UserAccountAdmin : IUserAccountAdmin
             ? UserAccountResult.Ok($"A new activation link was sent to {user.Email}.")
             : UserAccountResult.Refused(message);
     }
+
+    public async Task<UserAccountResult> TurnOffTwoFactorAsync(int userId, CancellationToken ct = default)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user == null) return UserAccountResult.NotFound();
+        if (!await _twoFactor.TurnOffAsync(userId)) return UserAccountResult.Refused($"{user.UserName} does not have two-step login on.");
+
+        _logger.LogWarning("Two-step login of user {UserId} was switched off in User Account Master", userId);
+        _activity?.Describe("switched off", "switch off", "User Account", userId.ToString(), $"two-step login of {user.UserName} (user {userId})");
+        try
+        {
+            await _refreshTokens.RevokeAllForUserAsync(userId.ToString());
+        }
+        catch (Exception ex)
+        {
+            // It is off already, so this must not read as a failure
+            _logger.LogError(ex, "Two-step login of user {UserId} is off, but their sessions could not be ended", userId);
+            return UserAccountResult.Ok($"Two-step login of {user.UserName} is off, but their open sessions could not be ended. "
+                + "If the phone was stolen, deactivate the login and activate it again.");
+        }
+        return UserAccountResult.Ok($"Two-step login of {user.UserName} is off. They are signed out everywhere within 15 minutes and log in with only their password.");
+    }
+
+    public Task<IReadOnlyCollection<int>> TwoFactorUserIdsAsync(CancellationToken ct = default) => _twoFactor.EnabledUserIdsAsync(ct);
 
     private UserAccountResult Failed(IdentityResult result, int userId, string what)
     {

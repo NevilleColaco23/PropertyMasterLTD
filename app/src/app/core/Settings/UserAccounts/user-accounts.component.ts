@@ -9,6 +9,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Observable } from 'rxjs';
 import { NotificationService } from '../../../services/notification.service';
+import { getCurrentUserId } from '../../auth/current-user';
 import { PropertyOption, UserAccount, UserAccountsService, UserPropertyAccess } from './user-accounts.service';
 import { HelpButtonComponent } from '../../../shared/help-button/help-button.component';
 import { USER_ACCOUNTS_HELP } from '../../../shared/page-help/admin-help.content';
@@ -181,6 +182,16 @@ export class UserAccountsComponent implements OnInit {
     this.notify.confirm('Resend activation email?', `A new activation link will be emailed to ${user.email}.`,
       'Send', 'Cancel', 'mark_email_unread', '#2563eb', 'primary')
       .subscribe(ok => { if (ok) this.run(this.api.resendActivation(user.id), false); });
+  }
+
+  /** Only for others: for their own login the admin uses the Profile page, which asks for a code. */
+  canTurnOffTwoFactor(user: UserAccount): boolean { return user.twoFactorEnabled && user.id !== getCurrentUserId(); }
+
+  turnOffTwoFactor(user: UserAccount): void {
+    this.notify.confirm('Switch off two-step login?',
+      `Only do this when you are sure that ${user.userName} asked for it, for example because they lost their phone. They are signed out everywhere and then log in with only their password.`,
+      'Switch off', 'Cancel', 'phonelink_erase', '#dc2626', 'warn')
+      .subscribe(ok => { if (ok) this.run(this.api.turnOffTwoFactor(user.id)); });
   }
 
   toggleAdmin(user: UserAccount): void {

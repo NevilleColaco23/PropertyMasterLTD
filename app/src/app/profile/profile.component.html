@@ -68,6 +68,30 @@
               <button mat-button type="button" class="change-password" (click)="changePassword()">Change password</button>
             }
           </div>
+          @if (!isGuest && !user.isExternalLogin && twoFactor.status(); as status) {
+            <div class="stat-row">
+              <span class="stat-icon"><mat-icon>phonelink_lock</mat-icon></span>
+              <div class="stat-text">
+                <span class="stat-label">Two-step login</span>
+                <span class="stat-value stat-value-small">{{ status.enabled ? 'On' : 'Off' }}</span>
+                @if (status.enabled) {
+                  <span class="stat-label" [class.few-codes]="status.recoveryCodesLeft < 4">
+                    {{ status.recoveryCodesLeft }} recovery {{ status.recoveryCodesLeft === 1 ? 'code' : 'codes' }} left
+                  </span>
+                }
+              </div>
+              @if (!status.enabled) {
+                <button mat-button type="button" class="change-password" [disabled]="!status.available" (click)="openTwoFactor('enable')">
+                  {{ status.available ? 'Switch on' : 'Not available' }}
+                </button>
+              } @else {
+                <div class="two-factor-actions">
+                  <button mat-button type="button" [disabled]="!status.available && !status.recoveryCodesLeft" (click)="openTwoFactor('codes')">New codes</button>
+                  <button mat-button type="button" (click)="openTwoFactor('disable')">Switch off</button>
+                </div>
+              }
+            </div>
+          }
         </section>
 
         <!-- Every property the user has access to; the one the app is working in is marked "Current" -->

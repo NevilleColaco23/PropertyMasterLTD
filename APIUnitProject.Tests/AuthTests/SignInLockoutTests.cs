@@ -73,7 +73,7 @@ namespace APIUnitProject.Tests.AuthTests
                 .AddInMemoryCollection(new Dictionary<string, string?> { ["GuestSettings:Username"] = "guest@example.test" }).Build();
             _service = new UserService(_userManager.Object, _signInManager.Object, Mock.Of<ITokenService>(), Mock.Of<IMediator>(),
                 NullLogger<UserService>.Instance, Mock.Of<IEmailQueueService>(), db.Object, Mock.Of<IDemoPropertyService>(), config,
-                _settings.Object);
+                Mock.Of<PropertyMaster.Infrastructure.Authentication.TwoFactor.ITwoFactorService>(), _settings.Object);
         }
 
         private void Apply(UpdateDefinition<ApplicationUserIdentity> update)

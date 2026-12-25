@@ -9,6 +9,7 @@ using PropertyMaster.Infrastructure.Authentication.Core.Services;
 using PropertyMaster.Infrastructure.Authentication.External.Services;
 using PropertyMaster.Infrastructure.Authentication.RefreshTokens;
 using PropertyMaster.Infrastructure.Authentication.ApiTokens;
+using PropertyMaster.Infrastructure.Authentication.TwoFactor;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using System.Diagnostics.CodeAnalysis;
@@ -40,6 +41,9 @@ internal static class Startup
         services.AddScoped<IApiTokenStore, MongoApiTokenStore>();
         services.AddScoped<IApiTokenService, ApiTokenService>();
         services.AddScoped<IPasswordResetService, PasswordResetService>();
+        services.AddSingleton<TwoFactorKeyProtector>();
+        services.AddScoped<ITwoFactorStore, MongoTwoFactorStore>();
+        services.AddScoped<ITwoFactorService, TwoFactorService>();
 
         // Check if the application is running as a console app
         bool isConsoleApp = configuration.GetValue<bool>("IsConsoleApp");

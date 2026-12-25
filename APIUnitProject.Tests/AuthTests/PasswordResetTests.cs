@@ -211,8 +211,8 @@ namespace APIUnitProject.Tests.AuthTests
 
         // ----- Change password -----
 
-        private void SignInAnswers(string password, MySignInResult result, string userId = "7") =>
-            _signIn.Setup(s => s.SignIn(Email, password)).ReturnsAsync((result, result == MySignInResult.Success ? new SignInData { UserId = userId } : null));
+        private void SignInAnswers(string password, MySignInResult result, int userId = 7) =>
+            _signIn.Setup(s => s.CheckPasswordAsync(Email, password)).ReturnsAsync((result, result == MySignInResult.Success ? userId : null));
 
         /// <summary>A password hash as ASP.NET Identity version 2 stored it.</summary>
         private static string OldFormatHash(string password)
@@ -256,16 +256,16 @@ namespace APIUnitProject.Tests.AuthTests
         }
 
         [Theory]
-        [InlineData(MySignInResult.Failed, "7", PasswordResetService.WrongPasswordMessage)]
-        [InlineData(MySignInResult.LockedOut, "7", PasswordResetService.LockedMessage)]
-        [InlineData(MySignInResult.Success, "8", PasswordResetService.WrongPasswordMessage)] // someone else's password
-        public async Task AWrongCurrentPassword_ChangesNothing(MySignInResult signIn, string userId, string message)
+        [InlineData(MySignInResult.Failed, 7, PasswordResetService.WrongPasswordMessage)]
+        [InlineData(MySignInResult.LockedOut, 7, PasswordResetService.LockedMessage)]
+        [InlineData(MySignInResult.Success, 8, PasswordResetService.WrongPasswordMessage)] // someone else's password
+        public async Task AWrongCurrentPassword_ChangesNothing(MySignInResult signIn, int userId, string message)
         {
             SignInAnswers("typed", signIn, userId);
 
             Assert.Equal((false, message), await _service.ChangeAsync(7, Email, "typed", NewPassword));
 
-            _signIn.Verify(s => s.SignIn(Email, "typed"), Times.Once); // the sign-in check is what counts towards the lock-out
+            _signIn.Verify(s => s.CheckPasswordAsync(Email, "typed"), Times.Once); // the sign-in check is what counts towards the lock-out
             Assert.True(await PasswordIs("old-passw0rd"));
             _sessions.Verify(s => s.RevokeAllForUserAsync(It.IsAny<string>()), Times.Never);
         }
@@ -279,14 +279,14 @@ namespace APIUnitProject.Tests.AuthTests
 
             Assert.False(success);
             Assert.Contains(reason, message);
-            _signIn.Verify(s => s.SignIn(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+            _signIn.Verify(s => s.CheckPasswordAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
 
         [Fact]
         public async Task TheDemoGuest_CannotChangeItsPassword()
         {
             User.Email = "guest@example.test";
-            _signIn.Setup(s => s.SignIn(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync((MySignInResult.Success, new SignInData { UserId = "7" }));
+            _signIn.Setup(s => s.CheckPasswordAsync(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync((MySignInResult.Success, 7));
 
             Assert.False((await _service.ChangeAsync(7, "guest@example.test", "old-passw0rd", NewPassword)).success);
 

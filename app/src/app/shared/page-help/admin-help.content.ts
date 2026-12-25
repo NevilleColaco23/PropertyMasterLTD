@@ -63,6 +63,7 @@ export const USER_ACCOUNTS_HELP: HelpGuideData = {
           ['Unlock login', 'Lets a locked user try again straight away. You only see it while the user is locked. It does not change the password.'],
           ['Deactivate login', 'The user can no longer sign in, and an open session stops within a minute. You can activate the login again.'],
           ['Resend activation email', 'Sends a new activation link. Only for users who have not activated yet.'],
+          ['Switch off two-step login', 'For a user who lost their phone and their recovery codes. First make sure that it is really them who asks. They are signed out everywhere and then log in with only their password. You only see it for other users who have it on.'],
           ['Make system admin', 'Lets the user see and change every account and make others system admins. Give this to few people.']
         ]
       },

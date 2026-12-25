@@ -8,6 +8,7 @@ mongodb_connection_string = "mongodb+srv://<user>:<password>@<cluster>.mongodb.n
 jwt_signing_key_base64    = "<base64 key>"
 resend_api_key            = ""
 guest_password            = ""
+two_factor_encryption_key = "" # base64 of 32 random bytes; the same value as in user secrets. See docs/two-step-login.md
 
 # AI booking assistant (Azure OpenAI, created by hand, not managed here). Prefer the environment variable for the key:
 #   $env:TF_VAR_ai_api_key = "<key>"      (PowerShell, for one run)

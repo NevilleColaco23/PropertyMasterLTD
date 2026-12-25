@@ -9,6 +9,7 @@ import { Router } from '@angular/router';
 import { timer } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 
+import { needsCode } from '../model/login-data';
 import { AuthService } from '../services/auth.service'; //Tip: this services is injected based on classic method - constructor injection
 import { LoaderService } from '../../../core/auth/services/loader-service.service'; //Tip: this services is injected using inject() function (popular in standalone) (NEW)
 import { LOG_LOGIN_SUCCESS } from '../../../common/Constants/Constants';
@@ -46,6 +47,12 @@ export class LoginFormComponent  {
   // Declare loginForm but initialize in constructor or after constructor
   loginForm;
 
+  /** Set once the password was right and a two-step code is needed: the page then shows the code step. */
+  ticket: string | null = null;
+  /** The user types a recovery code instead of a code of the app. */
+  useRecoveryCode = false;
+  codeForm;
+
   localLoginState = LocalLoginState.None;
   get localLoginStates() { return LocalLoginState; }
   private loaderService = inject(LoaderService);
@@ -56,6 +63,7 @@ export class LoginFormComponent  {
       email: [environment.testData?.login.email || '', [Validators.required, Validators.email]],
       password: [environment.testData?.login.password || '', Validators.required]
     });
+    this.codeForm = this.fb.nonNullable.group({ code: ['', Validators.required] });
   }
 
   onSubmit() {
@@ -73,23 +81,15 @@ export class LoginFormComponent  {
      this.as.authenticate(email, password).pipe(
           finalize(() => this.loaderService.hide()) // Use finalize to ensure hide() is called whether the request succeeds or fails
         ).subscribe(
-      _ => {
-        this.localLoginState = LocalLoginState.Success;
-
-        this.loggingService.logPageNavigation(`loginSuccess`, LOG_LOGIN_SUCCESS, `User logged in successfully with email: ${email}`);
-
-        // Check if there's a redirect URL from auth guard
-        const redirectUrl = sessionStorage.getItem('redirect_after_login');
-        if (redirectUrl) {
-          sessionStorage.removeItem('redirect_after_login');
-          this.router.navigate([redirectUrl]);
-        } else {
-          // Default navigation to property selector. auto=1: if the user ticked "Remember my choice", it opens their
-          // remembered properties straight away instead of showing the list
-          this.router.navigate(['/propertySelector'], { queryParams: { auto: 1 } }).then(navigated => {});
+      res => {
+        if (needsCode(res.body)) {
+          this.ticket = res.body.ticket;
+          this.localLoginState = LocalLoginState.None;
+          this.loginForm.enable();
+          this.cdr.markForCheck();
+          return;
         }
-
-        timer(5000).subscribe(() => this.localLoginState = LocalLoginState.None); // In case user logs out without navigating elsewhere; the 'success' would still be visible.
+        this.loggedIn(email);
         this.loginForm.enable();
       },
       err => {
@@ -107,6 +107,60 @@ export class LoginFormComponent  {
         this.cdr.markForCheck();
       });
     }
+  }
+
+  private loggedIn(email: string): void {
+    this.localLoginState = LocalLoginState.Success;
+    this.loggingService.logPageNavigation(`loginSuccess`, LOG_LOGIN_SUCCESS, `User logged in successfully with email: ${email}`);
+
+    // Check if there's a redirect URL from auth guard
+    const redirectUrl = sessionStorage.getItem('redirect_after_login');
+    if (redirectUrl) {
+      sessionStorage.removeItem('redirect_after_login');
+      this.router.navigate([redirectUrl]);
+    } else {
+      // Default navigation to property selector. auto=1: if the user ticked "Remember my choice", it opens their
+      // remembered properties straight away instead of showing the list
+      this.router.navigate(['/propertySelector'], { queryParams: { auto: 1 } }).then(navigated => {});
+    }
+
+    timer(5000).subscribe(() => this.localLoginState = LocalLoginState.None); // In case user logs out without navigating elsewhere; the 'success' would still be visible.
+  }
+
+  /** The second step of a login with two-step login on. */
+  submitCode(): void {
+    if (!this.ticket || this.codeForm.invalid || this.localLoginState === LocalLoginState.Waiting) return;
+    this.loginError = '';
+    this.localLoginState = LocalLoginState.Waiting;
+    this.loaderService.show();
+
+    this.as.authenticateWithCode(this.ticket, this.codeForm.getRawValue().code.trim())
+      .pipe(finalize(() => this.loaderService.hide()))
+      .subscribe({
+        next: () => this.loggedIn(this.loginForm.value.email ?? ''),
+        error: err => {
+          this.localLoginState = LocalLoginState.ErrorOther;
+          this.codeForm.reset();
+          // Too late, or locked: the password is needed again
+          if (err.error?.startAgain || err.status === 403) this.backToPassword();
+          this.loginError = err.error?.message || 'Could not log in. Please try again.';
+          this.cdr.markForCheck();
+        }
+      });
+  }
+
+  switchCodeKind(): void {
+    this.useRecoveryCode = !this.useRecoveryCode;
+    this.loginError = '';
+    this.codeForm.reset();
+  }
+
+  backToPassword(): void {
+    this.ticket = null;
+    this.useRecoveryCode = false;
+    this.loginError = '';
+    this.codeForm.reset();
+    this.loginForm.controls.password.reset();
   }
 
   goToCreateUser() {

@@ -17,7 +17,8 @@ public sealed record UserAccountDto(
     int Id, string UserName, string? Email, string? PhoneNumber, bool EmailConfirmed, bool IsActive, bool IsLockedOut,
     DateTime? LockedUntil, DateTime? CreatedOn, bool IsSystemAdmin, string? StaffName, string? StaffPosition,
     List<UserPropertyAccessDto> Properties,
-    bool AssistantEnabled = false, DateTime? AssistantEnabledUntil = null, int? AssistantDailyLimit = null);
+    bool AssistantEnabled = false, DateTime? AssistantEnabledUntil = null, int? AssistantDailyLimit = null,
+    bool TwoFactorEnabled = false);
 
 public sealed record PropertyOptionDto(int Id, string Name);
 
@@ -47,6 +48,9 @@ public sealed record SetUserPropertiesCommand(int ActingUserId, int UserId, List
 
 public sealed record ResendActivationCommand(int UserId) : IRequest<UserAccountResult>;
 
+/// <param name="ActingUserId">The system admin doing it (for their own login they use the Profile page, which asks for a code)</param>
+public sealed record TurnOffTwoFactorCommand(int ActingUserId, int UserId) : IRequest<UserAccountResult>;
+
 /// <param name="ActingUserId">The system admin doing it (no one can remove their own admin rights)</param>
 public sealed record SetSystemAdminCommand(int ActingUserId, int UserId, bool IsAdmin) : IRequest<UserAccountResult>;
 
@@ -64,6 +68,12 @@ public interface IUserAccountAdmin
     Task<UserAccountResult> SetPropertyAccessAsync(int userId, IReadOnlyList<PropertyAccessChange> access, int changedBy, CancellationToken ct = default);
 
     Task<UserAccountResult> ResendActivationAsync(int userId, CancellationToken ct = default);
+
+    /// <summary>Switches two-step login off for someone who lost their phone, and ends their sessions. API tokens stay.</summary>
+    Task<UserAccountResult> TurnOffTwoFactorAsync(int userId, CancellationToken ct = default);
+
+    /// <summary>The users who have two-step login on.</summary>
+    Task<IReadOnlyCollection<int>> TwoFactorUserIdsAsync(CancellationToken ct = default);
 }
 
 public class UserAccountHandlers :
@@ -71,6 +81,7 @@ public class UserAccountHandlers :
     IRequestHandler<SetUserActiveCommand, UserAccountResult>,
     IRequestHandler<SetUserPropertiesCommand, UserAccountResult>,
     IRequestHandler<ResendActivationCommand, UserAccountResult>,
+    IRequestHandler<TurnOffTwoFactorCommand, UserAccountResult>,
     IRequestHandler<SetSystemAdminCommand, UserAccountResult>
 {
     /// <summary>A lockout ending later than this from now is a deactivation, not a failed-sign-in lock.</summary>
@@ -115,6 +126,8 @@ public class UserAccountHandlers :
         var assistantAccess = _assistant == null ? new Dictionary<int, PropertyMaster.Application.Assistant.AssistantUserAccess>()
             : (await _assistant.AllAsync(ct)).ToDictionary(a => a.UserId);
 
+        var twoFactor = (await _accounts.TwoFactorUserIdsAsync(ct))?.ToHashSet() ?? new HashSet<int>();
+
         var now = DateTime.UtcNow;
         var list = users.Where(u => u["_id"].IsNumeric).Select(u =>
         {
@@ -141,7 +154,8 @@ public class UserAccountHandlers :
                 Properties: AccessList(u, propertyNames),
                 AssistantEnabled: assistantAccess.TryGetValue(id, out var assistant) && assistant.Enabled,
                 AssistantEnabledUntil: assistant?.EnabledUntil,
-                AssistantDailyLimit: assistant?.DailyLimit);
+                AssistantDailyLimit: assistant?.DailyLimit,
+                TwoFactorEnabled: twoFactor.Contains(id));
         })
         .OrderBy(u => u.UserName, StringComparer.OrdinalIgnoreCase)
         .ToList();
@@ -178,6 +192,11 @@ public class UserAccountHandlers :
 
     public Task<UserAccountResult> Handle(ResendActivationCommand request, CancellationToken ct) =>
         _accounts.ResendActivationAsync(request.UserId, ct);
+
+    public Task<UserAccountResult> Handle(TurnOffTwoFactorCommand request, CancellationToken ct) =>
+        request.UserId == request.ActingUserId
+            ? Task.FromResult(UserAccountResult.Refused("Switch off your own two-step login on your Profile page."))
+            : _accounts.TurnOffTwoFactorAsync(request.UserId, ct);
 
     public async Task<UserAccountResult> Handle(SetSystemAdminCommand request, CancellationToken ct)
     {

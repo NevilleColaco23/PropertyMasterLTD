@@ -257,6 +257,26 @@ export const PROFILE_HELP: HelpGuideData = {
       note: 'You are signed out on all your devices (within 15 minutes) and your API tokens stop working. After several wrong passwords your account is locked for a few minutes. Not available to the demo guest or if you sign in with Google.'
     },
     {
+      id: 'two-step', title: 'Two-step login', icon: 'phonelink_lock',
+      summary: 'With two-step login on, you log in with your password and a code from an app on your phone. Someone who knows only your password can\'t get in.',
+      steps: [
+        'Install an authenticator app on your phone, for example Google Authenticator or Microsoft Authenticator.',
+        'Press Switch on, next to Two-step login, and type your password.',
+        'Scan the QR code with the app and type the 6-digit code it shows.',
+        'Save the recovery codes: copy or download them. They are shown only once.'
+      ],
+      note: 'Switching it off needs your password and a code. Changing or resetting your password does not switch it off. Not available to the demo guest or if you sign in with Google.'
+    },
+    {
+      id: 'recovery', title: 'If you lose your phone', icon: 'phonelink_erase',
+      bullets: [
+        'At login, press Use a recovery code and type one of the codes you saved. Each works once.',
+        'Then press Switch off here, with your password and another recovery code, and switch it on again with your new phone.',
+        'No recovery codes either? Ask a system administrator to switch two-step login off for you.',
+        'Running low? Press New codes. The old ones then stop working.'
+      ]
+    },
+    {
       id: 'feed', title: 'Team Feed', icon: 'forum',
       summary: 'The posts on this page are the Team Feed. It has its own Help button, which explains posting, comments and mentions.'
     }

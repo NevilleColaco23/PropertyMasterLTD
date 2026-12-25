@@ -16,7 +16,7 @@ Older ad-hoc mongosh scripts that used to sit in the repo root. They are not par
 
 | Folder | Purpose | Scripts |
 |---|---|---|
-| `mongo/queries/` | Everyday queries to use again, such as unlocking a user. Start with its [README](mongo/queries/README.md) | `Set-User-Password.js`, `Show-Locked-Users.js`, `Unlock-User.js` |
+| `mongo/queries/` | Everyday queries to use again, such as unlocking a user. Start with its [README](mongo/queries/README.md) | `Set-User-Password.js`, `Show-Locked-Users.js`, `Turn-Off-Two-Step-Login.js`, `Unlock-User.js` |
 | `mongo/seed/` | Add menu items and permissions, widgets, sample bookings, rooms and guests, and backfill fields | `Add-GuestMaster-MenuItem.js`, `Add-Reports-MenuItems.js`, `Add-RoomsMaster-MenuItem.js`, `Add-Staff-MenuItems.js`, `Add-UserAccountMaster-MenuItem.js`, `Reorder-Nav-Menus.js`, `Seed-WidgetLibrary.js`, `Seed_RoomPlanner_TestBookings_And_Guests.js`, `seed-bookings-data.js`, `add-bookings-next-7-days.js`, `create-bookings-exact-date.js`, `Backfill-Booking-StatusId.js` |
 | `mongo/fixes/` | One-off data repairs | `Assign-Guests-To-Properties.js`, `Assign-TeamFeed-To-Properties.js`, `Move-Property-Rooms-To-Room-Collection.js`, `Move-Staff-To-Departments-And-Positions.js`, `Sync-MenuPermissions-Counter.js` |
 | `mongo/debug/` | Read-only queries and checks | `debug-bookings-kpi.js`, `test-bookings-today.js` |

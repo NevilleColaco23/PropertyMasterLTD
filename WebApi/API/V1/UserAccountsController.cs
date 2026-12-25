@@ -86,6 +86,15 @@ namespace PropertyMaster.WebApi.API.V1
             return ToResult(await _mediator.Send(new ResendActivationCommand(userId), ct));
         }
 
+        /// <summary>For another user who lost their phone: switches their two-step login off and ends their sessions.</summary>
+        [HttpDelete("{userId:int}/two-factor")]
+        [LogUpdate("User Account", "Switched off a user's two-step login")]
+        public async Task<IActionResult> TurnOffTwoFactor(int userId, CancellationToken ct)
+        {
+            if (!await IsAdmin(ct)) return Denied();
+            return ToResult(await _mediator.Send(new TurnOffTwoFactorCommand(UserId, userId), ct));
+        }
+
         [HttpPost("{userId:int}/system-admin")]
         [LogUpdate("User Account", "Made a user a system admin")]
         public async Task<IActionResult> GrantAdmin(int userId, CancellationToken ct)

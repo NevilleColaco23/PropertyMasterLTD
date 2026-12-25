@@ -31,7 +31,7 @@ namespace APIUnitProject.Tests.AuthTests
 
             _service = new UserService(_userManager.Object, _signInManager.Object, Mock.Of<ITokenService>(), Mock.Of<IMediator>(),
                 NullLogger<UserService>.Instance, Mock.Of<IEmailQueueService>(), Mock.Of<IMongoDatabase>(),
-                Mock.Of<IDemoPropertyService>(), new ConfigurationBuilder().Build());
+                Mock.Of<IDemoPropertyService>(), new ConfigurationBuilder().Build(), Mock.Of<PropertyMaster.Infrastructure.Authentication.TwoFactor.ITwoFactorService>());
         }
 
         private void UserWithPasswordResult(Microsoft.AspNetCore.Identity.SignInResult result)
