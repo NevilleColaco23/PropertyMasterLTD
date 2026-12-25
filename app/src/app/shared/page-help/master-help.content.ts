@@ -116,7 +116,8 @@ export const GUEST_MASTER_HELP: HelpGuideData = {
         'To add or change the photo, use the camera button on the picture.',
         'On the Documents tab, choose what to save the file as (for example a passport), then drop files or browse. PDF, JPEG, PNG and WebP work, up to 5 MB each.',
         'Click a document to view or download it.'
-      ]
+      ],
+      note: 'The demo guest cannot upload photos or documents.'
     },
     {
       id: 'stays', title: 'Stays', icon: 'hotel',

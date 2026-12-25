@@ -27,7 +27,7 @@
         Saved {{ pendingDraft.savedAt | date:'EEE, d MMM, HH:mm' }}
         <ng-container *ngIf="draftSummary(pendingDraft) as s"> · {{ s }}</ng-container>
       </p>
-      <p class="resume-note">Attached documents aren't kept in a draft, so add them again.</p>
+      <p class="resume-note" *ngIf="!isGuest">Attached documents aren't kept in a draft, so add them again.</p>
     </div>
     <div class="resume-actions">
       <button mat-flat-button color="primary" type="button" class="save-btn" (click)="resumeDraft()">
@@ -356,8 +356,8 @@
             <ng-container *ngTemplateOutlet="stepNav; context: { $implicit: 3 }"></ng-container>
           </mat-step>
 
-          <!-- 5. Documents -->
-          <mat-step [completed]="documents.length > 0" optional>
+          <!-- 5. Documents (not for the guest demo) -->
+          <mat-step *ngIf="!isGuest" [completed]="documents.length > 0" optional>
             <ng-template matStepLabel>Documents</ng-template>
             <section class="section-card">
               <h2><mat-icon>upload_file</mat-icon> Guest documents <span class="optional">Optional</span></h2>

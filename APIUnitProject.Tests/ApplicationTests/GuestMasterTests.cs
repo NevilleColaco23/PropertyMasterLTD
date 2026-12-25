@@ -319,16 +319,14 @@ namespace APIUnitProject.Tests.ApplicationTests
         }
 
         [Fact]
-        public async Task DemoGuestLogin_CanUploadFiles_ForTheDemoPropertyOnly()
+        public async Task StaffWithWriteAccess_CanUploadFiles()
         {
             var mediator = new Mock<IMediator>();
-            AddGuestFileCommand? sent = null;
-            mediator.Setup(m => m.Send(It.IsAny<AddGuestFileCommand>(), It.IsAny<CancellationToken>()))
-                .Callback<IRequest<string>, CancellationToken>((cmd, _) => sent = (AddGuestFileCommand)cmd).ReturnsAsync("f1");
-            var c = Controller(GuestAccess.None, mediator, new Claim("role", "Guest"));
+            mediator.Setup(m => m.Send(It.IsAny<AddGuestFileCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync("f1");
+            var c = Controller(new GuestAccess(true, true, new[] { 1 }), mediator);
 
             Assert.IsType<OkObjectResult>(await c.AddDocument(5, Upload(), "Passport", default));
-            Assert.Equal(new[] { -1 }, sent!.Access.PropertyIds);
+            Assert.IsType<OkObjectResult>(await c.SetPhoto(5, Upload(), default));
         }
 
         [Fact]

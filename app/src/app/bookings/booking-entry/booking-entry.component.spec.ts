@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 
+import { AuthService } from '../../core/auth/services/auth.service';
 import { NotificationService } from '../../services/notification.service';
 import { BookingEntryComponent } from './booking-entry.component';
 
@@ -115,5 +116,98 @@ describe('BookingEntryComponent documents', () => {
 
     expect(component.documents).toEqual([]);
     expect(error).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('BookingEntryComponent for the demo guest', () => {
+  let component: BookingEntryComponent;
+  let fixture: ComponentFixture<BookingEntryComponent>;
+  let http: HttpTestingController;
+  let selected: string | null;
+  const page = () => fixture.nativeElement as HTMLElement;
+  const headers = () => Array.from(page().querySelectorAll('.mat-step-text-label')).map(e => e.textContent!.trim());
+  /** The step on screen, and one of its buttons (the other steps stay in the page, hidden). */
+  const step = () => page().querySelectorAll<HTMLElement>('.step-nav')[component.stepIndex];
+  const press = async (text: string) => {
+    Array.from(step().querySelectorAll('button')).find(b => b.textContent!.includes(text))!.click();
+    await fixture.whenStable();
+  };
+
+  const create = async (guest: boolean) => {
+    spyOn(TestBed.inject(AuthService), 'isGuestUser').and.returnValue(guest);
+    fixture = TestBed.createComponent(BookingEntryComponent);
+    component = fixture.componentInstance;
+    http = TestBed.inject(HttpTestingController);
+    await fixture.whenStable();
+  };
+
+  beforeEach(() => {
+    selected = localStorage.getItem('selectedPropertyIds');
+    localStorage.setItem('selectedPropertyIds', '[1]');
+    TestBed.configureTestingModule({
+      imports: [BookingEntryComponent],
+      providers: [provideZonelessChangeDetection(), provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
+    });
+  });
+
+  afterEach(() => {
+    component.saved ??= {} as any;   // no draft left behind
+    fixture.destroy();
+    selected === null ? localStorage.removeItem('selectedPropertyIds') : localStorage.setItem('selectedPropertyIds', selected);
+  });
+
+  const fill = async () => {
+    component.bookingForm.patchValue({
+      guestId: 7, roomNumber: '101', checkInDate: new Date(2030, 0, 1), checkOutDate: new Date(2030, 0, 3),
+      guest: { email: 'guest@example.com' }
+    });
+    component.saveDraft();   // in real use the form has saved itself (after 800 ms) before anyone presses Next
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    await fixture.whenStable();
+  };
+
+  it('keeps the Documents step for staff', async () => {
+    await create(false);
+    expect(headers()).toEqual(['Stay', 'Room', 'Guest', 'Payment', 'Documents']);
+  });
+
+  it('walks through the four other steps and back with the step buttons', async () => {
+    await create(true);
+    await fill();
+    expect(headers()).toEqual(['Stay', 'Room', 'Guest', 'Payment']);
+    expect(page().querySelector('input[type=file]')).toBeNull();
+
+    for (const [i, next] of ['Room', 'Guest', 'Payment'].entries()) {
+      expect(step().textContent).toContain(`Step ${i + 1} of 4`);
+      await press(`Next: ${next}`);
+      expect(component.stepIndex).toBe(i + 1);
+    }
+    expect(step().textContent).toContain('Step 4 of 4');
+    expect(step().textContent).not.toContain('Next');
+    expect(step().textContent).toContain('Save booking');
+
+    await press('Back');
+    expect(component.stepIndex).toBe(2);
+  });
+
+  it('saves from the last step without uploading anything', async () => {
+    await create(true);
+    const upload = spyOn(component, 'uploadDocuments').and.callThrough();
+    await fill();
+    component.goTo(3);
+    await fixture.whenStable();
+    await press('Save booking');
+    http.expectOne(r => r.url.endsWith('/CreateBooking')).flush({ data: { bookingId: 'BK1' } });
+    await fixture.whenStable();
+
+    expect(component.saved?.bookingId).toBe('BK1');
+    expect(upload).not.toHaveBeenCalled();
+    http.expectNone(r => r.url.includes('/documents'));
+  });
+
+  it('opens a draft left on the Documents step on the last step there is', async () => {
+    await create(true);
+    component.goTo(4);
+    expect(component.stepIndex).toBe(3);
   });
 });

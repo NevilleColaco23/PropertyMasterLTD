@@ -14,6 +14,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { Observable, Subject, catchError, concatMap, debounceTime, distinctUntilChanged, finalize, from, map, of, toArray } from 'rxjs';
 
+import { AuthService } from '../../auth/services/auth.service';
 import { NotificationService } from '../../../services/notification.service';
 import { PropertySelectionComponent } from '../../../property/property-selection/property-selection.component';
 import { GuestCounts, GuestDetails, GuestDocument, GuestFields, GuestFilter, GuestListItem, GuestMasterService } from './guest-master.service';
@@ -47,6 +48,9 @@ export class GuestMasterComponent implements OnInit, OnDestroy {
   private sanitizer = inject(DomSanitizer);
   private destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
+
+  /** The guest demo can't upload photos or documents (the API refuses it too). */
+  readonly canUpload = !inject(AuthService).isGuestUser();
 
   readonly documentTypes = ['Passport', 'National ID', 'Driving licence', 'Visa', 'Booking voucher', 'Payment proof', 'Other'];
   readonly idTypes = ['Passport', 'National ID', 'Driving licence', 'Voter ID', 'Other'];

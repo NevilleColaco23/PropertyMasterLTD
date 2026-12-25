@@ -115,7 +115,7 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
   private guestMaster = inject(GuestMasterService);
   private roomsService = inject(RoomsService);
   private notifications = inject(NotificationService);
-  /** Guest demo account: can make bookings on the demo property, but no emails are sent */
+  /** Guest demo account: can make bookings on the demo property, but no emails are sent and no documents are uploaded */
   readonly isGuest = inject(AuthService).isGuestUser();
 
   saving = false;
@@ -246,8 +246,9 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
   }
 
   // ---- Steps ----
-  readonly stepLabels = STEP_LABELS;
-  readonly stepCount = STEP_LABELS.length;
+  /** Documents, the last step, is left out for the guest demo. */
+  readonly stepLabels = this.isGuest ? STEP_LABELS.filter(s => s !== 'Documents') : STEP_LABELS;
+  readonly stepCount = this.stepLabels.length;
   readonly quickNights = [1, 2, 3, 7];
   stepIndex = 0;
   /** Steps the user has tried to leave or submit; only these show errors in the step header. */
@@ -709,7 +710,7 @@ export class BookingEntryComponent implements OnInit, OnDestroy {
         this.draftSavedAt = null;
         this.showSaved(res?.data?.bookingId ?? res?.data?.BookingId ?? '', raw);
         this.savedGuestId = raw.guestId;
-        this.uploadDocuments();
+        if (!this.isGuest) this.uploadDocuments();
         this.cdr.markForCheck();
       },
       error: (err: any) => {

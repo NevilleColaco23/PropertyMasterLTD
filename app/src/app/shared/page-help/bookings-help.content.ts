@@ -98,7 +98,8 @@ export const NEW_BOOKING_HELP: HelpGuideData = {
         'The page shows whether each file was saved. If one was not, press Try again before you leave the page.',
         'You need edit access to Guest Master. Without it the booking is saved, but the files are not.',
         'Files are not kept in a draft, so add them again when you resume one.'
-      ]
+      ],
+      note: 'The demo guest cannot upload documents, so this step is not shown in the demo.'
     },
     {
       id: 'after', title: 'After saving', icon: 'check_circle',

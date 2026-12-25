@@ -7,7 +7,7 @@ namespace PropertyMaster.WebApi.API.V1
     /// <summary>
     /// Guest Master: guest details with photo and documents. Needs the Guest Master menu in the user's Menu Access
     /// Mapping ("write" to change anything) and only covers the user's own properties. The demo guest login sees and changes
-    /// only the guests of the demo property, photos and documents included.
+    /// only the guests of the demo property, and can't upload photos or documents.
     /// </summary>
     [Authorize]
     [ApiController]
@@ -17,6 +17,8 @@ namespace PropertyMaster.WebApi.API.V1
     {
         // Room for the multipart envelope around a file of the largest allowed size
         private const int MaxRequestBytes = GuestFileRules.MaxBytes + 64 * 1024;
+
+        private const string NoDemoUploads = "The demo guest cannot upload photos or documents.";
 
         private readonly IMediator _mediator;
         private readonly IGuestMasterAccess _access;
@@ -98,12 +100,14 @@ namespace PropertyMaster.WebApi.API.V1
         }
 
         [HttpPut("{guestId:long}/photo")]
+        [NotForDemoGuest(NoDemoUploads)]
         [RequestSizeLimit(MaxRequestBytes)]
         [LogUpdate("Guest Photo")]
         public Task<IActionResult> SetPhoto(long guestId, IFormFile file, CancellationToken ct)
             => Upload(guestId, GuestFileRules.Photo, "Photo", file, ct);
 
         [HttpPost("{guestId:long}/documents")]
+        [NotForDemoGuest(NoDemoUploads)]
         [RequestSizeLimit(MaxRequestBytes)]
         [LogCreate("Guest Document")]
         public Task<IActionResult> AddDocument(long guestId, IFormFile file, [FromForm] string type, CancellationToken ct)
