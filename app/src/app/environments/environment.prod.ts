@@ -1,6 +1,7 @@
 export const environment = {
   production: true,
-  // From `terraform output -raw api_url` (+ /api/v1). Update if the app is recreated under another name.
+  // From `terraform output -raw api_url` (+ /api/v1). Update if the app is recreated under another name,
+  // together with connect-src in public/staticwebapp.config.json.
   apiUrl: 'https://propertymaster-api.azurewebsites.net/api/v1',
 
   // Cloudinary Configuration

@@ -17,19 +17,19 @@ export const environment = {
     apiKey: '',  // Optional: Only needed for authenticated requests
   },
 
-  // Development test data - DO NOT use in production
+  // Prefills the sign-up and login forms. Fill in locally if you like, but never commit real values
   testData: {
     signup: {
-      username: 'nevillecolaco',
-      email: 'nevillecolaco@gmail.com',
-      password: '12345678',
-      confirmPassword: '12345678',
-      phone: '+1 (555) 123-4567',
-      propertyCode: '123AAAA'
+      username: '',
+      email: '',
+      password: '',
+      confirmPassword: '',
+      phone: '',
+      propertyCode: ''
     },
     login: {
-      email: 'nevillecolaco@gmail.com',
-      password: '12345678'
+      email: '',
+      password: ''
     }
   }
 };
