@@ -104,6 +104,16 @@ public signUp(data: SignUpDto){
       .pipe(shareReplay());
 }
 
+  /** Asks for an email with a link to choose a new password. The answer is the same whether or not the address has an account. */
+  forgotPassword(email: string): Observable<{ message: string }> {
+    return this._http.post<{ message: string }>(`${environment.apiUrl}/account/ForgotPassword`, { email });
+  }
+
+  /** Sets a new password with the user id and token of the emailed link. */
+  resetPassword(userId: number, token: string, newPassword: string): Observable<{ message: string }> {
+    return this._http.post<{ message: string }>(`${environment.apiUrl}/account/ResetPassword`, { userId, token, newPassword });
+  }
+
   private signIn(data: AuthenticationSuccessData) {
     setAccessToken(data.accessToken);
     this._signInState.next(data);

@@ -41,8 +41,8 @@ Processor behaviour:
 - On its first pass it creates the `EmailOutbox` indexes: `{status, nextRunAtUtc}` (picking up due messages), `{to, type, createdAtUtc}` (the per-address limit) and a TTL index on `sentAtUtc` that deletes **sent** messages after 7 days, because their bodies hold activation links and guest details. `Failed` messages are kept for troubleshooting; delete them by hand once dealt with.
 - User-entered text in the activation email (the username) is HTML-encoded.
 
-Abuse limits (sign-up and resend need no login):
-- **Per IP**: `SignUp` and `ResendActivationEmail` share a limit of 10 requests an hour per client IP; past that they answer 429. On Azure App Service (Linux) the client IP is the last `X-Forwarded-For` entry, which Azure adds.
+Abuse limits (sign-up, resend and forgot password need no login):
+- **Per IP**: `SignUp`, `ResendActivationEmail` and `ForgotPassword` share a limit of 10 requests an hour per client IP; past that they answer 429. On Azure App Service (Linux) the client IP is the last `X-Forwarded-For` entry, which Azure adds.
 - **Per address**: at most 3 activation emails (sign-up included) go to one address per hour, counted from the `EmailOutbox` rows. Admins resending from User Accounts see the reason when this refuses.
 - The anonymous `ResendActivationEmail` always answers with the same neutral message, whether or not the address has an account, is already confirmed or was limited, so it can't be used to find out who is registered. The real outcome is in the API log.
 - `SignUp` with an address that already has an account answers exactly like a new sign-up (200, same fields; the property codes are looked up but nothing is added), so it can't be used to find out who is registered either. It also hashes the password, so the response time matches. Instead, the owner gets an email: a fresh activation link if the account was never activated (the resend path, with its limit), otherwise "You already have a Property Master account" (`AccountExistsEmail`, row type `account-exists`, at most 3 an hour per address). The API log has a "Sign-up with already-registered email" line.
@@ -56,6 +56,17 @@ There is no Service Bus or separate worker in the email path.
 | `Resend:ApiKey` | Resend API key (secret: user secrets locally, app setting in Azure) |
 | `Email:From` | Sender address, on a domain verified in Resend. Outside Development, missing or `onboarding@resend.dev` means nothing is sent |
 | `FrontendSettings:BaseUrl` | Base of the activation link (the Angular app's URL) |
+
+## Password reset
+
+1. **Ask**: the login page's "Forgot password?" opens `/forgot-password`, which calls `POST /api/v1/account/ForgotPassword` with `{ "email": "..." }` (anonymous). The answer is always the same, so it can't be used to find out who is registered; the real outcome is in the API log. `PasswordResetService` queues an email (`PasswordResetEmail`, row type `password-reset`, at most 3 an hour per address) with the link
+   `{FrontendSettings:BaseUrl}/reset-password?userId={id}&token={token}`.
+2. **Choose**: `/reset-password` (`ResetPasswordComponent`) calls `POST /api/v1/account/ResetPassword` with `{ "userId", "token", "newPassword" }` (anonymous, same per-IP limit as login).
+
+Rules:
+- The token is Identity's own, from a separate provider that makes it live 1 hour (`PasswordResetTokens`). It works once: a reset changes the security stamp it is tied to.
+- A reset also clears a lock after wrong passwords, confirms the email address (the link went to it), ends the user's sessions (an access token already issued lasts at most 15 minutes more) and revokes their API tokens.
+- The demo guest and deactivated logins can't be reset. No email is sent for them.
 
 ## Account activation
 

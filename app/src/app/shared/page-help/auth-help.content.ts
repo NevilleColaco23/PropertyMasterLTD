@@ -39,6 +39,27 @@ export const CREATE_USER_HELP: HelpGuideData = {
   ]
 };
 
+export const RESET_PASSWORD_HELP: HelpGuideData = {
+  title: 'Reset password help',
+  subtitle: 'How to choose a new password when you forgot the old one.',
+  searchExample: 'spam',
+  sections: [
+    {
+      id: 'steps', title: 'How to reset your password', icon: 'lock_reset',
+      steps: ['Enter the email address you log in with and press Send link.', 'Open the email and follow the link in it. It works once, for one hour.', 'Type the new password twice and press Save password.'],
+      note: 'The new password needs at least 8 characters, with a number.'
+    },
+    {
+      id: 'after', title: 'What else changes', icon: 'info',
+      bullets: ['A lock after too many failed sign-ins is removed.', 'You are signed out on your other devices, within 15 minutes.']
+    },
+    {
+      id: 'missing', title: 'If no email arrives', icon: 'mail',
+      bullets: ['Look in the spam folder.', 'Check that you entered the address you log in with.', 'Only a few emails are sent to one address per hour, so wait a while before you try again.', 'An administrator may have deactivated your login. Ask them to activate it.']
+    }
+  ]
+};
+
 export const ACTIVATE_ACCOUNT_HELP: HelpGuideData = {
   title: 'Activate Account help',
   subtitle: 'What to do when the activation link does not work.',

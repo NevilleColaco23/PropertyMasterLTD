@@ -2,6 +2,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 
 import { AuthService } from '../services/auth.service';
@@ -42,6 +43,15 @@ describe('LoginForm', () => {
 
   it('says when the email or password is wrong', async () => {
     expect(await refused(401, {})).toContain('Wrong email or password');
+  });
+
+  it('opens the forgot password page with the typed address', () => {
+    const navigate = spyOn(TestBed.inject(Router), 'navigate');
+    component.loginForm.setValue({ email: 'user@example.com', password: '' });
+    const button = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+      .find(b => b.textContent?.includes('Forgot password?'));
+    button!.click();
+    expect(navigate).toHaveBeenCalledOnceWith(['/forgot-password'], { state: { email: 'user@example.com' } });
   });
 
   it('shows the reason the API gives for a locked account', async () => {

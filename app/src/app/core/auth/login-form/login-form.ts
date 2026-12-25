@@ -113,6 +113,11 @@ export class LoginFormComponent  {
     this.router.navigate(['/create-user']);
   }
 
+  /** Passes on the typed address (not in the URL), so it doesn't have to be typed again. */
+  goToForgotPassword() {
+    this.router.navigate(['/forgot-password'], { state: { email: this.loginForm.value.email ?? '' } });
+  }
+
   onGuestLogin() {
     this.loaderService.show();
     this.localLoginState = LocalLoginState.Waiting;

@@ -39,8 +39,7 @@ A user can have 10 active tokens at a time. The longest lifetime is `Jwt:ApiToke
 
 ## Limits to know about
 
-- There is no password-change flow in PropertyMaster today. When one is added it should revoke API tokens too. Until then revoke tokens from the list, or
-  deactivate the account.
+- Resetting the password ("Forgot password?") revokes all of the user's API tokens. Any password change added later should do the same.
 - A token is not limited to particular endpoints: it can read anything its user can, including guest data. That is why admins are refused and a low-privilege user is advised. A user who is made an admin later keeps the tokens they already had.
 - A `GET` endpoint that changes data would be reachable with an API token. None is known; keep reads read-only.
 - Requests made with a token appear in the activity log as the user's own.
