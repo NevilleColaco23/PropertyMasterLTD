@@ -8,7 +8,8 @@ namespace PropertyMaster.Application.Common.Menus
 {
     public class GetMenuListQuery : ListQueryModel<GetMenuPermissionMappingListDTO>
     {
-        public int userId { get; init; }
+        /// <summary>Set by the controller from the signed-in user's token; a value sent by the client is overwritten.</summary>
+        public int userId { get; set; }
     }
 
     public class GetMenuListQueryHandler : IRequestHandler<GetMenuListQuery, IListResponseModel<GetMenuPermissionMappingListDTO>>

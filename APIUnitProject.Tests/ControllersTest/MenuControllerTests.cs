@@ -16,7 +16,7 @@ namespace APIUnitProject.Tests.ControllersTest
         public MenuControllerTests()
         {
             _mockMediator = new Mock<IMediator>();
-            _controller = new MenuController(_mockMediator.Object);
+            _controller = TestAccess.SignedIn(new MenuController(_mockMediator.Object), "1");
         }
 
         [Fact]
@@ -34,6 +34,29 @@ namespace APIUnitProject.Tests.ControllersTest
             var okResult = Assert.IsType<OkObjectResult>(result.Result);
             Assert.Equal(expected, okResult.Value);
             _mockMediator.Verify(m => m.Send(query, default), Times.Once);
+        }
+
+        [Theory]
+        [InlineData(99)]   // another user's id
+        [InlineData(0)]    // none sent
+        public async Task Menus_AreTheSignedInUsers_WhateverUserIdIsSent(int sentUserId)
+        {
+            await _controller.GetListByUserId(new GetMenuListQuery { userId = sentUserId });
+            await _controller.GetinitialData(new GetInitialDataForLandingPageQuery { userId = sentUserId });
+
+            _mockMediator.Verify(m => m.Send(It.Is<GetMenuListQuery>(q => q.userId == 1), default), Times.Once);
+            _mockMediator.Verify(m => m.Send(It.Is<GetInitialDataForLandingPageQuery>(q => q.userId == 1), default), Times.Once);
+            _mockMediator.VerifyNoOtherCalls();
+        }
+
+        [Fact]
+        public async Task Menus_WithoutAUserInTheToken_DoNotFallBackToTheRequestedUser()
+        {
+            _controller.ControllerContext.HttpContext.User = new System.Security.Claims.ClaimsPrincipal();
+
+            await _controller.GetinitialData(new GetInitialDataForLandingPageQuery { userId = 99 });
+
+            _mockMediator.Verify(m => m.Send(It.Is<GetInitialDataForLandingPageQuery>(q => q.userId == 0), default), Times.Once);
         }
 
         [Fact]
