@@ -15,6 +15,12 @@ public interface IDemoPropertyService
     Task<int?> ValidateAndGetPropertyIdAsync(string propertyCode);
     Task<bool> GrantUserAccessToDemoPropertyAsync(int userId);
     Task<bool> GrantUserAccessToPropertyAsync(int userId, int propertyId);
+
+    /// <summary>
+    /// Adds the property to the user's list switched off (IsActive = false). It gives no access until a system admin
+    /// switches it on in User Account Master. An entry the user already has is left as it is.
+    /// </summary>
+    Task<bool> RequestUserAccessToPropertyAsync(int userId, int propertyId);
 }
 
 public class DemoPropertyService : IDemoPropertyService
@@ -144,7 +150,13 @@ public class DemoPropertyService : IDemoPropertyService
     /// <summary>
     /// Grants a user access to a specific property
     /// </summary>
-    public async Task<bool> GrantUserAccessToPropertyAsync(int userId, int propertyId)
+    public Task<bool> GrantUserAccessToPropertyAsync(int userId, int propertyId) =>
+        AddPropertyAccessAsync(userId, propertyId, active: true);
+
+    public Task<bool> RequestUserAccessToPropertyAsync(int userId, int propertyId) =>
+        AddPropertyAccessAsync(userId, propertyId, active: false);
+
+    private async Task<bool> AddPropertyAccessAsync(int userId, int propertyId, bool active)
     {
         try
         {
@@ -185,7 +197,7 @@ public class DemoPropertyService : IDemoPropertyService
 
             if (alreadyHasAccess)
             {
-                _logger.LogInformation("User {UserId} already has access to property {PropertyId}", userId, propertyId);
+                _logger.LogInformation("User {UserId} already has an entry for property {PropertyId}", userId, propertyId);
                 return true;
             }
 
@@ -193,7 +205,7 @@ public class DemoPropertyService : IDemoPropertyService
             var propertyAccess = new MongoDB.Bson.BsonDocument
             {
                 { "Id", propertyId },  // Using "Id" to match PropertyAccessList domain model
-                { "IsActive", true },
+                { "IsActive", active },
                 { "From", DateTime.UtcNow },
                 { "To", propertyId == DEMO_PROPERTY_ID ? DateTime.UtcNow.AddYears(1) : DateTime.MaxValue }, // Demo: 1 year, Real: Permanent
                 { "CreatedDate", DateTime.UtcNow },
@@ -208,7 +220,7 @@ public class DemoPropertyService : IDemoPropertyService
 
             await usersCollection.UpdateOneAsync(filter, update);
             
-            _logger.LogInformation("Granted user {UserId} access to property {PropertyId}", userId, propertyId);
+            _logger.LogInformation("Added property {PropertyId} to user {UserId} (active: {Active})", propertyId, userId, active);
             
             return true;
         }

@@ -84,14 +84,15 @@ private errorHandling = inject(ErrorHandlingService);
 
     this.authService.signUp(signUpPayload).subscribe({
       next: res => {
-        // Say which property codes were recognised and which matched no property, so a mistyped code is noticed
+        // Access to a property waits until a system admin approves it. Say which property codes were recognised and which matched no property, so a mistyped code is noticed
         // now rather than after activation. The API answers the same way when the address already has an account
         // (the owner is told by email instead), so the wording must be true in both cases.
         const linked = res.body?.linkedProperties ?? [];
         const unknown = res.body?.unknownPropertyCodes ?? [];
         const lines = ['✅ Thanks for signing up!', ''];
         if (linked.length) {
-          lines.push(`Property codes recognised: ${linked.join(', ')}.`);
+          lines.push(`Property codes recognised: ${linked.join(', ')}. ` +
+            'Access is waiting for approval by an administrator; you will see the property after they approve it.');
         }
         if (unknown.length) {
           lines.push(`These property codes were not found, so they were not linked: ${unknown.join(', ')}. ` +

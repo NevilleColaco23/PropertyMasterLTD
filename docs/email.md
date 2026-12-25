@@ -45,7 +45,7 @@ Abuse limits (sign-up and resend need no login):
 - **Per IP**: `SignUp` and `ResendActivationEmail` share a limit of 10 requests an hour per client IP; past that they answer 429. On Azure App Service (Linux) the client IP is the last `X-Forwarded-For` entry, which Azure adds.
 - **Per address**: at most 3 activation emails (sign-up included) go to one address per hour, counted from the `EmailOutbox` rows. Admins resending from User Accounts see the reason when this refuses.
 - The anonymous `ResendActivationEmail` always answers with the same neutral message, whether or not the address has an account, is already confirmed or was limited, so it can't be used to find out who is registered. The real outcome is in the API log.
-- `SignUp` with an address that already has an account answers exactly like a new sign-up (200, same fields; the property codes are looked up but nothing is linked), so it can't be used to find out who is registered either. It also hashes the password, so the response time matches. Instead, the owner gets an email: a fresh activation link if the account was never activated (the resend path, with its limit), otherwise "You already have a Property Master account" (`AccountExistsEmail`, row type `account-exists`, at most 3 an hour per address). The API log has a "Sign-up with already-registered email" line.
+- `SignUp` with an address that already has an account answers exactly like a new sign-up (200, same fields; the property codes are looked up but nothing is added), so it can't be used to find out who is registered either. It also hashes the password, so the response time matches. Instead, the owner gets an email: a fresh activation link if the account was never activated (the resend path, with its limit), otherwise "You already have a Property Master account" (`AccountExistsEmail`, row type `account-exists`, at most 3 an hour per address). The API log has a "Sign-up with already-registered email" line.
 
 There is no Service Bus or separate worker in the email path.
 
@@ -64,6 +64,10 @@ There is no Service Bus or separate worker in the email path.
 2. **Activation page**: the Angular `activate` route (`ActivateAccountComponent`) reads `userId` and `token` from the link and calls `POST /api/v1/account/ConfirmEmail?userId=..&token=..`.
 3. **Confirm**: `UserService.ConfirmEmail` decodes the token and calls `UserManager.ConfirmEmailAsync`. An already-confirmed account answers success ("already confirmed").
 4. **Resend**: `POST /api/v1/account/ResendActivationEmail` with `{ "email": "..." }` (anonymous) issues a new token and queues a new email. Admins can also resend from User Accounts (`UserAccountsController.ResendActivation`).
+
+Property codes at sign-up:
+- A valid code adds the property to the new user's `PropertyAccessList` with `IsActive = false`. It gives no access until a system admin switches it on in User Account Master.
+- At most 5 different codes per sign-up; more answers 400.
 
 Rules:
 - Login needs a confirmed email (`SignIn.RequireConfirmedEmail = true` in `classfiles/Infrastructure/Identity/Startup.cs`).

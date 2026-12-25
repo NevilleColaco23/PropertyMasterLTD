@@ -159,6 +159,9 @@ public class AccountController : ControllerBase
             return BadRequest("Username, email, and password and phone are required.");
         }
 
+        if (UserService.ParsePropertyCodes(signUpDto.PropertyCode).Count > UserService.MaxPropertyCodes)
+            return BadRequest($"Enter at most {UserService.MaxPropertyCodes} property codes. An administrator can add more properties later.");
+
         var user = new IdentityUser
         {
             UserName = signUpDto.Username,

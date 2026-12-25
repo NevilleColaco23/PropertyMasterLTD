@@ -289,7 +289,7 @@ public class UserService : IUserService
 
                 await NotifyExistingAccountAsync(existingUser, email);
 
-                var (resolved, notFound) = await ApplyPropertyCodesAsync(propertyCode, grantToUserId: null);
+                var (resolved, notFound) = await ApplyPropertyCodesAsync(propertyCode, requestForUserId: null);
                 return (SignUpResult.Success, new SignUpResultData
                 {
                     Email = email,
@@ -365,14 +365,25 @@ public class UserService : IUserService
         }
     }
 
+    /// <summary>At most this many property codes in one sign-up.</summary>
+    public const int MaxPropertyCodes = 5;
+
+    /// <summary>The property codes typed at sign-up (comma-separated), each once.</summary>
+    public static List<string> ParsePropertyCodes(string? propertyCode) =>
+        (propertyCode ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
     /// <summary>
-    /// Works through the comma-separated property codes typed at sign-up. With <paramref name="grantToUserId"/> the
-    /// user is given access to each property found; without it (sign-up with an address that already has an account)
-    /// the codes are only looked up, so the answer looks the same either way.
+    /// Works through the comma-separated property codes typed at sign-up. With <paramref name="requestForUserId"/> each
+    /// property found is added to the user's list switched off, until a system admin approves it in User Account
+    /// Master; without it (sign-up with an address that already has an account) the codes are only looked up, so the
+    /// answer looks the same either way.
     /// Blank = no property (the user sees an empty property selector). What happened to each code is returned, so
     /// the sign-up screen can say so instead of failing silently.
     /// </summary>
-    private async Task<(List<string> linked, List<string> unknown)> ApplyPropertyCodesAsync(string? propertyCode, int? grantToUserId)
+    private async Task<(List<string> linked, List<string> unknown)> ApplyPropertyCodesAsync(string? propertyCode, int? requestForUserId)
     {
         var linked = new List<string>();
         var unknown = new List<string>();
@@ -380,36 +391,34 @@ public class UserService : IUserService
         {
             if (string.IsNullOrWhiteSpace(propertyCode))
             {
-                _logger.LogInformation("No property code provided for user {UserId} — PropertyAccessList will be empty.", grantToUserId);
+                _logger.LogInformation("No property code provided for user {UserId} — PropertyAccessList will be empty.", requestForUserId);
                 return (linked, unknown);
             }
 
-            var codes = propertyCode
-                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            // The API refuses more than this before it gets here
+            var codes = ParsePropertyCodes(propertyCode).Take(MaxPropertyCodes).ToList();
 
             _logger.LogInformation("Processing {Count} property code(s) for user {UserId}: {Codes}",
-                codes.Count, grantToUserId, string.Join(", ", codes));
+                codes.Count, requestForUserId, string.Join(", ", codes));
 
             foreach (var code in codes)
             {
                 var validPropertyId = await _demoPropertyService.ValidateAndGetPropertyIdAsync(code);
                 if (!validPropertyId.HasValue)
                 {
-                    _logger.LogWarning("Property code '{Code}' not found or inactive — skipping for user {UserId}", code, grantToUserId);
+                    _logger.LogWarning("Property code '{Code}' not found or inactive — skipping for user {UserId}", code, requestForUserId);
                     unknown.Add(code);
                     continue;
                 }
 
-                if (grantToUserId is { } userId)
+                if (requestForUserId is { } userId)
                 {
-                    if (!await _demoPropertyService.GrantUserAccessToPropertyAsync(userId, validPropertyId.Value))
+                    if (!await _demoPropertyService.RequestUserAccessToPropertyAsync(userId, validPropertyId.Value))
                     {
                         unknown.Add(code);
                         continue;
                     }
-                    _logger.LogInformation("Property access granted to user {UserId} for code '{Code}' (ID: {PropertyId})",
+                    _logger.LogInformation("Property access of user {UserId} for code '{Code}' (ID: {PropertyId}) waits for approval",
                         userId, code, validPropertyId.Value);
                 }
 
@@ -418,7 +427,7 @@ public class UserService : IUserService
         }
         catch (Exception propertyEx)
         {
-            _logger.LogError(propertyEx, "Error granting property access to user {UserId}", grantToUserId);
+            _logger.LogError(propertyEx, "Error adding property access for user {UserId}", requestForUserId);
             // Don't fail signup if property access fails
         }
         return (linked, unknown);
