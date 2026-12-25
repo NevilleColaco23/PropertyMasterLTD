@@ -4,7 +4,6 @@ using MongoDB.Driver;
 using PropertyMaster.Application.Common.Bookings.BookingsQuery;
 using PropertyMaster.Application.Common.Dependencies.DataAccess;
 using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories.Common;
-using PropertyMaster.Application.Common.Mapping;
 using PropertyMaster.Application.Services;
 using PropertyMaster.Domain.Common;
 using static PropertyMaster.Application.Models.PagingMongoModel;
@@ -122,49 +121,6 @@ public abstract class RepositoryBaseMongo<TDocument, TId> : IRepository<TDocumen
     public void StartTracking(TDocument entity)
     {
         throw new NotImplementedException();
-    }
-
-    public Task<TDto?> GetProjectedAsync<TDto>(int id, bool readOnly = false) where TDto : IMapFrom<TDocument, TDto>
-    {
-        throw new NotImplementedException();
-    }
-
-    // Example MongoDB-specific implementation
-    public virtual async Task<TDto?> GetProjectedAsync<TDto>(TId id, bool readOnly = false) where TDto : IMapFrom<TDocument, TDto>
-    {
-        var filter = Builders<TDocument>.Filter.Eq<TId>(doc => doc.Id, id);
-        var document = await Collection.Find(filter).FirstOrDefaultAsync();
-
-        return document != null ? TDto.FromEntity(document) : default;
-    }
-
-    public async Task<IListResponseModel<TDto>> GetProjectedListAsync<TDto>(ListQueryModel<TDto> model, Expression<Func<TDocument, bool>>? additionalFilter = null,
-        bool readOnly = false) where TDto : IMapFrom<TDocument, TDto>
-    {
-        // Build the filter
-        var filter = additionalFilter ?? (doc => true);
-
-        // Apply pagination and sorting from the model
-        var query = Collection.Find(filter);
-
-        if (!string.IsNullOrEmpty(model.OrderBy))
-        {
-            var sortDefinition = Builders<TDocument>.Sort.Ascending(model.OrderBy);
-            query = query.Sort(sortDefinition);
-        }
-
-        var totalItems = await query.CountDocumentsAsync();
-
-        var items = query
-            .Skip((model.PageIndex - 1) * model.PageSize)
-            .Limit(model.PageSize)
-            .ToListAsync();
-
-        // Project the results to the desired DTO type
-        var projectedItems = (await items).ConvertAll(TDto.FromEntity);
-
-        // Return the results in a IListResponseModel<TDto>
-        return new ListResponseModel<TDto>(model, (int)totalItems, projectedItems);
     }
 
     public IList<T> GetListBy<T>(string tableName, INamedQuery filterQuery = null)

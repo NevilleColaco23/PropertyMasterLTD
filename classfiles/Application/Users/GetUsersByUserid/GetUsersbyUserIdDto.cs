@@ -1,11 +1,10 @@
 ﻿using MongoDB.Bson.Serialization.Attributes;
 using MongoDB.Libmongocrypt;
-using PropertyMaster.Application.Common.Mapping;
 using PropertyMaster.Domain.Users;
 
 namespace PropertyMaster.Application.Users.GetUsersByUserid
 {
-    public class GetUsersbyUserIdDto : IMapFrom<Domain.Users.Users, GetUsersbyUserIdDto>
+    public class GetUsersbyUserIdDto
     {
         public int Id { get; init; }
 
@@ -31,30 +30,6 @@ namespace PropertyMaster.Application.Users.GetUsersByUserid
 
 
         public GetUsersbyUserIdDto() { } //Error1
-
-        public static GetUsersbyUserIdDto FromEntity(Domain.Users.Users entity) => new()
-        {
-            Id = entity.Id,
-            UserName = entity.UserName,
-            NormalizedUserName = entity.NormalizedUserName,
-            Email = entity.Email,
-            NormalizedEmail = entity.NormalizedEmail,
-            EmailConfirmed = entity.EmailConfirmed,
-            PasswordHash = entity.PasswordHash,
-            SecurityStamp = entity.SecurityStamp,
-            ConcurrencyStamp = entity.ConcurrencyStamp,
-            // Stored as text; throws when it is not a whole number that fits an int
-            PhoneNumber = entity.PhoneNumber == null ? null : int.Parse(entity.PhoneNumber),
-            PhoneNumberConfirmed = entity.PhoneNumberConfirmed,
-            TwoFactorEnabled = entity.TwoFactorEnabled,
-            LockoutEnd = entity.LockoutEnd,
-            LockoutEnabled = entity.LockoutEnabled,
-            AccessFailedCount = entity.AccessFailedCount,
-            Version = entity.Version,
-            CreatedOn = entity.CreatedOn,
-            PropertyAccessList = entity.PropertyAccessList == null ? new() : new(entity.PropertyAccessList)
-            // PropertyList is not on the entity and stays null
-        };
     }
 
     public class PropertyList

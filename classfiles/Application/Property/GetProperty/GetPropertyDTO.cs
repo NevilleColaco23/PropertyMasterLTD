@@ -1,8 +1,6 @@
-﻿using PropertyMaster.Application.Common.Mapping;
+﻿namespace PropertyMaster.Application.Property.GetProperty;
 
-namespace PropertyMaster.Application.Property.GetProperty;
-
-public class GetPropertyDto : IMapFrom<Domain.Property.Property, GetPropertyDto>
+public class GetPropertyDto
 {
     public int Id { get; init; }
     public string Name { get; init; }
@@ -19,23 +17,6 @@ public class GetPropertyDto : IMapFrom<Domain.Property.Property, GetPropertyDto>
     public int? DeletedBy { get; init; }
 
     public GetPropertyDto() { }
-
-    public static GetPropertyDto FromEntity(Domain.Property.Property entity) => new()
-    {
-        Id = entity.Id,
-        Name = entity.Name,
-        Active = entity.Active,
-        CompanyLogoURL = entity.CompanyLogoURL,
-        PropertyCode = entity.PropertyCode,
-        CreatedAt = entity.CreatedAt,
-        CreatedBy = entity.CreatedBy,
-        UpdatedAt = entity.UpdatedAt,
-        UpdatedBy = entity.UpdatedBy,
-        IsDeleted = entity.IsDeleted,
-        DeletedAt = entity.DeletedAt,
-        DeletedBy = entity.DeletedBy
-        // Rooms live in the Room collection; the property queries fill them with a $lookup (PropertyRoomsLookup)
-    };
 }
 
 public class RoomDto
