@@ -23,7 +23,7 @@ namespace APIUnitProject.Tests.AuthTests
             users.Setup(m => m.ResetAccessFailedCountAsync(user)).ReturnsAsync(IdentityResult.Success);
             var tokens = new Mock<IRefreshTokenService>();
             var admin = new UserAccountAdmin(users.Object, Mock.Of<IUserService>(), Mock.Of<IDeactivatedAccountCheck>(),
-                NullLogger<UserAccountAdmin>.Instance, tokens.Object);
+                NullLogger<UserAccountAdmin>.Instance, tokens.Object, Mock.Of<PropertyMaster.Infrastructure.Authentication.TwoFactor.ITwoFactorService>());
 
             await admin.SetActiveAsync(7, active);
 
