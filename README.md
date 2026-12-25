@@ -139,9 +139,53 @@ cd app && npm run test:ci           # frontend, needs Chrome
 
 ## Deployment
 
-The API runs on Azure App Service and the web app on Azure Static Web Apps. Terraform in [`terraform/`](terraform/README.md) defines the Azure resources.
+The API runs on Azure App Service and the web app on Azure Static Web Apps. Terraform creates both (see [below](#azure-setup-with-terraform)).
 
 GitHub Actions runs the tests on pull requests and branch pushes. A change merged into `master` is tested again, then deployed. A release is tagged after the API or web app deploys. Setup is in [docs/ci-cd.md](docs/ci-cd.md).
+
+## Azure setup with Terraform
+
+Terraform is a tool that creates cloud resources from text files. Instead of clicking through the Azure portal, we describe what we need in the [`terraform/`](terraform/) folder, and Terraform builds it. Terraform sets up Azure; GitHub Actions then puts the code on it.
+
+**What it creates**
+
+| What | Why we need it | Plan |
+|---|---|---|
+| App Service | Runs the API | Free (F1) by default |
+| Static Web App | Hosts the website, with an optional custom domain | Free |
+| Service Bus queue | Holds activity log entries until they are saved | Basic, pay per use |
+| Azure Function and its storage | Saves those entries to MongoDB | Pay per use, stops when idle |
+| Application Insights | Keeps the Function's logs | Daily size limit |
+| Budgets | Email a warning when costs grow | USD 5 a month for the app, USD 10 for the whole subscription |
+
+The budgets only send emails. They do not stop spending.
+
+**What it does not create:** the MongoDB Atlas database, the Azure OpenAI resource and the Resend account. Create these yourself and give Terraform their connection details.
+
+**Set up a new Azure account**
+
+You need [Terraform](https://developer.hashicorp.com/terraform/install) 1.5 or newer, the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) and an Azure subscription. In PowerShell:
+
+```powershell
+az login
+cd terraform
+copy terraform.tfvars.example terraform.tfvars    # then fill in your own values
+.\bootstrap\create-state-storage.ps1 -SubscriptionId <subscription-id>    # only once
+terraform init -backend-config="backend.hcl"
+terraform plan -out tfplan     # shows what will change, changes nothing
+terraform apply tfplan         # makes the changes
+```
+
+Always read the plan before you apply it. If it wants to change or delete something you did not expect, stop.
+
+**Good to know**
+
+- **Keep secrets out of Git.** `terraform.tfvars` holds your passwords and keys. Git ignores it, so never force it in.
+- **Look after the state file.** Terraform uses it to remember what it created. It also contains secrets. The bootstrap script above makes a private place in Azure to store it.
+- **The queue is off at first.** The API saves activity logs straight to MongoDB until you set `enable_api_service_bus = true`. Do that after the Function is deployed and tested.
+- **Be careful with `terraform destroy`.** It deletes everything Terraform created. The MongoDB data is not touched.
+
+The full guide is in [terraform/README.md](terraform/README.md). It covers the GitHub settings to add after the first run, and how to work with an existing setup.
 
 ## More docs
 
