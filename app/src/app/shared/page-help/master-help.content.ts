@@ -247,6 +247,16 @@ export const PROFILE_HELP: HelpGuideData = {
       ]
     },
     {
+      id: 'theme', title: 'Theme', icon: 'palette',
+      summary: 'Choose how the app looks: Standard, or Transparent, where a picture shows through the pages.',
+      bullets: [
+        'With Transparent you can also tick Tiled dashboard, which shows the widgets as flat Windows-style tiles.',
+        'Press Background to choose another picture, or Use my own photo to upload one (JPEG, PNG or WebP). Only you see it, and a new photo replaces the old one.',
+        'The same choices are on the dashboard, next to the quick actions.'
+      ],
+      note: 'Your choice is saved to your account, so you see it on every device. For the demo guest it is kept in the browser only, without the own photo.'
+    },
+    {
       id: 'edit', title: 'Edit profile', icon: 'settings',
       summary: 'The gear button changes how your username and email appear.',
       note: 'These changes are not sent to your account yet. Your sign-in details stay the same.'

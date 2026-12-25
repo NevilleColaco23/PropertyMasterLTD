@@ -87,6 +87,9 @@ export const HELP_SECTIONS: HelpSection[] = [
         ['Add Widget', 'Opens the widget picker so you can add a widget.', 'Edit mode'],
         ['Star', 'Makes this dashboard your default, the one that opens first.', 'A saved dashboard that is not already the default is selected, and you are not editing'],
         ['Bin', 'Deletes the selected dashboard. It asks first.', 'You are not editing and have more than one dashboard. You cannot delete your only dashboard'],
+        ['Standard / Transparent', 'Changes the theme of the whole app, for you only. It is also on your profile page.', 'Next to the quick actions, when you are not editing'],
+        ['Background', 'Chooses the picture behind the pages: one of the app\'s own, or a photo you upload. Only you see it.', 'The Transparent theme is on, and you are not editing'],
+        ['Tiled dashboard', 'Shows the widgets as flat Windows-style tiles. Your widgets and their places stay the same.', 'The Transparent theme is on, and you are not editing'],
         ['Help', 'Opens this guide.', 'Always']
       ]
     }

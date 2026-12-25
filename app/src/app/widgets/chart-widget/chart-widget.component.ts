@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, OnChanges, SimpleChanges, ViewChild, Output, EventEmitter } from '@angular/core';
+import { Component, Input, OnInit, OnChanges, SimpleChanges, ViewChild, Output, EventEmitter, computed, effect, inject, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -8,6 +8,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { BaseChartDirective } from 'ng2-charts';
 import { ChartConfiguration, ChartType as ChartJsType } from 'chart.js';
+import { ThemeService } from '../../core/theme/theme.service';
 
 export type ChartType = 'line' | 'bar' | 'pie' | 'doughnut';
 
@@ -34,6 +35,9 @@ export interface ChartFilterChange {
 export interface ChartRefreshEvent {
   timestamp: Date;
 }
+
+/** Series colours that stand out on the dark tiles of the tiled dashboard, where the widget's own colours don't. */
+const TILE_COLORS = ['#ffffff', '#ffd166', '#7ee0c0', '#ffa8a8'];
 
 @Component({
   selector: 'app-chart-widget',
@@ -126,16 +130,16 @@ export interface ChartRefreshEvent {
             baseChart
             [type]="chartType"
             [data]="chartData"
-            [options]="chartOptions">
+            [options]="chartOptions()">
           </canvas>
         </div>
 
         <!-- Data summary -->
         <div class="data-summary">
-          @for (dataset of data.datasets; track dataset.label) {
+          @for (dataset of data.datasets; track dataset.label; let i = $index) {
             <div class="dataset-info">
               <div class="dataset-label">
-                <span class="color-indicator" [style.background-color]="dataset.backgroundColor"></span>
+                <span class="color-indicator" [style.background-color]="tileColor(i) ?? dataset.backgroundColor"></span>
                 {{ dataset.label }}
               </div>
               <div class="dataset-stats">
@@ -420,6 +424,10 @@ export class ChartWidgetComponent implements OnInit, OnChanges {
   @Output() moreDetails = new EventEmitter<void>();
   @ViewChild(BaseChartDirective) chart?: BaseChartDirective;
 
+  private readonly theme = inject(ThemeService);
+  /** #666 is Chart.js' own default. */
+  private readonly textColor = computed(() => this.theme.tilesOn() ? '#ffffff' : '#666');
+
   chartType: ChartJsType = 'line';
   daysBack: number = 30;
   groupBy: 'day' | 'week' | 'month' = 'day';
@@ -429,7 +437,7 @@ export class ChartWidgetComponent implements OnInit, OnChanges {
     labels: [],
     datasets: []
   };
-  chartOptions: ChartConfiguration['options'] = {
+  readonly chartOptions = computed<ChartConfiguration['options']>(() => ({
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
@@ -439,6 +447,7 @@ export class ChartWidgetComponent implements OnInit, OnChanges {
         labels: {
           usePointStyle: true,
           padding: 15,
+          color: this.textColor(),
           font: {
             size: 12
           }
@@ -465,16 +474,18 @@ export class ChartWidgetComponent implements OnInit, OnChanges {
         beginAtZero: true,
         ticks: {
           precision: 0,
+          color: this.textColor(),
           font: {
             size: 11
           }
         },
         grid: {
-          color: 'rgba(0, 0, 0, 0.05)'
+          color: this.theme.tilesOn() ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.05)'
         }
       },
       x: {
         ticks: {
+          color: this.textColor(),
           font: {
             size: 11
           },
@@ -491,7 +502,20 @@ export class ChartWidgetComponent implements OnInit, OnChanges {
       axis: 'x',
       intersect: false
     }
-  };
+  }));
+
+  constructor() {
+    // The series colours depend on the look of the dashboard
+    effect(() => {
+      this.theme.tilesOn();
+      untracked(() => this.initializeChart());
+    });
+  }
+
+  /** The colour of a series on a tile; null when the dashboard is not tiled (the widget's own colour is used). */
+  tileColor(index: number): string | null {
+    return this.theme.tilesOn() ? TILE_COLORS[index % TILE_COLORS.length] : null;
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     // Detect when data input changes (e.g., from period filter change)
@@ -518,20 +542,20 @@ export class ChartWidgetComponent implements OnInit, OnChanges {
     // Prepare chart data
     this.chartData = {
       labels: this.data.labels,
-      datasets: this.data.datasets.map(dataset => ({
+      datasets: this.data.datasets.map((dataset, i) => ({
         label: dataset.label,
         data: dataset.data,
-        backgroundColor: this.chartType === 'line' 
-          ? 'rgba(25, 118, 210, 0.1)' 
-          : dataset.backgroundColor || '#1976d2',
-        borderColor: dataset.borderColor || '#1976d2',
+        backgroundColor: this.chartType === 'line'
+          ? (this.tileColor(i) ? 'rgba(255, 255, 255, 0.15)' : 'rgba(25, 118, 210, 0.1)')
+          : this.tileColor(i) ?? (dataset.backgroundColor || '#1976d2'),
+        borderColor: this.tileColor(i) ?? (dataset.borderColor || '#1976d2'),
         borderWidth: dataset.borderWidth || 2,
         fill: this.chartType === 'line',
         tension: 0.4, // Smooth curves for line charts
         pointRadius: 3,
         pointHoverRadius: 5,
         pointBackgroundColor: '#fff',
-        pointBorderColor: dataset.borderColor || '#1976d2',
+        pointBorderColor: this.tileColor(i) ?? (dataset.borderColor || '#1976d2'),
         pointBorderWidth: 2
       }))
     };

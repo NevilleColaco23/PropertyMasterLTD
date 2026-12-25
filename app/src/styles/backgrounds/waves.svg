@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#155e75"/><stop offset=".5" stop-color="#1d7f8c"/><stop offset="1" stop-color="#23406e"/></linearGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fae3a"/><stop offset="1" stop-color="#2f7d55"/></linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0a03a"/><stop offset="1" stop-color="#c2492f"/></linearGradient>
+    <linearGradient id="dusk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7a4fa3"/><stop offset="1" stop-color="#b23a5e"/></linearGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#sky)"/>
+  <path d="M520 0C620 260 420 520 640 1000H1060C900 640 1080 330 900 0Z" fill="url(#leaf)"/>
+  <path d="M900 0C1080 330 900 640 1060 1000H1330C1200 700 1330 360 1160 0Z" fill="url(#sun)"/>
+  <path d="M1160 0C1330 360 1200 700 1330 1000H1600V0Z" fill="url(#dusk)"/>
+  <path d="M520 0C620 260 420 520 640 1000H560C350 540 540 270 450 0Z" fill="#e9dcae" opacity=".55"/>
+  <path d="M0 640C220 540 330 760 590 860L640 1000H0Z" fill="#1a3a5f" opacity=".7"/>
+  <path d="M0 300C160 220 330 330 500 190L520 270C340 420 170 300 0 390Z" fill="#7cc4c0" opacity=".45"/>
+</svg>

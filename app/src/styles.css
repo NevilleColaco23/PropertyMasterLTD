@@ -3,6 +3,9 @@
 /* Import custom notification styles */
 @import './styles/notifications.css';
 
+/* The transparent theme and the tiled dashboard (see core/theme/theme.service.ts) */
+@import './styles/glass-theme.css';
+
 /* Notification bell (top bar): its menu panel is wider than Material's 280px default */
 .mat-mdc-menu-panel.notification-menu {
   max-width: none;

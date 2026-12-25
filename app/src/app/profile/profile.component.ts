@@ -18,6 +18,7 @@ import { TwoFactorAction, TwoFactorDialogComponent } from './two-factor-dialog/t
 import { TeamFeedWidgetComponent } from '../widgets/team-feed-widget/team-feed-widget.component';
 import { PropertyModel, UserPropertyAccessService } from '../property/services/user-property-access.service';
 import { PropertySelectionComponent } from '../property/property-selection/property-selection.component';
+import { ThemePickerComponent } from '../shared/theme-picker/theme-picker.component';
 import { HelpButtonComponent } from '../shared/help-button/help-button.component';
 import { PROFILE_HELP } from '../shared/page-help/master-help.content';
 
@@ -30,6 +31,7 @@ import { PROFILE_HELP } from '../shared/page-help/master-help.content';
   standalone: true,
   imports: [
     HelpButtonComponent,
+    ThemePickerComponent,
     CommonModule,
     MatButtonModule,
     MatIconModule,

@@ -18,6 +18,7 @@ import { AuthService } from '../../core/auth/services/auth.service';
 import { TwoFactorService } from '../../core/auth/services/two-factor.service';
 import { UserAccountsService } from '../../core/Settings/UserAccounts/user-accounts.service';
 import { NotificationBellComponent } from '../../core/notifications/notification-bell.component';
+import { ThemeService } from '../../core/theme/theme.service';
 import { AssistantChatComponent } from '../../core/assistant/assistant-chat.component';
 
 @Component({
@@ -77,6 +78,7 @@ export class PropertyLandingComponent implements AfterViewInit, OnDestroy, OnIni
   private get reminderKey(): string { return `two_factor_reminder_closed_${this.authService.getUserId()}`; }
 
   constructor(
+    _theme: ThemeService,   // injecting it applies the user's theme, on whichever page they open first
     private router: Router,
     private http: HttpClient,
     private errorHandling: ErrorHandlingService,
