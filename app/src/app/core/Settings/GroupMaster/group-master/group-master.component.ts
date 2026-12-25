@@ -50,7 +50,9 @@ export class GroupMasterComponent implements OnInit, AfterViewInit {
     ref?.nativeElement.focus();
   }
 
-  displayedColumns: string[] = ['id', 'name', 'description', 'members', 'actions'];
+  /** Write access to Group Master. Without it the page only shows the groups. */
+  canEdit = false;
+  displayedColumns: string[] = ['id', 'name', 'description', 'members'];
 
   /** People with access to the selected property: the only people who can be put in its groups. */
   people: FeedPerson[] = [];
@@ -80,6 +82,11 @@ export class GroupMasterComponent implements OnInit, AfterViewInit {
       this.cdr.markForCheck();
     });
     this.groupsService.refresh();
+    this.groupsService.canEdit().subscribe(canEdit => {
+      this.canEdit = canEdit;
+      this.displayedColumns = ['id', 'name', 'description', 'members', ...(canEdit ? ['actions'] : [])];
+      this.cdr.markForCheck();
+    });
     this.postsService.getPeople().subscribe(people => {
       this.people = people;
       this.cdr.markForCheck();

@@ -192,7 +192,8 @@ export const GROUP_MASTER_HELP: HelpGuideData = {
   sections: [
     {
       id: 'overview', title: 'What groups are for', icon: 'groups',
-      summary: 'A Team Feed post can be shown to one group only, for example the front desk. Groups belong to the property you have selected. The same team at another property is set up there separately.'
+      summary: 'A Team Feed post can be shown to one group only, for example the front desk. Groups belong to the property you have selected. The same team at another property is set up there separately.',
+      note: 'You need edit access to Group Master to add, change or delete groups. Without it you can only look at them.'
     },
     {
       id: 'add', title: 'How to add a group', icon: 'group_add',
