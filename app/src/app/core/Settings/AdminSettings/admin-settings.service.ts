@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { silentLoadingContext } from '../../interceptors/loading.interceptor';
 
 /** One on/off setting, with its current value. */
 export interface AppSetting {
@@ -21,6 +22,9 @@ export interface AppSetting {
   max: number;
 }
 
+/** Whether backups can be made, and the Google client id for the Google Drive choice (empty: not set up). */
+export interface BackupStatus { configured: boolean; googleClientId: string; }
+
 /** Admin Settings (master admin only; the API refuses everyone else). */
 @Injectable({ providedIn: 'root' })
 export class AdminSettingsService {
@@ -31,6 +35,13 @@ export class AdminSettingsService {
 
   setNumber(key: string, intValue: number): Observable<{ message: string }> {
     return this.http.put<{ message: string }>(`${this.url}/${encodeURIComponent(key)}`, { value: false, intValue });
+  }
+
+  backupStatus(): Observable<BackupStatus> { return this.http.get<BackupStatus>(`${this.url}/Backup`); }
+
+  /** The encrypted backup file. The page shows its own progress, so no full-screen loader. */
+  createBackup(password: string): Observable<Blob> {
+    return this.http.post(`${this.url}/Backup`, { password }, { responseType: 'blob', context: silentLoadingContext() });
   }
 
   set(key: string, value: boolean): Observable<{ message: string }> {

@@ -24,6 +24,7 @@ public static class ApplicationStartup
         services.AddScoped<PropertyMaster.Application.Notifications.INotificationStore, PropertyMaster.Application.Notifications.MongoNotificationStore>();
         services.AddScoped<PropertyMaster.Application.UserAccounts.ISystemAdminStore, PropertyMaster.Application.UserAccounts.MongoSystemAdminStore>();
         services.AddScoped<PropertyMaster.Application.AdminSettings.IAppSettings, PropertyMaster.Application.AdminSettings.MongoAppSettings>();
+        services.AddScoped<PropertyMaster.Application.DatabaseBackups.IDatabaseBackup, PropertyMaster.Application.DatabaseBackups.MongoDatabaseBackup>();
         services.AddScoped<PropertyMaster.Application.AccessReport.IAccessReportStore, PropertyMaster.Application.AccessReport.MongoAccessReportStore>();
         services.AddScoped<PropertyMaster.Application.UserAccessReport.IUserAccessReportStore, PropertyMaster.Application.UserAccessReport.MongoUserAccessReportStore>();
         services.AddScoped<PropertyMaster.Application.Rooms.IRoomsMasterAccess, PropertyMaster.Application.Rooms.RoomsMasterAccess>();

@@ -8,6 +8,7 @@ import { NotificationService } from '../../../services/notification.service';
 import { UserAccountsService } from '../UserAccounts/user-accounts.service';
 import { AdminSettingsService, AppSetting } from './admin-settings.service';
 import { HelpButtonComponent } from '../../../shared/help-button/help-button.component';
+import { DatabaseBackupComponent } from './database-backup.component';
 import { ADMIN_SETTINGS_HELP } from '../../../shared/page-help/admin-help.content';
 
 /**
@@ -17,7 +18,7 @@ import { ADMIN_SETTINGS_HELP } from '../../../shared/page-help/admin-help.conten
 @Component({
   selector: 'app-admin-settings',
   standalone: true,
-  imports: [HelpButtonComponent, DatePipe, MatButtonModule, MatIconModule, MatProgressBarModule, MatSlideToggleModule],
+  imports: [DatabaseBackupComponent, HelpButtonComponent, DatePipe, MatButtonModule, MatIconModule, MatProgressBarModule, MatSlideToggleModule],
   templateUrl: './admin-settings.component.html',
   styleUrl: './admin-settings.component.css'
 })

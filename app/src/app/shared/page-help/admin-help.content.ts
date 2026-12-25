@@ -109,6 +109,10 @@ export const ADMIN_SETTINGS_HELP: HelpGuideData = {
           ['Messages per day for each user', 'The standard limit. A user can have their own in User Account Master.']
         ]
       }
+    },
+    {
+      id: 'backup', title: 'Database backup', icon: 'backup',
+      summary: 'Type your password and press Back up now. You get one encrypted file with all the data, on this computer or in your Google Drive. Only the private backup key can open it, so keep that key safe.'
     }
   ]
 };

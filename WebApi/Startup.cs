@@ -101,6 +101,10 @@ public class Startup
         services.AddScoped<PropertyMaster.Application.Assistant.IAssistantCallerContext, PropertyMaster.WebApi.API.V1.HttpAssistantCallerContext>();
         PropertyMaster.Infrastructure.Assistant.AssistantStartup.AddMyAssistant(services, Configuration);
 
+        // Database backup on the Admin Settings page (docs/database-backup.md)
+        services.AddSingleton(new PropertyMaster.Application.DatabaseBackups.BackupSettings(
+            Configuration["Backup:PublicKey"], Configuration["Backup:GoogleClientId"]));
+
         services.AddMyInfrastructureDependencies(Configuration, Environment);
         services.AddMyApplicationDependencies();
 

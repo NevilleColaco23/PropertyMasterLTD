@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Makes the backup key pair and opens encrypted backups. Runs on the owner's PC only; never deployed. See docs/database-backup.md -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>PropertyMaster.DatabaseBackupTool</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Only the file format, so the tool doesn't need the rest of the app -->
+    <Compile Include="..\classfiles\Application\DatabaseBackups\BackupEncryption.cs" Link="BackupEncryption.cs" />
+  </ItemGroup>
+
+</Project>
