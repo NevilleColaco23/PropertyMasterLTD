@@ -142,6 +142,16 @@
   background: #f4f6fb;      /* matches the top of the page background, so content scrolls under it cleanly */
 }
 
+.dashboard-theme-picker {
+  margin-left: auto;
+}
+
+/* On a phone the bar would cover too much of the screen while scrolling */
+@media (max-width: 599px) {
+  .dashboard-theme-picker { margin-left: 0; }
+  .quick-actions.is-stuck .dashboard-theme-picker { display: none; }
+}
+
 .quick-actions.is-stuck {
   box-shadow: 0 6px 8px -6px rgba(16, 24, 40, 0.18);
 }

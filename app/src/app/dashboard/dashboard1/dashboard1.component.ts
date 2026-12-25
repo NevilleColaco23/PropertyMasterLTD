@@ -36,6 +36,7 @@ import { DeparturesTodayWidgetComponent } from '../../widgets/departures-today-w
 import { StaffWidgetComponent } from '../../widgets/staff-widget/staff-widget.component';
 import { DataListWidgetComponent } from '../../widgets/data-list-widget/data-list-widget.component';
 import { TeamFeedWidgetComponent } from '../../widgets/team-feed-widget/team-feed-widget.component';
+import { ThemePickerComponent } from '../../shared/theme-picker/theme-picker.component';
 import { WidgetPickerDialogComponent } from '../../widgets/widget-picker-dialog/widget-picker-dialog.component';
 import { SaveDashboardDialogComponent, SaveDashboardDialogData } from '../../dialogs/save-dashboard-dialog/save-dashboard-dialog.component';
 import { BookingDetailsDialogComponent, BookingDetailsData } from '../booking-details-dialog/booking-details-dialog.component';
@@ -109,7 +110,8 @@ export type { BookingBar } from './room-planner-layout';
     StaffWidgetComponent,
     DataListWidgetComponent,
     DeparturesTodayWidgetComponent,
-    TeamFeedWidgetComponent
+    TeamFeedWidgetComponent,
+    ThemePickerComponent
   ],
   templateUrl: './dashboard1.component.html',
   styleUrls: ['./dashboard1.component.css', './room-planner-gantt.css'],
@@ -147,8 +149,12 @@ export class Dashboard1Component implements OnInit, OnDestroy {
    */
   get gridHeight(): number {
     const rowHeight = (this.options?.fixedRowHeight ?? 120) + (this.options?.margin ?? 8);
-    const lastRow = this.dashboardItems.reduce((max, item) => Math.max(max, (item.y ?? 0) + (item.rows ?? 1)), 0);
-    return lastRow * rowHeight + (this.options?.margin ?? 8);
+    return this.gridRows * rowHeight + (this.options?.margin ?? 8);
+  }
+
+  /** How many rows the widgets take up. */
+  get gridRows(): number {
+    return this.dashboardItems.reduce((max, item) => Math.max(max, (item.y ?? 0) + (item.rows ?? 1)), 0);
   }
 
   // ===== Tab Management =====

@@ -227,7 +227,8 @@
   white-space: nowrap;
 }
 
-/* ---------- My properties ---------- */
+/* ---------- My properties, Theme ---------- */
+.theme-card,
 .properties-card {
   padding: 16px 20px;
 }

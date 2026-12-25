@@ -1,0 +1,217 @@
+/*
+  The transparent theme, and the tiled dashboard that can go with it.
+  ThemeService (core/theme) puts the classes on <html>: theme-glass, and also dashboard-tiles for the tiles.
+  Without theme-glass nothing here applies, so the standard look is untouched.
+
+  Components keep their own colours; this file overrides them from outside. Text sits on panels that let some of the
+  picture through, so grey text is a shade darker here than in the standard theme.
+*/
+
+/* ---------- The picture behind every page ---------- */
+/* ThemeService puts data-background on <html>; the picker's thumbnails use the same attribute */
+[data-background='waves'] { --glass-picture: url('./backgrounds/waves.svg'); }
+[data-background='beach'] { --glass-picture: url('./backgrounds/beach.svg'); }
+[data-background='mountains'] { --glass-picture: url('./backgrounds/mountains.svg'); }
+[data-background='city'] { --glass-picture: url('./backgrounds/city.svg'); }
+[data-background='forest'] { --glass-picture: url('./backgrounds/forest.svg'); }
+/* The user's own photo: until ThemeService has loaded it and set --glass-picture itself */
+[data-background='photo'] { --glass-picture: linear-gradient(#5b7c99, #2f4a68); }
+
+html.theme-glass {
+  --glass-panel: rgba(255, 255, 255, 0.72);
+  --glass-line: rgba(255, 255, 255, 0.55);
+
+  /* Menus open on top of other text, so they are all but solid */
+  --mat-menu-container-color: rgba(255, 255, 255, 0.98);
+  --mat-select-panel-background-color: rgba(255, 255, 255, 0.98);
+}
+
+html.theme-glass body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.28)), var(--glass-picture) center / cover;
+}
+
+html.theme-glass .app-main { background: transparent; }
+
+/* ---------- Header ---------- */
+html.theme-glass .topbar { background: rgba(11, 35, 66, 0.96); }
+
+/* Not on small screens: a blur here would trap the slide-in menu (position: fixed) inside the header */
+@media (min-width: 1025px) {
+  html.theme-glass .site-header {
+    -webkit-backdrop-filter: blur(16px) saturate(1.3);
+    backdrop-filter: blur(16px) saturate(1.3);
+  }
+  html.theme-glass .topbar { background: rgba(11, 35, 66, 0.78); }
+  html.theme-glass .mainbar { background: rgba(255, 255, 255, 0.72); border-bottom-color: var(--glass-line); }
+  html.theme-glass .current-property-badge { background: rgba(255, 255, 255, 0.6); }
+}
+
+/* ---------- Pages: a see-through sheet with the page's own panels on it. The dashboard and the profile have none ---------- */
+html.theme-glass .app-main:not(:has(> app-dashboard1, > app-profile)) { background: rgba(255, 255, 255, 0.68); }
+html.theme-glass .app-main > router-outlet + * { --muted: #475467; }
+html.theme-glass .app-main > router-outlet + * :is([class$='-subtitle'], .subtitle) { color: #475467; }
+html.theme-glass .app-main :is(.panel, .card) { background: var(--glass-panel); border-color: var(--glass-line); }
+
+/* ---------- Profile ---------- */
+html.theme-glass app-profile .profile-top {
+  padding: 4px 8px 4px 16px;
+  border-radius: 12px;
+  background: var(--glass-panel);
+}
+html.theme-glass app-profile :is(.stat-label, .profile-handle, .property-meta),
+html.theme-glass app-profile .card .properties-header h3 { color: #475467; }
+
+/* ---------- Dashboard ---------- */
+html.theme-glass .dashboard-container { background: transparent; }
+
+html.theme-glass .quick-actions {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--glass-panel);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+html.theme-glass .quick-actions-label { color: #475467; }
+
+html.theme-glass .dashboard-tabs .mat-mdc-tab-header { border-radius: 12px; background: var(--glass-panel); }
+
+html.theme-glass .dashboard-header {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--glass-panel);
+}
+html.theme-glass .dashboard-header .header-left { padding-left: 0; }
+html.theme-glass .dashboard-subtitle { color: #475467; }
+html.theme-glass :is(.dashboard-content-wrapper > .loading-container, .empty-dashboard) { background: var(--glass-panel); }
+
+html.theme-glass .widget-card {
+  --mat-card-elevated-container-color: transparent;
+  background: var(--glass-panel);
+  border-color: var(--glass-line);
+}
+html.theme-glass .widget-card :is([class$='-sub'], [class$='-meta'], [class$='-label'], .kpi-title, .subtitle, .day-header):not(.activity-widget *) { color: #475467; }
+html.theme-glass .widget-card :is(.list-widget, .calendar-widget) > mat-card-header { background: transparent; }
+/* The month keeps its full height and the widget scrolls: the summary under it is see-through, so it can't cover days */
+html.theme-glass .widget-card .calendar-widget > mat-card-content > * { flex: none; height: auto; }
+/* A sticky label needs a solid background to cover the rows under it, so here it scrolls with them */
+html.theme-glass .widget-card .al-day-label { position: static; background: transparent; }
+
+/* ---------- Team Feed ---------- */
+html.theme-glass .feed-widget-header { padding: 8px 16px; border-radius: 12px; }
+html.theme-glass :is(.feed-widget-header, .feed-card, .post-card, .feed-widget-empty) { background: rgba(255, 255, 255, 0.82); }
+
+/* ==================================================================================================
+   Tiled dashboard: flat square tiles on a dark wall. The picture shows only through the tiles, each with its own
+   part of it, and the key numbers are solid colour tiles.
+   ================================================================================================== */
+html.dashboard-tiles .dashboard-content-wrapper:has(gridster) {
+  outline: 6px solid #0b0f16;   /* not padding: the grid would keep its old width and stick out */
+  background: #0b0f16;
+}
+
+/* 8px between the grid's cells; each tile grows 2px on every side, which leaves 4px */
+html.dashboard-tiles gridster-item { padding: 0; }
+html.dashboard-tiles .widget-card {
+  height: calc(100% + 4px);
+  margin: -2px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: #ffffff;
+  --mat-progress-spinner-active-indicator-color: #ffffff;
+  --mat-progress-circular-active-indicator-color: #ffffff;
+  --mat-button-outlined-label-text-color: #ffffff;
+  /* The picture is as large as the whole wall (12 columns by --wall-rows), moved to where this tile is */
+  background:
+    linear-gradient(rgba(8, 12, 20, 0.46), rgba(8, 12, 20, 0.46)),
+    var(--glass-picture)
+      calc(100% * var(--tile-x, 0) / max(12 - var(--tile-cols, 12), 1))
+      calc(100% * var(--tile-y, 0) / max(var(--wall-rows, 1) - var(--tile-rows, 1), 1))
+      / calc(100% * 12 / var(--tile-cols, 12)) calc(100% * max(var(--wall-rows, 1), var(--tile-rows, 1)) / var(--tile-rows, 1));
+}
+html.dashboard-tiles .widget-card:hover {
+  transform: none;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
+}
+
+/* A photo or a scene must not be stretched to the shape of the wall (Waves may be), so it covers the wall like a normal background would: its width
+   on the wall is --photo-width, centred. A photo can be very light, so its tiles are darker to keep the white text readable. */
+html.theme-glass { --tile-shade: rgba(8, 12, 20, 0.6); }
+html.theme-glass:not([data-background='photo']) { --photo-ratio: 1.6 !important; --tile-shade: rgba(8, 12, 20, 0.46); }
+html.dashboard-tiles:not([data-background='waves']) gridster { container-type: inline-size; }
+html.dashboard-tiles:not([data-background='waves']) .widget-card {
+  --photo-width: max(100cqw, var(--grid-height, 100cqw) * var(--photo-ratio, 1.5));
+  background:
+    linear-gradient(var(--tile-shade), var(--tile-shade)),
+    var(--glass-picture)
+      calc((100cqw - var(--photo-width)) / 2 - 100cqw * var(--tile-x, 0) / 12)
+      calc((var(--grid-height, 0px) - var(--photo-width) / var(--photo-ratio, 1.5)) / 2 - var(--grid-height, 0px) * var(--tile-y, 0) / max(var(--wall-rows, 1), 1))
+      / var(--photo-width) calc(var(--photo-width) / var(--photo-ratio, 1.5));
+}
+/* On a phone the tiles are stacked, so there is no wall to spread the photo over */
+html.dashboard-tiles:not([data-background='waves']) gridster.mobile .widget-card {
+  background: linear-gradient(var(--tile-shade), var(--tile-shade)), var(--glass-picture) center / cover;
+}
+
+/* Every widget: white on the tile. Left out: marks whose colour means something (a shift, a kind of event, a series) */
+html.dashboard-tiles .widget-card mat-card-content,
+html.dashboard-tiles .widget-card mat-card-content *:not(:where(.event-indicator, .color-indicator, .sw-bar-seg, .sw-legend i, .sw-avatar, .timeline-marker)) {
+  color: #ffffff !important;
+  background-color: transparent !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+html.dashboard-tiles .widget-card .activity-widget { background-image: none; }
+html.dashboard-tiles .widget-card :is([class$='-sub'], [class$='-meta'], [class$='-label'], .subtitle, .day-header, .item-subtitle) { opacity: 0.88; }
+
+/* Icons, counts and small labels: a lighter patch */
+html.dashboard-tiles .widget-card mat-card-content :is(
+  .ar-badge, .dl-badge, .sw-badge, .al-badge, .al-icon, [class$='-when'], .item-count, .metadata, .sw-chip-count, .sw-stat,
+  .sw-bar, .sw-dep-track, .al-changes, .dataset-info, .event-legend, .stat-card, .timeline-content, .kpi-trend, .calendar-day.has-events) {
+  background-color: rgba(255, 255, 255, 0.16) !important;
+}
+html.dashboard-tiles .widget-card mat-card-content :is(.calendar-day.today, .sw-chip.active, .stat-card.selected) {
+  background-color: rgba(255, 255, 255, 0.34) !important;
+  border-color: #ffffff !important;
+}
+html.dashboard-tiles .widget-card mat-card-content .sw-dep-fill { background-color: #ffffff !important; }
+html.dashboard-tiles .widget-card mat-card-content :is([class$='-row'], .list-item, .sw-chip):is(:hover, :focus-visible) {
+  background-color: rgba(255, 255, 255, 0.14) !important;
+}
+/* Overdue and failed stay red */
+html.dashboard-tiles .widget-card mat-card-content :is(.overdue, .al-failed) { background-color: #b42318 !important; }
+
+/* Key numbers: a solid tile with the icon and the number, and the name at the bottom left */
+html.dashboard-tiles .widget-card mat-card-content .kpi-card { background-color: #0b63b8 !important; }
+html.dashboard-tiles gridster-item:nth-of-type(4n + 2) .widget-card mat-card-content .kpi-card { background-color: #6b4fbb !important; }
+html.dashboard-tiles gridster-item:nth-of-type(4n + 3) .widget-card mat-card-content .kpi-card { background-color: #c43e1c !important; }
+html.dashboard-tiles gridster-item:nth-of-type(4n) .widget-card mat-card-content .kpi-card { background-color: #0f766e !important; }
+html.dashboard-tiles .kpi-card mat-card-content {
+  display: grid;
+  grid-template: 'actions actions' auto 'icon value' 1fr 'title trend' auto / auto 1fr;
+  gap: 4px 14px;
+  padding: 8px 12px 10px !important;
+}
+html.dashboard-tiles .kpi-card :is(.kpi-header, .kpi-body) { display: contents; }
+html.dashboard-tiles .kpi-card .kpi-actions { grid-area: actions; justify-self: end; height: 28px; }
+html.dashboard-tiles .kpi-card .kpi-icon-badge { grid-area: icon; align-self: center; width: 44px; height: 44px; margin-left: 8px; }
+html.dashboard-tiles .kpi-card .kpi-icon-badge mat-icon { width: 44px; height: 44px; font-size: 44px; }
+html.dashboard-tiles .kpi-card .kpi-value { grid-area: value; align-self: center; font-size: 40px; font-weight: 300; }
+html.dashboard-tiles .kpi-card .kpi-title {
+  grid-area: title;
+  align-self: end;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html.dashboard-tiles .kpi-card .kpi-trend { grid-area: trend; justify-self: end; margin: 0; }
+
+/* ---------- People who ask their system for less transparency get nearly solid panels ---------- */
+@media (prefers-reduced-transparency: reduce) {
+  html.theme-glass { --glass-panel: rgba(255, 255, 255, 0.95); }
+  html.theme-glass .app-main:not(:has(> app-dashboard1, > app-profile)) { background: rgba(255, 255, 255, 0.95); }
+}

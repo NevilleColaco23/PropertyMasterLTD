@@ -52,6 +52,10 @@ public static class MongoCollections
     // System-wide settings (shared collection for various per-user/per-app settings documents)
     public const string SystemSettingsCollection = "SystemSettings";
 
+    // How the app looks, one document per user (_id = user id)
+    public const string UserThemesCollection = "UserThemes";
+    public const string UserBackgroundPhotosCollection = "UserBackgroundPhotos";   // private, served only to that user through the API
+
     // Master admin on/off settings (Admin Settings page): one document per setting key
     public const string AppFeatureSettingsCollection = "AppFeatureSettings";
 

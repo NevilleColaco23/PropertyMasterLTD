@@ -17,6 +17,7 @@
       <button type="button" class="quick-action" (click)="openTab(2)">
         <mat-icon>forum</mat-icon> Team Feed
       </button>
+      <app-theme-picker class="dashboard-theme-picker" />
     </div>
   }
 
@@ -176,9 +177,11 @@
 
           <!-- Gridster Dashboard -->
           @if (!loading) {
-            <gridster [options]="options" [style.--grid-height]="gridHeight + 'px'">
+            <gridster [options]="options" [style.--grid-height]="gridHeight + 'px'" [style.--wall-rows]="gridRows">
       @for (item of dashboardItems; track item.widgetId) {
-        <gridster-item [item]="item" (itemChange)="itemChange($event, item)">
+        <!-- The position lets the tiled look show each tile's own part of one picture (glass-theme.css) -->
+        <gridster-item [item]="item" (itemChange)="itemChange($event, item)"
+                       [style.--tile-x]="item.x" [style.--tile-y]="item.y" [style.--tile-cols]="item.cols" [style.--tile-rows]="item.rows">
           <mat-card class="widget-card">
             <!-- Edit Mode Controls (only shown when editing) -->
             @if (editMode) {

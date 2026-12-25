@@ -37,6 +37,7 @@ internal static class Startup
         services.AddScoped<IPostsRepository, PostsRepositoryMongo>();
         services.AddScoped<IGroupRepository, GroupRepositoryMongo>();
         services.AddScoped<IFeedSettingsRepository, FeedSettingsRepositoryMongo>();
+        services.AddScoped<IUserThemeRepository, UserThemeRepositoryMongo>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         services.AddTransient<IDateTime, DateTimeService>();

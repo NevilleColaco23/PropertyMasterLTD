@@ -48,6 +48,7 @@ More: [login](docs/screenshots/login.png), [property selection](docs/screenshots
 - Email with retries
 - Team feed with posts, comments and groups
 - Sign-in with email, Google or a guest account
+- Themes per user: the standard look or a transparent one, with a choice of background pictures or the user's own photo, and an optional Windows-style tiled dashboard ([details](docs/themes.md))
 - AI booking assistant, off by default and enabled per user. It asks for confirmation before it creates or cancels a booking ([details](docs/assistant.md))
 
 ## Architecture
@@ -201,6 +202,7 @@ The full guide is in [terraform/README.md](terraform/README.md). It covers the G
 - [AI assistant](docs/assistant.md)
 - [Demo property](docs/demo-property.md) and [property selection](docs/property-selection.md)
 - [Dashboard widgets](docs/dashboard-widgets.md) and [room planner](docs/room-planner.md)
+- [Themes and backgrounds](docs/themes.md)
 
 ## Licence
 

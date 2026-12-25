@@ -32,7 +32,7 @@ describe('Dashboard help content', () => {
     it('explains every button in the dashboard header', () => {
       const controls = HELP_SECTIONS.find(s => s.id === 'controls')!.table!;
       const names = controls.rows.map(r => r[0]);
-      for (const button of ['Dashboard', 'Customize', 'Save', 'Save As', 'Cancel', 'Revert', 'Add Widget', 'Star', 'Bin', 'Help']) {
+      for (const button of ['Dashboard', 'Customize', 'Save', 'Save As', 'Cancel', 'Revert', 'Add Widget', 'Star', 'Bin', 'Transparent', 'Tiled dashboard', 'Help']) {
         expect(names.some(n => n.includes(button))).withContext(button).toBeTrue();
       }
       // every row has a cell for each column
