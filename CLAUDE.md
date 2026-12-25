@@ -36,7 +36,7 @@ The dev frontend calls `http://localhost:5000/api/v1` (`app/src/app/environments
 ## Repository layout gotchas
 
 - **The API project is `WebApi/` at the repo root.** `classfiles/` holds the shared libraries (Domain, Application, Infrastructure, MongoDBBackend).
-- `docs/` holds the feature docs (email, activity logging, demo property, widgets, CI/CD), `docs/design/` and `docs/notes/`. `scripts/mongo/{seed,fixes,debug}/` and `scripts/*.mongodb.js` hold ad-hoc MongoDB shell scripts (seeding, data fixes, debugging). Neither is part of the build.
+- `docs/` holds the feature docs (email, activity logging, demo property, widgets, CI/CD), `docs/design/` and `docs/notes/`. `scripts/mongo/{queries,seed,fixes,debug}/` and `scripts/*.mongodb.js` hold ad-hoc MongoDB shell scripts (everyday queries, seeding, data fixes, debugging). Neither is part of the build.
 - C# namespaces use the `PropertyMaster.*` prefix (e.g. `PropertyMaster.Application.Bookings.Commands`). The assemblies keep their old names (`MyWarehouse.WebApi.dll` etc.), because `web.config`, `entrypoint.sh` and the deploy start them by name; the user-secrets id and the JWT issuer/audience (`MyWarehouse`) are also unchanged.
 
 ## Backend architecture
