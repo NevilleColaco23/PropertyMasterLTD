@@ -51,7 +51,7 @@ export const RESET_PASSWORD_HELP: HelpGuideData = {
     },
     {
       id: 'after', title: 'What else changes', icon: 'info',
-      bullets: ['A lock after too many failed sign-ins is removed.', 'You are signed out on your other devices, within 15 minutes.', 'Your API tokens stop working.']
+      bullets: ['A lock after too many failed sign-ins is removed.', 'You are signed out on your other devices, within 15 minutes.', 'Your API tokens stop working.', 'Two-step login stays on: you still need a code from your app, or a recovery code, to log in.']
     },
     {
       id: 'missing', title: 'If no email arrives', icon: 'mail',

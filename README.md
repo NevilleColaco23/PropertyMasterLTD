@@ -92,10 +92,13 @@ cd WebApi
 dotnet user-secrets set "ConnectionStrings:MongoDb" "<MongoDB connection string>"
 dotnet user-secrets set "AuthenticationSettings:JwtSigningKeyBase64" "<base64 of 32+ random bytes>"
 dotnet user-secrets set "GuestSettings:Password" "<a password you choose, 8+ characters>"
+dotnet user-secrets set "TwoFactor:EncryptionKey" "<base64 of 32 random bytes>"   # optional: two-step login
 dotnet run
 ```
 
 The guest password is only used to create the demo guest account the first time. Without it, the guest login button answers "not configured". Nobody can sign in with it: the guest account only works through the button.
+
+`TwoFactor:EncryptionKey` must be the same in every API that uses the same database. Without it two-step login can't be switched on. See [docs/two-step-login.md](docs/two-step-login.md).
 
 The API starts on `http://localhost:5000`.
 
@@ -125,6 +128,7 @@ As environment variables, use `__` between levels.
 |---|---|
 | `ConnectionStrings__MongoDb` | Database (required) |
 | `AuthenticationSettings__JwtSigningKeyBase64` | Token signing (required) |
+| `TwoFactor__EncryptionKey` | Two-step login: encrypts the authenticator keys |
 | `AppSettings__MongoDbDatabaseName` | Database name, default `ListingDB` |
 | `Resend__ApiKey`, `Email__From` | Sending email |
 | `ExternalAuthenticationSettings__GoogleClientId` | Google sign-in |
@@ -193,6 +197,7 @@ The full guide is in [terraform/README.md](terraform/README.md). It covers the G
 ## More docs
 
 - [Activity logging](docs/activity-logging.md) and [email](docs/email.md)
+- [Two-step login](docs/two-step-login.md)
 - [AI assistant](docs/assistant.md)
 - [Demo property](docs/demo-property.md) and [property selection](docs/property-selection.md)
 - [Dashboard widgets](docs/dashboard-widgets.md) and [room planner](docs/room-planner.md)

@@ -70,6 +70,9 @@ resource "azurerm_linux_web_app" "api" {
     }, var.custom_domain == "" ? {} : {
     # The custom domain is a second origin; the azurestaticapps.net address (index 20) keeps working.
     "CorsSettings__AllowedOrigins__21" = "https://${var.custom_domain}"
+    }, var.two_factor_encryption_key == "" ? {} : {
+    # Two-step login (docs/two-step-login.md). Never change it while users have two-step login on.
+    "TwoFactor__EncryptionKey" = var.two_factor_encryption_key
     }, var.ai_api_key == "" ? {} : {
     # AI booking assistant on the hand-made Azure OpenAI resource. Only added when the key is supplied
     # (TF_VAR_ai_api_key): without AI__Provider the API would default to Ollama on localhost. Who may use the
