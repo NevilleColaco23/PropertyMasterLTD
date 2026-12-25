@@ -112,7 +112,55 @@ export const ADMIN_SETTINGS_HELP: HelpGuideData = {
     },
     {
       id: 'backup', title: 'Database backup', icon: 'backup',
-      summary: 'Type your password and press Back up now. You get one encrypted file with all the data, on this computer or in your Google Drive. Only the private backup key can open it, so keep that key safe.'
+      summary: 'Makes one encrypted file with all the data. The Help button on the Database backup card explains it step by step.'
+    }
+  ]
+};
+
+export const DATABASE_BACKUP_HELP: HelpGuideData = {
+  title: 'Database backup help',
+  subtitle: 'How to save an encrypted copy of all the data.',
+  searchExample: 'google drive',
+  sections: [
+    {
+      id: 'make', title: 'Make a backup', icon: 'backup',
+      steps: [
+        'Choose where to save it: This computer or Google Drive.',
+        'Type the password you sign in with.',
+        'Press Back up now and keep the page open until it says the backup is saved.'
+      ],
+      note: 'Make a backup at a quiet time. A booking changed while it runs may be only partly in it.'
+    },
+    {
+      id: 'where', title: 'Where the backup goes', icon: 'folder',
+      bullets: [
+        'This computer: the file is in your Downloads folder. Its name ends in .pmbackup.',
+        'Google Drive: choose an account in the Google window and allow access. The file goes to the folder "PropertyMaster Backups". The app can only see files it made itself.',
+        'Old backups are not deleted automatically. Delete the ones you no longer need.'
+      ]
+    },
+    {
+      id: 'key', title: 'The backup key', icon: 'key',
+      summary: 'The file is encrypted. It can only be opened with the private key file and its passphrase, which were made when backups were set up. Your sign-in password does not open it.',
+      note: 'Keep the key file and the passphrase in a safe place, away from the backups. If either one is lost, nobody can open the backups.'
+    },
+    {
+      id: 'restore', title: 'Get data back', icon: 'settings_backup_restore',
+      summary: 'There is no restore button, so that nobody replaces the live data by accident. A backup is restored from a computer with the restore script, into a separate test database. The steps are in docs/database-backup.md.'
+    },
+    {
+      id: 'problems', title: 'If something goes wrong', icon: 'help_outline',
+      table: {
+        headers: ['What you see', 'What to do'],
+        rows: [
+          ['Backups are not set up yet', 'The backup key is missing. Follow "Set up the key" in docs/database-backup.md.'],
+          ['Google Drive says "Not set up yet"', 'The Google client id is missing. Until it is added, save to this computer.'],
+          ['The password was not accepted', 'Type the password you sign in with. Several wrong tries lock the account for a few minutes.'],
+          ['The browser blocked the Google window', 'Allow popups for this site and try again.'],
+          ['The upload to Google Drive failed', 'Press Download the backup instead. The backup itself is finished.'],
+          ['Another backup is running', 'Wait a moment and try again.']
+        ]
+      }
     }
   ]
 };

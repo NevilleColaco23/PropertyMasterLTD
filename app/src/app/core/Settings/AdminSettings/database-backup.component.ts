@@ -6,6 +6,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { firstValueFrom } from 'rxjs';
 import { NotificationService } from '../../../services/notification.service';
+import { HelpButtonComponent } from '../../../shared/help-button/help-button.component';
+import { DATABASE_BACKUP_HELP } from '../../../shared/page-help/admin-help.content';
 import { AdminSettingsService, BackupStatus } from './admin-settings.service';
 import { DriveUpload, GoogleDriveService } from './google-drive.service';
 
@@ -16,11 +18,14 @@ interface BackupFile { blob: Blob; name: string; }
 @Component({
   selector: 'app-database-backup',
   standalone: true,
-  imports: [DatePipe, MatButtonModule, MatIconModule, MatProgressBarModule],
+  imports: [HelpButtonComponent, DatePipe, MatButtonModule, MatIconModule, MatProgressBarModule],
   templateUrl: './database-backup.component.html',
   styleUrl: './database-backup.component.css'
 })
 export class DatabaseBackupComponent implements OnInit {
+  /** The text of the Help button. */
+  readonly help = DATABASE_BACKUP_HELP;
+
   private api = inject(AdminSettingsService);
   private drive = inject(GoogleDriveService);
   private notify = inject(NotificationService);

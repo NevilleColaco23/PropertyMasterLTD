@@ -53,6 +53,8 @@ describe('DatabaseBackupComponent', () => {
     await open(false, '');
     expect(page().querySelector('form')).toBeNull();
     expect(page().textContent).toContain('not set up yet');
+    // Help explains the setup, so it is there before the setup is done
+    expect(page().querySelector('app-help-button button')).not.toBeNull();
   });
 
   it('downloads the encrypted file and clears the password', async () => {

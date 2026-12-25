@@ -1,5 +1,8 @@
 <section class="card" aria-labelledby="backup-title">
-  <h2 id="backup-title">Database backup</h2>
+  <header>
+    <h2 id="backup-title">Database backup</h2>
+    <app-help-button [help]="help" />
+  </header>
   <div class="body">
     <p class="desc">Makes one encrypted file with all the data: bookings, guests, documents, users and settings. Only the person
       with the private backup key can open it.</p>
