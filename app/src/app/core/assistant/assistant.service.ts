@@ -11,6 +11,8 @@ export interface AssistantStatus {
   /** ok, disabled, guestDisabled, notEnabled, expired, limitReached or guestLimitReached */
   reason: string;
   remainingToday: number | null;
+  /** Why it is not available, ready to show. */
+  message?: string | null;
 }
 
 /** A message as the API expects it in the history. */
@@ -87,6 +89,10 @@ export class AssistantService {
   readonly remainingToday = signal<number | null>(null);
   /** Today's messages are used up (the panel stays open to say so, with the input off). */
   readonly limitReached = signal(false);
+  /** Whether the API has answered yet (before that, "not available" only means "not known"). */
+  readonly checked = signal(false);
+  /** Why the assistant is not available, for pages that say so. Null while it is. */
+  readonly whyNot = signal<string | null>(null);
   readonly open = signal(false);
   readonly sending = signal(false);
   readonly messages = signal<PanelMessage[]>([]);
@@ -129,12 +135,18 @@ export class AssistantService {
     this.status().subscribe({
       next: s => this.applyStatus(s),
       // A failed check must not leave a chat button that cannot work
-      error: () => this.available.set(false)
+      error: () => {
+        this.available.set(false);
+        this.whyNot.set('The assistant is not reachable right now.');
+        this.checked.set(true);
+      }
     });
   }
 
   private applyStatus(s: AssistantStatus): void {
     this.available.set(!!s.available);
+    this.whyNot.set(s.available ? null : s.message || FORBIDDEN_TEXT);
+    this.checked.set(true);
     this.remainingToday.set(s.remainingToday ?? null);
     this.limitReached.set(s.reason === 'limitReached' || s.reason === 'guestLimitReached');
     if (!this.visible()) this.open.set(false);
@@ -209,6 +221,8 @@ export class AssistantService {
   reset(): void {
     this.conversationId = newConversationId();
     this.available.set(false);
+    this.checked.set(false);
+    this.whyNot.set(null);
     this.remainingToday.set(null);
     this.limitReached.set(false);
     this.open.set(false);

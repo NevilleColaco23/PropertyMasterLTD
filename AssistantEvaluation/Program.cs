@@ -15,6 +15,8 @@ using PropertyMaster.Infrastructure.Assistant;
 // --validate checks questions.json against the demo documents without calling Azure.
 // --answers asks the real assistant every question and has a judge mark the answers (see README.md);
 // --only en-01,en-07 and --take 3 limit which questions it uses.
+// --queries turns the sentences of query-sentences.json into Query Builder queries and compares them with the expected ones;
+// --queries --validate only checks that file, without Azure. --take 3 uses the first 3 sentences.
 
 const string WebApiUserSecretsId = "aspnet-MyWarehouse-E99EEC75-3176-485B-AAB4-5452F05E7109"; // same id as WebApi.csproj
 const int EvaluationPropertyId = 1001; // the answers run shows it to the assistant as the demo hotel's id, so a plain positive number
@@ -33,7 +35,9 @@ if (ArgValue("--take") is { } takeText)
 }
 if ((args.Contains("--only") && onlyIds is not { Count: > 0 }) || (args.Contains("--take") && take == null))
     return Fail(2, "--only needs question ids (--only en-01,en-07) and --take a number (--take 3).");
-if (!answersMode && (onlyIds != null || take != null)) return Fail(2, "--only and --take are for --answers runs.");
+var queriesMode = args.Contains("--queries");
+if (queriesMode && (answersMode || onlyIds != null)) return Fail(2, "--queries cannot be combined with --answers or --only.");
+if (!answersMode && !queriesMode && (onlyIds != null || take != null)) return Fail(2, "--only and --take are for --answers runs.");
 
 var repoRoot = FindRepoRoot();
 if (repoRoot == null) return Fail(2, "Could not find the repository root (testAngularAPI.sln). Run this from inside the repository.");
@@ -44,6 +48,8 @@ var configuration = new ConfigurationBuilder()
     .AddEnvironmentVariables()
     .Build();
 var aiOptions = configuration.GetSection(AssistantOptions.SectionName).Get<AssistantOptions>() ?? new AssistantOptions();
+if (queriesMode) return await RunQueriesAsync();
+
 var documentOptions = new DocumentOptions();
 configuration.GetSection(DocumentOptions.SectionName).Bind(documentOptions);
 var configuredMinScore = documentOptions.MinScore;
@@ -203,6 +209,41 @@ async Task<int> RunAnswersAsync()
     Console.WriteLine($"Full report: {md}");
     Console.WriteLine($"             {json}");
     return 0;
+}
+
+// The sentences run: the real suggester and the real checks of the API, with a fixed catalog and date. Needs no embeddings.
+async Task<int> RunQueriesAsync()
+{
+    List<QuerySentence> sentences;
+    try { sentences = QuerySentences.Load(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "query-sentences.json"), Encoding.UTF8)); }
+    catch (Exception ex) when (ex is IOException or JsonException or InvalidDataException) { return Fail(2, $"query-sentences.json: {ex.Message}"); }
+    if (validateOnly)
+    {
+        Console.WriteLine($"query-sentences.json is valid: {sentences.Count} sentences. No Azure calls were made.");
+        return 0;
+    }
+    if (aiOptions.Provider != AssistantProvider.AzureOpenAI || string.IsNullOrWhiteSpace(aiOptions.DeploymentName)
+        || string.IsNullOrWhiteSpace(aiOptions.Endpoint) || string.IsNullOrWhiteSpace(aiOptions.ApiKey))
+        return Fail(1, "The sentences run needs AI:Provider = AzureOpenAI, AI:Endpoint, AI:DeploymentName and AI:ApiKey.");
+
+    if (take is { } n) sentences = sentences.Take(n).ToList();
+    Console.WriteLine($"Turning {sentences.Count} sentences into queries...");
+    // Each attempt has the 30 seconds of production; waiting after a 429 does not count
+    var handler = new RetryOn429Handler("sentences", TimeSpan.FromSeconds(30), Console.WriteLine);
+    using var http = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+    var suggester = new SemanticKernelQuerySuggester(AssistantProviderFactory.Create(aiOptions, http), Options.Create(aiOptions)) { TimeLimit = TimeSpan.FromMinutes(10) };
+
+    var outcomes = await QuerySentences.RunAsync(sentences, suggester, Console.WriteLine);
+    var markdown = QuerySentences.Report(outcomes, aiOptions.DeploymentName.Trim(), handler.Requests, DateTime.UtcNow);
+    var dir = Path.Combine(repoRoot!, "AssistantEvaluation", "results");
+    Directory.CreateDirectory(dir);
+    var path = Path.Combine(dir, $"queries-{DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}.md");
+    File.WriteAllText(path, markdown, new UTF8Encoding(false));
+    Console.WriteLine();
+    Console.WriteLine(QuerySentences.Summary(outcomes));
+    Console.WriteLine($"Azure requests: {handler.Requests}");
+    Console.WriteLine($"Full report: {path}");
+    return outcomes.All(o => o.Error != null) ? 3 : 0;
 }
 
 string? ArgValue(string name)

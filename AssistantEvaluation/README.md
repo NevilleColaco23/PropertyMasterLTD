@@ -116,6 +116,27 @@ dotnet run --project AssistantEvaluation -- --answers                      # all
   its tool calls, the sections and scores of the passages, both marks with the judge's reasons, and the answer. The answers
   can quote document text; passages, embeddings, endpoints and keys are not written.
 
+## Sentences to queries (`--queries`)
+
+Turns the 21 English and German sentences of `query-sentences.json` into Query Builder queries with the real
+`SemanticKernelQuerySuggester` and the real checks of the API, and counts how many match the expected query. It needs
+`AI:Provider` = `AzureOpenAI`, `AI:Endpoint`, `AI:DeploymentName` and `AI:ApiKey`, but no embeddings, database or running API.
+
+```bash
+dotnet run --project AssistantEvaluation -- --queries --validate   # checks query-sentences.json, no Azure calls
+dotnet run --project AssistantEvaluation -- --queries --take 3     # the first 3 sentences: 3 calls
+dotnet run --project AssistantEvaluation -- --queries              # all: 21 calls, one per sentence
+```
+
+- The date (2026-03-18, a Wednesday) and the two hotels are fixed. The calls do not count as assistant messages of any user.
+- A sentence matches when the data set, the conditions and "all / any" are as expected, a note appears exactly when one is
+  expected, and, where the sentence asks for them, the columns and the order are right. `accepted` can hold several right
+  answers; `[]` means that no data set fits.
+- It also reports the average and highest number of output tokens, how many answers were cut off (compare with
+  `AI:QuerySuggestMaxOutputTokens`) and the seconds.
+- On a 429 it waits and tries again, up to 5 times per sentence, so a busy deployment can mean more requests.
+- Output: `results/queries-<yyyyMMdd-HHmmss>.md`, with every sentence and what came back.
+
 ## questions.json
 
 ```json

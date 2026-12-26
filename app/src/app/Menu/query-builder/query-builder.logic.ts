@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
-  Catalog, CatalogComparison, CatalogDataSet, CatalogField, ComparisonValues, QueryRequest, SortDirection
+  Catalog, CatalogChoice, CatalogComparison, CatalogDataSet, CatalogField, ComparisonValues, QueryRequest, SortDirection, Suggestion
 } from './query-builder.service';
 
 /** One condition row on the screen. The id stays with the row when others are removed. */
@@ -38,14 +38,28 @@ export function emptyValues(needs: ComparisonValues | undefined): string[] {
 /** What a data set starts with, as the API says. */
 export function startingChoices(dataSet: CatalogDataSet): QueryChoices {
   const d = dataSet.defaults;
+  const columns = d.columns.length ? d.columns : dataSet.fields.slice(0, 1).map(f => f.key);
+  return suggestedChoices({ ...d, dataSet: dataSet.key, columns, match: 'all' });
+}
+
+/** The choices the user would have made by hand for this query. */
+export function suggestedChoices(query: Suggestion['query']): QueryChoices {
   return {
-    dataSet: dataSet.key,
-    columns: d.columns.length ? [...d.columns] : dataSet.fields.slice(0, 1).map(f => f.key),
-    match: 'all',
-    conditions: d.conditions.map(c => ({ id: ++lastId, field: c.field, comparison: c.comparison, values: [...c.values] })),
-    sortField: d.sortField,
-    sortDirection: d.sortDirection,
+    dataSet: query.dataSet,
+    columns: [...query.columns],
+    match: query.match,
+    conditions: query.conditions.map(c => ({ id: ++lastId, field: c.field, comparison: c.comparison, values: [...c.values] })),
+    sortField: query.sortField,
+    sortDirection: query.sortDirection,
   };
+}
+
+/** The hotels a condition asks for that are not selected in the app, where the query finds nothing. No selection means all hotels. */
+export function hotelsNotSelected(catalog: Catalog, dataSet: string, condition: ConditionChoice, selectedPropertyIds: number[]): CatalogChoice[] {
+  const field = findField(catalog, dataSet, condition.field);
+  if (!field?.isProperty || selectedPropertyIds.length === 0) return [];
+  if (comparisonsOf(catalog, field).find(c => c.key === condition.comparison)?.excludes) return [];
+  return field.choices.filter(x => condition.values.includes(x.key) && !selectedPropertyIds.includes(Number(x.key)));
 }
 
 /** A condition on the given field, with that field's first comparison and nothing filled in. */
@@ -162,6 +176,25 @@ export function localToday(now = new Date()): string {
 
 /** What went wrong: messages for conditions (by their number, starting at 1) and one for the query as a whole. */
 export interface QueryProblem { conditions: Record<number, string>; message: string; }
+
+/** Why a sentence could not be turned into a query. */
+export interface AskProblem {
+  message: string;
+  /** Today's assistant messages are used up. The 429 of too many requests is something else. */
+  limitReached: boolean;
+}
+
+export function readAskProblem(error: unknown): AskProblem {
+  const failed = error instanceof HttpErrorResponse ? error : null;
+  const reason = failed?.error?.reason;
+  const said = failed?.error?.message;
+  return {
+    message: typeof said === 'string' && said ? said
+      : failed?.status === 429 ? 'Too many requests in a short time. Wait a minute and try again.'
+      : 'Your question could not be read right now. Please try again or change by hand.',
+    limitReached: failed?.status === 429 && (reason === 'limitReached' || reason === 'guestLimitReached')
+  };
+}
 
 export function readProblem(error: unknown): QueryProblem {
   const failed = error instanceof HttpErrorResponse ? error : null;

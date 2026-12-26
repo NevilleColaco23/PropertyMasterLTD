@@ -48,6 +48,12 @@ public sealed class AssistantOptions
     /// </summary>
     public int MaxOutputTokens { get; set; } = 1500;
 
+    /// <summary>
+    /// The same limit for turning a Query Builder sentence into a query. Higher, because the catalog makes that prompt long
+    /// and an answer that is cut off cannot be used.
+    /// </summary>
+    public int QuerySuggestMaxOutputTokens { get; set; } = 3000;
+
     /// <summary>How long to wait for the provider before telling the user it is not reachable.</summary>
     public int TimeoutSeconds { get; set; } = 90;
 }

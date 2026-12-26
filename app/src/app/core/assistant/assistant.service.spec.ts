@@ -55,6 +55,14 @@ describe('AssistantService', () => {
       expect(service.visible()).toBeFalse();
     });
 
+    it('keeps the reason for pages that say why, and knows nothing before the first answer', () => {
+      setup();
+      expect(service.checked()).toBeFalse();
+      statusRequest().flush({ available: false, reason: 'expired', remainingToday: null, message: 'Your access has ended.' });
+      expect(service.checked()).toBeTrue();
+      expect(service.whyNot()).toBe('Your access has ended.');
+    });
+
     it('stays hidden when the status call fails', () => {
       setup();
       statusRequest().flush('x', { status: 500, statusText: 'Server Error' });

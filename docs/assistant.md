@@ -13,7 +13,7 @@ Decided in the API on every message by `AssistantAccessPolicy`, exposed as the M
 - Counters live in MongoDB (`AssistantUsage`, one document per subject and UTC day, incremented atomically), so they survive restarts and
   are shared by every instance. The demo guest has one counter, `guest`.
 - Responses: 403 off / not enabled / expired, 429 over today's limit, 503 provider busy or unreachable (not counted), all with a friendly `reply`.
-  `status` returns `{ available, reason, remainingToday }`.
+  `status` returns `{ available, reason, remainingToday, message }` (`message`: why it is not available).
 
 ## Provider (config section `AI`)
 | Provider | Connector | Needs |
@@ -23,7 +23,7 @@ Decided in the API on every message by `AssistantAccessPolicy`, exposed as the M
 | AzureOpenAI | stable `Connectors.AzureOpenAI` | `AI:Endpoint`, `AI:DeploymentName`, `AI:ApiKey` |
 
 The key is never in `appsettings.json`: locally `dotnet user-secrets set "AI:ApiKey" "<key>" --project WebApi`; in Azure the App Setting / Key Vault secret `AI__ApiKey`.
-`AI:MaxOutputTokens` (default 1500, used as 256 to 4000) limits answer length. The provider is chosen in one place, `AssistantProviderFactory`.
+`AI:MaxOutputTokens` (default 1500, used as 256 to 4000) limits answer length. `AI:QuerySuggestMaxOutputTokens` (default 3000) is the same limit for the Query Builder's sentences (see below). The provider is chosen in one place, `AssistantProviderFactory`.
 Azure OpenAI's gpt-5 models reject `max_tokens` (HTTP 400, shown to the user as "not reachable"), so for AzureOpenAI the agent sends `max_completion_tokens` instead.
 Those reasoning models also count their hidden reasoning against the limit: at 400 a booking-style question used all 400 on reasoning and returned an empty answer; 1500 worked, so 1500 is now the default everywhere (code, `appsettings.json`, Terraform).
 The OpenAI connector's custom-endpoint constructor is flagged `SKEXP0010` (experimental) by Semantic Kernel although the package is stable; the warning is suppressed in that one file.
@@ -36,6 +36,7 @@ Terraform does **not** manage them (not imported, so an apply can never change o
 - `AI__Endpoint` = `https://propmas-openai.openai.azure.com/` (variable `ai_endpoint`)
 - `AI__DeploymentName` = `pm-assistant` (variable `ai_deployment_name`)
 - `AI__MaxOutputTokens` = `1500` (variable `ai_max_output_tokens`)
+- `AI__QuerySuggestMaxOutputTokens` = `3000` (variable `ai_query_suggest_max_output_tokens`)
 - `AI__ApiKey` = the key (sensitive variable `ai_api_key`)
 
 The settings are added only when `ai_api_key` is non-empty (without `AI__Provider` the API would fall back to Ollama on localhost).
@@ -44,6 +45,16 @@ Terraform state holds the key in plain text (`sensitive` only hides it in the pl
 Rotate: regenerate the key in the portal, run `terraform apply` again with the new `TF_VAR_ai_api_key`; the API restarts once.
 The assistant stays OFF in production until an admin turns it on in Admin Settings; the defaults are unchanged.
 Check what is set: `az webapp config appsettings list -g rg-propertymaster -n <api app name> --query "[?starts_with(name,'AI__')].name"`.
+
+## Query Builder sentences (`POST api/v1/DataQueries/suggest`)
+Turns `{ text, localDate }` (1 to 500 characters, English or German) into `{ query, notUnderstood, remainingToday }` for the Query Builder page. It never runs the query: the page calls `DataQueries/run`, and only when `notUnderstood` is empty or the user says "Show anyway".
+- **Access**: the Query Builder page, then the same feature, policy and daily counter as the chat (`AssistantMessageCounter`). One sentence is one message. It is given back when the provider is busy, unreachable or slower than 30 seconds; an answer that is cut off or unreadable is counted (422).
+- **Sent to the AI**: the sentence, the date, and the user's catalog (keys, labels, types, comparisons, choices, so also the names of their hotels). No bookings, guests or results, no tools, no history.
+- **The answer is untrusted**: `QuerySuggestionReader` reads it strictly and puts every column, condition and sort through `DataQueryValidator`. What fails is dropped as a whole and named in `notUnderstood`. The answer has no place for property ids, so a sentence cannot change which hotels are read.
+- **Azure OpenAI**: enforced JSON schema, `max_completion_tokens` and `reasoning_effort` "low". A deployment of a model without reasoning refuses the last one. Ollama and Gemini get the schema in the prompt only.
+- **Errors**: `{ message, reason, remainingToday }`. A 429 with the reason `limitReached` or `guestLimitReached` is the daily limit; the 429 of the run limit has no reason.
+- **Logs**: outcome, duration and number of conditions, never the sentence, the values or the provider's error text.
+- **Quality**: `dotnet run --project AssistantEvaluation -- --queries` (calls Azure, see its README).
 
 ## Tools (all through MediatR, as the signed-in user, inside their properties; the demo property for the demo guest)
 `SearchProperties`, `CheckRoomAvailability` (new `GetRoomAvailabilityQuery`), `GetMyBookings`, `FindGuests`, `PrepareCreateBooking`,

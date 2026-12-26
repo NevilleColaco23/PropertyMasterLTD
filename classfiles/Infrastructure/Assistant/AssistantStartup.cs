@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.FeatureManagement;
 using Microsoft.SemanticKernel.ChatCompletion;
 using PropertyMaster.Application.Assistant;
+using PropertyMaster.Application.DataQueries;
 
 namespace PropertyMaster.Infrastructure.Assistant;
 
@@ -61,6 +62,7 @@ public static class AssistantStartup
 
         services.AddScoped<AssistantTools>();
         services.AddScoped<IAssistantAgent, SemanticKernelAssistantAgent>();
+        services.AddScoped<IQuerySuggester, SemanticKernelQuerySuggester>();
 
         // Scoped, because the filter needs the current request's user
         services.AddScopedFeatureManagement(configuration.GetSection("FeatureManagement"))

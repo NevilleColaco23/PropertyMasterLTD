@@ -30,6 +30,8 @@ export interface CatalogDataSet {
     sortField: string | null;
     sortDirection: SortDirection;
   };
+  /** Sentences to offer for the plain English box. */
+  examples: string[];
 }
 /** What a comparison needs: no value, one, two, a number of days, or a list of choices. */
 export type ComparisonValues = 'none' | 'one' | 'two' | 'days' | 'list';
@@ -39,6 +41,8 @@ export interface CatalogComparison {
   values: ComparisonValues;
   /** How it reads after the field's label, for example "is between {0} and {1}". */
   sentence: string;
+  /** The chosen values are left out, not asked for. */
+  excludes: boolean;
 }
 export interface Catalog {
   dataSets: CatalogDataSet[];
@@ -59,6 +63,21 @@ export interface QueryRequest {
   localDate: string;
 }
 
+/** What the AI made of a sentence, checked by the API. The query was not run. */
+export interface Suggestion {
+  query: {
+    dataSet: string;
+    columns: string[];
+    match: 'all' | 'any';
+    conditions: { field: string; comparison: string; values: string[] }[];
+    sortField: string | null;
+    sortDirection: SortDirection;
+  };
+  /** Parts of the sentence that are not in the query. */
+  notUnderstood: string[];
+  remainingToday: number;
+}
+
 export interface QueryColumn { key: string; label: string; format: 'text' | 'number' | 'currency' | 'date'; }
 export type QueryRow = Record<string, string | number | null | undefined>;
 export interface QueryResult { columns: QueryColumn[]; rows: QueryRow[]; total: number; page: number; pageSize: number; }
@@ -71,6 +90,10 @@ export class QueryBuilderService {
 
   catalog(): Observable<Catalog> {
     return this.http.get<Catalog>(`${this.url}/catalog`, { context: silentLoadingContext() });
+  }
+
+  suggest(text: string, localDate: string): Observable<Suggestion> {
+    return this.http.post<Suggestion>(`${this.url}/suggest`, { text, localDate }, { context: silentLoadingContext() });
   }
 
   run(request: QueryRequest): Observable<QueryResult> {

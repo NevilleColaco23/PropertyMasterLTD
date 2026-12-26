@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
@@ -8,27 +8,31 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Subject, catchError, map, of, switchMap } from 'rxjs';
 
+import { AssistantService } from '../../core/assistant/assistant.service';
 import { PropertySelectionComponent } from '../../property/property-selection/property-selection.component';
 import { HelpButtonComponent } from '../../shared/help-button/help-button.component';
 import { QUERY_BUILDER_HELP } from '../../shared/page-help/bookings-help.content';
-import { Catalog, QueryBuilderService, QueryColumn, QueryRequest, QueryResult, QueryRow, SortDirection } from './query-builder.service';
+import { Catalog, QueryBuilderService, QueryColumn, QueryRequest, QueryResult, QueryRow, SortDirection, Suggestion } from './query-builder.service';
 import {
-  QueryChoices, QueryProblem, buildRequest, describeQuery, findDataSet, findField, formatValue, localToday, readProblem, sameQuery, startingChoices
+  AskProblem, QueryChoices, QueryProblem, buildRequest, describeQuery, findDataSet, findField, formatValue, hotelsNotSelected, localToday, readAskProblem,
+  readProblem, sameQuery, startingChoices, suggestedChoices
 } from './query-builder.logic';
 import { QueryChoicesComponent } from './query-choices/query-choices.component';
+import { QuerySentenceComponent } from './query-sentence/query-sentence.component';
 
 /** A query that was sent, with the choices it was made from. */
 interface SentQuery { request: QueryRequest; choices: QueryChoices; }
 interface ShownQuery extends SentQuery { result: QueryResult; }
 
 /**
- * Query Builder: the user chooses a data set, conditions and columns from the API's catalog, and the API runs it.
+ * Query Builder: the user types what they want to see, and the AI turns it into the choices (data set, conditions, columns
+ * from the API's catalog) that can also be made by hand. The API runs them.
  * Sorting and paging are the API's too: they repeat the last query, with the same properties and the same local date.
  */
 @Component({
   selector: 'app-query-builder',
   standalone: true,
-  imports: [HelpButtonComponent, QueryChoicesComponent, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
+  imports: [HelpButtonComponent, QueryChoicesComponent, QuerySentenceComponent, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
   templateUrl: './query-builder.component.html',
   styleUrl: './query-builder.component.css',
   host: { '(window:focus)': 'readSelection()', '(window:storage)': 'readSelection()' }
@@ -39,14 +43,37 @@ export class QueryBuilderComponent implements OnInit {
   private service = inject(QueryBuilderService);
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
+  private element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private injector = inject(Injector);
+  readonly assistant = inject(AssistantService);
 
   // ---------- the page ----------
   readonly state = signal<'loading' | 'ready' | 'denied' | 'failed'>('loading');
   readonly catalog = signal<Catalog | null>(null);
   readonly choices = signal<QueryChoices | null>(null);
-  readonly choicesOpen = signal(true);
+  readonly choicesOpen = signal(false);
   /** The hotels selected in the app, read again whenever the user does something here. */
   readonly propertyIds = signal<number[]>([], { equal: (a, b) => a.join() === b.join() });
+
+  // ---------- the sentence ----------
+  readonly text = signal('');
+  private readonly asks = new Subject<string | null>();
+  readonly asking = signal(false);
+  readonly askProblem = signal('');
+  /** Parts of the sentence that are not in the choices: nothing runs until the user has decided. */
+  readonly notUnderstood = signal<string[]>([]);
+  /** The sentence names hotels that are not selected in the app: nothing runs until the user has decided. */
+  private readonly hotelsPending = signal(false);
+  readonly missingHotels = computed(() => {
+    const catalog = this.catalog(), choices = this.choices();
+    if (!this.hotelsPending() || !catalog || !choices) return [];
+    const missing = choices.conditions.flatMap(c => hotelsNotSelected(catalog, choices.dataSet, c, this.propertyIds()));
+    return missing.filter((h, i) => missing.findIndex(x => x.key === h.key) === i);
+  });
+  readonly missingHotelNames = computed(() => this.missingHotels().map(h => h.label).join(', '));
+  readonly examples = computed(() => (this.catalog()?.dataSets ?? []).flatMap(s => s.examples).slice(0, 3));
+  /** There is something to describe: a sentence was understood, or the user works by hand. */
+  private readonly started = signal(false);
 
   // ---------- the query ----------
   private readonly runs = new Subject<SentQuery | null>();
@@ -59,10 +86,14 @@ export class QueryBuilderComponent implements OnInit {
 
   readonly pageSizes = computed(() => [25, 50, 100].filter(n => n <= (this.catalog()?.limits.maxPageSize ?? 25)));
 
-  /** With results on screen: what they show. Before that: what Run would do. */
-  readonly sentence = computed(() => {
+  /**
+   * The query in plain words, always made from choices and never from text of the AI. With results on screen: what they
+   * show. Before that: what is being run, or what Run would do.
+   */
+  readonly understood = computed(() => {
     const catalog = this.catalog();
-    const choices = this.shown()?.choices ?? this.choices();
+    const sent = this.shown() ?? this.pending();
+    const choices = sent?.choices ?? (this.started() || this.choicesOpen() ? this.choices() : null);
     return catalog && choices ? describeQuery(catalog, choices) : '';
   });
 
@@ -85,7 +116,34 @@ export class QueryBuilderComponent implements OnInit {
     return `${first.toLocaleString()}–${(first + r.rows.length - 1).toLocaleString()} of ${r.total.toLocaleString()}`;
   });
 
+  constructor() {
+    // Without the assistant the page still works by hand
+    effect(() => { if (this.assistant.checked() && !this.assistant.available()) this.choicesOpen.set(true); });
+  }
+
   ngOnInit(): void {
+    // Leaving the page, Clear and a change by hand cancel the call, so a late answer cannot overwrite anything
+    this.asks.pipe(
+      switchMap(text => text === null ? of(null) : this.service.suggest(text, localToday()).pipe(
+        map(suggestion => ({ suggestion, problem: null as AskProblem | null })),
+        catchError((error: unknown) => of({ suggestion: null as Suggestion | null, problem: readAskProblem(error) as AskProblem | null }))
+      )),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(answer => {
+      this.asking.set(false);
+      if (!answer) return;
+      if (answer.suggestion) this.use(answer.suggestion);
+      else if (answer.problem) {
+        this.askProblem.set(answer.problem.message);
+        if (answer.problem.limitReached) {
+          this.assistant.available.set(false);
+          this.assistant.whyNot.set(answer.problem.message);
+        }
+      }
+      this.assistant.refreshStatus();   // the messages left today, here and in the chat panel
+    });
+    this.assistant.refreshStatus();
+
     // switchMap: a newer run cancels the one before it, so an old answer can never replace a newer one
     this.runs.pipe(
       switchMap(query => query === null ? of(null) : this.service.run(query.request).pipe(
@@ -117,9 +175,73 @@ export class QueryBuilderComponent implements OnInit {
 
   readSelection(): void { this.propertyIds.set(PropertySelectionComponent.getSelectedPropertyIds()); }
 
+  // ---------- the sentence ----------
+
+  ask(): void {
+    const text = this.text().trim();
+    if (!text || this.asking()) return;
+    this.askProblem.set('');
+    this.asking.set(true);
+    this.asks.next(text);
+  }
+
+  /** Fills in the choices, and runs them only when nothing is left to decide. */
+  private use(suggestion: Suggestion): void {
+    this.forgetResults();
+    this.readSelection();
+    this.choices.set(suggestedChoices(suggestion.query));
+    this.started.set(true);
+    this.notUnderstood.set(suggestion.notUnderstood);
+    if (!suggestion.notUnderstood.length) this.runUnlessHotelsMissing();
+  }
+
+  showAnyway(): void {
+    this.notUnderstood.set([]);
+    this.runUnlessHotelsMissing();
+  }
+
+  private runUnlessHotelsMissing(): void {
+    this.readSelection();
+    this.hotelsPending.set(true);
+    if (!this.missingHotels().length) this.run();
+  }
+
+  /** Adds the hotels to the selection of the whole app, as Change Properties does, and runs. */
+  selectHotelsAndRun(): void {
+    this.readSelection();
+    const ids = [...this.propertyIds(), ...this.missingHotels().map(h => Number(h.key))];
+    localStorage.setItem('selectedPropertyIds', JSON.stringify(ids));
+    this.run();
+  }
+
+  /** The user takes over: an answer that is still on its way must not overwrite their choices. */
+  private stopAsking(): void {
+    if (!this.asking()) return;
+    this.asks.next(null);
+    this.askProblem.set('Your question was set aside because you made a choice by hand. Press Show to ask it again.');
+    this.assistant.refreshStatus();
+  }
+
+  private forgetResults(): void {
+    this.runs.next(null);   // cancels a run that is still going
+    this.shown.set(null);
+    this.problem.set('');
+    this.conditionErrors.set({});
+    this.notUnderstood.set([]);
+    this.hotelsPending.set(false);
+  }
+
   // ---------- choices ----------
 
+  onOpen(open: boolean): void {
+    this.choicesOpen.set(open);
+    // The button that closed them is gone
+    if (!open) afterNextRender(() => this.element.nativeElement.querySelector<HTMLElement>('.by-hand')?.focus(), { injector: this.injector });
+  }
+
   onChoices(next: QueryChoices): void {
+    this.stopAsking();
+    this.started.set(true);
     const before = this.choices();
     this.readSelection();
     this.choices.set(next);
@@ -134,20 +256,29 @@ export class QueryBuilderComponent implements OnInit {
   clear(): void {
     const catalog = this.catalog();
     if (!catalog?.dataSets.length) return;
-    this.runs.next(null);   // cancels a run that is still going
+    this.asks.next(null);
+    this.forgetResults();
     this.readSelection();
     this.choices.set(startingChoices(catalog.dataSets[0]));
-    this.shown.set(null);
-    this.problem.set('');
-    this.conditionErrors.set({});
+    this.started.set(false);
+    this.text.set('');
+    this.askProblem.set('');
   }
 
   // ---------- running ----------
 
+  runByHand(): void {
+    this.stopAsking();
+    this.run();
+  }
+
   /** Runs the choices as they are now. */
-  run(): void {
+  private run(): void {
     const catalog = this.catalog(), choices = this.choices();
     if (!catalog || !choices) return;
+    this.started.set(true);
+    this.notUnderstood.set([]);
+    this.hotelsPending.set(false);
     this.readSelection();
     this.send({ request: buildRequest(catalog, choices, this.propertyIds(), localToday(), this.pageSize), choices });
   }
@@ -205,6 +336,7 @@ export class QueryBuilderComponent implements OnInit {
   sortBy(column: QueryColumn): void {
     const choices = this.choices(), shown = this.shown();
     if (!choices || !shown || !this.canSort(column)) return;
+    this.stopAsking();
     const { sortField, sortDirection } = shown.request;
     // As in the reports: numbers and dates start with the biggest or latest, text with A
     const direction: SortDirection = sortField === column.key ? (sortDirection === 'asc' ? 'desc' : 'asc') : column.format === 'text' ? 'asc' : 'desc';

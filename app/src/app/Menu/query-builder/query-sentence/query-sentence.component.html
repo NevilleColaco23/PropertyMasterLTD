@@ -1,0 +1,20 @@
+<form class="panel sentence-box" novalidate (submit)="$event.preventDefault(); submit()">
+  <label class="question" for="query-sentence">What do you want to see?</label>
+  <div class="ask-row">
+    <textarea id="query-sentence" rows="2" [maxLength]="maxLength" [value]="text()" (input)="text.set($any($event.target).value)"
+              (keydown.enter)="onEnter($event)" aria-describedby="query-sentence-note"></textarea>
+    <button type="submit" mat-flat-button class="show-btn" [disabled]="waiting() || !text().trim()">Show</button>
+  </div>
+
+  @if (examples().length) {
+    <div class="examples" role="group" aria-label="Examples">
+      <span aria-hidden="true">For example:</span>
+      @for (example of examples(); track example) { <button type="button" class="example" (click)="text.set(example)">{{ example }}</button> }
+    </div>
+  }
+
+  <p class="small">
+    <span id="query-sentence-note">Your sentence is sent to the AI service. Please don't type personal details.</span>
+    @if (remaining() !== null) { <span class="remaining">{{ remaining() }} {{ remaining() === 1 ? 'message' : 'messages' }} left today</span> }
+  </p>
+</form>

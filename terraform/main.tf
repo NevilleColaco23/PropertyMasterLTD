@@ -77,11 +77,12 @@ resource "azurerm_linux_web_app" "api" {
     # AI booking assistant on the hand-made Azure OpenAI resource. Only added when the key is supplied
     # (TF_VAR_ai_api_key): without AI__Provider the API would default to Ollama on localhost. Who may use the
     # assistant is still controlled by the Admin Settings, which stay off by default.
-    "AI__Provider"        = "AzureOpenAI"
-    "AI__Endpoint"        = var.ai_endpoint
-    "AI__DeploymentName"  = var.ai_deployment_name
-    "AI__MaxOutputTokens" = tostring(var.ai_max_output_tokens)
-    "AI__ApiKey"          = var.ai_api_key
+    "AI__Provider"                    = "AzureOpenAI"
+    "AI__Endpoint"                    = var.ai_endpoint
+    "AI__DeploymentName"              = var.ai_deployment_name
+    "AI__MaxOutputTokens"             = tostring(var.ai_max_output_tokens)
+    "AI__QuerySuggestMaxOutputTokens" = tostring(var.ai_query_suggest_max_output_tokens)
+    "AI__ApiKey"                      = var.ai_api_key
     }, var.ai_api_key == "" || var.ai_embedding_deployment_name == "" ? {} : {
     # Document questions (RAG): the embedding deployment (text-embedding-3-large). Empty = the assistant has no document tool.
     "AI__EmbeddingDeploymentName" = var.ai_embedding_deployment_name

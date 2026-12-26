@@ -69,11 +69,14 @@ namespace PropertyMaster.Application.DataQueries
             if (request.Page is < 1 or > MaxPage) throw Refuse("page", $"Page must be between 1 and {MaxPage}.");
             if (request.PageSize is < 1 or > MaxPageSize) throw Refuse("pageSize", $"Page size must be between 1 and {MaxPageSize}.");
 
-            DateTime today = DateTime.SpecifyKind(utcNow.Date, DateTimeKind.Utc);
-            if (!string.IsNullOrEmpty(request.LocalDate) && !TryDay(request.LocalDate, out today))
-                throw Refuse("localDate", "The local date must look like 2026-01-31.");
+            return new DataQueryPlan(dataSet, columns, matchAny, conditions, sort, descending, request.Page, request.PageSize, Today(request.LocalDate, utcNow));
+        }
 
-            return new DataQueryPlan(dataSet, columns, matchAny, conditions, sort, descending, request.Page, request.PageSize, today);
+        /// <summary>The browser's date, or the UTC day when it sent none.</summary>
+        public static DateTime Today(string? localDate, DateTime utcNow)
+        {
+            if (string.IsNullOrEmpty(localDate)) return DateTime.SpecifyKind(utcNow.Date, DateTimeKind.Utc);
+            return TryDay(localDate, out var day) ? day : throw Refuse("localDate", "The local date must look like 2026-01-31.");
         }
 
         private static List<DataField> Columns(List<string?>? sent, DataSetDefinition dataSet)

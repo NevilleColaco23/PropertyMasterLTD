@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Claims;
+using APIUnitProject.Tests.AssistantTests;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -8,8 +9,10 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.FeatureManagement;
 using MongoDB.Driver;
 using Moq;
+using PropertyMaster.Application.Assistant;
 using PropertyMaster.Application.Common.MenuPermissions;
 using PropertyMaster.Application.DataQueries;
 using PropertyMaster.WebApi.API;
@@ -22,6 +25,7 @@ namespace APIUnitProject.Tests.ControllersTest
         private readonly Mock<IMediator> _mediator = new();
         private RunDataQuery? _ran;
         private GetDataCatalogQuery? _catalog;
+        private readonly Mock<IFeatureManager> _features = new();
 
         public DataQueriesControllerTests()
         {
@@ -36,7 +40,7 @@ namespace APIUnitProject.Tests.ControllersTest
             var menus = new Mock<IMenuPageAccess>();
             menus.Setup(m => m.ForUser(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync((int _, string page, CancellationToken _) => new PageAccess(viewable.Contains(page), false));
-            return TestAccess.SignedIn(new DataQueriesController(_mediator.Object, new DataQueryAccess(menus.Object), scope));
+            return TestAccess.SignedIn(new DataQueriesController(_mediator.Object, new DataQueryAccess(menus.Object), scope, _features.Object, new FakeCallerContext()));
         }
 
         private static DataQueryRequest Ask(string dataSet, params int[] propertyIds) =>
@@ -99,6 +103,62 @@ namespace APIUnitProject.Tests.ControllersTest
 
             await controller.GetCatalog(default);
             Assert.Equal(new[] { -1 }, _catalog!.PermittedPropertyIds);
+        }
+
+        // ----- Sentences -----
+
+        private static readonly SuggestDataQueryRequest Sentence = new() { Text = "arrivals today" };
+
+        private void Assistant(bool on, string reason = "ok", string? message = null)
+        {
+            _features.Setup(f => f.IsEnabledAsync(AssistantFeature.Name, It.IsAny<CancellationToken>())).ReturnsAsync(on);
+            _mediator.Setup(m => m.Send(It.IsAny<AssistantStatusQuery>(), It.IsAny<CancellationToken>())).ReturnsAsync(new AssistantStatus(on, reason, 0, message));
+        }
+
+        private void Suggests(DataQuerySuggestResult result) =>
+            _mediator.Setup(m => m.Send(It.IsAny<SuggestDataQuery>(), It.IsAny<CancellationToken>())).ReturnsAsync(result);
+
+        private static object? Property(IActionResult result, string name)
+        {
+            var value = ((ObjectResult)result).Value!;
+            return value.GetType().GetProperty(name)!.GetValue(value);
+        }
+
+        [Fact]
+        public async Task Suggest_NeedsTheQueryBuilderPage()
+        {
+            Assistant(on: true);
+            Assert.Equal(403, Status(await Controller(TestAccess.Scope(5).Object, "rooms-master").Suggest(Sentence, default)));
+            _mediator.Verify(m => m.Send(It.IsAny<SuggestDataQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Theory]
+        [InlineData("notEnabled", AssistantMessages.NotEnabled, 403)]
+        [InlineData("limitReached", AssistantMessages.LimitReached, 429)]
+        [InlineData("guestLimitReached", AssistantMessages.GuestLimitReached, 429)]
+        public async Task Suggest_FollowsTheAssistantFeature(string reason, string message, int expected)
+        {
+            Assistant(on: false, reason, message);
+            var result = await Controller(TestAccess.Scope(5).Object, "query-builder", "rooms-master").Suggest(Sentence, default);
+            Assert.Equal(expected, Status(result));
+            Assert.Equal(message, Property(result, "message"));
+            Assert.Equal(reason, Property(result, "reason"));
+            _mediator.Verify(m => m.Send(It.IsAny<SuggestDataQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Theory]
+        [InlineData(DataQuerySuggestOutcome.Suggested, 200)]
+        [InlineData(DataQuerySuggestOutcome.Invalid, 400)]
+        [InlineData(DataQuerySuggestOutcome.Forbidden, 403)]
+        [InlineData(DataQuerySuggestOutcome.LimitReached, 429)]
+        [InlineData(DataQuerySuggestOutcome.Unusable, 422)]
+        [InlineData(DataQuerySuggestOutcome.ProviderUnavailable, 503)]
+        public async Task Suggest_NeverSendsTheRunCommand_AndUsesTheAssistantsStatusCodes(DataQuerySuggestOutcome outcome, int expected)
+        {
+            Assistant(on: true);
+            Suggests(new DataQuerySuggestResult(outcome));
+            Assert.Equal(expected, Status(await Controller(TestAccess.Scope(5).Object, "query-builder", "rooms-master").Suggest(Sentence, default)) ?? 200);
+            Assert.Null(_ran);
         }
 
         // ----- Rate limit -----

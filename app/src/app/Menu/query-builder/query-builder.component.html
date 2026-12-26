@@ -6,7 +6,7 @@
       </button>
       <div>
         <h1>Query Builder</h1>
-        <p class="page-subtitle">Ask your own questions about the properties you have selected.</p>
+        <p class="page-subtitle">Say what you want to see from the properties you have selected.</p>
       </div>
     </div>
     <app-help-button [help]="help" />
@@ -31,15 +31,63 @@
     }
     @case ('ready') {
       @if (choices(); as current) {
-        <app-query-choices [catalog]="catalog()!" [choices]="current" (choicesChange)="onChoices($event)" [(open)]="choicesOpen"
-                           [running]="!!pending()" [errors]="conditionErrors()" [selectedPropertyIds]="propertyIds()"
-                           (run)="run()" (clear)="clear()" />
+        <!-- ================= The sentence ================= -->
+        @if (assistant.available()) {
+          <app-query-sentence [(text)]="text" [examples]="examples()" [waiting]="asking()" [remaining]="assistant.remainingToday()" (ask)="ask()" />
+        } @else if (assistant.whyNot(); as why) {
+          <p class="panel unavailable" role="status"><mat-icon>info</mat-icon> {{ why }} You can still make your choices by hand.</p>
+        }
+
+        <div class="ask-status" role="status">
+          @if (asking()) { <p class="note reading">Reading your question...</p> }
+        </div>
+        @if (askProblem() && assistant.available()) {
+          <p class="problem ask-problem" role="alert"><mat-icon>error_outline</mat-icon> {{ askProblem() }}</p>
+        }
+
+        <div class="understood">
+          @if (understood(); as words) { <p class="sentence"><span class="understood-label">Understood as:</span> {{ words }}</p> }
+          @if (!choicesOpen()) {
+            <button type="button" mat-stroked-button class="by-hand" aria-expanded="false" (click)="onOpen(true)">
+              <mat-icon>tune</mat-icon>
+              Change by hand
+            </button>
+          }
+        </div>
+
+        <!-- ================= Decisions before anything runs ================= -->
+        @if (notUnderstood().length) {
+          <section class="panel decision not-understood" role="alert">
+            <h2><mat-icon>warning_amber</mat-icon> Part of your question could not be used</h2>
+            <ul>
+              @for (part of notUnderstood(); track $index) { <li>{{ part }}</li> }
+            </ul>
+            <p>Without it, the list can show more than you asked for.</p>
+            <div class="decision-actions">
+              <button type="button" mat-flat-button class="show-anyway" (click)="showAnyway()">Show anyway</button>
+              @if (!choicesOpen()) { <button type="button" mat-stroked-button (click)="onOpen(true)">Change by hand</button> }
+            </div>
+          </section>
+        } @else if (missingHotels().length) {
+          <section class="panel decision hotel-missing" role="alert">
+            <h2><mat-icon>info</mat-icon> Not in your current hotel selection: {{ missingHotelNames() }}</h2>
+            <p>The list would show nothing from there. Adding it changes the selection for the whole app, also for the dashboard and the reports.</p>
+            <div class="decision-actions">
+              <button type="button" mat-flat-button class="select-hotels" (click)="selectHotelsAndRun()">Add {{ missingHotelNames() }} to the selection and show</button>
+            </div>
+          </section>
+        }
+
+        @if (choicesOpen()) {
+          <app-query-choices [catalog]="catalog()!" [choices]="current" (choicesChange)="onChoices($event)" [open]="true" (openChange)="onOpen($event)"
+                             [running]="!!pending()" [errors]="conditionErrors()" [selectedPropertyIds]="propertyIds()"
+                             (run)="runByHand()" (clear)="clear()" />
+        }
 
         <section class="panel results" aria-label="Results" [attr.aria-busy]="!!pending()">
           @if (pending()) { <mat-progress-bar mode="indeterminate" aria-label="Running the query" /> }
 
-          <div class="results-head">
-            <p class="sentence">{{ sentence() }}</p>
+          <div class="results-head" [class.quiet]="!pending() && !changed() && !problem()">
             <div role="status">
               @if (pending()) {
                 <p class="note">Running the query…</p>
@@ -105,7 +153,7 @@
           } @else if (!pending() && !problem()) {
             <div class="empty-state">
               <mat-icon>manage_search</mat-icon>
-              <p>Press Run to see the results.</p>
+              <p>{{ choicesOpen() ? 'Press Run to see the results.' : 'The results appear here.' }}</p>
             </div>
           }
         </section>

@@ -156,14 +156,30 @@ export const QUERY_BUILDER_HELP: HelpGuideData = {
   searchExample: 'condition',
   sections: [
     {
-      id: 'steps', title: 'How to run a query', icon: 'manage_search',
+      id: 'sentence', title: 'Ask in your own words', icon: 'chat',
       steps: [
+        'Type what you want to see, in English or German, or click an example.',
+        'Press Show, or Enter. The AI turns your sentence into choices, and the list appears.',
+        'Check the line "Understood as". It says exactly what the list shows. If it is not what you meant, say it differently or press Change by hand.'
+      ],
+      bullets: [
+        'If a part could not be used, the page names it and waits. Show anyway leaves that part out, so the list can be longer than you expect.',
+        'If you name a hotel that is not in your selection, you can add it with one button. This changes the selection for the whole app.',
+        'Each sentence counts as one of your assistant messages for today, together with the chat. Sorting, changing the page and choices by hand do not count.',
+        'If the assistant is not available or your messages are used up, you can still make all choices by hand.'
+      ],
+      note: 'Your sentence is sent to the AI service, with the names of the fields and of your hotels. Bookings, guests and results are not sent. Please do not type personal details.'
+    },
+    {
+      id: 'steps', title: 'Make the choices by hand', icon: 'manage_search',
+      steps: [
+        'Press Change by hand to open the choices.',
         'Under Show, choose what you want a list of. You see only what you have access to.',
         'Add the conditions the rows must meet, or remove them all to see everything.',
         'Choose the columns and the order.',
         'Press Run, or Enter in a value box.'
       ],
-      note: 'The line above the results says in plain words what they show.'
+      note: 'The line "Understood as" says in plain words what the results show.'
     },
     {
       id: 'conditions', title: 'Conditions', icon: 'filter_alt',
@@ -182,7 +198,7 @@ export const QUERY_BUILDER_HELP: HelpGuideData = {
         'Click a column heading to sort by it, and click it again to turn the order around.',
         'Changing the page or the order repeats the last query. Other changes wait until you press Run, and a note tells you so.',
         'Amounts show the currency of their own booking. They are not added up.',
-        'Clear puts back the choices the page starts with and removes the results.'
+        'Clear empties the text box, puts back the choices the page starts with and removes the results.'
       ]
     },
     {

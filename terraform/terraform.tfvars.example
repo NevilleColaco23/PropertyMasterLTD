@@ -16,6 +16,7 @@ two_factor_encryption_key = "" # base64 of 32 random bytes; the same value as in
 # ai_endpoint          = "https://propmas-openai.openai.azure.com/"
 # ai_deployment_name   = "pm-assistant"
 # ai_max_output_tokens = 1500
+# ai_query_suggest_max_output_tokens = 3000
 # ai_embedding_deployment_name = ""      # your text-embedding-3-large deployment; empty = no document questions
 
 # Frontend custom domain. CNAME it to `terraform output frontend_default_hostname` first ("DNS only" in Cloudflare).

@@ -59,7 +59,9 @@ namespace PropertyMaster.Application.DataQueries
 
     /// <param name="CurrencyField">Rows hold their currency under this key whenever a money column was asked for, also when it is not a column itself. Null: the data has no currency.</param>
     /// <param name="Defaults">What the page starts with, only with fields this user may see.</param>
-    public sealed record DataSetDto(string Key, string Label, IReadOnlyList<DataFieldDto> Fields, string? CurrencyField, DataSetDefaultsDto Defaults);
+    /// <param name="Examples">Sentences to offer for the plain English box.</param>
+    public sealed record DataSetDto(string Key, string Label, IReadOnlyList<DataFieldDto> Fields, string? CurrencyField, DataSetDefaultsDto Defaults,
+        IReadOnlyList<string> Examples);
 
     public sealed record DataSetDefaultsDto(
         IReadOnlyList<string> Columns, IReadOnlyList<DataDefaultConditionDto> Conditions, string? SortField, string SortDirection);
@@ -74,7 +76,8 @@ namespace PropertyMaster.Application.DataQueries
 
     /// <param name="Values">none, one, two, days or list: what the comparison needs in a condition's values.</param>
     /// <param name="Sentence">How it reads in a sentence after the field's label; {0} and {1} are the values.</param>
-    public sealed record DataComparisonDto(string Key, string Label, string Values, string Sentence);
+    /// <param name="Excludes">The chosen values are left out, not asked for ("is none of").</param>
+    public sealed record DataComparisonDto(string Key, string Label, string Values, string Sentence, bool Excludes);
 
     public sealed record DataQueryLimitsDto(int MaxColumns, int MaxConditions, int MaxListValues, int MaxTextLength, int MaxPageSize);
 }

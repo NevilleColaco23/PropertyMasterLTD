@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <None Update="questions.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="query-sentences.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

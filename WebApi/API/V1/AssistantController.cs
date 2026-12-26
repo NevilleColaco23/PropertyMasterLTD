@@ -65,7 +65,7 @@ namespace PropertyMaster.WebApi.API.V1
             var status = await _mediator.Send(new AssistantStatusQuery(_context.Caller), ct);
             // The feature filter and the status query share one rule; the feature manager is the gate everything else uses
             var available = await _features.IsEnabledAsync(AssistantFeature.Name, ct);
-            return Ok(status with { Available = available });
+            return Ok(status with { Available = available, Message = available ? null : status.WhyNot() });
         }
 
         /// <summary>
@@ -91,18 +91,8 @@ namespace PropertyMaster.WebApi.API.V1
             {
                 // Disabled, expired, not enabled (403) or out of messages today (429)
                 var why = await _mediator.Send(new AssistantStatusQuery(_context.Caller), ct);
-                var limit = why.Reason is "limitReached" or "guestLimitReached";
-                var reply = why.Reason switch
-                {
-                    "limitReached" => AssistantMessages.LimitReached,
-                    "guestLimitReached" => AssistantMessages.GuestLimitReached,
-                    "guestDisabled" => AssistantMessages.GuestDisabled,
-                    "notEnabled" => AssistantMessages.NotEnabled,
-                    "expired" => AssistantMessages.Expired,
-                    _ => AssistantMessages.Disabled
-                };
-                return StatusCode(limit ? StatusCodes.Status429TooManyRequests : StatusCodes.Status403Forbidden,
-                    new { reply, reason = why.Reason, remainingToday = limit ? 0 : (int?)null });
+                return StatusCode(why.IsLimit() ? StatusCodes.Status429TooManyRequests : StatusCodes.Status403Forbidden,
+                    new { reply = why.WhyNot(), reason = why.Reason, remainingToday = why.IsLimit() ? 0 : (int?)null });
             }
 
             var result = await _mediator.Send(new AssistantChatCommand(_context.Caller, body.Message, body.History, body.ConfirmActionId, body.ConversationId), ct);

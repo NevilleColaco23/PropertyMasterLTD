@@ -27,7 +27,7 @@ namespace PropertyMaster.Application.DataQueries
         public DataQueryHandlers(IMongoDatabase database) => _database = database;
 
         public async Task<DataCatalogDto> Handle(GetDataCatalogQuery request, CancellationToken ct) =>
-            DataQueryCatalog.Describe(request.ViewablePages, await HotelNames(request.PermittedPropertyIds, ct));
+            DataQueryCatalog.Describe(request.ViewablePages, await HotelNames(_database, request.PermittedPropertyIds, ct));
 
         public async Task<DataQueryResult> Handle(RunDataQuery query, CancellationToken ct)
         {
@@ -40,7 +40,7 @@ namespace PropertyMaster.Application.DataQueries
             // With no property the request is still checked, but the database is not asked for anything
             var hotels = scope.Count == 0
                 ? query.PermittedPropertyIds.Distinct().ToDictionary(id => id, NameOf)
-                : await HotelNames(query.PermittedPropertyIds, ct);
+                : await HotelNames(_database, query.PermittedPropertyIds, ct);
             var plan = DataQueryValidator.Validate(query.Request, DataQueryCatalog.ForUser(dataSet, query.ViewablePages, hotels), DateTime.UtcNow);
             if (scope.Count == 0) return Result(plan, new List<Dictionary<string, object?>>(), 0);
 
@@ -101,12 +101,12 @@ namespace PropertyMaster.Application.DataQueries
         }
 
         /// <summary>Names of exactly the given properties, by id.</summary>
-        private async Task<Dictionary<int, string>> HotelNames(IReadOnlyList<int> propertyIds, CancellationToken ct)
+        internal static async Task<Dictionary<int, string>> HotelNames(IMongoDatabase database, IReadOnlyList<int> propertyIds, CancellationToken ct)
         {
             var hotels = propertyIds.Distinct().ToDictionary(id => id, NameOf);
             if (hotels.Count == 0) return hotels;
 
-            using var cursor = await _database.GetCollection<BsonDocument>(MongoCollections.PropertyCollection)
+            using var cursor = await database.GetCollection<BsonDocument>(MongoCollections.PropertyCollection)
                 .FindAsync(Builders<BsonDocument>.Filter.In("_id", hotels.Keys), cancellationToken: ct);
             foreach (var property in await cursor.ToListAsync(ct))
                 if (Text(property, "Name") is { Length: > 0 } name && hotels.ContainsKey(property["_id"].ToInt32()))

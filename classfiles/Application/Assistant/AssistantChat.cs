@@ -37,8 +37,16 @@ public sealed record AssistantChatResult(
     AssistantChatOutcome Outcome, string Reply, int? RemainingToday = null, string? Reason = null, string? PendingActionId = null,
     IReadOnlyList<AssistantSource>? Sources = null);
 
-/// <summary>The "assistant available" value for the Angular chat panel.</summary>
-public sealed record AssistantStatus(bool Available, string Reason, int? RemainingToday);
+/// <summary>The "assistant available" value for the Angular chat panel and the Query Builder page.</summary>
+/// <param name="Message">Why the assistant is not available, ready to show; null while it is.</param>
+public sealed record AssistantStatus(bool Available, string Reason, int? RemainingToday, string? Message = null)
+{
+    /// <summary>Today's messages are used up (429), as opposed to no access (403).</summary>
+    public bool IsLimit() => Reason is "limitReached" or "guestLimitReached";
+
+    /// <summary>The text for a caller the feature refused. The feature can also be off in the configuration, which the policy does not know.</summary>
+    public string WhyNot() => string.IsNullOrEmpty(Message) ? AssistantMessages.Disabled : Message;
+}
 
 public static class AssistantMessages
 {
@@ -85,6 +93,9 @@ public enum AssistantProviderFailure { Busy, Unreachable }
 public class AssistantProviderException : Exception
 {
     public AssistantProviderFailure Failure { get; }
+
+    /// <summary>The "reason" the client gets.</summary>
+    public string Reason => Failure == AssistantProviderFailure.Busy ? "providerBusy" : "providerUnreachable";
 
     public AssistantProviderException(AssistantProviderFailure failure, Exception? inner = null)
         : base(failure == AssistantProviderFailure.Busy ? AssistantMessages.ProviderBusy : AssistantMessages.ProviderUnreachable, inner) =>
@@ -153,27 +164,26 @@ public class AssistantChatHandler :
     IRequestHandler<AssistantStatusQuery, AssistantStatus>
 {
     private readonly IAssistantAccessPolicy _policy;
-    private readonly IAssistantUsageStore _usage;
+    private readonly AssistantMessageCounter _counter;
     private readonly IAssistantAgent _agent;
     private readonly AssistantTurnContext _turn;
-    private readonly TimeProvider _clock;
     private readonly ILogger<AssistantChatHandler> _log;
 
     public AssistantChatHandler(IAssistantAccessPolicy policy, IAssistantUsageStore usage, IAssistantAgent agent,
         AssistantTurnContext turn, TimeProvider clock, ILogger<AssistantChatHandler> log)
     {
         _policy = policy;
-        _usage = usage;
+        _counter = new AssistantMessageCounter(policy, usage, clock);
         _agent = agent;
         _turn = turn;
-        _clock = clock;
         _log = log;
     }
 
     public async Task<AssistantStatus> Handle(AssistantStatusQuery request, CancellationToken ct)
     {
         var access = await _policy.CheckAsync(request.Caller, ct);
-        return new AssistantStatus(access.IsAllowed, AssistantMessages.ReasonOf(access.Status), access.IsAllowed || access.IsLimit ? access.Remaining : null);
+        return new AssistantStatus(access.IsAllowed, AssistantMessages.ReasonOf(access.Status), access.IsAllowed || access.IsLimit ? access.Remaining : null,
+            access.IsAllowed ? null : AssistantMessages.For(access.Status));
     }
 
     public async Task<AssistantChatResult> Handle(AssistantChatCommand request, CancellationToken ct)
@@ -187,38 +197,28 @@ public class AssistantChatHandler :
         if (conversation == null)
             return new AssistantChatResult(AssistantChatOutcome.Invalid, AssistantMessages.InvalidConversation);
 
-        // The API checks everything on every message; the UI is only a convenience.
-        var access = await _policy.CheckAsync(request.Caller, ct);
-        if (!access.IsAllowed)
-            return Refused(access);
-
-        // Count the message now (atomic), so parallel requests can't go past the limit. A message the provider never answers is given back.
-        var subject = AssistantUsageKey.For(request.Caller);
-        var day = DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
-        if (!await _usage.TryConsumeAsync(subject, day, access.Limit, ct))
-            return Refused(access with { Status = request.Caller.IsDemoGuest ? AssistantAccessStatus.GuestLimitReached : AssistantAccessStatus.LimitReached, Used = access.Limit });
-
-        _turn.RequestId = Guid.NewGuid().ToString("N");
-        _turn.ConversationId = conversation;
-        _turn.LastUserMessage = message;
-        _turn.ConfirmActionId = string.IsNullOrWhiteSpace(request.ConfirmActionId) ? null : request.ConfirmActionId.Trim();
-        _turn.StagedActionId = null;
-        _turn.Sources.Clear();
-
-        try
+        var counted = await _counter.CallAsync(request.Caller, () =>
         {
-            var reply = await _agent.ReplyAsync(new AssistantAgentRequest(message, AssistantHistory.Clean(request.History)), ct);
-            return new AssistantChatResult(AssistantChatOutcome.Replied, reply.Reply, Math.Max(0, access.Limit - access.Used - 1),
-                PendingActionId: reply.PendingActionId ?? _turn.StagedActionId,
-                Sources: _turn.Sources.Count == 0 ? null : _turn.Sources.ToList());
-        }
-        catch (AssistantProviderException ex)
+            _turn.RequestId = Guid.NewGuid().ToString("N");
+            _turn.ConversationId = conversation;
+            _turn.LastUserMessage = message;
+            _turn.ConfirmActionId = string.IsNullOrWhiteSpace(request.ConfirmActionId) ? null : request.ConfirmActionId.Trim();
+            _turn.StagedActionId = null;
+            _turn.Sources.Clear();
+            return _agent.ReplyAsync(new AssistantAgentRequest(message, AssistantHistory.Clean(request.History)), ct);
+        }, ct);
+
+        if (counted.Refused is { } access) return Refused(access);
+        if (counted.Failure is { } ex)
         {
-            await _usage.ReleaseAsync(subject, day, CancellationToken.None);
             _log.LogWarning(ex, "Assistant provider {Failure}", ex.Failure);
-            return new AssistantChatResult(AssistantChatOutcome.ProviderUnavailable, ex.Message, Math.Max(0, access.Limit - access.Used),
-                ex.Failure == AssistantProviderFailure.Busy ? "providerBusy" : "providerUnreachable");
+            return new AssistantChatResult(AssistantChatOutcome.ProviderUnavailable, ex.Message, counted.Remaining, ex.Reason);
         }
+
+        var reply = counted.Answer!;
+        return new AssistantChatResult(AssistantChatOutcome.Replied, reply.Reply, counted.Remaining,
+            PendingActionId: reply.PendingActionId ?? _turn.StagedActionId,
+            Sources: _turn.Sources.Count == 0 ? null : _turn.Sources.ToList());
     }
 
     private static AssistantChatResult Refused(AssistantAccessResult access) =>

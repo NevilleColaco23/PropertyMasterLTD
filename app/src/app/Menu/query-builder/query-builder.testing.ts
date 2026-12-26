@@ -1,4 +1,4 @@
-import { Catalog, CatalogField, FieldType, QueryResult } from './query-builder.service';
+import { Catalog, CatalogField, FieldType, QueryResult, Suggestion } from './query-builder.service';
 
 /** Made-up catalog and answers for the Query Builder specs, in the shape the API gives them. */
 
@@ -8,14 +8,14 @@ const field = (key: string, label: string, type: FieldType, over: Partial<Catalo
 export function testCatalog(): Catalog {
   const hotels = field('hotel', 'Property', 'choice', { isProperty: true, choices: [{ key: '5', label: 'Sea View' }, { key: '7', label: 'Alpine Lodge' }] });
   const numbers: Catalog['comparisons']['number'] = [
-    { key: 'eq', label: '=', values: 'one', sentence: 'is {0}' },
-    { key: 'gt', label: '>', values: 'one', sentence: 'is more than {0}' },
-    { key: 'between', label: 'between', values: 'two', sentence: 'is between {0} and {1}' }
+    { key: 'eq', label: '=', values: 'one', sentence: 'is {0}', excludes: false },
+    { key: 'gt', label: '>', values: 'one', sentence: 'is more than {0}', excludes: false },
+    { key: 'between', label: 'between', values: 'two', sentence: 'is between {0} and {1}', excludes: false }
   ];
   return {
     dataSets: [
       {
-        key: 'stays', label: 'Bookings', currencyField: 'money',
+        key: 'stays', label: 'Bookings', currencyField: 'money', examples: ['Arrivals this month', 'Long stays'],
         fields: [
           field('room', 'Room', 'text'), hotels,
           field('who', 'Guest name', 'text', { canFilter: false, canSort: false }),
@@ -26,23 +26,31 @@ export function testCatalog(): Catalog {
         defaults: { columns: ['room', 'who', 'arrival', 'owed'], conditions: [{ field: 'arrival', comparison: 'month', values: [] }], sortField: 'arrival', sortDirection: 'asc' }
       },
       {
-        key: 'rooms', label: 'Rooms', currencyField: null, fields: [field('code', 'Room code', 'text'), hotels],
+        key: 'rooms', label: 'Rooms', currencyField: null, examples: ['All rooms', 'One too many'], fields: [field('code', 'Room code', 'text'), hotels],
         defaults: { columns: ['code'], conditions: [], sortField: null, sortDirection: 'asc' }
       }
     ],
     comparisons: {
-      text: [{ key: 'is', label: 'is', values: 'one', sentence: 'is {0}' }, { key: 'has', label: 'contains', values: 'one', sentence: 'contains {0}' }, { key: 'none', label: 'is empty', values: 'none', sentence: 'is empty' }],
+      text: [{ key: 'is', label: 'is', values: 'one', sentence: 'is {0}', excludes: false }, { key: 'has', label: 'contains', values: 'one', sentence: 'contains {0}', excludes: false }, { key: 'none', label: 'is empty', values: 'none', sentence: 'is empty', excludes: false }],
       number: numbers, currency: numbers,
       date: [
-        { key: 'on', label: 'on', values: 'one', sentence: 'is on {0}' }, { key: 'month', label: 'this month', values: 'none', sentence: 'is this month' },
-        { key: 'last', label: 'last N days', values: 'days', sentence: 'is in the last {0} days' }
+        { key: 'on', label: 'on', values: 'one', sentence: 'is on {0}', excludes: false }, { key: 'month', label: 'this month', values: 'none', sentence: 'is this month', excludes: false },
+        { key: 'last', label: 'last N days', values: 'days', sentence: 'is in the last {0} days', excludes: false }
       ],
-      choice: [{ key: 'any', label: 'is any of', values: 'list', sentence: 'is {0}' }],
-      boolean: [{ key: 'yes', label: 'is yes', values: 'none', sentence: 'is yes' }]
+      choice: [{ key: 'any', label: 'is any of', values: 'list', sentence: 'is {0}', excludes: false }, { key: 'not', label: 'is none of', values: 'list', sentence: 'is not {0}', excludes: true }],
+      boolean: [{ key: 'yes', label: 'is yes', values: 'none', sentence: 'is yes', excludes: false }]
     },
     limits: { maxColumns: 20, maxConditions: 10, maxListValues: 50, maxTextLength: 200, maxPageSize: 100 }
   };
 }
+
+export const testSuggestion = (query: Partial<Suggestion['query']> = {}, notUnderstood: string[] = []): Suggestion => ({
+  query: {
+    dataSet: 'stays', columns: ['room', 'owed'], match: 'all', conditions: [{ field: 'nights', comparison: 'gt', values: ['3'] }],
+    sortField: null, sortDirection: 'asc', ...query
+  },
+  notUnderstood, remainingToday: 4
+});
 
 export const testResult = (over: Partial<QueryResult> = {}): QueryResult => ({
   columns: [

@@ -10,7 +10,11 @@ namespace PropertyMaster.Application.DataQueries
     public enum ComparisonInput { None, One, Two, Days, List }
 
     /// <param name="Sentence">How it reads after the field's label; {0} and {1} are the values.</param>
-    public sealed record DataComparison(string Key, string Label, ComparisonInput Input, string Sentence);
+    public sealed record DataComparison(string Key, string Label, ComparisonInput Input, string Sentence)
+    {
+        /// <summary>Leaves out the chosen values instead of asking for them.</summary>
+        public bool Excludes { get; init; }
+    }
 
     /// <param name="Value">What the database expression gives for this choice. Never sent to the client.</param>
     public sealed record DataChoice(string Key, string Label, BsonValue Value);
@@ -45,6 +49,9 @@ namespace PropertyMaster.Application.DataQueries
         public IReadOnlyList<string> DefaultColumns { get; init; } = Array.Empty<string>();
         public IReadOnlyList<DataDefaultConditionDto> DefaultConditions { get; init; } = Array.Empty<DataDefaultConditionDto>();
         public string? DefaultSort { get; init; }
+
+        /// <summary>Sentences the page offers as examples for its plain English box.</summary>
+        public IReadOnlyList<string> Examples { get; init; } = Array.Empty<string>();
     }
 
     /// <summary>
@@ -114,7 +121,8 @@ namespace PropertyMaster.Application.DataQueries
                 CurrencyField = "currency",
                 DefaultColumns = new[] { "bookingId", "guestName", "room", "checkIn", "checkOut", "status", "totalPrice", "balance" },
                 DefaultConditions = new[] { new DataDefaultConditionDto("checkIn", "thisMonth", Array.Empty<string>()) },
-                DefaultSort = "checkIn"
+                DefaultSort = "checkIn",
+                Examples = new[] { "Bookings arriving in the next 7 days", "Bookings this month with an unpaid balance over 100" }
             },
             // Only documents with a guestId are guests, as in GuestScope
             new DataSetDefinition("guests", "Guests", MongoCollections.GuestsCollection, GuestsPage, "propertyId",
@@ -129,7 +137,8 @@ namespace PropertyMaster.Application.DataQueries
             })
             {
                 DefaultColumns = new[] { "property", "firstName", "lastName", "nationality", "needsDetails" },
-                DefaultSort = "lastName"
+                DefaultSort = "lastName",
+                Examples = new[] { "Guests who still need details" }
             },
             new DataSetDefinition("rooms", "Rooms", MongoCollections.RoomCollection, RoomsPage, "PropertyId", NotDeleted(), new[]
             {
@@ -143,7 +152,8 @@ namespace PropertyMaster.Application.DataQueries
             })
             {
                 DefaultColumns = new[] { "property", "code", "name", "type", "sleeps", "nightlyRate", "active" },
-                DefaultSort = "code"
+                DefaultSort = "code",
+                Examples = new[] { "Active rooms that sleep 4 or more" }
             }
         };
 
@@ -176,7 +186,7 @@ namespace PropertyMaster.Application.DataQueries
                 },
                 [DataFieldType.Choice] = new DataComparison[]
                 {
-                    new("isAnyOf", "is any of", ComparisonInput.List, "is {0}"), new("isNoneOf", "is none of", ComparisonInput.List, "is not {0}")
+                    new("isAnyOf", "is any of", ComparisonInput.List, "is {0}"), new("isNoneOf", "is none of", ComparisonInput.List, "is not {0}") { Excludes = true }
                 },
                 [DataFieldType.Boolean] = new DataComparison[]
                 {
@@ -213,10 +223,10 @@ namespace PropertyMaster.Application.DataQueries
             DataSets.Where(s => viewablePages.Contains(s.Page)).Select(s => ForUser(s, viewablePages, hotels))
                 .Select(s => new DataSetDto(s.Key, s.Label, s.Fields.Select(f => new DataFieldDto(
                     f.Key, f.Label, Name(f.Type), f.CanFilter, f.CanSort, f.IsProperty,
-                    f.Choices.Select(c => new DataChoiceDto(c.Key, c.Label)).ToList())).ToList(), s.CurrencyField, Defaults(s)))
+                    f.Choices.Select(c => new DataChoiceDto(c.Key, c.Label)).ToList())).ToList(), s.CurrencyField, Defaults(s), s.Examples))
                 .ToList(),
             Comparisons.ToDictionary(c => Name(c.Key), c => (IReadOnlyList<DataComparisonDto>)c.Value
-                .Select(x => new DataComparisonDto(x.Key, x.Label, x.Input.ToString().ToLowerInvariant(), x.Sentence)).ToList()),
+                .Select(x => new DataComparisonDto(x.Key, x.Label, x.Input.ToString().ToLowerInvariant(), x.Sentence, x.Excludes)).ToList()),
             new DataQueryLimitsDto(DataQueryValidator.MaxColumns, DataQueryValidator.MaxConditions, DataQueryValidator.MaxListValues,
                 DataQueryValidator.MaxTextLength, DataQueryValidator.MaxPageSize));
 

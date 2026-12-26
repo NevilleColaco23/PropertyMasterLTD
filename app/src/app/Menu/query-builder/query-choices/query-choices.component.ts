@@ -4,7 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { Catalog, CatalogField, SortDirection } from '../query-builder.service';
 import {
-  ConditionChoice, QueryChoices, comparisonsOf, conditionOn, findDataSet, findField, startingChoices, withComparison
+  ConditionChoice, QueryChoices, comparisonsOf, conditionOn, findDataSet, findField, hotelsNotSelected, startingChoices, withComparison
 } from '../query-builder.logic';
 
 /**
@@ -73,12 +73,9 @@ export class QueryChoicesComponent {
     return this.needs(c) === 'two' ? (index === 0 ? 'From' : 'To') : 'Value';
   }
 
-  /** The picked hotels that are not among the hotels selected in the app. */
+  /** The hotels asked for that are not among the hotels selected in the app. */
   notSelected(c: ConditionChoice): string {
-    const field = this.field(c);
-    const selected = this.selectedPropertyIds();
-    if (!field?.isProperty || selected.length === 0) return '';
-    return field.choices.filter(x => c.values.includes(x.key) && !selected.includes(Number(x.key))).map(x => x.label).join(', ');
+    return hotelsNotSelected(this.catalog(), this.choices().dataSet, c, this.selectedPropertyIds()).map(x => x.label).join(', ');
   }
 
   private replace(changed: ConditionChoice): void {

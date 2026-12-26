@@ -108,6 +108,12 @@ variable "ai_max_output_tokens" {
   default     = 1500
 }
 
+variable "ai_query_suggest_max_output_tokens" {
+  description = "AI__QuerySuggestMaxOutputTokens. The same limit for the Query Builder's plain English box, whose prompt is longer."
+  type        = number
+  default     = 3000
+}
+
 variable "email_from" {
   type    = string
   default = "onboarding@resend.dev"

@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.FeatureManagement;
+using PropertyMaster.Application.Assistant;
 using PropertyMaster.Application.DataQueries;
 
 namespace PropertyMaster.WebApi.API.V1
@@ -18,9 +20,14 @@ namespace PropertyMaster.WebApi.API.V1
         private readonly IMediator _mediator;
         private readonly IDataQueryAccess _access;
         private readonly IUserPropertyScope _propertyScope;
+        private readonly IFeatureManager _features;
+        private readonly IAssistantCallerContext _assistant;
 
-        public DataQueriesController(IMediator mediator, IDataQueryAccess access, IUserPropertyScope propertyScope)
+        public DataQueriesController(IMediator mediator, IDataQueryAccess access, IUserPropertyScope propertyScope,
+            IFeatureManager features, IAssistantCallerContext assistant)
         {
+            _features = features;
+            _assistant = assistant;
             _mediator = mediator;
             _access = access;
             _propertyScope = propertyScope;
@@ -51,6 +58,38 @@ namespace PropertyMaster.WebApi.API.V1
             var permitted = await _propertyScope.PropertyIdsAsync(User, this.ActingUserId(0), cancellationToken);
             return Ok(await _mediator.Send(
                 new RunDataQuery(request, viewable, permitted, PropertyScope.Narrow(permitted, request.PropertyIds)), cancellationToken));
+        }
+
+        /// <summary>
+        /// Turns a sentence into a query for the page to show and run. It runs nothing itself. Needs the Query Builder
+        /// page and the AI assistant, and counts as one of today's assistant messages. A refusal by the assistant's rules
+        /// has a "reason"; the 429 of the run limit has none.
+        /// </summary>
+        [HttpPost("suggest")]
+        public async Task<IActionResult> Suggest([FromBody] SuggestDataQueryRequest request, CancellationToken cancellationToken)
+        {
+            var viewable = await Viewable(DataQueryCatalog.DataSets.SelectMany(DataQueryCatalog.PagesOf), cancellationToken);
+            if (!viewable.Contains(DataQueryCatalog.QueryBuilderPage)) return Denied("You do not have access to the Query Builder.");
+
+            if (!await _features.IsEnabledAsync(AssistantFeature.Name, cancellationToken))
+            {
+                var why = await _mediator.Send(new AssistantStatusQuery(_assistant.Caller), cancellationToken);
+                return StatusCode(why.IsLimit() ? StatusCodes.Status429TooManyRequests : StatusCodes.Status403Forbidden,
+                    new { message = why.WhyNot(), reason = why.Reason, remainingToday = why.IsLimit() ? 0 : (int?)null });
+            }
+
+            var permitted = await _propertyScope.PropertyIdsAsync(User, this.ActingUserId(0), cancellationToken);
+            var result = await _mediator.Send(new SuggestDataQuery(request, _assistant.Caller, viewable, permitted), cancellationToken);
+            return result.Outcome == DataQuerySuggestOutcome.Suggested
+                ? Ok(result.Suggestion)
+                : StatusCode(result.Outcome switch
+                {
+                    DataQuerySuggestOutcome.Invalid => StatusCodes.Status400BadRequest,
+                    DataQuerySuggestOutcome.Forbidden => StatusCodes.Status403Forbidden,
+                    DataQuerySuggestOutcome.LimitReached => StatusCodes.Status429TooManyRequests,
+                    DataQuerySuggestOutcome.Unusable => StatusCodes.Status422UnprocessableEntity,
+                    _ => StatusCodes.Status503ServiceUnavailable
+                }, new { message = result.Message, reason = result.Reason, remainingToday = result.RemainingToday });
         }
 
         private Task<IReadOnlyCollection<string>> Viewable(IEnumerable<string> pages, CancellationToken ct) =>

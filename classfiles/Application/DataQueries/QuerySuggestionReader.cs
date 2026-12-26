@@ -1,0 +1,150 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using PropertyMaster.Application.Common.Exceptions;
+
+namespace PropertyMaster.Application.DataQueries
+{
+    /// <summary>What is left of the model's answer after checking. Query is null when nothing can be used; Problem then says why.</summary>
+    public sealed record QuerySuggestionReading(SuggestedDataQuery? Query, IReadOnlyList<string> NotUnderstood, string? Problem = null);
+
+    /// <summary>
+    /// Reads the model's answer as untrusted input. Every column, condition and sort goes through the validator of the
+    /// run endpoint; what fails is left out as a whole and named in a note, because the query can then show more than
+    /// was asked for. A condition is never repaired or shortened.
+    /// </summary>
+    public static class QuerySuggestionReader
+    {
+        public const string UnusableAnswer = "The answer could not be used. Please try again or change by hand.";
+        private const int MaxNotes = 10;
+        private const int MaxNoteLength = 200;
+
+        private static readonly JsonSerializerOptions Strict = new(JsonSerializerDefaults.General)
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+            RespectNullableAnnotations = true,
+            AllowDuplicateProperties = false
+        };
+
+        // The shape the model is asked for. Every property must be there, and nothing else.
+        private sealed class Answer
+        {
+            public required string Language { get; init; }
+            public required string? DataSet { get; init; }
+            public required List<string> Columns { get; init; }
+            public required string Match { get; init; }
+            public required List<Condition> Conditions { get; init; }
+            public required string? SortField { get; init; }
+            public required string SortDirection { get; init; }
+            public required List<string> NotUnderstood { get; init; }
+        }
+
+        private sealed class Condition
+        {
+            public required string Field { get; init; }
+            public required string Comparison { get; init; }
+            public required List<JsonElement> Values { get; init; }
+        }
+
+        /// <param name="dataSets">The data sets as this user may use them, from <see cref="DataQueryCatalog.ForUser"/>.</param>
+        public static QuerySuggestionReading Read(QuerySuggesterAnswer sent, IReadOnlyList<DataSetDefinition> dataSets)
+        {
+            Answer? answer = null;
+            try
+            {
+                if (!sent.CutOff) answer = JsonSerializer.Deserialize<Answer>(sent.Json, Strict);
+            }
+            catch (JsonException)
+            {
+                // Not kept or logged: the text of the error can quote the answer
+            }
+            // A null inside a list gets past the serializer
+            if (answer == null || answer.Match is not ("all" or "any") || answer.Columns.Contains(null!)
+                || answer.Conditions.Contains(null!) || answer.NotUnderstood.Contains(null!))
+                return new(null, Array.Empty<string>(), UnusableAnswer);
+
+            var german = answer.Language == "de";
+            string Say(string en, string de) => german ? de : en;
+
+            if (dataSets.FirstOrDefault(s => s.Key == answer.DataSet) is not { } dataSet)
+            {
+                var offered = string.Join(", ", dataSets.Select(s => s.Label));
+                return new(null, Array.Empty<string>(), Say(
+                    $"This does not match the data you can ask for: {offered}. Please say it differently or change by hand.",
+                    $"Das passt nicht zu den Daten, die Sie abfragen können: {offered}. Bitte formulieren Sie es anders oder ändern Sie die Auswahl von Hand."));
+            }
+
+            var dropped = new List<string>();
+            var anyColumn = new List<string?> { dataSet.Fields[0].Key };
+            bool Passes(DataQueryRequest request)
+            {
+                try { DataQueryValidator.Validate(request, dataSet, DateTime.UtcNow); return true; }
+                catch (InputValidationException) { return false; }
+            }
+
+            var columns = new List<string>();
+            foreach (var key in answer.Columns.Distinct())
+            {
+                if (columns.Count < DataQueryValidator.MaxColumns && Passes(new() { Columns = new() { key } })) columns.Add(key);
+                else dropped.Add(Say($"The column “{Name(key)}” could not be used.", $"Die Spalte „{Name(key)}“ konnte nicht verwendet werden."));
+            }
+            if (columns.Count == 0) columns = dataSet.DefaultColumns.Where(key => dataSet.Fields.Any(f => f.Key == key)).ToList();
+
+            var conditions = new List<SuggestedCondition>();
+            foreach (var c in answer.Conditions)
+            {
+                var request = new DataQueryCondition { Field = c.Field, Comparison = c.Comparison, Values = c.Values };
+                if (conditions.Count < DataQueryValidator.MaxConditions && Passes(new() { Columns = anyColumn, Conditions = new() { request } }))
+                {
+                    conditions.Add(new SuggestedCondition(c.Field, c.Comparison, c.Values.Select(Text).ToList()));
+                    continue;
+                }
+
+                var what = Name(c.Field);
+                if (c.Values.Count > 0) what += ": " + string.Join(", ", c.Values.Select(v => Shown(c.Field, Text(v))));
+                what = Cut(what);
+                dropped.Add(Say($"The condition “{what}” could not be used.", $"Die Bedingung „{what}“ konnte nicht verwendet werden."));
+            }
+
+            var (sort, direction) = (dataSet.Fields.FirstOrDefault(f => f.Key == dataSet.DefaultSort && f.CanSort)?.Key, "asc");
+            if (!string.IsNullOrEmpty(answer.SortField))
+            {
+                if (Passes(new() { Columns = anyColumn, SortField = answer.SortField, SortDirection = answer.SortDirection }))
+                    (sort, direction) = (answer.SortField, answer.SortDirection == "desc" ? "desc" : "asc");
+                else
+                    dropped.Add(Say($"The sorting by “{Name(answer.SortField)}” could not be used.", $"Die Sortierung nach „{Name(answer.SortField)}“ konnte nicht verwendet werden."));
+            }
+
+            // Ours come first: they must not be lost behind a long list from the model
+            var notes = dropped.Concat(answer.NotUnderstood.Where(n => !string.IsNullOrWhiteSpace(n)).Take(MaxNotes).Select(n => Cut(n.Trim()))).ToList();
+
+            var whole = new DataQueryRequest
+            {
+                DataSet = dataSet.Key, Columns = columns.ToList<string?>(), Match = answer.Match, SortField = sort, SortDirection = direction,
+                Conditions = conditions.Select(c => (DataQueryCondition?)new DataQueryCondition
+                {
+                    Field = c.Field, Comparison = c.Comparison, Values = c.Values.Select(v => JsonSerializer.SerializeToElement(v)).ToList()
+                }).ToList()
+            };
+            if (!Passes(whole)) return new(null, Array.Empty<string>(), UnusableAnswer);
+
+            return new(new SuggestedDataQuery(dataSet.Key, columns, answer.Match, conditions, sort, direction), notes);
+
+            // A field or value of the catalog by its label, anything else as the model wrote it
+            string Name(string key) => Cut(dataSet.Fields.FirstOrDefault(f => f.Key == key)?.Label ?? key);
+            string Shown(string field, string value) =>
+                dataSet.Fields.FirstOrDefault(f => f.Key == field)?.Choices.FirstOrDefault(c => c.Key == value)?.Label ?? value;
+        }
+
+        /// <summary>A value as the run endpoint takes it: text, or a number written out.</summary>
+        private static string Text(JsonElement value) => value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString()!,
+            JsonValueKind.Number when value.TryGetDecimal(out var number) => number.ToString(CultureInfo.InvariantCulture),
+            _ => value.GetRawText()
+        };
+
+        private static string Cut(string text) => text.Length <= MaxNoteLength ? text : text[..MaxNoteLength] + "…";
+    }
+}
