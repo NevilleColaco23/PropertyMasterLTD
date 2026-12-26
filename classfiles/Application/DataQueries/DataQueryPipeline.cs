@@ -63,6 +63,7 @@ namespace PropertyMaster.Application.DataQueries
             var project = new BsonDocument("_id", 1);
             var used = plan.Columns.Concat(plan.Conditions.Select(c => c.Field));
             if (plan.Sort != null) used = used.Append(plan.Sort);
+            if (plan.RowCurrency != null) used = used.Append(plan.RowCurrency);
             foreach (var field in used.DistinctBy(f => f.Key)) project.Add(field.Key, field.Expression);
             return project;
         }

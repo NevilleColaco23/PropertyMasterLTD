@@ -31,6 +31,13 @@ export const PROPERTY_LANDING_ROUTES: Routes = [
         loadComponent: () => import('../../Menu/reports/report-view/report-view.component').then(m => m.ReportViewComponent),
       },
 
+      // Query Builder — the user's own questions over bookings, guests and rooms (read-only). The API decides who may use
+      // it and shows a guest demo only the demo property; the screen shows a "no access" message on a 403
+      {
+        path: 'query-builder',
+        loadComponent: () => import('../../Menu/query-builder/query-builder.component').then(m => m.QueryBuilderComponent),
+      },
+
       // New booking entry form — nested so the persistent top nav is preserved.
       // Open to the guest demo: the API only lets it change the demo property ([DemoGuestChangesDemoPropertyOnly]).
       {

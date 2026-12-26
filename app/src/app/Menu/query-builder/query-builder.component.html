@@ -1,0 +1,119 @@
+<div class="query-page">
+  <header class="page-header">
+    <div class="page-title">
+      <button mat-icon-button type="button" (click)="goBackToDashboard()" matTooltip="Back to Dashboard" aria-label="Back to Dashboard">
+        <mat-icon>arrow_back</mat-icon>
+      </button>
+      <div>
+        <h1>Query Builder</h1>
+        <p class="page-subtitle">Ask your own questions about the properties you have selected.</p>
+      </div>
+    </div>
+    <app-help-button [help]="help" />
+  </header>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="panel state"><mat-progress-bar mode="indeterminate" aria-label="Loading the page" /></div>
+    }
+    @case ('denied') {
+      <div class="panel state denied" role="alert">
+        <mat-icon class="state-icon">lock</mat-icon>
+        <h2>You do not have access to this page</h2>
+        <p>An administrator can give you access in Menu Access Mapping.</p>
+      </div>
+    }
+    @case ('failed') {
+      <div class="panel state" role="alert">
+        <p>The page could not be loaded.</p>
+        <button mat-stroked-button type="button" (click)="load()">Try again</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (choices(); as current) {
+        <app-query-choices [catalog]="catalog()!" [choices]="current" (choicesChange)="onChoices($event)" [(open)]="choicesOpen"
+                           [running]="!!pending()" [errors]="conditionErrors()" [selectedPropertyIds]="propertyIds()"
+                           (run)="run()" (clear)="clear()" />
+
+        <section class="panel results" aria-label="Results" [attr.aria-busy]="!!pending()">
+          @if (pending()) { <mat-progress-bar mode="indeterminate" aria-label="Running the query" /> }
+
+          <div class="results-head">
+            <p class="sentence">{{ sentence() }}</p>
+            <div role="status">
+              @if (pending()) {
+                <p class="note">Running the query…</p>
+              } @else if (changed()) {
+                <p class="note changed"><mat-icon>sync_problem</mat-icon> Your choices have changed since these results. Press Run to update them.</p>
+              }
+            </div>
+            @if (problem()) { <p class="problem" role="alert"><mat-icon>error_outline</mat-icon> {{ problem() }}</p> }
+          </div>
+
+          @if (shown(); as s) {
+            @if (s.result.total === 0) {
+              <div class="empty-state">
+                <mat-icon>inbox</mat-icon>
+                <p>No results. Try fewer or wider conditions.</p>
+              </div>
+            } @else {
+              <div class="table-container" tabindex="0" role="region" aria-label="Results table">
+                <table>
+                  <thead>
+                    <tr>
+                      @for (c of s.result.columns; track c.key) {
+                        <th scope="col" [class.num]="isNumeric(c)" [attr.aria-sort]="canSort(c) ? ariaSort(c) : null">
+                          @if (canSort(c)) {
+                            <button type="button" class="sort-btn" (click)="sortBy(c)">
+                              {{ c.label }}
+                              <mat-icon class="sort-icon" [class.active]="sortedBy(c)">
+                                {{ sortedBy(c) ? (sortedBy(c) === 'asc' ? 'arrow_upward' : 'arrow_downward') : 'unfold_more' }}
+                              </mat-icon>
+                            </button>
+                          } @else { {{ c.label }} }
+                        </th>
+                      }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of s.result.rows; track $index) {
+                      <tr>
+                        @for (c of s.result.columns; track c.key) { <td [class.num]="isNumeric(c)">{{ formatCell(row, c) }}</td> }
+                      </tr>
+                    } @empty {
+                      <tr><td class="empty-state" [attr.colspan]="s.result.columns.length">There are no rows on this page any more. Go back a page.</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="pager">
+                <label>Rows per page
+                  <select (change)="setPageSize($any($event.target).value)">
+                    @for (n of pageSizes(); track n) { <option [value]="n" [selected]="n === s.result.pageSize">{{ n }}</option> }
+                  </select>
+                </label>
+                <span class="range">{{ range() }}</span>
+                <button mat-icon-button type="button" (click)="goToPage(s.result.page - 1)" [disabled]="s.result.page <= 1" aria-label="Previous page">
+                  <mat-icon>chevron_left</mat-icon>
+                </button>
+                <button mat-icon-button type="button" (click)="goToPage(s.result.page + 1)" [disabled]="s.result.page >= pageCount()" aria-label="Next page">
+                  <mat-icon>chevron_right</mat-icon>
+                </button>
+              </div>
+            }
+          } @else if (!pending() && !problem()) {
+            <div class="empty-state">
+              <mat-icon>manage_search</mat-icon>
+              <p>Press Run to see the results.</p>
+            </div>
+          }
+        </section>
+      } @else {
+        <div class="panel state no-data" role="status">
+          <p>You have access to the Query Builder, but not to any of the pages its data comes from. Ask an administrator for access to one of them.</p>
+        </div>
+      }
+    }
+  }
+</div>

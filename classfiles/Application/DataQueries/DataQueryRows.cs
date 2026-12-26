@@ -16,8 +16,9 @@ namespace PropertyMaster.Application.DataQueries
                 _ => "text"
             })).ToList();
 
+        /// <summary>The chosen columns, and the currency when there is money in the row.</summary>
         public static Dictionary<string, object?> Row(DataQueryPlan plan, BsonDocument document, IReadOnlyDictionary<long, string> guestNames) =>
-            plan.Columns.ToDictionary(f => f.Key, f => Cell(f, document.GetValue(f.Key, BsonNull.Value), guestNames));
+            (plan.RowCurrency is { } currency ? plan.Columns.Append(currency) : plan.Columns).DistinctBy(f => f.Key).ToDictionary(f => f.Key, f => Cell(f, document.GetValue(f.Key, BsonNull.Value), guestNames));
 
         private static object? Cell(DataField field, BsonValue value, IReadOnlyDictionary<long, string> guestNames)
         {

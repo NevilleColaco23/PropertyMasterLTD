@@ -227,6 +227,78 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
         }
 
         [Fact]
+        public void Defaults_LeaveOutAColumnTheUserMayNotSee()
+        {
+            DataSetDefaultsDto Bookings(params string[] pages) => DataQueryCatalog.Describe(pages, Hotels).DataSets.Single(s => s.Key == "bookings").Defaults;
+
+            Assert.Contains("guestName", Bookings(AllPages).Columns);
+            var without = Bookings("query-builder", "bookingsReport");
+            Assert.DoesNotContain("guestName", without.Columns);
+            Assert.Equal(Bookings(AllPages).Columns.Where(c => c != "guestName"), without.Columns);
+        }
+
+        [Fact]
+        public void Defaults_AreAcceptedAsTheyAre()
+        {
+            foreach (var set in DataQueryCatalog.Describe(AllPages, Hotels).DataSets)
+            {
+                var plan = DataQueryValidator.Validate(new DataQueryRequest
+                {
+                    DataSet = set.Key, Columns = set.Defaults.Columns.ToList()!, SortField = set.Defaults.SortField, SortDirection = set.Defaults.SortDirection,
+                    Conditions = set.Defaults.Conditions.Select(c => (DataQueryCondition?)Cond(c.Field, c.Comparison, c.Values.ToArray<object>())).ToList()
+                }, Set(set.Key), Now);
+                Assert.Equal(DataQueryCatalog.Find(set.Key)!.DefaultColumns, plan.Columns.Select(c => c.Key));
+                Assert.NotNull(plan.Sort);
+            }
+        }
+
+        // ----- Currency of the rows -----
+
+        [Fact]
+        public void Currency_IsInTheRows_WhenAMoneyColumnIsChosen_WithoutBeingAColumn()
+        {
+            // The most columns allowed, without the currency among them
+            var columns = Enumerable.Repeat<string?>("room", 19).Append("totalPrice").ToList();
+            var request = new DataQueryRequest { DataSet = "bookings", Columns = columns };
+            var plan = DataQueryValidator.Validate(request, Set("bookings"), Now);
+
+            Assert.True(Pipeline(request)[2]["$project"].AsBsonDocument.Contains("currency"));
+            Assert.Equal(new[] { "room", "totalPrice" }, DataQueryRows.Columns(plan).Select(c => c.Key));
+            var row = DataQueryRows.Row(plan, new BsonDocument { { "room", "12" }, { "totalPrice", 80.5 }, { "currency", "EUR" } }, new Dictionary<long, string>());
+            Assert.Equal("EUR", row["currency"]);
+        }
+
+        [Fact]
+        public void Currency_DoesNotCountForTheLimit_WhenTwentyOtherFieldsAreChosen()
+        {
+            // Bookings has 19 fields besides the currency today, so one more is added here to reach the limit
+            var set = Set("bookings");
+            var extra = set.Fields[0] with { Key = "extra" };
+            set = set with { Fields = set.Fields.Append(extra).ToList() };
+            var keys = set.Fields.Select(f => f.Key).Where(k => k != "currency").ToList();
+            Assert.Equal(DataQueryValidator.MaxColumns, keys.Count);
+
+            var plan = DataQueryValidator.Validate(new DataQueryRequest { DataSet = "bookings", Columns = keys.ToList()! }, set, Now);
+
+            Assert.Equal(20, plan.Columns.Count);
+            Assert.True(DataQueryPipeline.Build(plan, new[] { 5 })[2]["$project"].AsBsonDocument.Contains("currency"));
+            Assert.Equal("EUR", DataQueryRows.Row(plan, new BsonDocument("currency", "EUR"), new Dictionary<long, string>())["currency"]);
+        }
+
+        [Theory]
+        [InlineData("bookings", "room")]
+        [InlineData("rooms", "nightlyRate")]   // rooms have no currency in the data
+        public void Currency_IsNotRead_WhenThereIsNoneToShow(string dataSet, string column) =>
+            Assert.False(Pipeline(Ask(dataSet, column))[2]["$project"].AsBsonDocument.Contains("currency"));
+
+        [Fact]
+        public void Currency_ChosenAsAColumnToo_IsInTheRowOnce()
+        {
+            var plan = DataQueryValidator.Validate(new DataQueryRequest { DataSet = "bookings", Columns = new() { "currency", "paid" } }, Set("bookings"), Now);
+            Assert.Equal(2, DataQueryRows.Row(plan, new BsonDocument("currency", "EUR"), new Dictionary<long, string>()).Count);
+        }
+
+        [Fact]
         public async Task Access_NeedsTheMenuPermission_ExceptForTheDemoGuest()
         {
             var menus = new Mock<IMenuPageAccess>();

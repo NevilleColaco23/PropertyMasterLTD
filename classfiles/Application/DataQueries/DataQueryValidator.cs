@@ -11,7 +11,15 @@ namespace PropertyMaster.Application.DataQueries
     /// <summary>A checked request: made only of catalog entries and typed values.</summary>
     public sealed record DataQueryPlan(
         DataSetDefinition DataSet, IReadOnlyList<DataField> Columns, bool MatchAny, IReadOnlyList<PlannedCondition> Conditions,
-        DataField? Sort, bool Descending, int Page, int PageSize, DateTime Today);
+        DataField? Sort, bool Descending, int Page, int PageSize, DateTime Today)
+    {
+        /// <summary>
+        /// The currency of the rows, when a money column was asked for. Read along with the columns and put in every
+        /// row, but not a column: it does not count for the limit and is not in the result's columns.
+        /// </summary>
+        public DataField? RowCurrency => Columns.Any(c => c.Type == DataFieldType.Currency)
+            ? DataSet.Fields.FirstOrDefault(f => f.Key == DataSet.CurrencyField) : null;
+    }
 
     /// <summary>
     /// Checks a request against the data set as the user may use it. Messages name the condition by its number and the

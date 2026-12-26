@@ -57,15 +57,24 @@ namespace PropertyMaster.Application.DataQueries
     public sealed record DataCatalogDto(
         IReadOnlyList<DataSetDto> DataSets, IReadOnlyDictionary<string, IReadOnlyList<DataComparisonDto>> Comparisons, DataQueryLimitsDto Limits);
 
-    public sealed record DataSetDto(string Key, string Label, IReadOnlyList<DataFieldDto> Fields);
+    /// <param name="CurrencyField">Rows hold their currency under this key whenever a money column was asked for, also when it is not a column itself. Null: the data has no currency.</param>
+    /// <param name="Defaults">What the page starts with, only with fields this user may see.</param>
+    public sealed record DataSetDto(string Key, string Label, IReadOnlyList<DataFieldDto> Fields, string? CurrencyField, DataSetDefaultsDto Defaults);
 
+    public sealed record DataSetDefaultsDto(
+        IReadOnlyList<string> Columns, IReadOnlyList<DataDefaultConditionDto> Conditions, string? SortField, string SortDirection);
+
+    public sealed record DataDefaultConditionDto(string Field, string Comparison, IReadOnlyList<string> Values);
+
+    /// <param name="IsProperty">The choices are the user's hotels, with the property id as key.</param>
     public sealed record DataFieldDto(
-        string Key, string Label, string Type, bool CanFilter, bool CanSort, IReadOnlyList<DataChoiceDto> Choices);
+        string Key, string Label, string Type, bool CanFilter, bool CanSort, bool IsProperty, IReadOnlyList<DataChoiceDto> Choices);
 
     public sealed record DataChoiceDto(string Key, string Label);
 
     /// <param name="Values">none, one, two, days or list: what the comparison needs in a condition's values.</param>
-    public sealed record DataComparisonDto(string Key, string Label, string Values);
+    /// <param name="Sentence">How it reads in a sentence after the field's label; {0} and {1} are the values.</param>
+    public sealed record DataComparisonDto(string Key, string Label, string Values, string Sentence);
 
     public sealed record DataQueryLimitsDto(int MaxColumns, int MaxConditions, int MaxListValues, int MaxTextLength, int MaxPageSize);
 }

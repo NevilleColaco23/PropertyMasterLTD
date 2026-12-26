@@ -1,0 +1,161 @@
+<section class="panel choices" aria-label="Query choices">
+  <button type="button" class="toggle" [attr.aria-expanded]="open()" aria-controls="query-choices-body" (click)="open.set(!open())">
+    <mat-icon>tune</mat-icon>
+    <span>Choices</span>
+    <mat-icon class="chevron">{{ open() ? 'expand_less' : 'expand_more' }}</mat-icon>
+  </button>
+
+  @if (open()) {
+    <form id="query-choices-body" class="body" novalidate (submit)="submit($event)">
+      <!-- ================= Data set ================= -->
+      <div class="line">
+        <label class="control">
+          <span>Show</span>
+          <select class="data-set" (change)="onDataSet($any($event.target).value)">
+            @for (s of catalog().dataSets; track s.key) {
+              <option [value]="s.key" [selected]="s.key === choices().dataSet">{{ s.label }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      <!-- ================= Conditions ================= -->
+      <fieldset>
+        <legend>Conditions</legend>
+
+        @if (choices().conditions.length > 1) {
+          <label class="match">
+            Match
+            <select class="match-select" (change)="onMatch($any($event.target).value)">
+              <option value="all" [selected]="choices().match === 'all'">all</option>
+              <option value="any" [selected]="choices().match === 'any'">any</option>
+            </select>
+            of these
+          </label>
+        }
+
+        @for (c of choices().conditions; track c.id; let i = $index) {
+          @let error = errors()[c.id];
+          @let elsewhere = notSelected(c);
+          <div class="condition" role="group" [attr.aria-label]="'Condition ' + (i + 1)">
+            <label class="control">
+              <span>Field</span>
+              <select class="field-select" [id]="'condition-' + c.id + '-field'" (change)="onField(c, $any($event.target).value)">
+                @for (f of filterFields(); track f.key) { <option [value]="f.key" [selected]="f.key === c.field">{{ f.label }}</option> }
+              </select>
+            </label>
+
+            <label class="control">
+              <span>Comparison</span>
+              <select class="comparison-select" (change)="onComparison(c, $any($event.target).value)">
+                @for (x of comparisons(c); track x.key) { <option [value]="x.key" [selected]="x.key === c.comparison">{{ x.label }}</option> }
+              </select>
+            </label>
+
+            <div class="values">
+              @if (needs(c) === 'list') {
+                <div class="control">
+                  <span [id]="'condition-' + c.id + '-list'">Values</span>
+                  <mat-select multiple class="list-select" placeholder="Choose" [value]="c.values" (valueChange)="onList(c, $event)"
+                              [aria-labelledby]="'condition-' + c.id + '-list'"
+                              [aria-describedby]="error ? 'condition-' + c.id + '-error' : ''">
+                    @for (x of field(c)?.choices ?? []; track x.key) { <mat-option [value]="x.key">{{ x.label }}</mat-option> }
+                  </mat-select>
+                </div>
+              } @else {
+                @for (v of c.values; track $index) {
+                  <label class="control">
+                    <span>{{ valueLabel(c, $index) }}</span>
+                    <input class="value-input" [type]="inputType(c)" [value]="v" (input)="onValue(c, $index, $any($event.target).value)"
+                           [attr.step]="inputType(c) === 'number' ? (needs(c) === 'days' ? 1 : 'any') : null"
+                           [attr.maxlength]="inputType(c) === 'text' ? catalog().limits.maxTextLength : null"
+                           [attr.aria-invalid]="error ? true : null"
+                           [attr.aria-describedby]="error ? 'condition-' + c.id + '-error' : null" />
+                  </label>
+                }
+              }
+            </div>
+
+            <button type="button" mat-icon-button class="remove" (click)="removeCondition(c)" [attr.aria-label]="'Remove condition ' + (i + 1)">
+              <mat-icon>close</mat-icon>
+            </button>
+
+            @if (error) {
+              <p class="row-error" role="alert" [id]="'condition-' + c.id + '-error'">{{ error }}</p>
+            }
+            @if (elsewhere) {
+              <p class="row-hint" role="status">
+                <mat-icon>info</mat-icon>
+                Not in your current hotel selection: {{ elsewhere }}. The query finds nothing there. Use Change Properties in the top bar to select it.
+              </p>
+            }
+          </div>
+        } @empty {
+          <p class="none">No conditions: the query shows everything in your selected properties.</p>
+        }
+
+        <button type="button" mat-stroked-button class="add-condition" (click)="addCondition()" [disabled]="conditionsFull()">
+          <mat-icon>add</mat-icon>
+          Add condition
+        </button>
+        @if (conditionsFull()) { <span class="none"> At most {{ catalog().limits.maxConditions }} conditions.</span> }
+      </fieldset>
+
+      <!-- ================= Columns and sort ================= -->
+      <div class="line">
+        <div class="column-picker" (keydown.escape)="closeColumns($event)">
+          <button type="button" mat-stroked-button class="columns-btn" (click)="showColumns.set(!showColumns())" [attr.aria-expanded]="showColumns()">
+            <mat-icon>view_column</mat-icon>
+            Columns ({{ choices().columns.length }})
+          </button>
+
+          @if (showColumns()) {
+            <div class="picker-panel" role="group" aria-label="Choose columns">
+              @if (columnsFull()) { <p class="none">At most {{ catalog().limits.maxColumns }} columns.</p> }
+              @for (f of columnList(); track f.key; let i = $index) {
+                <div class="picker-item">
+                  <label>
+                    <input type="checkbox" [checked]="isChosen(f.key)" [disabled]="!canToggle(f.key)" (change)="toggleColumn(f.key)" />
+                    {{ f.label }}
+                  </label>
+                  @if (isChosen(f.key)) {
+                    <span class="move">
+                      <button type="button" mat-icon-button [disabled]="i === 0" (click)="moveColumn(f.key, -1)" [attr.aria-label]="'Move ' + f.label + ' left'">
+                        <mat-icon>arrow_upward</mat-icon>
+                      </button>
+                      <button type="button" mat-icon-button [disabled]="i === choices().columns.length - 1" (click)="moveColumn(f.key, 1)" [attr.aria-label]="'Move ' + f.label + ' right'">
+                        <mat-icon>arrow_downward</mat-icon>
+                      </button>
+                    </span>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <label class="control">
+          <span>Sort by</span>
+          <select class="sort-field" (change)="onSortField($any($event.target).value)">
+            <option value="" [selected]="!choices().sortField">Newest records first</option>
+            @for (f of sortFields(); track f.key) { <option [value]="f.key" [selected]="f.key === choices().sortField">{{ f.label }}</option> }
+          </select>
+        </label>
+        @if (choices().sortField) {
+          <label class="control">
+            <span>Order</span>
+            <select class="sort-direction" (change)="onSortDirection($any($event.target).value)">
+              <option value="asc" [selected]="choices().sortDirection === 'asc'">Ascending</option>
+              <option value="desc" [selected]="choices().sortDirection === 'desc'">Descending</option>
+            </select>
+          </label>
+        }
+      </div>
+
+      <div class="actions">
+        <button type="submit" mat-flat-button class="run-btn"><mat-icon>play_arrow</mat-icon> {{ running() ? 'Run again' : 'Run' }}</button>
+        <button type="button" mat-stroked-button class="clear-btn" (click)="clear.emit()">Clear</button>
+      </div>
+    </form>
+  }
+</section>

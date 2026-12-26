@@ -150,6 +150,52 @@ export const EDIT_BOOKING_HELP: HelpGuideData = {
   ]
 };
 
+export const QUERY_BUILDER_HELP: HelpGuideData = {
+  title: 'Query Builder help',
+  subtitle: 'How to ask your own question and read the answer.',
+  searchExample: 'condition',
+  sections: [
+    {
+      id: 'steps', title: 'How to run a query', icon: 'manage_search',
+      steps: [
+        'Under Show, choose what you want a list of. You see only what you have access to.',
+        'Add the conditions the rows must meet, or remove them all to see everything.',
+        'Choose the columns and the order.',
+        'Press Run, or Enter in a value box.'
+      ],
+      note: 'The line above the results says in plain words what they show.'
+    },
+    {
+      id: 'conditions', title: 'Conditions', icon: 'filter_alt',
+      bullets: [
+        'Choose a field, how to compare it, and a value. Another field clears the comparison and the value.',
+        'With two or more conditions, Match all needs every one to be true, and Match any needs at least one.',
+        'Last and next N days count today as one of the days.',
+        'Capital letters make no difference.',
+        'A message under a condition says what is wrong with it.'
+      ]
+    },
+    {
+      id: 'results', title: 'Work with the results', icon: 'table_view',
+      bullets: [
+        'Columns lets you choose the columns and their order. Press Run to see the change.',
+        'Click a column heading to sort by it, and click it again to turn the order around.',
+        'Changing the page or the order repeats the last query. Other changes wait until you press Run, and a note tells you so.',
+        'Amounts show the currency of their own booking. They are not added up.',
+        'Clear puts back the choices the page starts with and removes the results.'
+      ]
+    },
+    {
+      id: 'missing', title: 'Something is missing', icon: 'help_center',
+      bullets: [
+        'The query covers the properties you have selected. Use Change Properties in the top bar to switch.',
+        'Bookings, guests and rooms each need access to their own page. An administrator sets this in Menu Access Mapping.',
+        'If a query takes too long, add a condition. After many queries in a minute you have to wait a moment.'
+      ]
+    }
+  ]
+};
+
 /** The parts that work the same on every report. */
 const REPORT_COMMON: HelpGuideData['sections'] = [
   {
