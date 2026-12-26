@@ -21,9 +21,11 @@ namespace PropertyMaster.Application.Common.Bookings.BookingsQuery
         private readonly bool _onlyCancelled;
         private readonly bool _onlyCheckedIn;
         private readonly bool _onlyCheckedOut;
+        private readonly bool _onlyArriving;
+        private readonly DateTime _today;
 
         public GetBookingsMongoQuery(string bookingId, string filterString, int pageIndex, int pageSize, string orderBy, int sortDirection
-            , List<int> propertyIds = null, bool getAllProperties = false, DateTime? startDate = null, DateTime? endDate = null, string? confirmation = null)
+            , List<int> propertyIds = null, bool getAllProperties = false, DateTime? startDate = null, DateTime? endDate = null, string? confirmation = null, DateTime? localDate = null)
         {
             _bookingId = bookingId;
             _filterString = filterString;
@@ -39,6 +41,9 @@ namespace PropertyMaster.Application.Common.Bookings.BookingsQuery
             _onlyCancelled = string.Equals(confirmation, "cancelled", StringComparison.OrdinalIgnoreCase);
             _onlyCheckedIn = string.Equals(confirmation, "checkedin", StringComparison.OrdinalIgnoreCase);
             _onlyCheckedOut = string.Equals(confirmation, "checkedout", StringComparison.OrdinalIgnoreCase);
+            _onlyArriving = string.Equals(confirmation, "arriving", StringComparison.OrdinalIgnoreCase);
+            // The hotel's date as sent by the browser. Stay dates are stored as UTC midnight, so it is compared as UTC.
+            _today = DateTime.SpecifyKind((localDate ?? DateTime.UtcNow).Date, DateTimeKind.Utc);
         }
 
         public BsonArray? BsonPipeline => GetBookingsPipeline();
@@ -126,6 +131,18 @@ namespace PropertyMaster.Application.Common.Bookings.BookingsQuery
             if (_onlyCheckedOut)
             {
                 matchDoc.Add("status", "checkedout");
+            }
+
+            // "Arriving today": due today or earlier, still waiting for check-in, and the stay hasn't ended yet
+            if (_onlyArriving)
+            {
+                var tomorrow = new BsonDateTime(_today.AddDays(1));
+                var cancelled = new BsonArray { "cancelled", "Cancelled", "canceled", "Canceled" };
+                matchDoc.Add("checkInDate", new BsonDocument("$lt", tomorrow));
+                matchDoc.Add("checkOutDate", new BsonDocument("$gte", tomorrow));
+                matchDoc.Add("status", new BsonDocument("$nin",
+                    new BsonArray { "checkedin", "checkin", "checkedout", "checkout" }.AddRange(cancelled)));
+                matchDoc.Add("Status", new BsonDocument("$nin", cancelled));
             }
 
             // Only add $match if we actually have something to match on

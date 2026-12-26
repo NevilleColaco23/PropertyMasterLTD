@@ -54,6 +54,19 @@ describe('BookingDetailsDialogComponent history', () => {
     });
   }
 
+  for (const [type, label, colour] of [
+    ['occupied', 'Booked', 'occupied'], ['confirmed', 'Booked', 'occupied'],
+    ['checkin', 'Check-in', 'checkin'], ['checkout', 'Check-out', 'checkout'],
+    ['maintenance', 'Maintenance', 'maintenance'], ['unconfirmed', 'Unconfirmed', 'checkout']
+  ]) {
+    it(`labels a booking of type ${type} "${label}" and keeps its colour`, () => {
+      create(data(type));
+      const pill = fixture.nativeElement.querySelector('.status-pill') as HTMLElement;
+      expect(pill.textContent).toContain(label);
+      expect(pill.classList).toContain(colour);
+    });
+  }
+
   it('shows a collapsed History for a booking, and asks for nothing until it is opened', () => {
     create(data());
     expect(history()).not.toBeNull();

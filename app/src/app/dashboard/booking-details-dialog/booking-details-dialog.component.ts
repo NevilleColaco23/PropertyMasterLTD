@@ -605,7 +605,7 @@ export class BookingDetailsDialogComponent {
       case 'checkout': return 'Check-out';
       case 'maintenance': return 'Maintenance';
       case 'unconfirmed': return 'Unconfirmed';
-      default: return 'Occupied';
+      default: return 'Booked'; // confirmed, guest not checked in yet
     }
   }
 

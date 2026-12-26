@@ -16,6 +16,10 @@ namespace PropertyMaster.Application.Common.Bookings
         public DateTime? StartDate { get; init; }
         public DateTime? EndDate { get; init; }
         public string? Confirmation { get; init; }
+
+        /// <summary>The hotel's local date (yyyy-MM-dd), sent by the browser: "today" for the "arriving" filter.</summary>
+        public DateTime? LocalDate { get; init; }
+
         public string OrderBy { get; init; } = "lastModified";
         public int ActiveSortDirection { get; init; } = -1;
 
@@ -45,7 +49,8 @@ namespace PropertyMaster.Application.Common.Bookings
                 getAllProperties: false,
                 startDate: request.StartDate,
                 endDate: request.EndDate,
-                confirmation: request.Confirmation);
+                confirmation: request.Confirmation,
+                localDate: request.LocalDate);
 
             var page = _unitOfWork.Bookings!.GetPagedListBy<GetBookingsListDTO>(MongoCollections.BookingsCollection, mongoQuery);
             return Task.FromResult(BookingsCsv.Build(page.results ?? new List<GetBookingsListDTO>(), request.Columns));

@@ -48,6 +48,7 @@
     <div class="toolbar">
       <div class="filter-chips" role="group" aria-label="Filter bookings">
         <button type="button" class="chip" [class.active]="confirmationFilter === 'all'" (click)="setConfirmationFilter('all')">All bookings</button>
+        <button type="button" class="chip" [class.active]="confirmationFilter === 'arriving'" (click)="setConfirmationFilter('arriving')">Arriving today</button>
         <button type="button" class="chip chip--attention" [class.active]="confirmationFilter === 'unconfirmed'" (click)="setConfirmationFilter('unconfirmed')">
           Needs confirmation
           @if (unconfirmedCount > 0) { <span class="chip-count">{{ unconfirmedCount }}</span> }
@@ -124,12 +125,20 @@
 
         <ng-container matColumnDef="bookingId">
           <th mat-header-cell *matHeaderCellDef mat-sort-header> Booking ID </th>
-          <td mat-cell *matCellDef="let booking"><span class="booking-id">{{ booking.bookingId }}</span></td>
+          <td mat-cell *matCellDef="let booking">
+            <button type="button" class="booking-id id-link" (click)="viewBooking(booking)" matTooltip="View details">{{ booking.bookingId }}</button>
+          </td>
         </ng-container>
 
         <ng-container matColumnDef="guestId">
           <th mat-header-cell *matHeaderCellDef mat-sort-header> Guest ID </th>
-          <td mat-cell *matCellDef="let booking"><span class="guest-id">{{ booking.guestId }}</span></td>
+          <td mat-cell *matCellDef="let booking">
+            @if (booking.guestId > 0) {
+              <a class="guest-id id-link" routerLink="/propertyLanding/guest-master" [queryParams]="{ guestId: booking.guestId }" matTooltip="Open in Guest Master">{{ booking.guestId }}</a>
+            } @else {
+              <span class="guest-id">{{ booking.guestId }}</span>
+            }
+          </td>
         </ng-container>
 
         <ng-container matColumnDef="roomNumber">

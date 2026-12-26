@@ -17,10 +17,11 @@ export const BOOKINGS_REPORT_HELP: HelpGuideData = {
     {
       id: 'find', title: 'How to find a booking', icon: 'search',
       bullets: [
-        'The buttons above the list show all bookings, only those that need confirmation, or only checked in, checked out or cancelled ones.',
+        'The buttons above the list show all bookings, only those arriving today (or overdue) and still waiting for check-in, only those that need confirmation, or only checked in, checked out or cancelled ones.',
         'Search bookings narrows the list as you type.',
         'Booked from / to filters by the date the booking was made, not by the stay dates. Clear dates removes it.',
-        'Click a column heading to sort by it.'
+        'Click a column heading to sort by it.',
+        'Click a Booking ID to see the booking details, or a Guest ID to open that guest in Guest Master.'
       ],
       note: 'If you came here from a dashboard widget, a filter may already be on. It is shown above the list, and the X next to it clears it.'
     },
