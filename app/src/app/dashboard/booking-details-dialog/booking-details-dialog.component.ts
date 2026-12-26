@@ -263,6 +263,10 @@ export interface BookingDetailsData {
         <mat-icon>logout</mat-icon>
         Check out
       </button>
+      <button mat-button class="danger" *ngIf="canCheckIn" (click)="cancelBooking()">
+        <mat-icon>cancel</mat-icon>
+        Cancel booking
+      </button>
       <button mat-stroked-button *ngIf="canCheckIn" (click)="checkIn()">
         <mat-icon>login</mat-icon>
         Check in
@@ -442,12 +446,13 @@ export interface BookingDetailsData {
     .error { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 13px; color: #b42318; }
     .error mat-icon { font-size: 18px; width: 18px; height: 18px; }
     .error.inline { margin: 0 auto 0 0; }
-    .danger { color: #b42318; }
+    .danger { color: #b42318; --mat-button-text-label-text-color: #b42318; }
 
     /* ---- Actions ---- */
     mat-dialog-actions {
       padding: 12px 24px 16px !important;
       gap: 8px;
+      flex-wrap: wrap;
       border-top: 1px solid #e2e8f0;
     }
     mat-dialog-actions mat-icon { margin-right: 4px; }
@@ -457,6 +462,7 @@ export interface BookingDetailsData {
       .dlg-header { flex-wrap: wrap; padding-left: 16px; }
       .status-pill { order: 3; margin-left: 0; }
       mat-dialog-content { padding: 16px !important; }
+      mat-dialog-actions { padding: 12px 16px 16px !important; }
       .info-grid, .block-form { grid-template-columns: 1fr; }
       .stay { flex-wrap: wrap; }
       .stay-middle { order: 3; flex-basis: 100%; flex-direction: row; justify-content: center; }
@@ -499,6 +505,11 @@ export class BookingDetailsDialogComponent {
 
   checkIn(): void {
     this.dialogRef.close({ action: 'checkin', bookingId: this.data.booking?.bookingId });
+  }
+
+  /** The planner asks for the reason and cancels; same rule as Check in: only before the guest has arrived */
+  cancelBooking(): void {
+    this.dialogRef.close({ action: 'cancel', bookingId: this.data.booking?.bookingId });
   }
 
   checkOut(): void {
