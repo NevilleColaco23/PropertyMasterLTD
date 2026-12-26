@@ -105,8 +105,8 @@
     // Filter parameters from dashboard
     filterMode: 'today' | 'recent' | 'trends' | 'calendar' | null = null;
 
-    // "Needs confirmation" filter (same definition as the dashboard widget)
-    confirmationFilter: 'all' | 'unconfirmed' | 'checkedin' | 'checkedout' | 'cancelled' = 'all';
+    // Status chips. "Needs confirmation" has the same definition as the dashboard widget; "arriving" is still waiting for check-in
+    confirmationFilter: 'all' | 'arriving' | 'unconfirmed' | 'checkedin' | 'checkedout' | 'cancelled' = 'all';
     unconfirmedCount = 0;
     startDate: string | null = null;
     endDate: string | null = null;
@@ -144,6 +144,7 @@
       // Check for query parameters from dashboard navigation
       this.route.queryParams.subscribe(params => {
         this.confirmationFilter = params['confirmation'] === 'unconfirmed' ? 'unconfirmed'
+          : params['confirmation'] === 'arriving' ? 'arriving'
           : params['confirmation'] === 'checkedin' ? 'checkedin'
           : params['confirmation'] === 'checkedout' ? 'checkedout'
           : params['confirmation'] === 'cancelled' ? 'cancelled' : 'all';
@@ -286,6 +287,9 @@
       if (this.confirmationFilter !== 'all') {
         params = params.set('Confirmation', this.confirmationFilter);
       }
+      if (this.confirmationFilter === 'arriving') {
+        params = params.set('LocalDate', this.localToday());
+      }
       if (this.startDate) {
         params = params.set('StartDate', this.startDate);
       }
@@ -293,6 +297,12 @@
         params = params.set('EndDate', this.endDate);
       }
       return params;
+    }
+
+    /** Today where the hotel is (this browser), not in UTC. */
+    private localToday(): string {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
     // ---------- booking date range ----------
@@ -427,7 +437,7 @@
       });
     }
 
-    setConfirmationFilter(mode: 'all' | 'unconfirmed' | 'checkedin' | 'checkedout' | 'cancelled'): void {
+    setConfirmationFilter(mode: 'all' | 'arriving' | 'unconfirmed' | 'checkedin' | 'checkedout' | 'cancelled'): void {
       if (mode === this.confirmationFilter) return;
       this.confirmationFilter = mode;
       this.paginator.pageIndex = 0;

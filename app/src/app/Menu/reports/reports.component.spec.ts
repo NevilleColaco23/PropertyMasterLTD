@@ -1,9 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { APP_CONFIG } from '../../configuration/app.config.token';
 
 import { NotificationService } from '../../services/notification.service';
@@ -58,6 +58,103 @@ describe('ReportsComponent', () => {
       expect(page().querySelector('.new-booking-btn')).toBeNull();
       expect(page().querySelector('.view-only')!.textContent).toContain('not change them');
       expect(rowButtons()).toEqual(['action-view']);
+    });
+  });
+
+  describe('Arriving today chip', () => {
+    const page = () => fixture.nativeElement as HTMLElement;
+    const chips = () => Array.from(page().querySelectorAll<HTMLButtonElement>('.filter-chips .chip'));
+    const isList = (r: { url: string }) => r.url.endsWith('/Bookings/GetBookings');
+    let http: HttpTestingController;
+
+    beforeEach(() => {
+      http = TestBed.inject(HttpTestingController);
+      http.match(isList);   // the first load
+      jasmine.clock().install();
+      jasmine.clock().mockDate(new Date(2026, 2, 5, 0, 30));   // half past midnight: UTC may still be on the day before
+    });
+
+    afterEach(() => jasmine.clock().uninstall());
+
+    it('comes after All bookings and asks for arrivals on the local date', () => {
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      expect(chips()[0].textContent).toContain('All bookings');
+      expect(chips()[1].textContent).toContain('Arriving today');
+
+      chips()[1].click();
+
+      const params = http.expectOne(isList).request.params;
+      expect(params.get('Confirmation')).toBe('arriving');
+      expect(params.get('LocalDate')).toBe('2026-03-05');
+      expect(navigate.calls.mostRecent().args[1]!.queryParams).toEqual({ confirmation: 'arriving' });
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+      expect(chips()[1].classList).toContain('active');
+    });
+
+    it('exports with the same filter', () => {
+      component.confirmationFilter = 'arriving';
+      component.exportCsv();
+
+      const params = http.expectOne(r => r.url.endsWith('/Bookings/ExportBookings')).request.params;
+      expect(params.get('Confirmation')).toBe('arriving');
+      expect(params.get('LocalDate')).toBe('2026-03-05');
+    });
+
+    it('sends no local date with the other chips', () => {
+      component.setConfirmationFilter('checkedin');
+      expect(http.expectOne(isList).request.params.has('LocalDate')).toBeFalse();
+    });
+
+    it('opens from a link', () => {
+      const queryParams = new Subject<Record<string, string>>();
+      TestBed.inject(ActivatedRoute).queryParams = queryParams;
+      const linked = TestBed.createComponent(ReportsComponent);
+      linked.detectChanges();
+      queryParams.next({ confirmation: 'arriving' });
+      expect(linked.componentInstance.confirmationFilter).toBe('arriving');
+    });
+
+    it('shows the Check in button with the arrow-into-door icon on its rows', () => {
+      http.expectOne(r => r.url.endsWith('/Bookings/access')).flush({ canChange: true });
+      component.dataSource.data = [{ bookingId: 'BK1', guestId: 7, roomNumber: '101', status: 'confirmed' } as Booking];
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+      expect(page().querySelector('.action-checkin mat-icon')!.textContent!.trim()).toBe('login');
+    });
+  });
+
+  it('says which date the date selector filters by', () => {
+    const text = (fixture.nativeElement as HTMLElement).querySelector('.date-range')!.textContent!;
+    expect(text).toContain('Booking date');
+    expect(text).toContain('not check-in or check-out');
+  });
+
+  describe('ID links', () => {
+    const page = () => fixture.nativeElement as HTMLElement;
+
+    function show(guestId: number) {
+      component.dataSource.data = [{ bookingId: 'BK1', guestId, roomNumber: '101', status: 'confirmed' } as Booking];
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+    }
+
+    it('opens the booking details from the Booking ID', () => {
+      const view = spyOn(component, 'viewBooking');
+      show(7);
+      page().querySelector<HTMLButtonElement>('button.booking-id')!.click();
+      expect(view).toHaveBeenCalledOnceWith(component.dataSource.data[0]);
+    });
+
+    it('links the Guest ID to that guest in Guest Master', () => {
+      show(7);
+      expect(page().querySelector('a.guest-id')!.getAttribute('href')).toBe('/propertyLanding/guest-master?guestId=7');
+    });
+
+    it('has no guest link when the booking has no guest record', () => {
+      show(0);
+      expect(page().querySelector('a.guest-id')).toBeNull();
+      expect(page().querySelector('.guest-id')!.textContent).toContain('0');
     });
   });
 

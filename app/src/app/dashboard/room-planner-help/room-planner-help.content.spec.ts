@@ -1,3 +1,4 @@
+import { PLANNER_LEGEND } from '../dashboard1/room-planner-layout';
 import { ROOM_PLANNER_HELP, ROOM_PLANNER_HELP_SECTIONS } from './room-planner-help.content';
 
 describe('Room Planner help content', () => {
@@ -19,9 +20,11 @@ describe('Room Planner help content', () => {
 
   it('explains every colour in the legend and every planner control', () => {
     const text = JSON.stringify(ROOM_PLANNER_HELP_SECTIONS);
-    for (const word of ['Occupied', 'Check-in', 'Check-out', 'Unconfirmed', 'Maintenance', 'Refresh', 'Today', 'Property', 'Help']) {
+    for (const word of ['Refresh', 'Today', 'Property', 'Help']) {
       expect(text).toContain(word);
     }
+    const colours = ROOM_PLANNER_HELP_SECTIONS.find(s => s.id === 'colours')!.table!.rows.map(r => r[0]);
+    expect(colours).toEqual(PLANNER_LEGEND.map(l => l.label));
   });
 
   it('is wired to the shared help window with a title and the sections', () => {

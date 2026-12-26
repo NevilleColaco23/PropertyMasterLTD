@@ -12,7 +12,7 @@ namespace PropertyMaster.Application.Bookings.Commands
         {
             if (string.Equals(status, BookingStatuses.Cancelled, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("A cancelled booking can't be checked in");
-            if (string.Equals(status, BookingStatuses.CheckedIn, StringComparison.OrdinalIgnoreCase))
+            if (CheckOutRules.IsInTheHouse(status))
                 throw new InvalidOperationException("This booking is already checked in");
             if (string.Equals(status, BookingStatuses.CheckedOut, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("This booking is already checked out");
@@ -46,5 +46,13 @@ namespace PropertyMaster.Application.Bookings.Commands
             if (r.AmountPaid is < 0)
                 throw new InvalidOperationException("The amount paid can't be negative");
         }
+
+        /// <summary>Total paid after this check-in: money received now adds to what was already paid.</summary>
+        public static double AmountPaidAfter(double paidBefore, double received) => Math.Round(paidBefore + received, 2);
+
+        /// <summary>What staff are told when another guest hasn't been checked out of the room yet.</summary>
+        public static string RoomOccupiedMessage(string roomNumber, string otherBookingId, DateTime otherCheckIn, DateTime otherCheckOut)
+            => $"Room '{roomNumber}' still has booking {otherBookingId} ({otherCheckIn:d MMM yyyy} - {otherCheckOut:d MMM yyyy}) " +
+               "checked in. Check that guest out first, and then try again.";
     }
 }

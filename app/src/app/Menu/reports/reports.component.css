@@ -238,6 +238,20 @@ tr.mat-mdc-row:hover {
   color: #475467;
 }
 
+/* Booking ID opens the details, Guest ID opens Guest Master */
+.id-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1d4ed8;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.id-link:hover { color: #1e3a8a; }
+.id-link:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; border-radius: 2px; }
+
 .room-badge {
   display: inline-block;
   min-width: 36px;
@@ -461,6 +475,9 @@ mat-paginator {
   font-size: 13px;
   color: #475467;
 }
+
+.date-range-title { font-weight: 600; color: #344054; }
+.date-range-hint { font-size: 12px; color: #667085; }
 
 .date-range label {
   display: flex;

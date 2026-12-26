@@ -8,6 +8,8 @@ import { BookingEditDTO, BookingsService } from '../services/bookings.service';
 import { BookingHistoryComponent } from '../booking-history/booking-history.component';
 import { RepriceDialogComponent, RepriceDialogData } from '../reprice-dialog/reprice-dialog.component';
 import { downloadBookingPdf, receiptFromBooking } from '../booking-entry/booking-pdf';
+import { REGISTRATION_FORM_HINT, RegistrationFormDialogComponent, RegistrationFormDialogData } from '../registration-form/registration-form-dialog.component';
+import { registrationGuest } from '../registration-form/registration-form-pdf';
 
 export interface BookingViewDialogData {
   bookingId: string;
@@ -63,6 +65,12 @@ export type BookingViewDialogResult = 'edit' | 'changed' | undefined;
             <div><dt>Phone</dt><dd>{{ booking.guest.phoneNumber || '—' }}</dd></div>
             <div><dt>Nationality</dt><dd>{{ booking.guest.nationality || '—' }}</dd></div>
           </dl>
+          <div class="bv-reg">
+            <button mat-stroked-button type="button" class="reg-form-btn" (click)="printRegistrationForm()">
+              <mat-icon>print</mat-icon> Print registration form
+            </button>
+            <span class="bv-reg-hint">{{ registrationHint }}</span>
+          </div>
         </section>
 
         <section class="bv-section">
@@ -129,6 +137,8 @@ export type BookingViewDialogResult = 'edit' | 'changed' | undefined;
     .bv-grid dt { font-size: 12px; color: #667085; }
     .bv-grid dd { margin: 2px 0 0; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
     .bv-grid dd.due { color: #b42318; font-weight: 700; }
+    .bv-reg { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-top: 12px; }
+    .bv-reg-hint { font-size: 12.5px; color: #667085; }
     .bv-text { margin: 0; font-size: 14px; white-space: pre-line; }
     .bv-reprice { margin-left: auto; height: 30px; font-size: 12.5px; text-transform: none; letter-spacing: 0; }
     .bv-reprice mat-icon { font-size: 16px; width: 16px; height: 16px; color: inherit; }
@@ -213,6 +223,17 @@ export class BookingViewDialogComponent implements OnInit {
       this.pdfBusy = false;
       this.cdr.detectChanges();
     }
+  }
+
+  readonly registrationHint = REGISTRATION_FORM_HINT;
+
+  /** The German registration form, from the saved booking and guest. */
+  printRegistrationForm(): void {
+    if (!this.booking) return;
+    this.dialog.open<RegistrationFormDialogComponent, RegistrationFormDialogData>(RegistrationFormDialogComponent, {
+      width: '460px', maxWidth: '96vw',
+      data: { propertyId: this.booking.propertyId, guest: registrationGuest(this.booking, this.booking.guest) }
+    });
   }
 
   /** Change the room charge; the details are reloaded afterwards. */

@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, Component, Inject, OnInit, inject } from '@angular/core';
-import { CommonModule, DatePipe } from '@angular/common';
+import { CommonModule, DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -14,6 +14,8 @@ import {
   PAYMENT_STATUSES, BOOKING_SOURCES, ID_TYPES, PAYMENT_METHODS
 } from '../services/bookings.service';
 import { BookingHistoryComponent } from '../booking-history/booking-history.component';
+import { REGISTRATION_FORM_HINT, RegistrationFormDialogComponent, RegistrationFormDialogData } from '../registration-form/registration-form-dialog.component';
+import { registrationGuest } from '../registration-form/registration-form-pdf';
 import { getCurrentUserId } from '../../core/auth/current-user';
 
 export interface CheckInDialogData {
@@ -24,7 +26,7 @@ export interface CheckInDialogData {
 @Component({
   selector: 'app-check-in-dialog',
   standalone: true,
-  imports: [CommonModule, DatePipe, ReactiveFormsModule, MatDialogModule, MatButtonModule, MatIconModule,
+  imports: [CommonModule, DatePipe, DecimalPipe, ReactiveFormsModule, MatDialogModule, MatButtonModule, MatIconModule,
     MatFormFieldModule, MatInputModule, MatSelectModule, MatCheckboxModule, MatProgressSpinnerModule, BookingHistoryComponent],
   template: `
     <h2 mat-dialog-title>
@@ -86,6 +88,12 @@ export interface CheckInDialogData {
               <mat-form-field appearance="outline" class="wide"><mat-label>Address</mat-label>
                 <textarea matInput rows="2" formControlName="address"></textarea></mat-form-field>
             </div>
+            <div class="reg-form">
+              <button mat-stroked-button type="button" class="reg-form-btn" (click)="printRegistrationForm()" [disabled]="saving">
+                <mat-icon>print</mat-icon> Print registration form
+              </button>
+              <span class="reg-form-hint">{{ registrationHint }}</span>
+            </div>
 
             <h3>Stay</h3>
             <div class="grid">
@@ -106,6 +114,15 @@ export interface CheckInDialogData {
             </div>
 
             <h3>Payment received <span class="optional">(optional)</span></h3>
+            @if (alreadyPaid > 0) {
+              <div class="paid">
+                <div><span class="label">Already paid</span><span class="value">{{ alreadyPaid | number:'1.0-2' }}</span></div>
+                <div [class.due]="balanceDue > 0">
+                  <span class="label">Balance due</span>
+                  <span class="value">{{ balanceDue | number:'1.0-2' }}</span>
+                </div>
+              </div>
+            }
             <div class="grid">
               <mat-form-field appearance="outline"><mat-label>Amount received</mat-label>
                 <input matInput formControlName="amountPaid" type="number" min="0" /></mat-form-field>
@@ -144,7 +161,10 @@ export interface CheckInDialogData {
 
     .stay { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 12px 16px;
             background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; }
-    .stay > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .paid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; padding: 12px 16px;
+            background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; }
+    .paid .due .value { color: #b42318; }
+    .stay > div, .paid > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .label { font-size: 11px; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: .5px; }
     .value { font-size: 14px; font-weight: 600; color: #0f172a; overflow-wrap: anywhere; }
     .mono { font-family: ui-monospace, 'Courier New', monospace; font-size: 12px; }
@@ -159,6 +179,8 @@ export interface CheckInDialogData {
     .notice.warn { background: #fffaeb; color: #93370d; }
     .notice.error { background: #fef3f2; color: #b42318; }
     .early { margin-left: auto; }
+    .reg-form { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+    .reg-form-hint { font-size: 12.5px; color: #64748b; }
     .history { margin-top: 16px; }
 
     @media (max-width: 560px) {
@@ -181,6 +203,9 @@ export class CheckInDialogComponent implements OnInit {
 
   private fb = inject(FormBuilder);
   private cdr = inject(ChangeDetectorRef);
+  private dialog = inject(MatDialog);
+
+  readonly registrationHint = REGISTRATION_FORM_HINT;
 
   /** Staff ticking "check in early anyway" */
   earlyCtrl = this.fb.nonNullable.control(false);
@@ -219,10 +244,10 @@ export class CheckInDialogComponent implements OnInit {
       error: err => this.afterRender(() => this.onLoadFailed(err))
     });
 
-    // Convenience: a payment covering the whole price marks it Paid
+    // Convenience: a payment that, with what was paid before, covers the whole price marks it Paid
     this.form.controls.amountPaid.valueChanges.subscribe(amount => {
       const total = Number(this.form.controls.totalPrice.value) || 0;
-      if (amount != null && total > 0 && Number(amount) >= total) {
+      if (amount != null && total > 0 && this.toCents(this.alreadyPaid + Number(amount)) >= this.toCents(total)) {
         this.form.controls.paymentStatusId.setValue(this.paymentStatuses[0].id);   // Paid
       }
     });
@@ -284,16 +309,37 @@ export class CheckInDialogComponent implements OnInit {
 
   get isEarly(): boolean { return this.daysEarly > 0; }
 
+  /** Received before this check-in; the amount typed in is added to it. */
+  get alreadyPaid(): number { return Number(this.booking?.amountPaid) || 0; }
+
+  /** Owed before taking any payment now, at the price in the form. A booking that came in marked Paid owes nothing. */
+  get balanceDue(): number {
+    const paid = this.paymentStatuses[0].id;
+    if (this.booking?.paymentStatusId === paid && this.form.controls.paymentStatusId.value === paid) return 0;
+    const total = Number(this.form.controls.totalPrice.value) || 0;
+    return Math.max(0, this.toCents(total) - this.toCents(this.alreadyPaid)) / 100;
+  }
+
   /** Reasons check-in isn't possible at all (mirrors the server rules). */
   get blockedReason(): string {
     const b = this.booking;
     if (!b) return '';
     if (b.status === 'cancelled') return "This booking is cancelled, so it can't be checked in.";
-    if (b.status === 'checkedin') return 'This booking is already checked in.';
+    if (b.status === 'checkedin' || b.status === 'checkin') return 'This booking is already checked in.';
+    if (b.status === 'checkedout') return 'This booking is already checked out.';
     if (this.dayDiff(this.localToday(), b.checkOutDate.slice(0, 10)) >= 0) {
       return `The stay ended on ${b.checkOutDate.slice(0, 10)}, so it can't be checked in.`;
     }
     return '';
+  }
+
+  /** The German registration form, with the guest details as they are in the form now (saved or not). */
+  printRegistrationForm(): void {
+    if (!this.booking) return;
+    this.dialog.open<RegistrationFormDialogComponent, RegistrationFormDialogData>(RegistrationFormDialogComponent, {
+      width: '460px', maxWidth: '96vw',
+      data: { propertyId: this.booking.propertyId, guest: registrationGuest(this.booking, this.form.getRawValue()) }
+    });
   }
 
   submit(): void {
@@ -335,6 +381,9 @@ export class CheckInDialogComponent implements OnInit {
       }
     });
   }
+
+  /** Whole cents, so adding amounts can't leave a rounding error. */
+  private toCents(amount: number): number { return Math.round(amount * 100); }
 
   /** The hotel's local date as yyyy-MM-dd (booking dates are whole days, so compare as dates, not times). */
   private localToday(): string {

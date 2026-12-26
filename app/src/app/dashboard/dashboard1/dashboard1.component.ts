@@ -51,7 +51,7 @@ import { BOOKINGS_VIEW_ONLY_TEXT, BookingAccessService } from '../../bookings/se
 import { QuickBookingDialogComponent, QuickBookingData } from '../quick-booking-dialog/quick-booking-dialog.component';
 import { GridsterConfigService } from '../../services/gridster-config.service';
 import { NotificationService } from '../../services/notification.service';
-import { BarInput, BookingBar, MAINTENANCE_COLOR, bookingBar, bookingColor, dayKey, findPlannerRoom, normalizeBookingType, plannerDays } from './room-planner-layout';
+import { BarInput, BookingBar, MAINTENANCE_COLOR, PLANNER_LEGEND, bookingBar, bookingColor, dayKey, findPlannerRoom, normalizeBookingType, plannerDays } from './room-planner-layout';
 import { PostsService } from '../../profile/posts.service';
 import { FeedSettingsService } from '../../profile/feed-settings.service';
 
@@ -174,6 +174,7 @@ export class Dashboard1Component implements OnInit, OnDestroy {
   plannerDays: Array<{ date: Date; dayOfWeek: string }> = [];
   rooms: Array<any> = [];
   roomBookings: Map<string, any> = new Map();
+  readonly plannerLegend = PLANNER_LEGEND;
   roomBookingBars: Map<number, BookingBar[]> = new Map(); // NEW: Continuous booking bars per room
   totalRooms = 0;
   occupiedRoomsToday = 0;
@@ -2022,6 +2023,8 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       this.openCheckIn(result.bookingId);
     } else if (result.action === 'checkout' && result.bookingId) {
       this.openCheckOut(result.bookingId);
+    } else if (result.action === 'cancel' && result.bookingId) {
+      this.cancelBookingById(result.bookingId);
     } else if (result.action === 'undo-checkin' && result.bookingId) {
       this.confirmUndo('checkin', result.bookingId, result.guestName);
     } else if (result.action === 'undo-checkout' && result.bookingId) {
@@ -2030,6 +2033,17 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       // A maintenance block was added or removed in the dialog
       if (result.message) this.notificationService.success(result.message);
       this.loadRoomPlannerData();
+    }
+  }
+
+  /** Cancel from the details dialog: finds the booking's bar, then the same steps as the right-click menu. */
+  private cancelBookingById(bookingId: string): void {
+    for (const [roomId, bars] of this.roomBookingBars) {
+      const bar = bars.find(b => b.bookingId === bookingId);
+      if (bar) {
+        this.confirmCancelBooking(bar, roomId);
+        return;
+      }
     }
   }
 
@@ -2978,6 +2992,8 @@ export class Dashboard1Component implements OnInit, OnDestroy {
       width: '600px', maxWidth: '96vw',
       data: dialogData,
       panelClass: 'booking-details-dialog'
+    }).afterClosed().subscribe(result => {
+      if (result) this.handleBookingDialogResult(result);
     });
   }
 

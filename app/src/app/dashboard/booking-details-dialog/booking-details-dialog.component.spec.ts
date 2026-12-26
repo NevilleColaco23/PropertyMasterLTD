@@ -22,16 +22,18 @@ function data(type = 'occupied'): BookingDetailsData {
 describe('BookingDetailsDialogComponent history', () => {
   let fixture: ComponentFixture<BookingDetailsDialogComponent>;
   let requested: string[];
+  let close: jasmine.Spy;
 
   function create(d: BookingDetailsData) {
     requested = [];
+    close = jasmine.createSpy('close');
     TestBed.configureTestingModule({
       imports: [BookingDetailsDialogComponent],
       providers: [
         { provide: BookingsService, useValue: { getBookingDetails: (id: string) => { requested.push(id); return of({ log: LOG }); } } },
         { provide: DashboardService, useValue: {} },
         provideRouter([]),
-        { provide: MatDialogRef, useValue: { close: () => {} } },
+        { provide: MatDialogRef, useValue: { close } },
         { provide: MAT_DIALOG_DATA, useValue: d }
       ]
     });
@@ -53,6 +55,93 @@ describe('BookingDetailsDialogComponent history', () => {
       expect(fixture.nativeElement.querySelector('.status-pill--button')).toBeNull();
     });
   }
+
+  for (const [type, label, colour] of [
+    ['occupied', 'Booked', 'occupied'], ['confirmed', 'Booked', 'occupied'],
+    ['checkin', 'Checked in', 'checkin'], ['checkout', 'Checked out', 'checkout'],
+    ['maintenance', 'Maintenance', 'maintenance'], ['unconfirmed', 'Unconfirmed', 'checkout']
+  ]) {
+    it(`labels a booking of type ${type} "${label}" and keeps its colour`, () => {
+      create(data(type));
+      const pill = fixture.nativeElement.querySelector('.status-pill') as HTMLElement;
+      expect(pill.textContent).toContain(label);
+      expect(pill.classList).toContain(colour);
+    });
+  }
+
+  const note = () => (fixture.nativeElement as HTMLElement).querySelector('.dlg-header + .status-note')?.textContent;
+
+  for (const [type, meaning, next, button] of [
+    ['occupied', 'Guest not arrived yet.', 'Press Check in when they do.', 'Check in'],
+    ['checkin', 'The guest has arrived and is staying.', 'Press Check out when they leave.', 'Check out'],
+    ['checkout', 'The guest has left.', 'Press Undo check-out if that was a mistake.', 'Undo check-out'],
+    ['unconfirmed', 'Not confirmed yet. The room is still held.', 'Press Confirm booking to complete it.', 'Confirm booking'],
+    ['maintenance', 'Room blocked. It cannot be booked.', 'Press Remove block when it is ready again.', 'Remove block']
+  ]) {
+    it(`says under the header what type ${type} means and what to do next`, () => {
+      create(data(type));
+      expect(note()).toBe(`${meaning} ${next}`);
+      expect(buttons().some(b => b.includes(button))).toBeTrue();   // the button it names is there
+    });
+
+    it(`leaves out the next step for type ${type} when view only`, () => {
+      create({ ...data(type), readOnly: true });
+      expect(note()).toBe(meaning);
+    });
+  }
+
+  it('has no status line for a free day', () => {
+    create({ ...data(), booking: undefined });
+    expect(note()).toBeUndefined();
+  });
+
+  const cancelButton = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('mat-dialog-actions button'))
+    .find(b => b.textContent!.includes('Cancel booking'));
+
+  for (const [type, shown] of [
+    ['occupied', true], ['confirmed', true], ['unconfirmed', true],
+    ['checkin', false], ['checkout', false], ['maintenance', false]
+  ] as const) {
+    it(`${shown ? 'offers' : 'does not offer'} Cancel booking for type ${type}, the same as Check in`, () => {
+      create(data(type));
+      expect(!!cancelButton()).toBe(shown);
+      expect(buttons().some(b => b.includes('Check in'))).toBe(shown);
+    });
+  }
+
+  it('has no Cancel booking for a free day', () => {
+    create({ ...data(), booking: undefined });
+    expect(cancelButton()).toBeUndefined();
+  });
+
+  it('closes with the cancel action and the booking id', () => {
+    create(data());
+    cancelButton()!.click();
+    expect(close).toHaveBeenCalledOnceWith({ action: 'cancel', bookingId: 'DUMMY-0023' });
+  });
+
+  it('shows Cancel booking as a red text button', () => {
+    create(data());
+    expect(cancelButton()!.hasAttribute('mat-button')).toBeTrue();
+    expect(getComputedStyle(cancelButton()!).color).toBe('rgb(180, 35, 24)');
+  });
+
+  it('wraps the buttons on a narrow screen, with none cut off or overlapping', () => {
+    create(data('unconfirmed'));   // the longest set of buttons
+    fixture.nativeElement.style.width = '300px';
+    const bar = (fixture.nativeElement as HTMLElement).querySelector('mat-dialog-actions')!;
+    const area = bar.getBoundingClientRect();
+    const boxes = Array.from(bar.querySelectorAll('button')).map(b => b.getBoundingClientRect());
+
+    expect(boxes.length).toBe(4);
+    expect(new Set(boxes.map(b => Math.round(b.top))).size).toBeGreaterThan(1);
+    boxes.forEach((b, i) => {
+      expect(b.left).toBeGreaterThanOrEqual(area.left);
+      expect(b.right).toBeLessThanOrEqual(area.right);
+      boxes.slice(i + 1).forEach(o =>
+        expect(b.right <= o.left || o.right <= b.left || b.bottom <= o.top || o.bottom <= b.top).toBeTrue());
+    });
+  });
 
   it('shows a collapsed History for a booking, and asks for nothing until it is opened', () => {
     create(data());

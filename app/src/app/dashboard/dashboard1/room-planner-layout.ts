@@ -42,6 +42,15 @@ export interface PlannerDay {
 
 export const MAINTENANCE_COLOR = '#64748b';
 
+/** The legend above the planner: bar type (its colour class), the name staff see, and what it means. */
+export const PLANNER_LEGEND: { type: string; label: string; tooltip: string }[] = [
+  { type: 'occupied', label: 'Booked', tooltip: 'Reserved. The guest has not arrived yet.' },
+  { type: 'checkin', label: 'Checked in', tooltip: 'The guest has arrived and is staying.' },
+  { type: 'checkout', label: 'Checked out', tooltip: 'The guest has left.' },
+  { type: 'unconfirmed', label: 'Unconfirmed', tooltip: 'Not confirmed yet. The room is still held.' },
+  { type: 'maintenance', label: 'Maintenance', tooltip: 'Room blocked. It cannot be booked.' }
+];
+
 const DAY_MS = 1000 * 60 * 60 * 24;
 
 /** One column per day of the month (local dates), with the short English weekday name. */

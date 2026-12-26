@@ -86,6 +86,7 @@ export interface BookingDetailsData {
         <mat-icon>close</mat-icon>
       </button>
     </header>
+    <p class="status-note" *ngIf="statusNote">{{ statusNote }}</p>
 
     <mat-dialog-content>
       <!-- Booked: guest + stay summary -->
@@ -263,6 +264,10 @@ export interface BookingDetailsData {
         <mat-icon>logout</mat-icon>
         Check out
       </button>
+      <button mat-button class="danger" *ngIf="canCheckIn" (click)="cancelBooking()">
+        <mat-icon>cancel</mat-icon>
+        Cancel booking
+      </button>
       <button mat-stroked-button *ngIf="canCheckIn" (click)="checkIn()">
         <mat-icon>login</mat-icon>
         Check in
@@ -301,6 +306,14 @@ export interface BookingDetailsData {
     .room-type { font-weight: 500; color: #64748b; }
     .dlg-subtitle { margin: 2px 0 0; font-size: 13px; color: #64748b; }
     .dlg-close { color: #64748b; flex-shrink: 0; }
+
+    .status-note {
+      margin: 0;
+      padding: 10px 24px;
+      font-size: 13px;
+      color: #475569;
+      border-bottom: 1px solid #e2e8f0;
+    }
 
     /* ---- Status pill (header) + avatar share the same colours ---- */
     .status-pill {
@@ -442,12 +455,13 @@ export interface BookingDetailsData {
     .error { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 13px; color: #b42318; }
     .error mat-icon { font-size: 18px; width: 18px; height: 18px; }
     .error.inline { margin: 0 auto 0 0; }
-    .danger { color: #b42318; }
+    .danger { color: #b42318; --mat-button-text-label-text-color: #b42318; }
 
     /* ---- Actions ---- */
     mat-dialog-actions {
       padding: 12px 24px 16px !important;
       gap: 8px;
+      flex-wrap: wrap;
       border-top: 1px solid #e2e8f0;
     }
     mat-dialog-actions mat-icon { margin-right: 4px; }
@@ -456,7 +470,9 @@ export interface BookingDetailsData {
     @media (max-width: 520px) {
       .dlg-header { flex-wrap: wrap; padding-left: 16px; }
       .status-pill { order: 3; margin-left: 0; }
+      .status-note { padding: 10px 16px; }
       mat-dialog-content { padding: 16px !important; }
+      mat-dialog-actions { padding: 12px 16px 16px !important; }
       .info-grid, .block-form { grid-template-columns: 1fr; }
       .stay { flex-wrap: wrap; }
       .stay-middle { order: 3; flex-basis: 100%; flex-direction: row; justify-content: center; }
@@ -492,13 +508,18 @@ export class BookingDetailsDialogComponent {
     return !this.data.readOnly && !!this.data.booking && t !== 'maintenance' && t !== 'checkin' && t !== 'checkout';
   }
 
-  /** In the house (the planner's blue "Check-in" style) */
+  /** In the house (the planner's blue "Checked in" style) */
   get canCheckOut(): boolean {
     return !this.data.readOnly && this.data.booking?.type === 'checkin';
   }
 
   checkIn(): void {
     this.dialogRef.close({ action: 'checkin', bookingId: this.data.booking?.bookingId });
+  }
+
+  /** The planner asks for the reason and cancels; same rule as Check in: only before the guest has arrived */
+  cancelBooking(): void {
+    this.dialogRef.close({ action: 'cancel', bookingId: this.data.booking?.bookingId });
   }
 
   checkOut(): void {
@@ -601,11 +622,28 @@ export class BookingDetailsDialogComponent {
     if (!this.data.booking) return 'Available';
 
     switch (this.data.booking.type) {
-      case 'checkin': return 'Check-in';
-      case 'checkout': return 'Check-out';
+      case 'checkin': return 'Checked in';
+      case 'checkout': return 'Checked out';
       case 'maintenance': return 'Maintenance';
       case 'unconfirmed': return 'Unconfirmed';
-      default: return 'Occupied';
+      default: return 'Booked'; // confirmed, guest not checked in yet
+    }
+  }
+
+  /** What the status means and, unless view only, what to do next. Empty for a free day. */
+  get statusNote(): string {
+    if (!this.data.booking) return '';
+    const [meaning, next] = this.statusTexts(this.data.booking.type);
+    return this.data.readOnly ? meaning : `${meaning} ${next}`;
+  }
+
+  private statusTexts(type: string): [meaning: string, next: string] {
+    switch (type) {
+      case 'checkin': return ['The guest has arrived and is staying.', 'Press Check out when they leave.'];
+      case 'checkout': return ['The guest has left.', 'Press Undo check-out if that was a mistake.'];
+      case 'maintenance': return ['Room blocked. It cannot be booked.', 'Press Remove block when it is ready again.'];
+      case 'unconfirmed': return ['Not confirmed yet. The room is still held.', 'Press Confirm booking to complete it.'];
+      default: return ['Guest not arrived yet.', 'Press Check in when they do.'];
     }
   }
 

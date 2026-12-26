@@ -13,8 +13,12 @@ namespace PropertyMaster.Application.Common.Bookings
         public DateTime? StartDate { get; init; }
         public DateTime? EndDate { get; init; }
 
-        /// <summary>"unconfirmed" = bookings still needing confirmation (same definition as the dashboard widget); anything else = all.</summary>
+        /// <summary>"unconfirmed" = bookings still needing confirmation (same definition as the dashboard widget); "arriving" = still waiting for check-in;
+        /// "checkedin", "checkedout" and "cancelled" = that status; anything else = all.</summary>
         public string? Confirmation { get; init; }
+
+        /// <summary>The hotel's local date (yyyy-MM-dd), sent by the browser: "today" for the "arriving" filter.</summary>
+        public DateTime? LocalDate { get; init; }
     }
 
     public class GetBookingsListQueryHandler : IRequestHandler<GetBookingsListQuery, IListResponseModel<GetBookingsListDTO>>
@@ -41,7 +45,8 @@ namespace PropertyMaster.Application.Common.Bookings
                 getAllProperties: false,
                 startDate: request.StartDate,
                 endDate: request.EndDate,
-                confirmation: request.Confirmation);
+                confirmation: request.Confirmation,
+                localDate: request.LocalDate);
 
             // 🔍 DEBUG: Store query debug info in local variables (set breakpoint here to inspect)
             var debugInfo = mongoQuery.GetDebugInfo();
