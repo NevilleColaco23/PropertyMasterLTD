@@ -108,6 +108,32 @@ namespace APIUnitProject.Tests.AssistantTests
         }
 
         [Fact]
+        public async Task TheModelIsTold_ToLeaveOutCancelledBookings_OnlyWhenTheUserHasBookings()
+        {
+            const string condition = """{"field":"status","comparison":"isNoneOf","values":["cancelled"]}""";
+            await Suggester(AssistantProvider.AzureOpenAI).SuggestAsync(Ask);
+            var system = Messages(JsonDocument.Parse(_http.Body).RootElement)[0].Text;
+            Assert.Contains(condition, system);
+            Assert.Contains("with one exception", system);
+            Assert.Contains("when match is \"any\"", system);
+
+            // The condition in the rule is one the API accepts, so it reaches the page like any other
+            var reading = QuerySuggestionReader.Read(new QuerySuggesterAnswer(
+                "{\"language\":\"en\",\"dataSet\":\"bookings\",\"columns\":[],\"match\":\"all\",\"conditions\":[" + condition
+                + "],\"sortField\":null,\"sortDirection\":\"asc\",\"notUnderstood\":[]}"), DataQueryCatalog.DataSets);
+            Assert.Equal("status", Assert.Single(reading.Query!.Conditions).Field);
+            Assert.Empty(reading.NotUnderstood);
+
+            await Suggester(AssistantProvider.AzureOpenAI).SuggestAsync(Ask with
+            {
+                Catalog = DataQueryCatalog.Describe(new[] { "query-builder", "rooms-master" }, new Dictionary<int, string>())
+            });
+            var roomsOnly = Messages(JsonDocument.Parse(_http.Body).RootElement)[0].Text;
+            Assert.DoesNotContain("ancelled", roomsOnly);
+            Assert.DoesNotContain("exception", roomsOnly);
+        }
+
+        [Fact]
         public async Task AnAnswerAtTheLimit_IsMarkedAsCutOff()
         {
             _http.Answer = _ => Task.FromResult(Completion("{\"langu", "length"));

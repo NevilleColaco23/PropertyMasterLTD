@@ -118,14 +118,14 @@ dotnet run --project AssistantEvaluation -- --answers                      # all
 
 ## Sentences to queries (`--queries`)
 
-Turns the 21 English and German sentences of `query-sentences.json` into Query Builder queries with the real
+Turns the 23 English and German sentences of `query-sentences.json` into Query Builder queries with the real
 `SemanticKernelQuerySuggester` and the real checks of the API, and counts how many match the expected query. It needs
 `AI:Provider` = `AzureOpenAI`, `AI:Endpoint`, `AI:DeploymentName` and `AI:ApiKey`, but no embeddings, database or running API.
 
 ```bash
 dotnet run --project AssistantEvaluation -- --queries --validate   # checks query-sentences.json, no Azure calls
 dotnet run --project AssistantEvaluation -- --queries --take 3     # the first 3 sentences: 3 calls
-dotnet run --project AssistantEvaluation -- --queries              # all: 21 calls, one per sentence
+dotnet run --project AssistantEvaluation -- --queries              # all: 23 calls, one per sentence
 ```
 
 - The date (2026-03-18, a Wednesday) and the two hotels are fixed. The calls do not count as assistant messages of any user.

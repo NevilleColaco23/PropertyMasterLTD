@@ -131,15 +131,24 @@ public class SemanticKernelQuerySuggester : IQuerySuggester
         - Never guess. Everything the sentence asks for that the catalog cannot express goes into notUnderstood: one short note for each part, quoting that part, in the language of the sentence. Leave that part out of the query. If all is expressed, notUnderstood is [].
         - An unknown hotel, status or other choice is not understood: leave out that whole condition and add a note. Never use part of a condition.
         - dataSet: what the list is about. null if none fits.
-        - conditions: only what the sentence asks for. Fields with canFilter false cannot be used. match is "all" when every condition must be true, "any" when one is enough. A mix of both cannot be expressed: add a note.
+        - conditions: only what the sentence asks for{(LeavesOutCancelled(request.Catalog) ? ", with one exception (see \"Cancelled bookings\")" : "")}. Fields with canFilter false cannot be used. match is "all" when every condition must be true, "any" when one is enough. A mix of both cannot be expressed: add a note.
         - values are strings, as many as the comparison's "values" says: none = [], one = 1, two = 2 (the smaller first), days = 1 whole number, list = 1 or more choice keys. Dates are yyyy-MM-dd, numbers are plain digits with a dot for decimals.
         - Keep relative dates relative when a comparison fits exactly ("next 7 days", "this month", "today"). "last" and "next" N days count today as one of the days. Otherwise work out the dates from today, with weeks from Monday to Sunday.
         - columns: only when the sentence names the columns to show, otherwise [].
         - sortField: only when the sentence asks for an order, and only a field with canSort true, otherwise null with sortDirection "asc". "Newest", "latest", "highest" are "desc".
         - language: the language of the sentence.
-
+        {(LeavesOutCancelled(request.Catalog) ? CancelledRule : "")}
         Catalog ("choices": "hotels" means the keys in "hotels"):
         {Describe(request.Catalog)}
+        """;
+
+    private static bool LeavesOutCancelled(DataCatalogDto catalog) => catalog.DataSets.Any(s => s.Key == "bookings");
+
+    /// <summary>The one condition the model adds by itself. It is a normal one: the user sees it and can remove it.</summary>
+    internal const string CancelledRule = """
+        - Cancelled bookings: when dataSet is "bookings" and the sentence says nothing about cancellations or a booking status, add the condition {"field":"status","comparison":"isNoneOf","values":["cancelled"]}. This needs no note.
+          Do not add it when the sentence mentions cancelled bookings or cancellations in any way (also "all bookings including cancelled"), when it asks for a booking status (booked, checked in, checked out, cancelled), or when match is "any".
+
         """;
 
     /// <summary>Models without an enforced schema like to wrap their JSON in a Markdown code block.</summary>

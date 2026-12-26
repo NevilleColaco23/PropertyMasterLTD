@@ -163,6 +163,7 @@ export const QUERY_BUILDER_HELP: HelpGuideData = {
         'Check the line "Understood as". It says exactly what the list shows. If it is not what you meant, say it differently or press Change by hand.'
       ],
       bullets: [
+        'Cancelled bookings are left out unless you mention them or ask for a status. "Understood as" then says "status is not Cancelled". To see them too, write "including cancelled", or remove that condition by hand.',
         'If a part could not be used, the page names it and waits. Show anyway leaves that part out, so the list can be longer than you expect.',
         'If you name a hotel that is not in your selection, you can add it with one button. This changes the selection for the whole app.',
         'Each sentence counts as one of your assistant messages for today, together with the chat. Sorting, changing the page and choices by hand do not count.',
