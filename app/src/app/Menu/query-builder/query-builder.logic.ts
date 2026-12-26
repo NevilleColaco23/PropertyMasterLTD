@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
-  Catalog, CatalogChoice, CatalogComparison, CatalogDataSet, CatalogField, ComparisonValues, QueryRequest, SortDirection, Suggestion
+  Catalog, CatalogChoice, CatalogComparison, CatalogDataSet, CatalogField, ComparisonValues, QueryRequest, SavedChoices, SortDirection, Suggestion
 } from './query-builder.service';
 
 /** One condition row on the screen. The id stays with the row when others are removed. */
@@ -103,6 +103,24 @@ export function sameQuery(a: QueryRequest, b: QueryRequest): boolean {
   return key(a) === key(b);
 }
 
+/** What is saved of the choices. */
+export function savedChoices(catalog: Catalog, choices: QueryChoices): SavedChoices {
+  const { dataSet, columns, match, conditions, sortField, sortDirection } = buildRequest(catalog, choices, [], '', 1);
+  return { dataSet, columns, match, conditions, sortField, sortDirection };
+}
+
+/** Whether both would be saved as the same query. The API stores text without spaces around it. */
+export function sameChoices(catalog: Catalog, a: QueryChoices, b: QueryChoices): boolean {
+  const key = (choices: QueryChoices) => {
+    const saved = savedChoices(catalog, choices);
+    return JSON.stringify({
+      ...saved, sortDirection: saved.sortField ? saved.sortDirection : 'asc',
+      conditions: saved.conditions.map(c => ({ ...c, values: c.values.map(v => String(v).trim()) }))
+    });
+  };
+  return key(a) === key(b);
+}
+
 // ---------- the sentence ----------
 
 const inSentence = (label: string) => label.charAt(0).toLowerCase() + label.slice(1);
@@ -196,7 +214,8 @@ export function readAskProblem(error: unknown): AskProblem {
   };
 }
 
-export function readProblem(error: unknown): QueryProblem {
+/** @param failure What to say when the API gives no reason. */
+export function readProblem(error: unknown, failure = 'The query could not be run. Please try again.'): QueryProblem {
   const failed = error instanceof HttpErrorResponse ? error : null;
   const body = failed?.error;
   const conditions: Record<number, string> = {};
@@ -208,7 +227,7 @@ export function readProblem(error: unknown): QueryProblem {
       if (number) conditions[Number(number)] = messages.join(' ');
       else other.push(...messages);
     }
-    return { conditions, message: other.join(' ') || 'Check the marked condition and run the query again.' };
+    return { conditions, message: other.join(' ') || 'Check the marked condition and try again.' };
   }
 
   if (failed?.status === 429) {
@@ -218,5 +237,13 @@ export function readProblem(error: unknown): QueryProblem {
   if (failed?.status === 403) return { conditions, message: body?.message ?? 'You do not have access to this data.' };
   if (failed?.status === 400 && body?.message) return { conditions, message: body.message };
   if (failed?.status === 0) return { conditions, message: 'The server could not be reached. Check your connection and try again.' };
-  return { conditions, message: 'The query could not be run. Please try again.' };
+  return { conditions, message: failure };
+}
+
+/** The error of a file download, whose reason arrives as a file too. */
+export async function readFileError(error: unknown): Promise<unknown> {
+  if (!(error instanceof HttpErrorResponse) || !(error.error instanceof Blob)) return error;
+  let body: unknown = null;
+  try { body = JSON.parse(await error.error.text()); } catch { /* no reason given */ }
+  return new HttpErrorResponse({ error: body, status: error.status, statusText: error.statusText, headers: error.headers });
 }

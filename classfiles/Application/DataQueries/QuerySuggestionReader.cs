@@ -1,7 +1,5 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using PropertyMaster.Application.Common.Exceptions;
 
 namespace PropertyMaster.Application.DataQueries
 {
@@ -75,75 +73,37 @@ namespace PropertyMaster.Application.DataQueries
                     $"Das passt nicht zu den Daten, die Sie abfragen können: {offered}. Bitte formulieren Sie es anders oder ändern Sie die Auswahl von Hand."));
             }
 
+            var parts = DataQueryParts.Keep(dataSet, answer.Columns, answer.Match,
+                answer.Conditions.Select(c => new DataQueryCondition { Field = c.Field, Comparison = c.Comparison, Values = c.Values }),
+                answer.SortField, answer.SortDirection);
+
             var dropped = new List<string>();
-            var anyColumn = new List<string?> { dataSet.Fields[0].Key };
-            bool Passes(DataQueryRequest request)
+            foreach (var key in parts.DroppedColumns)
+                dropped.Add(Say($"The column “{Name(key)}” could not be used.", $"Die Spalte „{Name(key)}“ konnte nicht verwendet werden."));
+            foreach (var c in parts.DroppedConditions)
             {
-                try { DataQueryValidator.Validate(request, dataSet, DateTime.UtcNow); return true; }
-                catch (InputValidationException) { return false; }
-            }
-
-            var columns = new List<string>();
-            foreach (var key in answer.Columns.Distinct())
-            {
-                if (columns.Count < DataQueryValidator.MaxColumns && Passes(new() { Columns = new() { key } })) columns.Add(key);
-                else dropped.Add(Say($"The column “{Name(key)}” could not be used.", $"Die Spalte „{Name(key)}“ konnte nicht verwendet werden."));
-            }
-            if (columns.Count == 0) columns = dataSet.DefaultColumns.Where(key => dataSet.Fields.Any(f => f.Key == key)).ToList();
-
-            var conditions = new List<SuggestedCondition>();
-            foreach (var c in answer.Conditions)
-            {
-                var request = new DataQueryCondition { Field = c.Field, Comparison = c.Comparison, Values = c.Values };
-                if (conditions.Count < DataQueryValidator.MaxConditions && Passes(new() { Columns = anyColumn, Conditions = new() { request } }))
-                {
-                    conditions.Add(new SuggestedCondition(c.Field, c.Comparison, c.Values.Select(Text).ToList()));
-                    continue;
-                }
-
-                var what = Name(c.Field);
-                if (c.Values.Count > 0) what += ": " + string.Join(", ", c.Values.Select(v => Shown(c.Field, Text(v))));
+                var what = Name(c.Field!);
+                if (c.Values!.Count > 0) what += ": " + string.Join(", ", c.Values.Select(v => Shown(c.Field!, DataQueryParts.Text(v))));
                 what = Cut(what);
                 dropped.Add(Say($"The condition “{what}” could not be used.", $"Die Bedingung „{what}“ konnte nicht verwendet werden."));
             }
+            if (parts.DroppedSort is { } by)
+                dropped.Add(Say($"The sorting by “{Name(by)}” could not be used.", $"Die Sortierung nach „{Name(by)}“ konnte nicht verwendet werden."));
 
-            var (sort, direction) = (dataSet.Fields.FirstOrDefault(f => f.Key == dataSet.DefaultSort && f.CanSort)?.Key, "asc");
-            if (!string.IsNullOrEmpty(answer.SortField))
-            {
-                if (Passes(new() { Columns = anyColumn, SortField = answer.SortField, SortDirection = answer.SortDirection }))
-                    (sort, direction) = (answer.SortField, answer.SortDirection == "desc" ? "desc" : "asc");
-                else
-                    dropped.Add(Say($"The sorting by “{Name(answer.SortField)}” could not be used.", $"Die Sortierung nach „{Name(answer.SortField)}“ konnte nicht verwendet werden."));
-            }
+            var query = parts.Query;
+            if (query.SortField == null)
+                query = query with { SortField = dataSet.Fields.FirstOrDefault(f => f.Key == dataSet.DefaultSort && f.CanSort)?.Key };
 
             // Ours come first: they must not be lost behind a long list from the model
             var notes = dropped.Concat(answer.NotUnderstood.Where(n => !string.IsNullOrWhiteSpace(n)).Take(MaxNotes).Select(n => Cut(n.Trim()))).ToList();
 
-            var whole = new DataQueryRequest
-            {
-                DataSet = dataSet.Key, Columns = columns.ToList<string?>(), Match = answer.Match, SortField = sort, SortDirection = direction,
-                Conditions = conditions.Select(c => (DataQueryCondition?)new DataQueryCondition
-                {
-                    Field = c.Field, Comparison = c.Comparison, Values = c.Values.Select(v => JsonSerializer.SerializeToElement(v)).ToList()
-                }).ToList()
-            };
-            if (!Passes(whole)) return new(null, Array.Empty<string>(), UnusableAnswer);
-
-            return new(new SuggestedDataQuery(dataSet.Key, columns, answer.Match, conditions, sort, direction), notes);
+            return new(query, notes);
 
             // A field or value of the catalog by its label, anything else as the model wrote it
             string Name(string key) => Cut(dataSet.Fields.FirstOrDefault(f => f.Key == key)?.Label ?? key);
             string Shown(string field, string value) =>
                 dataSet.Fields.FirstOrDefault(f => f.Key == field)?.Choices.FirstOrDefault(c => c.Key == value)?.Label ?? value;
         }
-
-        /// <summary>A value as the run endpoint takes it: text, or a number written out.</summary>
-        private static string Text(JsonElement value) => value.ValueKind switch
-        {
-            JsonValueKind.String => value.GetString()!,
-            JsonValueKind.Number when value.TryGetDecimal(out var number) => number.ToString(CultureInfo.InvariantCulture),
-            _ => value.GetRawText()
-        };
 
         private static string Cut(string text) => text.Length <= MaxNoteLength ? text : text[..MaxNoteLength] + "…";
     }

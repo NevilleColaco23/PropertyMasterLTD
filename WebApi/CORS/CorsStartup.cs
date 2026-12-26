@@ -1,4 +1,5 @@
-﻿using PropertyMaster.Infrastructure;
+﻿using PropertyMaster.Application.DataQueries;
+using PropertyMaster.Infrastructure;
 using PropertyMaster.Infrastructure.CORS.Settings;
 using System.Diagnostics.CodeAnalysis;
 
@@ -38,6 +39,7 @@ internal static class CorsStartup
                     .AllowAnyMethod()
                     .AllowAnyHeader()
                     .AllowCredentials()
+                    .WithExposedHeaders(DataQueryExport.LimitedHeader)
                     .WithOrigins(fallbackOrigins);
                 });
             });
@@ -56,6 +58,7 @@ internal static class CorsStartup
                 .AllowAnyMethod()
                 .AllowAnyHeader()
                 .AllowCredentials()
+                .WithExposedHeaders(DataQueryExport.LimitedHeader)   // the page is on another host and could not read it otherwise
                 .SetIsOriginAllowed(validator.IsAllowed);
             });
         });

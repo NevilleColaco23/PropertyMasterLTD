@@ -15,6 +15,7 @@ using Moq;
 using PropertyMaster.Application.Assistant;
 using PropertyMaster.Application.Common.MenuPermissions;
 using PropertyMaster.Application.DataQueries;
+using PropertyMaster.Application.UserActivity.Services;
 using PropertyMaster.WebApi.API;
 using PropertyMaster.WebApi.API.V1;
 
@@ -103,6 +104,99 @@ namespace APIUnitProject.Tests.ControllersTest
 
             await controller.GetCatalog(default);
             Assert.Equal(new[] { -1 }, _catalog!.PermittedPropertyIds);
+        }
+
+        // ----- Export -----
+
+        private ExportDataQuery? _exported;
+
+        private void Exports(DataQueryExport export) => _mediator.Setup(m => m.Send(It.IsAny<ExportDataQuery>(), It.IsAny<CancellationToken>()))
+            .Callback((IRequest<DataQueryExport> q, CancellationToken _) => _exported = (ExportDataQuery)q).ReturnsAsync(export);
+
+        [Fact]
+        public async Task Export_HasTheScopeAndTheRefusalsOfARun()
+        {
+            Exports(new DataQueryExport("rooms", "Rooms", "x", 1, false));
+            await Controller(TestAccess.Scope(5, 7).Object, "query-builder", "rooms-master").Export(Ask("rooms", 7, 99), new ActivityDetails(), default);
+            Assert.Equal(new[] { 7 }, _exported!.Query.ScopePropertyIds);
+            Assert.Equal(new[] { 5, 7 }, _exported.Query.PermittedPropertyIds);
+
+            _exported = null;
+            var activity = new ActivityDetails();
+            Assert.Equal(403, Status(await Controller(TestAccess.Scope(5).Object, "query-builder", "bookingsReport").Export(Ask("guests"), activity, default)));
+            Assert.Equal(403, Status(await Controller(TestAccess.Scope(5).Object, "rooms-master").Export(Ask("rooms"), activity, default)));
+            Assert.Equal(400, Status(await Controller(TestAccess.Scope(5).Object, "query-builder").Export(Ask("Users"), activity, default)));
+            Assert.Null(_exported);
+            Assert.False(activity.IsDescribed);
+        }
+
+        [Theory]
+        [InlineData(true, "10000")]
+        [InlineData(false, "")]
+        public async Task Export_IsAUtf8File_NamedAfterTheData_ThatSaysWhenThereIsMore(bool more, string header)
+        {
+            Exports(new DataQueryExport("rooms", "Rooms", "Zoë", 10_000, more));
+            var controller = Controller(TestAccess.Scope(5).Object, "query-builder", "rooms-master");
+            var file = Assert.IsType<FileContentResult>(await controller.Export(Ask("rooms"), new ActivityDetails(), default));
+
+            Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, file.FileContents.Take(3));
+            Assert.Matches(@"^rooms_\d{4}-\d{2}-\d{2}\.csv$", file.FileDownloadName);
+            Assert.Equal(header, controller.Response.Headers[DataQueryExport.LimitedHeader].ToString());
+        }
+
+        // ----- Saved queries -----
+
+        [Fact]
+        public async Task Saved_UsesTheUserOfTheToken_AndAnswers404ForAnotherUsersQuery()
+        {
+            UpdateSavedDataQuery? update = null;
+            DeleteSavedDataQuery? delete = null;
+            _mediator.Setup(m => m.Send(It.IsAny<UpdateSavedDataQuery>(), It.IsAny<CancellationToken>()))
+                .Callback((IRequest<SaveDataQueryResult> q, CancellationToken _) => update = (UpdateSavedDataQuery)q).ReturnsAsync(new SaveDataQueryResult(SaveDataQueryOutcome.NotFound));
+            _mediator.Setup(m => m.Send(It.IsAny<DeleteSavedDataQuery>(), It.IsAny<CancellationToken>()))
+                .Callback((IRequest<bool> q, CancellationToken _) => delete = (DeleteSavedDataQuery)q).ReturnsAsync(false);
+            var controller = Controller(TestAccess.Scope(5).Object, "query-builder");
+            controller.ControllerContext.HttpContext.User = User("42");
+
+            Assert.Equal(404, Status(await controller.UpdateSaved("abc", new SaveDataQueryRequest { Name = "x" }, default)));
+            Assert.Equal(404, Status(await controller.DeleteSaved("abc", default)));
+            Assert.Equal((42, 42), (update!.User.UserId, delete!.UserId));
+        }
+
+        [Fact]
+        public async Task Saved_NeedsTheQueryBuilderPage_AndAUser()
+        {
+            var controller = Controller(TestAccess.Scope(5).Object, "rooms-master");
+            Assert.Equal(403, Status(await controller.ListSaved(default)));
+            Assert.Equal(403, Status(await controller.CreateSaved(new SaveDataQueryRequest(), default)));
+            controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity("test"));
+            Assert.IsType<UnauthorizedResult>(await controller.ListSaved(default));
+        }
+
+        [Theory]
+        [InlineData(SaveDataQueryOutcome.NameTaken, "nameTaken")]
+        [InlineData(SaveDataQueryOutcome.LimitReached, "limitReached")]
+        public async Task Saved_Answers409_WithTheReason(SaveDataQueryOutcome outcome, string reason)
+        {
+            _mediator.Setup(m => m.Send(It.IsAny<CreateSavedDataQuery>(), It.IsAny<CancellationToken>())).ReturnsAsync(new SaveDataQueryResult(outcome));
+            var result = await Controller(TestAccess.Scope(5).Object, "query-builder").CreateSaved(new SaveDataQueryRequest(), default);
+            Assert.Equal(409, Status(result));
+            Assert.Equal(reason, Property(result, "reason"));
+        }
+
+        [Theory]
+        [InlineData(nameof(DataQueriesController.CreateSaved))]
+        [InlineData(nameof(DataQueriesController.UpdateSaved))]
+        [InlineData(nameof(DataQueriesController.DeleteSaved))]
+        public void DemoGuest_CannotSave(string action)
+        {
+            var filter = Assert.IsType<NotForDemoGuestAttribute>(Assert.Single(typeof(DataQueriesController).GetMethod(action)!.GetCustomAttributes(typeof(NotForDemoGuestAttribute), false)));
+            var http = new DefaultHttpContext { User = User("9", guest: true) };
+            var context = new Microsoft.AspNetCore.Mvc.Filters.AuthorizationFilterContext(
+                new ActionContext(http, new Microsoft.AspNetCore.Routing.RouteData(), new Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor()),
+                new List<Microsoft.AspNetCore.Mvc.Filters.IFilterMetadata>());
+            filter.OnAuthorization(context);
+            Assert.Equal(403, Status(context.Result));
         }
 
         // ----- Sentences -----
@@ -209,9 +303,11 @@ namespace APIUnitProject.Tests.ControllersTest
             Assert.Equal(HttpStatusCode.OK, await Get("9", "203.0.113.2", guest: true));
         }
 
-        [Fact]
-        public void Run_UsesTheRateLimit() => Assert.Equal(DataQueryRateLimit.PolicyName, Assert.IsType<EnableRateLimitingAttribute>(
-            Assert.Single(typeof(DataQueriesController).GetMethod(nameof(DataQueriesController.Run))!
+        [Theory]
+        [InlineData(nameof(DataQueriesController.Run))]
+        [InlineData(nameof(DataQueriesController.Export))]
+        public void RunAndExport_ShareTheRateLimit(string action) => Assert.Equal(DataQueryRateLimit.PolicyName, Assert.IsType<EnableRateLimitingAttribute>(
+            Assert.Single(typeof(DataQueriesController).GetMethod(action)!
                 .GetCustomAttributes(typeof(EnableRateLimitingAttribute), false))).PolicyName);
     }
 }

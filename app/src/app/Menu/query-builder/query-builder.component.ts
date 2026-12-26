@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
@@ -9,16 +9,18 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { Subject, catchError, map, of, switchMap } from 'rxjs';
 
 import { AssistantService } from '../../core/assistant/assistant.service';
+import { AuthService } from '../../core/auth/services/auth.service';
 import { PropertySelectionComponent } from '../../property/property-selection/property-selection.component';
 import { HelpButtonComponent } from '../../shared/help-button/help-button.component';
 import { QUERY_BUILDER_HELP } from '../../shared/page-help/bookings-help.content';
-import { Catalog, QueryBuilderService, QueryColumn, QueryRequest, QueryResult, QueryRow, SortDirection, Suggestion } from './query-builder.service';
+import { Catalog, QueryBuilderService, QueryColumn, QueryRequest, QueryResult, QueryRow, SavedQuery, SortDirection, Suggestion } from './query-builder.service';
 import {
-  AskProblem, QueryChoices, QueryProblem, buildRequest, describeQuery, findDataSet, findField, formatValue, hotelsNotSelected, localToday, readAskProblem,
+  AskProblem, QueryChoices, QueryProblem, buildRequest, describeQuery, findDataSet, findField, formatValue, hotelsNotSelected, localToday, readAskProblem, readFileError,
   readProblem, sameQuery, startingChoices, suggestedChoices
 } from './query-builder.logic';
 import { QueryChoicesComponent } from './query-choices/query-choices.component';
 import { QuerySentenceComponent } from './query-sentence/query-sentence.component';
+import { RefusedChoices, SavedQueriesComponent } from './saved-queries/saved-queries.component';
 
 /** A query that was sent, with the choices it was made from. */
 interface SentQuery { request: QueryRequest; choices: QueryChoices; }
@@ -32,7 +34,7 @@ interface ShownQuery extends SentQuery { result: QueryResult; }
 @Component({
   selector: 'app-query-builder',
   standalone: true,
-  imports: [HelpButtonComponent, QueryChoicesComponent, QuerySentenceComponent, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
+  imports: [HelpButtonComponent, QueryChoicesComponent, QuerySentenceComponent, SavedQueriesComponent, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
   templateUrl: './query-builder.component.html',
   styleUrl: './query-builder.component.css',
   host: { '(window:focus)': 'readSelection()', '(window:storage)': 'readSelection()' }
@@ -52,6 +54,11 @@ export class QueryBuilderComponent implements OnInit {
   readonly catalog = signal<Catalog | null>(null);
   readonly choices = signal<QueryChoices | null>(null);
   readonly choicesOpen = signal(false);
+  /** The choices the page starts with. */
+  readonly startChoices = signal<QueryChoices | null>(null);
+  /** The demo login is shared, so it cannot save anything. */
+  readonly canSaveQueries = !inject(AuthService).isGuestUser();
+  private readonly savedQueries = viewChild(SavedQueriesComponent);
   /** The hotels selected in the app, read again whenever the user does something here. */
   readonly propertyIds = signal<number[]>([], { equal: (a, b) => a.join() === b.join() });
 
@@ -73,7 +80,11 @@ export class QueryBuilderComponent implements OnInit {
   readonly missingHotelNames = computed(() => this.missingHotels().map(h => h.label).join(', '));
   readonly examples = computed(() => (this.catalog()?.dataSets ?? []).flatMap(s => s.examples).slice(0, 3));
   /** There is something to describe: a sentence was understood, or the user works by hand. */
-  private readonly started = signal(false);
+  readonly started = signal(false);
+
+  // ---------- a saved query ----------
+  /** Parts of the opened query that are not available any more: nothing runs until the user has decided. */
+  readonly removed = signal<string[]>([]);
 
   // ---------- the query ----------
   private readonly runs = new Subject<SentQuery | null>();
@@ -83,6 +94,11 @@ export class QueryBuilderComponent implements OnInit {
   /** The API's message for a condition, by the condition's id. */
   readonly conditionErrors = signal<Record<number, string>>({});
   private pageSize = 25;
+
+  // ---------- the file ----------
+  readonly exporting = signal(false);
+  /** The last file does not have every row. */
+  readonly exportNote = signal('');
 
   readonly pageSizes = computed(() => [25, 50, 100].filter(n => n <= (this.catalog()?.limits.maxPageSize ?? 25)));
 
@@ -154,7 +170,7 @@ export class QueryBuilderComponent implements OnInit {
     ).subscribe(answer => {
       this.pending.set(null);
       if (answer?.result) this.shown.set({ ...answer.query, result: answer.result });
-      else if (answer?.problem) this.showProblem(answer.problem, answer.query);
+      else if (answer?.problem) this.showProblem(answer.problem, answer.query.choices);
     });
 
     this.load();
@@ -166,7 +182,8 @@ export class QueryBuilderComponent implements OnInit {
     this.service.catalog().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: catalog => {
         this.catalog.set(catalog);
-        this.choices.set(catalog.dataSets.length ? startingChoices(catalog.dataSets[0]) : null);
+        this.startChoices.set(catalog.dataSets.length ? startingChoices(catalog.dataSets[0]) : null);
+        this.choices.set(this.startChoices());
         this.state.set('ready');
       },
       error: (error: unknown) => this.state.set(error instanceof HttpErrorResponse && error.status === 403 ? 'denied' : 'failed')
@@ -187,6 +204,7 @@ export class QueryBuilderComponent implements OnInit {
 
   /** Fills in the choices, and runs them only when nothing is left to decide. */
   private use(suggestion: Suggestion): void {
+    this.savedQueries()?.close();   // another question, not a change of the opened query
     this.forgetResults();
     this.readSelection();
     this.choices.set(suggestedChoices(suggestion.query));
@@ -197,6 +215,7 @@ export class QueryBuilderComponent implements OnInit {
 
   showAnyway(): void {
     this.notUnderstood.set([]);
+    this.removed.set([]);
     this.runUnlessHotelsMissing();
   }
 
@@ -225,11 +244,31 @@ export class QueryBuilderComponent implements OnInit {
   private forgetResults(): void {
     this.runs.next(null);   // cancels a run that is still going
     this.shown.set(null);
+    this.exportNote.set('');
     this.problem.set('');
     this.conditionErrors.set({});
     this.notUnderstood.set([]);
+    this.removed.set([]);
     this.hotelsPending.set(false);
   }
+
+  // ---------- saved queries ----------
+
+  /** Fills in the choices of a saved query and runs them, unless there is something to decide first. */
+  openSaved(saved: SavedQuery): void {
+    if (!saved.query) return;
+    if (this.asking()) this.assistant.refreshStatus();   // the question may have been counted already
+    this.asks.next(null);
+    this.forgetResults();
+    this.text.set('');
+    this.askProblem.set('');
+    this.choices.set(suggestedChoices(saved.query));
+    this.started.set(true);
+    this.removed.set(saved.removed);
+    if (!saved.removed.length) this.runUnlessHotelsMissing();
+  }
+
+  onRefused(refused: RefusedChoices): void { this.showProblem(readProblem(refused.error, 'The query could not be saved. Please try again.'), refused.choices); }
 
   // ---------- choices ----------
 
@@ -256,10 +295,11 @@ export class QueryBuilderComponent implements OnInit {
   clear(): void {
     const catalog = this.catalog();
     if (!catalog?.dataSets.length) return;
+    this.savedQueries()?.close();
     this.asks.next(null);
     this.forgetResults();
     this.readSelection();
-    this.choices.set(startingChoices(catalog.dataSets[0]));
+    this.choices.set(this.startChoices());
     this.started.set(false);
     this.text.set('');
     this.askProblem.set('');
@@ -278,6 +318,7 @@ export class QueryBuilderComponent implements OnInit {
     if (!catalog || !choices) return;
     this.started.set(true);
     this.notUnderstood.set([]);
+    this.removed.set([]);
     this.hotelsPending.set(false);
     this.readSelection();
     this.send({ request: buildRequest(catalog, choices, this.propertyIds(), localToday(), this.pageSize), choices });
@@ -285,6 +326,7 @@ export class QueryBuilderComponent implements OnInit {
 
   private send(query: SentQuery): void {
     this.problem.set('');
+    this.exportNote.set('');
     this.conditionErrors.set({});
     this.pending.set(query);
     this.runs.next(query);
@@ -311,13 +353,40 @@ export class QueryBuilderComponent implements OnInit {
     if (last) this.send({ request: { ...last.request, page: 1, pageSize: this.pageSize }, choices: last.choices });
   }
 
-  private showProblem(problem: QueryProblem, query: SentQuery): void {
+  /** Downloads every row of what the results show, not only this page. */
+  exportCsv(): void {
+    const shown = this.shown();
+    if (!shown || this.exporting()) return;
+    this.exporting.set(true);
+    this.exportNote.set('');
+    this.problem.set('');
+    this.service.export({ ...shown.request, page: 1 }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ file, limit }) => {
+        this.exporting.set(false);
+        const url = URL.createObjectURL(file);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${shown.request.dataSet}_${localToday()}.csv`;   // never the name of a saved query: it can hold a guest's name
+        link.click();
+        URL.revokeObjectURL(url);
+        if (limit) this.exportNote.set(`The file has only the first ${limit.toLocaleString()} rows. There are more: add conditions to get them in smaller files.`);
+      },
+      error: async (error: unknown) => {
+        const reason = await readFileError(error);
+        this.exporting.set(false);
+        // Not next to the results of another query
+        if (this.shown()?.request === shown.request) this.showProblem(readProblem(reason, 'The file could not be made. Please try again.'), shown.choices);
+      }
+    });
+  }
+
+  private showProblem(problem: QueryProblem, choices: QueryChoices): void {
     this.problem.set(problem.message);
     // The API counts the conditions of the request; the rows may have changed since
     const now = this.choices()?.conditions ?? [];
     const errors: Record<number, string> = {};
     for (const [number, message] of Object.entries(problem.conditions)) {
-      const sent = query.choices.conditions[Number(number) - 1];
+      const sent = choices.conditions[Number(number) - 1];
       if (sent && now.includes(sent)) errors[sent.id] = message;
     }
     this.conditionErrors.set(errors);

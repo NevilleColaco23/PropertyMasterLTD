@@ -4,10 +4,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { APP_CONFIG } from '../../configuration/app.config.token';
+import { of } from 'rxjs';
 import { AssistantService } from '../../core/assistant/assistant.service';
+import { AuthService } from '../../core/auth/services/auth.service';
+import { NotificationService } from '../../services/notification.service';
 import { PROPERTY_LANDING_ROUTES } from '../../property/property-landing/property-landing.routes';
 import { QueryBuilderComponent } from './query-builder.component';
-import { Catalog, QueryRequest } from './query-builder.service';
+import { Catalog, QueryRequest, SavedQuery } from './query-builder.service';
 import { testCatalog, testResult, testSuggestion } from './query-builder.testing';
 
 describe('QueryBuilderComponent', () => {
@@ -21,6 +24,14 @@ describe('QueryBuilderComponent', () => {
     refreshStatus: jasmine.createSpy('refreshStatus')
   });
 
+  let guest = false;
+  /** What the confirm dialog is answered with. */
+  let confirmed = true;
+  const notifications = {
+    confirmUnsavedChanges: jasmine.createSpy('confirmUnsavedChanges').and.callFake(() => of(confirmed)),
+    confirmDelete: jasmine.createSpy('confirmDelete').and.callFake(() => of(confirmed)), success: jasmine.createSpy('success')
+  };
+
   const page = () => fixture.nativeElement as HTMLElement;
   const text = () => (page().textContent ?? '').replace(/\s+/g, ' ');
   const get = <T extends HTMLElement>(selector: string) => page().querySelector<T>(selector)!;
@@ -32,7 +43,8 @@ describe('QueryBuilderComponent', () => {
     localStorage.setItem('selectedPropertyIds', '[5]');
     assistant = fakeAssistant();
     TestBed.configureTestingModule({
-      providers: [{ provide: AssistantService, useValue: assistant }, provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: APP_CONFIG, useValue: { apiUrl: '/api' } }]
+      providers: [{ provide: AssistantService, useValue: assistant }, { provide: AuthService, useValue: { isGuestUser: () => guest } },
+        { provide: NotificationService, useValue: notifications }, provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: APP_CONFIG, useValue: { apiUrl: '/api' } }]
     });
     backend = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(QueryBuilderComponent);
@@ -297,6 +309,262 @@ describe('QueryBuilderComponent', () => {
     click('[aria-label="Move Property left"]');
     click('.run-btn');
     expect(body(sent()).columns).toEqual(['hotel', 'code']);
+  });
+
+  describe('saved queries', () => {
+    const url = '/api/DataQueries/saved';
+    const saved = (over: Partial<SavedQuery> = {}): SavedQuery => ({
+      id: 'a1', name: 'Long stays', removed: [],
+      query: { dataSet: 'stays', columns: ['room'], match: 'all', conditions: [{ field: 'nights', comparison: 'gt', values: ['3'] }], sortField: null, sortDirection: 'asc' }, ...over
+    });
+    const reply = (method: string, address: string, answer: object | null, status = 200) => {
+      const request = backend.expectOne({ method, url: address });
+      request.flush(answer, { status, statusText: 'x' });
+      detect();
+      return request.request.body;
+    };
+    const opened = () => get('app-saved-queries .opened').textContent!.replace(/\s+/g, ' ').trim();
+    const disabled = (selector: string) => get<HTMLButtonElement>(selector).disabled;
+    function list(...queries: SavedQuery[]): void { click('.list-btn'); reply('GET', url, queries); }
+    async function shownDialog(): Promise<HTMLElement> {
+      await fixture.whenStable();
+      return Array.from(document.querySelectorAll<HTMLElement>('app-query-name-dialog')).at(-1)!;
+    }
+    /** Types a name in the dialog, which is outside the page's element, and waits until it has closed. */
+    async function nameIt(name: string): Promise<string> {
+      const dialog = await shownDialog();
+      const input = dialog.querySelector('input')!;
+      const before = input.value;
+      type(input, name);
+      dialog.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      while (dialog.isConnected) await new Promise(done => setTimeout(done, 5));
+      detect();
+      return before;
+    }
+
+    beforeEach(() => { confirmed = true; Object.values(notifications).forEach(spy => spy.calls.reset()); });
+
+    it('are hidden from the demo guest, who can still export', () => {
+      guest = true;
+      fixture = TestBed.resetTestingModule() && fixture;
+      TestBed.configureTestingModule({ providers: [{ provide: AssistantService, useValue: assistant }, { provide: AuthService, useValue: { isGuestUser: () => guest } },
+        provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: APP_CONFIG, useValue: { apiUrl: '/api' } }] });
+      backend = TestBed.inject(HttpTestingController);
+      fixture = TestBed.createComponent(QueryBuilderComponent);
+      guest = false;
+      detect();
+      open();
+      expect(get('app-saved-queries')).toBeNull();
+      click('.run-btn');
+      answer(sent());
+      expect(get('.export-btn')).not.toBeNull();
+    });
+
+    it('Save asks for a name first, sends no hotels or date, and then changes the same query', async () => {
+      open();
+      choose(get('.comparison-select'), 'last');
+      type(get('.value-input'), '7');
+      click('.save-btn');
+      await nameIt(' Lately ');
+      const created = reply('POST', url, saved({ name: 'Lately', query: { ...saved().query!, columns: ['room', 'who', 'arrival', 'owed'], sortField: 'arrival', conditions: [{ field: 'arrival', comparison: 'last', values: ['7'] }] } }));
+      expect(created).toEqual({ name: 'Lately', query: {
+        dataSet: 'stays', columns: ['room', 'who', 'arrival', 'owed'], match: 'all', conditions: [{ field: 'arrival', comparison: 'last', values: [7] }], sortField: 'arrival', sortDirection: 'asc'
+      } });
+      expect(opened()).toBe('Saved query: Lately');
+      expect(disabled('.save-btn')).toBeTrue();
+
+      type(get('.value-input'), '8');
+      expect(opened()).toBe('Saved query: Lately (changed)');
+      click('.save-btn');
+      const change = reply('PUT', url + '/a1', saved());
+      expect(Object.keys(change)).toEqual(['query']);
+      expect(change.query.conditions[0].values).toEqual([8]);
+    });
+
+    it('asks again when the name is taken, with the name still there', async () => {
+      open();
+      click('.save-as-btn');
+      await nameIt('Long stays');
+      reply('POST', url, { message: 'You already have a saved query with this name.', reason: 'nameTaken' }, 409);
+      expect((await shownDialog()).textContent).toContain('already have');
+      expect(await nameIt('Longer stays')).toBe('Long stays');
+      reply('POST', url, saved({ name: 'Longer stays' }));
+      expect(opened()).toContain('Longer stays');
+    });
+
+    it('a condition the API refuses is marked, as after Run', async () => {
+      open();
+      choose(get('.comparison-select'), 'on');
+      click('.save-btn');
+      await nameIt('x');
+      reply('POST', url, { errors: { 'conditions[1]': ['Condition 1 (Check-in): enter a date.'] } }, 400);
+      expect(get('.row-error').textContent).toContain('enter a date');
+    });
+
+    it('opening one fills in the choices and runs them with the hotels selected now', () => {
+      start();
+      list(saved());
+      click('.open-btn');
+      const request = sent();
+      expect(body(request).conditions).toEqual([{ field: 'nights', comparison: 'gt', values: [3] }]);
+      expect(body(request).propertyIds).toEqual([5]);
+      answer(request);
+      expect(notifications.confirmUnsavedChanges).not.toHaveBeenCalled();
+      expect(opened()).toBe('Saved query: Long stays');
+      expect(get('.open-btn')).toBeNull();
+    });
+
+    it('warns before opening another query over unsaved changes, and keeps them on No', () => {
+      open();
+      choose(get('.field-select'), 'nights');
+      list(saved());
+      confirmed = false;
+      click('.open-btn');
+      expect(notifications.confirmUnsavedChanges).toHaveBeenCalledTimes(1);
+      expect(get<HTMLSelectElement>('.comparison-select').value).toBe('eq');
+      backend.expectNone('/api/DataQueries/run');
+      confirmed = true;
+      click('.open-btn');
+      sent();
+      expect(get<HTMLSelectElement>('.comparison-select').value).toBe('gt');
+    });
+
+    it('says what was removed and does not run until the user decides', () => {
+      start();
+      list(saved({ removed: ['the column “Guest name”', 'a hotel you no longer have access to'] }));
+      click('.open-btn');
+      backend.expectNone('/api/DataQueries/run');
+      expect(all('.removed-parts li').map(l => l.textContent)).toEqual(['the column “Guest name”', 'a hotel you no longer have access to']);
+      expect(disabled('.save-btn')).toBeFalse();
+      click('.show-anyway');
+      sent();
+      detect();
+      expect(get('.removed-parts')).toBeNull();
+    });
+
+    it('one whose data is not available cannot be opened, but renamed and deleted', async () => {
+      start();
+      list(saved({ query: null, removed: ['Bookings'] }));
+      expect(disabled('.open-btn')).toBeTrue();
+      expect(get('.unavailable').textContent).toContain('no longer have access to Bookings');
+      click('.rename-btn');
+      expect(await nameIt('Old')).toBe('Long stays');
+      expect(reply('PUT', url + '/a1', saved({ name: 'Old', query: null, removed: ['Bookings'] }))).toEqual({ name: 'Old' });
+      expect(get('.open-btn').textContent).toBe('Old');
+      click('.delete-btn');
+      expect(notifications.confirmDelete).toHaveBeenCalledWith('Old');
+      reply('DELETE', url + '/a1', null, 204);
+      expect(get('.open-btn')).toBeNull();
+    });
+
+    it('a new question or Clear closes the opened query, so Save cannot replace it', () => {
+      open();
+      list(saved());
+      click('.open-btn');
+      answer(sent());
+      type(get('textarea'), 'rooms');
+      click('.show-btn');
+      backend.expectOne('/api/DataQueries/suggest').flush(testSuggestion());
+      detect();
+      sent();
+      expect(opened()).toBe('');
+
+      list(saved());
+      click('.open-btn');
+      sent();
+      detect();
+      expect(opened()).toContain('Long stays');
+      click('.clear-btn');
+      expect(opened()).toBe('');
+    });
+
+    it('an answer that arrives after Clear does not attach the saved query to other choices', () => {
+      open();
+      list(saved());
+      click('.open-btn');
+      sent();
+      type(get('.value-input'), '9');
+      click('.save-btn');
+      const late = backend.expectOne({ method: 'PUT', url: url + '/a1' });
+      click('.clear-btn');
+      late.flush(saved());
+      detect();
+      expect(opened()).toBe('');
+    });
+
+    it('one that was deleted elsewhere leaves the list and is not the opened one any more', () => {
+      open();
+      list(saved());
+      click('.open-btn');
+      sent();
+      type(get('.value-input'), '9');
+      click('.save-btn');
+      reply('PUT', url + '/a1', { message: 'This saved query does not exist any more.' }, 404);
+      expect(opened()).toBe('');
+      expect(get('app-saved-queries .problem').textContent).toContain('does not exist any more');
+      expect(get<HTMLInputElement>('.value-input').value).toBe('9');
+    });
+  });
+
+  describe('export', () => {
+    let link: { download: string };
+    beforeEach(() => {
+      link = { download: '' };
+      spyOn(URL, 'createObjectURL').and.returnValue('blob:x');
+      spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) { link = this; });
+    });
+    const exported = () => backend.expectOne('/api/DataQueries/export');
+    const file = (text = 'x') => new Blob([text]);
+
+    it('downloads what the results show, and says when there is more', () => {
+      open();
+      click('.run-btn');
+      const run = sent();
+      answer(run);
+      click('[aria-label="Next page"]');
+      answer(sent(), { page: 2 });
+      click('.export-btn');
+      expect(get<HTMLButtonElement>('.export-btn').disabled).toBeTrue();
+      const request = exported();
+      expect(request.request.body).toEqual(body(run));
+      request.flush(file(), { headers: { 'X-Export-Limited': '10000' } });
+      detect();
+      expect(link.download).toMatch(/^stays_\d{4}-\d{2}-\d{2}\.csv$/);
+      expect(get('.export-note').textContent).toContain(`only the first ${(10000).toLocaleString()} rows`);
+
+      click('.export-btn');
+      exported().flush(file());
+      detect();
+      expect(get('.export-note')).toBeNull();
+    });
+
+    it('is off without results, and when the choices have changed', () => {
+      open();
+      expect(get('.export-btn')).toBeNull();
+      click('.run-btn');
+      answer(sent());
+      choose(get('.field-select'), 'nights');
+      expect(get<HTMLButtonElement>('.export-btn').disabled).toBeTrue();
+    });
+
+    it('shows the reason of an error and saves no file', async () => {
+      open();
+      click('.run-btn');
+      answer(sent());
+      click('.export-btn');
+      exported().flush(file(JSON.stringify({ errors: { query: ['This query took too long. Add a condition to narrow it.'] } })), { status: 400, statusText: 'x' });
+      await new Promise(done => setTimeout(done, 20));
+      detect();
+      expect(get('.problem').textContent).toContain('took too long');
+
+      click('.export-btn');
+      exported().flush(file('{}'), { status: 500, statusText: 'x' });
+      await new Promise(done => setTimeout(done, 20));
+      detect();
+      expect(get('.problem').textContent).toContain('The file could not be made');
+      expect(link.download).toBe('');
+      expect(get<HTMLButtonElement>('.export-btn').disabled).toBeFalse();
+    });
   });
 
   describe('in plain English', () => {

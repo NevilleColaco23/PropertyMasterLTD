@@ -14,8 +14,21 @@ namespace PropertyMaster.Application.DataQueries
         DataQueryRequest Request, IReadOnlyCollection<string> ViewablePages, IReadOnlyList<int> PermittedPropertyIds,
         IReadOnlyList<int> ScopePropertyIds) : IRequest<DataQueryResult>;
 
-    public class DataQueryHandlers : IRequestHandler<GetDataCatalogQuery, DataCatalogDto>, IRequestHandler<RunDataQuery, DataQueryResult>
+    /// <summary>Every row of the query as CSV, up to <see cref="DataQueryHandlers.MaxExportRows"/>. Page and page size are ignored.</summary>
+    /// <param name="Query">The query as it would be run: the same rights and properties apply.</param>
+    public sealed record ExportDataQuery(RunDataQuery Query) : IRequest<DataQueryExport>;
+
+    /// <param name="HasMore">The file has only the first rows; there are more.</param>
+    public sealed record DataQueryExport(string DataSet, string Label, string Csv, int Rows, bool HasMore)
     {
+        /// <summary>The response header that tells the page the file is not the whole answer. Its value is the row limit.</summary>
+        public const string LimitedHeader = "X-Export-Limited";
+    }
+
+    public class DataQueryHandlers : IRequestHandler<GetDataCatalogQuery, DataCatalogDto>, IRequestHandler<RunDataQuery, DataQueryResult>,
+        IRequestHandler<ExportDataQuery, DataQueryExport>
+    {
+        public const int MaxExportRows = 10_000;
         public const string TimeoutMessage = "This query took too long. Add a condition to narrow it.";
         public static readonly TimeSpan MaxTime = TimeSpan.FromSeconds(10);
 
@@ -31,6 +44,19 @@ namespace PropertyMaster.Application.DataQueries
 
         public async Task<DataQueryResult> Handle(RunDataQuery query, CancellationToken ct)
         {
+            var (plan, scope) = await Check(query, ct);
+            return scope.Count == 0 ? Result(plan, new List<Dictionary<string, object?>>(), 0) : await Guarded(plan, () => Run(plan, scope, ct));
+        }
+
+        public async Task<DataQueryExport> Handle(ExportDataQuery export, CancellationToken ct)
+        {
+            var (plan, scope) = await Check(export.Query, ct);
+            return scope.Count == 0 ? Export(plan, new List<BsonDocument>(), new Dictionary<long, string>()) : await Guarded(plan, () => Export(plan, scope, ct));
+        }
+
+        /// <summary>The checked query, and the properties it may read.</summary>
+        private async Task<(DataQueryPlan Plan, List<int> Scope)> Check(RunDataQuery query, CancellationToken ct)
+        {
             var dataSet = DataQueryCatalog.Find(query.Request.DataSet) is { } found && query.ViewablePages.Contains(found.Page)
                 ? found : throw new InputValidationException(("dataSet", "The data set is not available."));
 
@@ -41,12 +67,15 @@ namespace PropertyMaster.Application.DataQueries
             var hotels = scope.Count == 0
                 ? query.PermittedPropertyIds.Distinct().ToDictionary(id => id, NameOf)
                 : await HotelNames(_database, query.PermittedPropertyIds, ct);
-            var plan = DataQueryValidator.Validate(query.Request, DataQueryCatalog.ForUser(dataSet, query.ViewablePages, hotels), DateTime.UtcNow);
-            if (scope.Count == 0) return Result(plan, new List<Dictionary<string, object?>>(), 0);
+            return (DataQueryValidator.Validate(query.Request, DataQueryCatalog.ForUser(dataSet, query.ViewablePages, hotels), DateTime.UtcNow), scope);
+        }
 
+        /// <summary>Turns an error of the database into one that can be shown and logged.</summary>
+        private static async Task<T> Guarded<T>(DataQueryPlan plan, Func<Task<T>> read)
+        {
             try
             {
-                return await Run(plan, scope, ct);
+                return await read();
             }
             catch (MongoExecutionTimeoutException)
             {
@@ -62,10 +91,7 @@ namespace PropertyMaster.Application.DataQueries
 
         private async Task<DataQueryResult> Run(DataQueryPlan plan, List<int> scope, CancellationToken ct)
         {
-            using var cursor = await _database.GetCollection<BsonDocument>(plan.DataSet.Collection).AggregateAsync(
-                PipelineDefinition<BsonDocument, BsonDocument>.Create(DataQueryPipeline.Build(plan, scope)),
-                new AggregateOptions { MaxTime = MaxTime, Collation = Collation }, ct);
-            var answer = (await cursor.ToListAsync(ct)).Single();   // $facet always gives one document
+            var answer = (await Read(plan, DataQueryPipeline.Build(plan, scope), ct)).Single();   // $facet always gives one document
 
             var documents = answer[DataQueryPipeline.RowsKey].AsBsonArray.Select(d => d.AsBsonDocument).ToList();
             var total = answer[DataQueryPipeline.TotalKey].AsBsonArray.FirstOrDefault()?["n"].ToInt64() ?? 0;
@@ -74,10 +100,31 @@ namespace PropertyMaster.Application.DataQueries
             return Result(plan, documents.Select(d => DataQueryRows.Row(plan, d, names)).ToList(), total);
         }
 
+        /// <summary>Reads every row before anything is sent, so an error on the way can never leave a file that is only a part.</summary>
+        private async Task<DataQueryExport> Export(DataQueryPlan plan, List<int> scope, CancellationToken ct)
+        {
+            // One more than fits tells whether there are more
+            var documents = await Read(plan, DataQueryPipeline.BuildRows(plan, scope, MaxExportRows + 1), ct);
+            return Export(plan, documents, await GuestNames(plan, documents, scope, ct));
+        }
+
+        private static DataQueryExport Export(DataQueryPlan plan, List<BsonDocument> documents, IReadOnlyDictionary<long, string> guestNames)
+        {
+            var rows = documents.Take(MaxExportRows).ToList();
+            return new(plan.DataSet.Key, plan.DataSet.Label, DataQueryCsv.Build(plan, rows, guestNames), rows.Count, documents.Count > MaxExportRows);
+        }
+
+        private async Task<List<BsonDocument>> Read(DataQueryPlan plan, List<BsonDocument> pipeline, CancellationToken ct)
+        {
+            using var cursor = await _database.GetCollection<BsonDocument>(plan.DataSet.Collection).AggregateAsync(
+                PipelineDefinition<BsonDocument, BsonDocument>.Create(pipeline), new AggregateOptions { MaxTime = MaxTime, Collation = Collation }, ct);
+            return await cursor.ToListAsync(ct);
+        }
+
         private static DataQueryResult Result(DataQueryPlan plan, List<Dictionary<string, object?>> rows, long total) =>
             new(DataQueryRows.Columns(plan), rows, total, plan.Page, plan.PageSize);
 
-        /// <summary>Names of the guests on this page, only of guests that belong to the same permitted properties.</summary>
+        /// <summary>Names of the guests in these rows, only of guests that belong to the same permitted properties.</summary>
         private async Task<Dictionary<long, string>> GuestNames(DataQueryPlan plan, List<BsonDocument> documents, List<int> scope, CancellationToken ct)
         {
             var names = new Dictionary<long, string>();

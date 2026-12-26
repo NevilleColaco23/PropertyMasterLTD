@@ -1,0 +1,39 @@
+:host { display: block; }
+
+/* .panel is the class the Transparent theme makes see-through */
+.panel {
+  padding: 12px 16px;
+  background: #ffffff;
+  border: 1px solid #e4e7ec;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.bar button { border-radius: 8px; }
+.opened { flex: 1 1 200px; margin: 0; font-size: 14px; color: #344054; overflow-wrap: anywhere; }
+.state { color: #7a4a00; }
+
+.problem { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 13px; color: #b42318; }
+.problem mat-icon { flex: none; width: 18px; height: 18px; font-size: 18px; }
+
+ul { max-height: 320px; margin: 12px 0 0; padding: 0; overflow: hidden auto; border-top: 1px solid #eaecf0; list-style: none; }
+li { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid #f2f4f7; }
+.query { flex: 1; min-width: 0; padding: 4px 0; }
+.open-btn {
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: #1d4ed8;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.open-btn:disabled { color: #475467; cursor: default; }
+.open-btn:focus-visible { outline: 2px solid #1d4ed8; outline-offset: -2px; }
+.unavailable { display: block; padding: 0 8px 4px; font-size: 13px; color: #475467; }
+.none { margin: 12px 0 0; padding: 8px; font-size: 14px; color: #475467; }

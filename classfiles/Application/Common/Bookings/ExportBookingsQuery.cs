@@ -91,13 +91,13 @@ namespace PropertyMaster.Application.Common.Bookings
             if (keys.Count == 0) keys = Columns.Keys.ToList();
 
             var sb = new StringBuilder();
-            sb.Append(string.Join(",", keys.Select(k => Cell(Columns[k].Header)))).Append("\r\n");
+            sb.Append(string.Join(",", keys.Select(k => Csv.Cell(Columns[k].Header)))).Append("\r\n");
 
             var n = 0;
             foreach (var booking in bookings)
             {
                 n++;
-                sb.Append(string.Join(",", keys.Select(k => Cell(Columns[k].Value(booking, n))))).Append("\r\n");
+                sb.Append(string.Join(",", keys.Select(k => Csv.Cell(Columns[k].Value(booking, n))))).Append("\r\n");
             }
             return sb.ToString();
         }
@@ -111,17 +111,5 @@ namespace PropertyMaster.Application.Common.Bookings
             "checkedout" or "checkout" => "Checked out",
             _ => b.isConfirmed ? "Confirmed" : "Unconfirmed",
         };
-
-        /// <summary>
-        /// Quotes a value for CSV. A text value that starts with = + - or @ would be run as a formula by Excel
-        /// (the booking id and room are typed in by staff), so it is prefixed with an apostrophe.
-        /// </summary>
-        private static string Cell(string? value)
-        {
-            value ??= "";
-            if (value.Length > 0 && "=+-@\t\r".Contains(value[0]) && !double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
-                value = "'" + value;
-            return value.IndexOfAny(new[] { ',', '"', '\r', '\n' }) >= 0 ? "\"" + value.Replace("\"", "\"\"") + "\"" : value;
-        }
     }
 }

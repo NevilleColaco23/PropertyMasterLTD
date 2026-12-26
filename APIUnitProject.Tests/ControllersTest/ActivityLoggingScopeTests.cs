@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using PropertyMaster.Application.DataQueries;
 using PropertyMaster.Application.Common.Dependencies.DataAccess.Repositories;
 using PropertyMaster.Application.UserActivity.Attributes;
 using PropertyMaster.Application.UserActivity.Services;
@@ -82,6 +83,30 @@ namespace APIUnitProject.Tests.ControllersTest
             Assert.NotNull(LogAttribute(typeof(AccountController), nameof(AccountController.Login)));
             Assert.NotNull(LogAttribute(typeof(AccountController), nameof(AccountController.ExternalLogin)));
             Assert.NotNull(LogAttribute(typeof(AccountController), nameof(AccountController.GuestLogin)));
+        }
+
+        [Theory]
+        [InlineData(nameof(DataQueriesController.Run))]
+        [InlineData(nameof(DataQueriesController.ListSaved))]
+        [InlineData(nameof(DataQueriesController.CreateSaved))]
+        [InlineData(nameof(DataQueriesController.UpdateSaved))]
+        [InlineData(nameof(DataQueriesController.DeleteSaved))]
+        public void QueriesAndSavedQueries_AreNotLogged(string action) => Assert.Null(LogAttribute(typeof(DataQueriesController), action));
+
+        [Fact]
+        public async Task QueryExport_LogsTheDataSetAndTheNumberOfRows_ButNoCondition()
+        {
+            var condition = new DataQueryCondition { Field = "room", Comparison = "is", Values = new() { System.Text.Json.JsonSerializer.SerializeToElement("Ann Lee") } };
+            await RunFilter(typeof(DataQueriesController), nameof(DataQueriesController.Export), new FileContentResult(Array.Empty<byte>(), "text/csv"),
+                details => details.Describe("exported", "export", "Bookings", "", "Bookings from the Query Builder (1,234 rows)"),
+                arguments: new() { ["request"] = new DataQueryRequest { DataSet = "bookings", Columns = new() { "room" }, Conditions = new() { condition } } });
+
+            var log = Assert.Single(_written);
+            Assert.Contains("exported Bookings from the Query Builder (1,234 rows)", log.DisplayMessage);
+            Assert.Equal("Exported bookings", log.Action);
+            var everything = System.Text.Json.JsonSerializer.Serialize(log);
+            Assert.DoesNotContain("Ann Lee", everything);
+            Assert.DoesNotContain("room", everything, StringComparison.OrdinalIgnoreCase);
         }
 
         // ---------- what the filter actually writes ----------

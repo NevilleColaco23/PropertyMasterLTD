@@ -61,9 +61,7 @@ namespace PropertyMaster.WebApi.API.V1
             if (!await LimitToAllowedProperties(query.PropertyIds, scope))
                 return StatusCode(StatusCodes.Status403Forbidden, new { message = "You do not have access to any of these properties." });
             var csv = await _mediator.Send(query);
-            // The byte-order mark makes Excel read accented names correctly
-            var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv)).ToArray();
-            return File(bytes, "text/csv; charset=utf-8", $"bookings_{DateTime.UtcNow:yyyyMMdd_HHmm}.csv");
+            return File(PropertyMaster.Application.Common.Csv.File(csv), "text/csv; charset=utf-8", $"bookings_{DateTime.UtcNow:yyyyMMdd_HHmm}.csv");
         }
 
         /// <summary>

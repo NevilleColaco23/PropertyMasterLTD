@@ -203,6 +203,30 @@ export const QUERY_BUILDER_HELP: HelpGuideData = {
       ]
     },
     {
+      id: 'saved', title: 'Save a query', icon: 'bookmarks',
+      steps: [
+        'Press Save as and give the query a name. Only you can see it.',
+        'Press Saved queries to open, rename or delete one. Opening it also shows the list.',
+        'After a change by hand, Save changes the opened query and Save as makes a new one. A new question or Clear closes the opened query, so it is not replaced.'
+      ],
+      bullets: [
+        'You can save up to 50 queries.',
+        'The hotel selection is not saved. The query always covers the hotels that are selected when you open it.',
+        'Choices such as "next 7 days" move with the day. A question in your own words can also give fixed dates: check "Understood as" before you save.',
+        'If you can no longer use a part of a saved query, it opens without that part and the page says which one.'
+      ],
+      note: 'The demo login cannot save queries.'
+    },
+    {
+      id: 'export', title: 'Export to CSV', icon: 'download',
+      bullets: [
+        'Export CSV downloads all rows of the results, not only the page you see, with the same columns and order.',
+        'The file has at most 10,000 rows. If there are more, the page tells you. Add conditions to make smaller files.',
+        'Amounts are plain numbers, so the file also has a Currency column when there is one.',
+        'If your choices have changed, press Run first. An export counts as one query for the limit per minute.'
+      ]
+    },
+    {
       id: 'missing', title: 'Something is missing', icon: 'help_center',
       bullets: [
         'The query covers the properties you have selected. Use Change Properties in the top bar to switch.',

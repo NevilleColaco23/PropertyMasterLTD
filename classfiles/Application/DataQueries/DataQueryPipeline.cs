@@ -13,8 +13,36 @@ namespace PropertyMaster.Application.DataQueries
         public const string TotalKey = "total";
         private const string SortKey = "_sort";
 
+        /// <summary>One page of rows and the total, in one document.</summary>
         /// <param name="propertyIds">The permitted properties. Must not be empty: with none, the database is not asked at all.</param>
         public static List<BsonDocument> Build(DataQueryPlan plan, IReadOnlyCollection<int> propertyIds)
+        {
+            var (stages, sort) = Matching(plan, propertyIds);
+            stages.Add(new BsonDocument("$facet", new BsonDocument
+            {
+                { RowsKey, new BsonArray
+                    {
+                        new BsonDocument("$sort", sort),
+                        new BsonDocument("$skip", (plan.Page - 1L) * plan.PageSize),
+                        new BsonDocument("$limit", plan.PageSize)
+                    }
+                },
+                { TotalKey, new BsonArray { new BsonDocument("$count", "n") } }
+            }));
+            return stages;
+        }
+
+        /// <summary>The first rows of the same query, each as a document of its own: so many do not fit in one (16 MB).</summary>
+        public static List<BsonDocument> BuildRows(DataQueryPlan plan, IReadOnlyCollection<int> propertyIds, int limit)
+        {
+            var (stages, sort) = Matching(plan, propertyIds);
+            stages.Add(new BsonDocument("$sort", sort));
+            stages.Add(new BsonDocument("$limit", limit));
+            return stages;
+        }
+
+        /// <summary>The stages that find the rows, and the order to put them in.</summary>
+        private static (List<BsonDocument> Stages, BsonDocument Sort) Matching(DataQueryPlan plan, IReadOnlyCollection<int> propertyIds)
         {
             if (propertyIds.Count == 0) throw new ArgumentException("A data query needs at least one permitted property.", nameof(propertyIds));
 
@@ -43,18 +71,7 @@ namespace PropertyMaster.Application.DataQueries
             }
             else sort.Add("_id", -1);   // newest first
 
-            stages.Add(new BsonDocument("$facet", new BsonDocument
-            {
-                { RowsKey, new BsonArray
-                    {
-                        new BsonDocument("$sort", sort),
-                        new BsonDocument("$skip", (plan.Page - 1L) * plan.PageSize),
-                        new BsonDocument("$limit", plan.PageSize)
-                    }
-                },
-                { TotalKey, new BsonArray { new BsonDocument("$count", "n") } }
-            }));
-            return stages;
+            return (stages, sort);
         }
 
         /// <summary>Only the fields the query uses, under their catalog keys.</summary>

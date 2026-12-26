@@ -1,0 +1,33 @@
+<section class="panel" aria-label="Saved queries">
+  <div class="bar">
+    <p class="opened" role="status">
+      @if (opened(); as o) { Saved query: <strong>{{ o.name }}</strong> @if (changed()) { <span class="state">&nbsp;(changed)</span> } }
+    </p>
+    <button type="button" mat-stroked-button class="save-btn" [disabled]="busy() || (opened() ? !changed() : !canSave())" (click)="save()">
+      <mat-icon>save</mat-icon> Save
+    </button>
+    <button type="button" mat-stroked-button class="save-as-btn" [disabled]="busy() || !(canSave() || opened())" (click)="saveAs()">Save as</button>
+    <button type="button" mat-stroked-button class="list-btn" [attr.aria-expanded]="listOpen()" (click)="toggleList()">
+      <mat-icon>bookmarks</mat-icon> Saved queries
+    </button>
+  </div>
+
+  @if (problem()) { <p class="problem" role="alert"><mat-icon>error_outline</mat-icon> {{ problem() }}</p> }
+
+  @if (listOpen()) {
+    @if (list(); as queries) {
+      <ul>
+        @for (q of queries; track q.id) {
+          <li>
+            <div class="query">
+              <button type="button" class="open-btn" [disabled]="!q.query" (click)="open(q)">{{ q.name }}</button>
+              @if (!q.query) { <span class="unavailable">Cannot be opened: you no longer have access to {{ q.removed[0] }}.</span> }
+            </div>
+            <button type="button" mat-icon-button class="rename-btn" [disabled]="busy()" (click)="rename(q)" [attr.aria-label]="'Rename ' + q.name"><mat-icon>edit</mat-icon></button>
+            <button type="button" mat-icon-button class="delete-btn" [disabled]="busy()" (click)="remove(q)" [attr.aria-label]="'Delete ' + q.name"><mat-icon>delete</mat-icon></button>
+          </li>
+        } @empty { <li class="none">You have no saved queries yet.</li> }
+      </ul>
+    } @else if (!problem()) { <p class="none" role="status">Loading…</p> }
+  }
+</section>

@@ -56,6 +56,9 @@ public static class MongoCollections
     public const string UserThemesCollection = "UserThemes";
     public const string UserBackgroundPhotosCollection = "UserBackgroundPhotos";   // private, served only to that user through the API
 
+    // Query Builder: each user's saved queries. Private to the user; conditions and names can hold guest names
+    public const string SavedDataQueriesCollection = "SavedDataQueries";
+
     // Master admin on/off settings (Admin Settings page): one document per setting key
     public const string AppFeatureSettingsCollection = "AppFeatureSettings";
 

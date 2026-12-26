@@ -55,6 +55,11 @@
           }
         </div>
 
+        @if (canSaveQueries) {
+          <app-saved-queries [catalog]="catalog()!" [choices]="current" [start]="startChoices()!" [canSave]="started() || choicesOpen()"
+                             (openQuery)="openSaved($event)" (refused)="onRefused($event)" />
+        }
+
         <!-- ================= Decisions before anything runs ================= -->
         @if (notUnderstood().length) {
           <section class="panel decision not-understood" role="alert">
@@ -63,6 +68,18 @@
               @for (part of notUnderstood(); track $index) { <li>{{ part }}</li> }
             </ul>
             <p>Without it, the list can show more than you asked for.</p>
+            <div class="decision-actions">
+              <button type="button" mat-flat-button class="show-anyway" (click)="showAnyway()">Show anyway</button>
+              @if (!choicesOpen()) { <button type="button" mat-stroked-button (click)="onOpen(true)">Change by hand</button> }
+            </div>
+          </section>
+        } @else if (removed().length) {
+          <section class="panel decision removed-parts" role="alert">
+            <h2><mat-icon>warning_amber</mat-icon> This saved query was opened without parts you can no longer use</h2>
+            <ul>
+              @for (part of removed(); track $index) { <li>{{ part }}</li> }
+            </ul>
+            <p>Without them, the list can show more than before. The saved query stays as it is until you press Save.</p>
             <div class="decision-actions">
               <button type="button" mat-flat-button class="show-anyway" (click)="showAnyway()">Show anyway</button>
               @if (!choicesOpen()) { <button type="button" mat-stroked-button (click)="onOpen(true)">Change by hand</button> }
@@ -87,7 +104,7 @@
         <section class="panel results" aria-label="Results" [attr.aria-busy]="!!pending()">
           @if (pending()) { <mat-progress-bar mode="indeterminate" aria-label="Running the query" /> }
 
-          <div class="results-head" [class.quiet]="!pending() && !changed() && !problem()">
+          <div class="results-head" [class.quiet]="!pending() && !changed() && !problem() && !exportNote()">
             <div role="status">
               @if (pending()) {
                 <p class="note">Running the query…</p>
@@ -95,6 +112,7 @@
                 <p class="note changed"><mat-icon>sync_problem</mat-icon> Your choices have changed since these results. Press Run to update them.</p>
               }
             </div>
+            @if (exportNote()) { <p class="note changed export-note" role="alert"><mat-icon>warning_amber</mat-icon> {{ exportNote() }}</p> }
             @if (problem()) { <p class="problem" role="alert"><mat-icon>error_outline</mat-icon> {{ problem() }}</p> }
           </div>
 
@@ -136,6 +154,9 @@
               </div>
 
               <div class="pager">
+                <button type="button" mat-stroked-button class="export-btn" (click)="exportCsv()" [disabled]="exporting() || !!pending() || changed()">
+                  <mat-icon>download</mat-icon> {{ exporting() ? 'Exporting…' : 'Export CSV' }}
+                </button>
                 <label>Rows per page
                   <select (change)="setPageSize($any($event.target).value)">
                     @for (n of pageSizes(); track n) { <option [value]="n" [selected]="n === s.result.pageSize">{{ n }}</option> }

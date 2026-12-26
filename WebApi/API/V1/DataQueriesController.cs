@@ -1,15 +1,19 @@
+using System.Globalization;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.FeatureManagement;
 using PropertyMaster.Application.Assistant;
+using PropertyMaster.Application.Common;
 using PropertyMaster.Application.DataQueries;
+using PropertyMaster.Application.UserActivity.Attributes;
+using PropertyMaster.Application.UserActivity.Services;
 
 namespace PropertyMaster.WebApi.API.V1
 {
     /// <summary>
     /// The read-only Query Builder page. The client chooses from a fixed catalog and the server builds the database
     /// query. Every request needs view access to the Query Builder page and to the page of the data set, and only
-    /// reads properties the user has access to (the demo property for the guest login). Not activity-logged:
-    /// conditions can contain guest names.
+    /// reads properties the user has access to (the demo property for the guest login). Only an export is
+    /// activity-logged, with the data set and the number of rows: conditions and names of saved queries can hold guest names.
     /// </summary>
     [Authorize]
     [ApiController]
@@ -49,16 +53,96 @@ namespace PropertyMaster.WebApi.API.V1
         [EnableRateLimiting(DataQueryRateLimit.PolicyName)]
         public async Task<ActionResult<DataQueryResult>> Run([FromBody] DataQueryRequest request, CancellationToken cancellationToken)
         {
+            var (query, refused) = await Check(request, cancellationToken);
+            return query == null ? refused! : Ok(await _mediator.Send(query, cancellationToken));
+        }
+
+        /// <summary>
+        /// The same query as a CSV file with every row, up to 10,000. When there are more, the X-Export-Limited header
+        /// says so. The file is sent only when it is complete. Counts for the same limit as a run.
+        /// </summary>
+        [HttpPost("export")]
+        [EnableRateLimiting(DataQueryRateLimit.PolicyName)]
+        [LogExport("Data query")]
+        public async Task<IActionResult> Export([FromBody] DataQueryRequest request, [FromServices] ActivityDetails activity, CancellationToken cancellationToken)
+        {
+            var (query, refused) = await Check(request, cancellationToken);
+            if (query == null) return refused!;
+
+            var export = await _mediator.Send(new ExportDataQuery(query), cancellationToken);
+            activity.Describe("exported", "export", export.Label, "",
+                string.Create(CultureInfo.InvariantCulture, $"{export.Label} from the Query Builder ({export.Rows:N0} {(export.Rows == 1 ? "row" : "rows")})"));
+            if (export.HasMore) Response.Headers[DataQueryExport.LimitedHeader] = DataQueryHandlers.MaxExportRows.ToString(CultureInfo.InvariantCulture);
+            return File(Csv.File(export.Csv), "text/csv; charset=utf-8", $"{export.DataSet}_{DateTime.UtcNow:yyyy-MM-dd}.csv");
+        }
+
+        /// <summary>The checks a run and an export have in common: both pages, and only properties of the user's own.</summary>
+        private async Task<(RunDataQuery? Query, ActionResult? Refused)> Check(DataQueryRequest request, CancellationToken cancellationToken)
+        {
             var dataSet = DataQueryCatalog.Find(request.DataSet);
             var viewable = await Viewable(dataSet == null ? Array.Empty<string>() : DataQueryCatalog.PagesOf(dataSet), cancellationToken);
-            if (!viewable.Contains(DataQueryCatalog.QueryBuilderPage)) return Denied("You do not have access to the Query Builder.");
-            if (dataSet == null) return BadRequest(new { message = "Unknown data set." });
-            if (!viewable.Contains(dataSet.Page)) return Denied($"You do not have access to {dataSet.Label}.");
+            if (!viewable.Contains(DataQueryCatalog.QueryBuilderPage)) return (null, Denied("You do not have access to the Query Builder."));
+            if (dataSet == null) return (null, BadRequest(new { message = "Unknown data set." }));
+            if (!viewable.Contains(dataSet.Page)) return (null, Denied($"You do not have access to {dataSet.Label}."));
 
             var permitted = await _propertyScope.PropertyIdsAsync(User, this.ActingUserId(0), cancellationToken);
-            return Ok(await _mediator.Send(
-                new RunDataQuery(request, viewable, permitted, PropertyScope.Narrow(permitted, request.PropertyIds)), cancellationToken));
+            return (new RunDataQuery(request, viewable, permitted, PropertyScope.Narrow(permitted, request.PropertyIds)), null);
         }
+
+        // ----- Saved queries: always the signed-in user's own -----
+
+        private const string NotForGuests = "The demo login cannot save queries.";
+
+        /// <summary>The user's saved queries as they can be opened today, by name.</summary>
+        [HttpGet("saved")]
+        public async Task<IActionResult> ListSaved(CancellationToken cancellationToken)
+        {
+            var (user, refused) = await SavedUser(cancellationToken);
+            return user == null ? refused! : Ok(await _mediator.Send(new ListSavedDataQueries(user), cancellationToken));
+        }
+
+        /// <summary>Saves a query under a new name.</summary>
+        [HttpPost("saved")]
+        [NotForDemoGuest(NotForGuests)]
+        public async Task<IActionResult> CreateSaved([FromBody] SaveDataQueryRequest request, CancellationToken cancellationToken)
+        {
+            var (user, refused) = await SavedUser(cancellationToken);
+            return user == null ? refused! : Saved(await _mediator.Send(new CreateSavedDataQuery(user, request), cancellationToken));
+        }
+
+        /// <summary>Renames a saved query, replaces it, or both: what is not sent stays as it is.</summary>
+        [HttpPut("saved/{id}")]
+        [NotForDemoGuest(NotForGuests)]
+        public async Task<IActionResult> UpdateSaved(string id, [FromBody] SaveDataQueryRequest request, CancellationToken cancellationToken)
+        {
+            var (user, refused) = await SavedUser(cancellationToken);
+            return user == null ? refused! : Saved(await _mediator.Send(new UpdateSavedDataQuery(user, id, request), cancellationToken));
+        }
+
+        [HttpDelete("saved/{id}")]
+        [NotForDemoGuest(NotForGuests)]
+        public async Task<IActionResult> DeleteSaved(string id, CancellationToken cancellationToken)
+        {
+            var (user, refused) = await SavedUser(cancellationToken);
+            if (user == null) return refused!;
+            return await _mediator.Send(new DeleteSavedDataQuery(user.UserId, id), cancellationToken) ? NoContent() : NotFound(new { message = SavedDataQueryRules.NotFound });
+        }
+
+        private async Task<(SavedQueryUser? User, IActionResult? Refused)> SavedUser(CancellationToken ct)
+        {
+            if (User.UserId() is not { } userId) return (null, Unauthorized());   // never a shared "no user"
+            var viewable = await Viewable(DataQueryCatalog.DataSets.SelectMany(DataQueryCatalog.PagesOf), ct);
+            if (!viewable.Contains(DataQueryCatalog.QueryBuilderPage)) return (null, Denied("You do not have access to the Query Builder."));
+            return (new SavedQueryUser(userId, viewable, await _propertyScope.PropertyIdsAsync(User, userId, ct)), null);
+        }
+
+        private IActionResult Saved(SaveDataQueryResult result) => result.Outcome switch
+        {
+            SaveDataQueryOutcome.Saved => Ok(result.Saved),
+            SaveDataQueryOutcome.NotFound => NotFound(new { message = SavedDataQueryRules.NotFound }),
+            SaveDataQueryOutcome.NameTaken => Conflict(new { message = SavedDataQueryRules.NameTaken, reason = "nameTaken" }),
+            _ => Conflict(new { message = SavedDataQueryRules.LimitReached, reason = "limitReached" })
+        };
 
         /// <summary>
         /// Turns a sentence into a query for the page to show and run. It runs nothing itself. Needs the Query Builder

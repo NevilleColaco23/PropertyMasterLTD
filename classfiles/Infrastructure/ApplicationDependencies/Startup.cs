@@ -19,7 +19,7 @@ namespace PropertyMaster.Infrastructure.ApplicationDependencies;
 [ExcludeFromCodeCoverage]
 internal static class Startup
 {
-    public static void ConfigureServices(this IServiceCollection services, IConfiguration _)
+    public static void ConfigureServices(this IServiceCollection services, IConfiguration configuration)
     {
         //NOTE: Also update IUnitOfWork class constructor when adding new repositories
         services.AddScoped<ICounterService, CounterService>();
@@ -47,6 +47,7 @@ internal static class Startup
         services.AddScoped<ActivityDetails>();  // what the current request's action did, for its activity-log record
         services.AddScoped<UserActivityService>();
         services.AddScoped<ActivityDisplayMessageBuilder>();  // ⭐ Centralized message builder
+        if (!configuration.GetValue<bool>("IsConsoleApp")) services.AddHostedService<SavedDataQueryIndexInitializer>();
         services.AddScoped<BookingActivityLogger>();  // ⭐ Booking operations activity logger
     }
 }

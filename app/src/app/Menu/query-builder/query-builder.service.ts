@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { APP_CONFIG, AppConfig } from '../../configuration/app.config.token';
 import { silentLoadingContext } from '../../core/interceptors/loading.interceptor';
 
@@ -78,6 +78,21 @@ export interface Suggestion {
   remainingToday: number;
 }
 
+/** The choices of a query as they are saved: no hotel selection, page or date. */
+export type SavedChoices = Omit<QueryRequest, 'page' | 'pageSize' | 'propertyIds' | 'localDate'>;
+
+export interface SavedQuery {
+  id: string;
+  name: string;
+  /** What this user can open today. Null when they no longer have access to its data. */
+  query: Suggestion['query'] | null;
+  /** What had to be left out of it, in words. */
+  removed: string[];
+}
+
+/** The rows of a query as a CSV file. With a limit, the file has only that many of them. */
+export interface ExportedFile { file: Blob; limit: number | null; }
+
 export interface QueryColumn { key: string; label: string; format: 'text' | 'number' | 'currency' | 'date'; }
 export type QueryRow = Record<string, string | number | null | undefined>;
 export interface QueryResult { columns: QueryColumn[]; rows: QueryRow[]; total: number; page: number; pageSize: number; }
@@ -98,5 +113,29 @@ export class QueryBuilderService {
 
   run(request: QueryRequest): Observable<QueryResult> {
     return this.http.post<QueryResult>(`${this.url}/run`, request, { context: silentLoadingContext() });
+  }
+
+  export(request: QueryRequest): Observable<ExportedFile> {
+    return this.http.post(`${this.url}/export`, request, { context: silentLoadingContext(), responseType: 'blob', observe: 'response' })
+      .pipe(map(answer => ({ file: answer.body!, limit: Number(answer.headers.get('X-Export-Limited')) || null })));
+  }
+
+  // ---------- saved queries: the API knows only the signed-in user's own ----------
+
+  saved(): Observable<SavedQuery[]> {
+    return this.http.get<SavedQuery[]>(`${this.url}/saved`, { context: silentLoadingContext() });
+  }
+
+  createSaved(query: { name: string; query: SavedChoices }): Observable<SavedQuery> {
+    return this.http.post<SavedQuery>(`${this.url}/saved`, query, { context: silentLoadingContext() });
+  }
+
+  /** What is left out stays as it is. */
+  updateSaved(id: string, change: { name?: string; query?: SavedChoices }): Observable<SavedQuery> {
+    return this.http.put<SavedQuery>(`${this.url}/saved/${id}`, change, { context: silentLoadingContext() });
+  }
+
+  deleteSaved(id: string): Observable<null> {
+    return this.http.delete<null>(`${this.url}/saved/${id}`, { context: silentLoadingContext() });
   }
 }
