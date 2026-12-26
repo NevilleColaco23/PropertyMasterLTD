@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, Component, Inject, OnInit, inject } from '@angular/core';
 import { CommonModule, DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -14,6 +14,8 @@ import {
   PAYMENT_STATUSES, BOOKING_SOURCES, ID_TYPES, PAYMENT_METHODS
 } from '../services/bookings.service';
 import { BookingHistoryComponent } from '../booking-history/booking-history.component';
+import { REGISTRATION_FORM_HINT, RegistrationFormDialogComponent, RegistrationFormDialogData } from '../registration-form/registration-form-dialog.component';
+import { registrationGuest } from '../registration-form/registration-form-pdf';
 import { getCurrentUserId } from '../../core/auth/current-user';
 
 export interface CheckInDialogData {
@@ -85,6 +87,12 @@ export interface CheckInDialogData {
                 <input matInput formControlName="idNumber" required autocomplete="off" /></mat-form-field>
               <mat-form-field appearance="outline" class="wide"><mat-label>Address</mat-label>
                 <textarea matInput rows="2" formControlName="address"></textarea></mat-form-field>
+            </div>
+            <div class="reg-form">
+              <button mat-stroked-button type="button" class="reg-form-btn" (click)="printRegistrationForm()" [disabled]="saving">
+                <mat-icon>print</mat-icon> Print registration form
+              </button>
+              <span class="reg-form-hint">{{ registrationHint }}</span>
             </div>
 
             <h3>Stay</h3>
@@ -171,6 +179,8 @@ export interface CheckInDialogData {
     .notice.warn { background: #fffaeb; color: #93370d; }
     .notice.error { background: #fef3f2; color: #b42318; }
     .early { margin-left: auto; }
+    .reg-form { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+    .reg-form-hint { font-size: 12.5px; color: #64748b; }
     .history { margin-top: 16px; }
 
     @media (max-width: 560px) {
@@ -193,6 +203,9 @@ export class CheckInDialogComponent implements OnInit {
 
   private fb = inject(FormBuilder);
   private cdr = inject(ChangeDetectorRef);
+  private dialog = inject(MatDialog);
+
+  readonly registrationHint = REGISTRATION_FORM_HINT;
 
   /** Staff ticking "check in early anyway" */
   earlyCtrl = this.fb.nonNullable.control(false);
@@ -318,6 +331,15 @@ export class CheckInDialogComponent implements OnInit {
       return `The stay ended on ${b.checkOutDate.slice(0, 10)}, so it can't be checked in.`;
     }
     return '';
+  }
+
+  /** The German registration form, with the guest details as they are in the form now (saved or not). */
+  printRegistrationForm(): void {
+    if (!this.booking) return;
+    this.dialog.open<RegistrationFormDialogComponent, RegistrationFormDialogData>(RegistrationFormDialogComponent, {
+      width: '460px', maxWidth: '96vw',
+      data: { propertyId: this.booking.propertyId, guest: registrationGuest(this.booking, this.form.getRawValue()) }
+    });
   }
 
   submit(): void {
