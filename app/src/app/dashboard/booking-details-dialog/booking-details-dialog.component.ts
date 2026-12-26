@@ -86,6 +86,7 @@ export interface BookingDetailsData {
         <mat-icon>close</mat-icon>
       </button>
     </header>
+    <p class="status-note" *ngIf="statusNote">{{ statusNote }}</p>
 
     <mat-dialog-content>
       <!-- Booked: guest + stay summary -->
@@ -306,6 +307,14 @@ export interface BookingDetailsData {
     .dlg-subtitle { margin: 2px 0 0; font-size: 13px; color: #64748b; }
     .dlg-close { color: #64748b; flex-shrink: 0; }
 
+    .status-note {
+      margin: 0;
+      padding: 10px 24px;
+      font-size: 13px;
+      color: #475569;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
     /* ---- Status pill (header) + avatar share the same colours ---- */
     .status-pill {
       display: inline-flex;
@@ -461,6 +470,7 @@ export interface BookingDetailsData {
     @media (max-width: 520px) {
       .dlg-header { flex-wrap: wrap; padding-left: 16px; }
       .status-pill { order: 3; margin-left: 0; }
+      .status-note { padding: 10px 16px; }
       mat-dialog-content { padding: 16px !important; }
       mat-dialog-actions { padding: 12px 16px 16px !important; }
       .info-grid, .block-form { grid-template-columns: 1fr; }
@@ -498,7 +508,7 @@ export class BookingDetailsDialogComponent {
     return !this.data.readOnly && !!this.data.booking && t !== 'maintenance' && t !== 'checkin' && t !== 'checkout';
   }
 
-  /** In the house (the planner's blue "Check-in" style) */
+  /** In the house (the planner's blue "Checked in" style) */
   get canCheckOut(): boolean {
     return !this.data.readOnly && this.data.booking?.type === 'checkin';
   }
@@ -612,11 +622,28 @@ export class BookingDetailsDialogComponent {
     if (!this.data.booking) return 'Available';
 
     switch (this.data.booking.type) {
-      case 'checkin': return 'Check-in';
-      case 'checkout': return 'Check-out';
+      case 'checkin': return 'Checked in';
+      case 'checkout': return 'Checked out';
       case 'maintenance': return 'Maintenance';
       case 'unconfirmed': return 'Unconfirmed';
       default: return 'Booked'; // confirmed, guest not checked in yet
+    }
+  }
+
+  /** What the status means and, unless view only, what to do next. Empty for a free day. */
+  get statusNote(): string {
+    if (!this.data.booking) return '';
+    const [meaning, next] = this.statusTexts(this.data.booking.type);
+    return this.data.readOnly ? meaning : `${meaning} ${next}`;
+  }
+
+  private statusTexts(type: string): [meaning: string, next: string] {
+    switch (type) {
+      case 'checkin': return ['The guest has arrived and is staying.', 'Press Check out when they leave.'];
+      case 'checkout': return ['The guest has left.', 'Press Undo check-out if that was a mistake.'];
+      case 'maintenance': return ['Room blocked. It cannot be booked.', 'Press Remove block when it is ready again.'];
+      case 'unconfirmed': return ['Not confirmed yet. The room is still held.', 'Press Confirm booking to complete it.'];
+      default: return ['Guest not arrived yet.', 'Press Check in when they do.'];
     }
   }
 

@@ -359,25 +359,10 @@
           <div class="room-planner-gantt" *ngIf="!loadingRoomPlanner">
             <!-- Legend -->
             <div class="planner-legend">
-              <div class="legend-item">
-                <div class="legend-color occupied"></div>
-                <span>Occupied</span>
-              </div>
-              <div class="legend-item">
-                <div class="legend-color checkin"></div>
-                <span>Check-in</span>
-              </div>
-              <div class="legend-item">
-                <div class="legend-color checkout"></div>
-                <span>Check-out</span>
-              </div>
-              <div class="legend-item">
-                <div class="legend-color unconfirmed"></div>
-                <span>Unconfirmed</span>
-              </div>
-              <div class="legend-item">
-                <div class="legend-color maintenance"></div>
-                <span>Maintenance</span>
+              <!-- tabindex: the explanation also shows when tabbed to -->
+              <div class="legend-item" *ngFor="let l of plannerLegend" tabindex="0" role="note" [matTooltip]="l.tooltip">
+                <div class="legend-color" [ngClass]="l.type"></div>
+                <span>{{ l.label }}</span>
               </div>
               <div class="planner-hint">
                 <mat-icon>mouse</mat-icon>
@@ -513,7 +498,7 @@
             <mat-card class="stat-card">
               <mat-card-content>
                 <div class="stat-value">{{ occupiedRoomsToday }}</div>
-                <div class="stat-label">Occupied Today</div>
+                <div class="stat-label">Booked or staying today</div>
               </mat-card-content>
             </mat-card>
             <mat-card class="stat-card">

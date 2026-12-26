@@ -124,6 +124,12 @@ describe('ReportsComponent', () => {
     });
   });
 
+  it('says which date the date selector filters by', () => {
+    const text = (fixture.nativeElement as HTMLElement).querySelector('.date-range')!.textContent!;
+    expect(text).toContain('Booking date');
+    expect(text).toContain('not check-in or check-out');
+  });
+
   describe('ID links', () => {
     const page = () => fixture.nativeElement as HTMLElement;
 

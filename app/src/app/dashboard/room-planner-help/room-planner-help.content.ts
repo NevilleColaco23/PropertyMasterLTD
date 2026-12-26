@@ -20,7 +20,7 @@ export const ROOM_PLANNER_HELP_SECTIONS: HelpSection[] = [
     bullets: [
       'It is the Room Planner tab, next to Dashboard and Team Feed. Quick actions above the tabs also open it.',
       'Today is highlighted, and weekends are shaded.',
-      'The four boxes under the calendar show Total Rooms, Occupied Today, Available Today and the Occupancy Rate for today.'
+      'The four boxes under the calendar show Total Rooms, Booked or staying today, Available Today and the Occupancy Rate for today.'
     ]
   },
   {
@@ -46,13 +46,14 @@ export const ROOM_PLANNER_HELP_SECTIONS: HelpSection[] = [
     table: {
       headers: ['Bar', 'Meaning'],
       rows: [
-        ['Occupied', 'A confirmed booking. The guest is staying, or will stay, on those days.'],
-        ['Check-in', 'The guest has checked in and is in the room now.'],
-        ['Check-out', 'The guest has checked out.'],
+        ['Booked', 'Reserved. The guest has not arrived yet.'],
+        ['Checked in', 'The guest has arrived and is staying.'],
+        ['Checked out', 'The guest has left.'],
         ['Unconfirmed', 'A booking that has not been confirmed yet (for example a quick booking). It still holds the room.'],
         ['Maintenance', 'The room is blocked, for example for repairs. It cannot be booked while it is blocked.']
       ]
     },
+    bullets: ['The legend above the calendar shows the same names. Point at one, or move to it with the Tab key, to see what it means.'],
     note: 'A bar that runs off the edge of the month continues in the next or previous month. Use the arrows to follow it.'
   },
   {
@@ -71,7 +72,7 @@ export const ROOM_PLANNER_HELP_SECTIONS: HelpSection[] = [
     title: 'How to open a booking',
     icon: 'visibility',
     steps: [
-      'Click the booking bar. A window shows the room, the guest and the stay dates.',
+      'Click the booking bar. A window shows the room, the guest and the stay dates. The line under its title says what the status means and what to do next.',
       'From that window you can check the guest in or out, undo that, cancel the booking before the guest has checked in (you are asked for a reason), or press Edit booking to open the whole booking. A booking that is not confirmed yet shows Confirm booking instead.',
       'Click the guest\'s name at the top of the window to open that guest in Guest Master, with their details already open.'
     ],

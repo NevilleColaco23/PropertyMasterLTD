@@ -19,7 +19,7 @@ export const BOOKINGS_REPORT_HELP: HelpGuideData = {
       bullets: [
         'The buttons above the list show all bookings, only those arriving today (or overdue) and still waiting for check-in, only those that need confirmation, or only checked in, checked out or cancelled ones.',
         'Search bookings narrows the list as you type.',
-        'Booked from / to filters by the date the booking was made, not by the stay dates. Clear dates removes it.',
+        'Booking date from / to filters by the date the booking was made, not by the stay dates. Clear dates removes it.',
         'Click a column heading to sort by it.',
         'Click a Booking ID to see the booking details, or a Guest ID to open that guest in Guest Master.'
       ],

@@ -66,11 +66,13 @@
 
     <div class="toolbar toolbar--secondary">
       <div class="date-range" role="group" aria-label="Booking date range">
-        <label>Booked from <input type="date" [value]="dateInputValue(startDate)" [max]="dateInputValue(endDate)" (change)="onDateChange('start', $event)" /></label>
+        <span class="date-range-title">Booking date</span>
+        <label>from <input type="date" [value]="dateInputValue(startDate)" [max]="dateInputValue(endDate)" (change)="onDateChange('start', $event)" /></label>
         <label>to <input type="date" [value]="dateInputValue(endDate)" [min]="dateInputValue(startDate)" (change)="onDateChange('end', $event)" /></label>
         @if (startDate || endDate) {
           <button type="button" class="link" (click)="clearDates()">Clear dates</button>
         }
+        <span class="date-range-hint">The day the booking was made, not check-in or check-out</span>
       </div>
 
       <div class="toolbar-actions">

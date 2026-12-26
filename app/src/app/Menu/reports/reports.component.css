@@ -476,6 +476,9 @@ mat-paginator {
   color: #475467;
 }
 
+.date-range-title { font-weight: 600; color: #344054; }
+.date-range-hint { font-size: 12px; color: #667085; }
+
 .date-range label {
   display: flex;
   align-items: center;

@@ -6,12 +6,24 @@ import { DashboardService } from '../../services/dashboard.service';
 import { BookingsService } from '../../bookings/services/bookings.service';
 import { PostsService } from '../../profile/posts.service';
 import { FeedSettingsService } from '../../profile/feed-settings.service';
+import { PLANNER_LEGEND, normalizeBookingType } from './room-planner-layout';
 
 /**
  * The Room Planner's calculations: day columns, booking bars, colours, which room a booking or block lands on.
  * Dates use June 2026 (no daylight-saving change), so they hold in any time zone.
  */
 describe('Room Planner layout', () => {
+  it('names and explains every bar type in the legend', () => {
+    expect(PLANNER_LEGEND.map(l => [l.label, l.tooltip])).toEqual([
+      ['Booked', 'Reserved. The guest has not arrived yet.'],
+      ['Checked in', 'The guest has arrived and is staying.'],
+      ['Checked out', 'The guest has left.'],
+      ['Unconfirmed', 'Not confirmed yet. The room is still held.'],
+      ['Maintenance', 'Room blocked. It cannot be booked.']
+    ]);
+    for (const l of PLANNER_LEGEND) expect(normalizeBookingType(l.type)).toBe(l.type);   // real bar types, so the swatch gets its colour
+  });
+
   function planner(month = new Date(2026, 5, 1)) {
     TestBed.configureTestingModule({
       imports: [Dashboard1Component],
