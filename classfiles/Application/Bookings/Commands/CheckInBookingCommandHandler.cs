@@ -53,6 +53,28 @@ namespace PropertyMaster.Application.Bookings.Commands
 
             CheckInRules.Validate(status, checkIn, checkOut, today, r);
 
+            // Two guests can't share a room. A guest who is past their check-out date but was never checked out still has
+            // it, so their check-out date doesn't matter; only a stay that starts once this one is over is no obstacle.
+            var propertyId = booking.TryGetValue("propertyId", out var pid) && pid.IsNumeric ? pid.ToInt32() : 0;
+            var roomNumber = booking.TryGetValue("roomNumber", out var rn) && rn.IsString ? rn.AsString : string.Empty;
+            var inHouse = await bookings.Find(f.And(
+                    f.Eq("propertyId", propertyId),
+                    f.Eq("roomNumber", roomNumber),
+                    f.Ne("bookingId", request.BookingId),
+                    f.In("status", new[] { BookingStatuses.CheckedIn, BookingStatuses.LegacyCheckIn }),
+                    f.Lt("checkInDate", checkOut.Date)))
+                .FirstOrDefaultAsync(cancellationToken);
+            if (inHouse != null)
+                throw new InvalidOperationException(CheckInRules.RoomOccupiedMessage(
+                    roomNumber,
+                    inHouse.GetValue("bookingId", "").ToString()!,
+                    inHouse.GetValue("checkInDate", DateTime.MinValue).ToUniversalTime(),
+                    inHouse.GetValue("checkOutDate", DateTime.MinValue).ToUniversalTime()));
+
+            // Payment taken now adds to what was already paid, the same as at check-out
+            var paidBefore = booking.TryGetValue("amountPaid", out var ap) && ap.IsNumeric ? ap.ToDouble() : 0;
+            var paidAfter = CheckInRules.AmountPaidAfter(paidBefore, r.AmountPaid ?? 0);
+
             // The guest as it is now, so the log can say which of their details this check-in changed
             var guestsCollection = _database.GetCollection<BsonDocument>(GuestsCollection);
             long? guestId = booking.TryGetValue("guestId", out var guestIdValue) && guestIdValue.IsNumeric ? guestIdValue.ToInt64() : null;
@@ -74,7 +96,7 @@ namespace PropertyMaster.Application.Bookings.Commands
             };
             if (r.AmountPaid is > 0)
             {
-                after["amountPaid"] = r.AmountPaid.Value;
+                after["amountPaid"] = paidAfter;
                 if (!string.IsNullOrWhiteSpace(r.PaymentMethod)) after["paymentMethod"] = r.PaymentMethod.Trim();
             }
 
@@ -114,7 +136,7 @@ namespace PropertyMaster.Application.Bookings.Commands
 
             if (r.AmountPaid is > 0)
             {
-                update = update.Set("amountPaid", r.AmountPaid.Value);
+                update = update.Set("amountPaid", paidAfter);
                 if (!string.IsNullOrWhiteSpace(r.PaymentMethod))
                     update = update.Set("paymentMethod", r.PaymentMethod.Trim());
             }
@@ -122,7 +144,7 @@ namespace PropertyMaster.Application.Bookings.Commands
             // Only if nobody checked in or cancelled it since we read it
             var result = await bookings.UpdateOneAsync(
                 f.And(f.Eq("bookingId", request.BookingId),
-                      f.Nin("status", new[] { BookingStatuses.CheckedIn, BookingStatuses.CheckedOut, BookingStatuses.Cancelled })),
+                      f.Nin("status", new[] { BookingStatuses.CheckedIn, BookingStatuses.LegacyCheckIn, BookingStatuses.CheckedOut, BookingStatuses.Cancelled })),
                 update, cancellationToken: cancellationToken);
             if (result.MatchedCount == 0)
                 throw new InvalidOperationException("The booking was just changed (checked in or cancelled). Refresh and try again");

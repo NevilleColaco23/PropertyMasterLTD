@@ -63,8 +63,14 @@ namespace APIUnitProject.Tests.ApplicationTests
         [Fact]
         public void CancelledBooking_IsRefused() => Assert.Contains("cancelled", Error("cancelled", CheckIn, Valid()));
 
+        [Theory]
+        [InlineData("checkedin")]
+        [InlineData("checkin")]      // seeded data's "in the house"
+        [InlineData("CheckIn")]
+        public void AlreadyCheckedIn_IsRefused(string status) => Assert.Contains("already checked in", Error(status, CheckIn, Valid()));
+
         [Fact]
-        public void AlreadyCheckedIn_IsRefused() => Assert.Contains("already checked in", Error("checkedin", CheckIn, Valid()));
+        public void AlreadyCheckedOut_IsRefused() => Assert.Contains("already checked out", Error("checkedout", CheckIn, Valid()));
 
         [Theory]
         [InlineData("Guest name")]
@@ -103,6 +109,24 @@ namespace APIUnitProject.Tests.ApplicationTests
             var r = Valid();
             r.AmountPaid = -1;
             Assert.Contains("negative", Error("confirmed", CheckIn, r));
+        }
+
+        [Theory]
+        [InlineData(0, 3000, 3000)]
+        [InlineData(2000, 3000, 5000)]
+        [InlineData(0.1, 0.2, 0.3)]   // rounded to cents
+        public void AmountPaidAfter_AddsToWhatWasAlreadyPaid(double before, double received, double expected)
+            => Assert.Equal(expected, CheckInRules.AmountPaidAfter(before, received));
+
+        [Fact]
+        public void RoomOccupiedMessage_NamesTheRoom_TheOtherBooking_AndWhatToDo()
+        {
+            var message = CheckInRules.RoomOccupiedMessage("101", "DUMMY-0023", new DateTime(2026, 11, 27), new DateTime(2026, 11, 30));
+
+            Assert.Contains("Room '101'", message);
+            Assert.Contains("DUMMY-0023", message);
+            Assert.Contains("27 Nov 2026 - 30 Nov 2026", message);
+            Assert.Contains("Check that guest out first", message);
         }
     }
 }

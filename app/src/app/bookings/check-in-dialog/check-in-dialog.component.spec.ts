@@ -57,6 +57,66 @@ describe('CheckInDialogComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('ended');
   });
 
+  ([['checkedin', 'already checked in'], ['checkin', 'already checked in'],
+    ['checkedout', 'already checked out'], ['cancelled', 'cancelled']] as const).forEach(([status, reason]) => {
+    it(`blocks a booking with status ${status}`, async () => {
+      await create(of(booking({ status })));
+      expect(fixture.componentInstance.blockedReason).toContain(reason);
+      expect(fixture.nativeElement.querySelector('#checkInForm')).toBeNull();
+      expect(fixture.nativeElement.querySelector('button[type="submit"]')).toBeNull();
+    });
+  });
+
+  describe('earlier payment', () => {
+    const PENDING = '50000000000000012';
+    const PAID = '50000000000000013';
+    const paidBlock = () => (fixture.nativeElement as HTMLElement).querySelector('.paid');
+    const status = () => fixture.componentInstance.form.controls.paymentStatusId.value;
+
+    it('shows what was already paid and the balance due', async () => {
+      await create(of(booking({ totalPrice: 9000, amountPaid: 2000 })));
+      expect(paidBlock()!.textContent).toContain('Already paid2,000');
+      expect(paidBlock()!.textContent).toContain('Balance due');
+      expect(paidBlock()!.textContent).toContain('7,000');
+    });
+
+    it('shows neither when nothing was paid', async () => {
+      await create(of(booking({ totalPrice: 9000, amountPaid: 0 })));
+      expect(paidBlock()).toBeNull();
+    });
+
+    it('follows the price in the form, and never goes below zero', async () => {
+      await create(of(booking({ totalPrice: 9000, amountPaid: 2000 })));
+      fixture.componentInstance.form.controls.totalPrice.setValue(5000);
+      expect(fixture.componentInstance.balanceDue).toBe(3000);
+      fixture.componentInstance.form.controls.totalPrice.setValue(1500);
+      expect(fixture.componentInstance.balanceDue).toBe(0);
+    });
+
+    it('owes nothing when the booking is already marked Paid', async () => {
+      await create(of(booking({ totalPrice: 9000, amountPaid: 2000, paymentStatusId: PAID })));
+      expect(fixture.componentInstance.balanceDue).toBe(0);
+    });
+
+    it('marks it Paid once the earlier payment plus this one covers the price', async () => {
+      await create(of(booking({ totalPrice: 9000, amountPaid: 2000 })));
+      const amount = fixture.componentInstance.form.controls.amountPaid;
+      amount.setValue(6999);
+      expect(status()).toBe(PENDING);
+      amount.setValue(7000);
+      expect(status()).toBe(PAID);
+    });
+
+    it('sends only the money received now', async () => {
+      await create(of(booking({ totalPrice: 9000, amountPaid: 2000 })));
+      const service = TestBed.inject(BookingsService);
+      const checkIn = spyOn(service, 'checkIn').and.callThrough();
+      fixture.componentInstance.form.patchValue({ phoneNumber: '000', idType: 'Passport', idNumber: 'X1', amountPaid: 3000 });
+      fixture.componentInstance.submit();
+      expect(checkIn.calls.mostRecent().args[1].amountPaid).toBe(3000);
+    });
+  });
+
   it('shows an error instead of spinning forever when loading fails', async () => {
     await create(throwError(() => new Error('boom')));
     const text = (fixture.nativeElement as HTMLElement).textContent!;
