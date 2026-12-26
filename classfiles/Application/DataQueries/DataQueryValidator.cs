@@ -1,0 +1,162 @@
+using System.Globalization;
+using System.Text.Json;
+using MongoDB.Bson;
+using PropertyMaster.Application.Common.Exceptions;
+
+namespace PropertyMaster.Application.DataQueries
+{
+    /// <summary>A condition whose field and comparison are in the catalog and whose values have been read.</summary>
+    public sealed record PlannedCondition(DataField Field, string Comparison, IReadOnlyList<BsonValue> Values);
+
+    /// <summary>A checked request: made only of catalog entries and typed values.</summary>
+    public sealed record DataQueryPlan(
+        DataSetDefinition DataSet, IReadOnlyList<DataField> Columns, bool MatchAny, IReadOnlyList<PlannedCondition> Conditions,
+        DataField? Sort, bool Descending, int Page, int PageSize, DateTime Today);
+
+    /// <summary>
+    /// Checks a request against the data set as the user may use it. Messages name the condition by its number and the
+    /// field's label, and never repeat what was typed (it can be a guest's name).
+    /// </summary>
+    public static class DataQueryValidator
+    {
+        public const int MaxColumns = 20;
+        public const int MaxConditions = 10;
+        public const int MaxListValues = 50;
+        public const int MaxTextLength = 200;
+        public const int MaxPageSize = 100;
+        public const int MaxPage = 1_000_000;
+        public const int MaxDays = 3660;
+
+        /// <param name="dataSet">From <see cref="DataQueryCatalog.ForUser"/>: a field the user may not see is not in it, so it is unknown here.</param>
+        /// <param name="utcNow">Used for "today" only when the browser sent no date.</param>
+        public static DataQueryPlan Validate(DataQueryRequest request, DataSetDefinition dataSet, DateTime utcNow)
+        {
+            var columns = Columns(request.Columns, dataSet);
+
+            var matchAny = request.Match switch
+            {
+                null or "" or "all" => false,
+                "any" => true,
+                _ => throw Refuse("match", "Match must be \"all\" or \"any\".")
+            };
+
+            var sent = request.Conditions ?? new List<DataQueryCondition?>();
+            if (sent.Count > MaxConditions) throw Refuse("conditions", $"Use at most {MaxConditions} conditions.");
+            var conditions = sent.Select((c, i) => Condition(c, i + 1, dataSet)).ToList();
+
+            DataField? sort = null;
+            if (!string.IsNullOrEmpty(request.SortField))
+            {
+                sort = Field(dataSet, request.SortField) ?? throw Refuse("sort", "The sort field is not available.");
+                if (!sort.CanSort) throw Refuse("sort", $"{sort.Label} cannot be sorted.");
+            }
+
+            var descending = request.SortDirection switch
+            {
+                null or "" or "asc" => false,
+                "desc" => true,
+                _ => throw Refuse("sort", "Sort direction must be \"asc\" or \"desc\".")
+            };
+
+            if (request.Page is < 1 or > MaxPage) throw Refuse("page", $"Page must be between 1 and {MaxPage}.");
+            if (request.PageSize is < 1 or > MaxPageSize) throw Refuse("pageSize", $"Page size must be between 1 and {MaxPageSize}.");
+
+            DateTime today = DateTime.SpecifyKind(utcNow.Date, DateTimeKind.Utc);
+            if (!string.IsNullOrEmpty(request.LocalDate) && !TryDay(request.LocalDate, out today))
+                throw Refuse("localDate", "The local date must look like 2026-01-31.");
+
+            return new DataQueryPlan(dataSet, columns, matchAny, conditions, sort, descending, request.Page, request.PageSize, today);
+        }
+
+        private static List<DataField> Columns(List<string?>? sent, DataSetDefinition dataSet)
+        {
+            if (sent == null || sent.Count == 0) throw Refuse("columns", "Choose at least one column.");
+            if (sent.Count > MaxColumns) throw Refuse("columns", $"Choose at most {MaxColumns} columns.");
+            return sent.Distinct()
+                .Select(key => Field(dataSet, key) ?? throw Refuse("columns", "One of the columns is not available."))
+                .ToList();
+        }
+
+        private static PlannedCondition Condition(DataQueryCondition? sent, int number, DataSetDefinition dataSet)
+        {
+            var at = $"conditions[{number}]";
+            var field = Field(dataSet, sent?.Field) ?? throw Refuse(at, $"Condition {number}: the field is not available.");
+            var name = $"Condition {number} ({field.Label})";
+            if (!field.CanFilter) throw Refuse(at, $"{name}: this field cannot be used in a condition.");
+
+            var comparison = DataQueryCatalog.Comparisons[field.Type].FirstOrDefault(c => c.Key == sent!.Comparison)
+                ?? throw Refuse(at, $"{name}: this comparison does not fit the field.");
+
+            var values = sent!.Values ?? new List<JsonElement>();
+            var expected = comparison.Input switch { ComparisonInput.None => 0, ComparisonInput.Two => 2, _ => 1 };
+            if (comparison.Input == ComparisonInput.List)
+            {
+                if (values.Count == 0) throw Refuse(at, $"{name}: choose at least one value.");
+                if (values.Count > MaxListValues) throw Refuse(at, $"{name}: choose at most {MaxListValues} values.");
+            }
+            else if (values.Count != expected)
+            {
+                throw Refuse(at, expected == 0 ? $"{name}: \"{comparison.Label}\" takes no value."
+                    : expected == 1 ? $"{name}: enter one value." : $"{name}: enter two values.");
+            }
+
+            var read = values.Select(v => comparison.Input == ComparisonInput.Days ? Days(v, at, name) : Value(v, field, at, name)).ToList();
+            if (comparison.Input == ComparisonInput.Two && read[0].CompareTo(read[1]) > 0)
+                throw Refuse(at, $"{name}: the first value must not be after the second.");
+
+            return new PlannedCondition(field, comparison.Key, read);
+        }
+
+        private static BsonValue Value(JsonElement sent, DataField field, string at, string name)
+        {
+            switch (field.Type)
+            {
+                case DataFieldType.Text:
+                    var text = String(sent)?.Trim();
+                    if (string.IsNullOrEmpty(text)) throw Refuse(at, $"{name}: enter some text.");
+                    if (text.Length > MaxTextLength) throw Refuse(at, $"{name}: use at most {MaxTextLength} characters.");
+                    if (text.Contains('\0')) throw Refuse(at, $"{name}: the text could not be read.");
+                    return text;
+
+                case DataFieldType.Number or DataFieldType.Currency:
+                    return TryNumber(sent, out var number) ? number : throw Refuse(at, $"{name}: enter a number.");
+
+                case DataFieldType.Date:
+                    return TryDay(String(sent), out var day) ? day : throw Refuse(at, $"{name}: enter a date like 2026-01-31.");
+
+                case DataFieldType.Choice:
+                    var key = String(sent);
+                    return field.Choices.FirstOrDefault(c => c.Key == key)?.Value
+                        ?? throw Refuse(at, $"{name}: one of the values is not in the list.");
+
+                default:
+                    throw Refuse(at, $"{name}: the value could not be read.");
+            }
+        }
+
+        private static BsonValue Days(JsonElement sent, string at, string name) =>
+            TryNumber(sent, out var n) && n is >= 1 and <= MaxDays && n == Math.Floor(n)
+                ? (int)n : throw Refuse(at, $"{name}: enter a whole number of days from 1 to {MaxDays}.");
+
+        private static string? String(JsonElement value) => value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+        private static bool TryNumber(JsonElement value, out double number)
+        {
+            number = 0;
+            var read = value.ValueKind == JsonValueKind.Number
+                ? value.TryGetDouble(out number)
+                : double.TryParse(String(value), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out number);
+            return read && double.IsFinite(number);
+        }
+
+        /// <summary>A whole day as UTC midnight, the way stay dates are stored.</summary>
+        private static bool TryDay(string? value, out DateTime day) =>
+            DateTime.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out day)
+            && day.Year is >= 1900 and <= 2200;
+
+        private static DataField? Field(DataSetDefinition dataSet, string? key) => dataSet.Fields.FirstOrDefault(f => f.Key == key);
+
+        private static InputValidationException Refuse(string at, string message) => new((at, message));
+    }
+}

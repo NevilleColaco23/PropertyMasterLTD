@@ -86,6 +86,8 @@ public class Startup
         PropertyMaster.WebApi.API.AccountEmailRateLimit.AddMyAccountEmailRateLimit(services);
         // Per-IP limit on the sign-in endpoints
         PropertyMaster.WebApi.API.LoginRateLimit.AddMyLoginRateLimit(services, Configuration);
+        // Per-user limit on running Query Builder queries
+        PropertyMaster.WebApi.API.DataQueryRateLimit.AddMyDataQueryRateLimit(services, Configuration);
 
         // Register Demo Property Services for new user onboarding
         services.AddScoped<DemoPropertySeeder>();

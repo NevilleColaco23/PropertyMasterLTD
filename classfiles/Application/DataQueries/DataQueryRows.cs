@@ -1,0 +1,39 @@
+using System.Globalization;
+using MongoDB.Bson;
+using PropertyMaster.Application.Reports;
+
+namespace PropertyMaster.Application.DataQueries
+{
+    /// <summary>Turns the documents of a page into table rows, with labels in place of stored values.</summary>
+    public static class DataQueryRows
+    {
+        public static List<ReportColumn> Columns(DataQueryPlan plan) =>
+            plan.Columns.Select(f => new ReportColumn(f.Key, f.Label, f.Type switch
+            {
+                DataFieldType.Number => "number",
+                DataFieldType.Currency => "currency",
+                DataFieldType.Date => "date",
+                _ => "text"
+            })).ToList();
+
+        public static Dictionary<string, object?> Row(DataQueryPlan plan, BsonDocument document, IReadOnlyDictionary<long, string> guestNames) =>
+            plan.Columns.ToDictionary(f => f.Key, f => Cell(f, document.GetValue(f.Key, BsonNull.Value), guestNames));
+
+        private static object? Cell(DataField field, BsonValue value, IReadOnlyDictionary<long, string> guestNames)
+        {
+            if (value.IsBsonNull) return null;
+            if (field.IsGuestName) return guestNames.GetValueOrDefault(value.ToInt64());
+
+            return field.Type switch
+            {
+                DataFieldType.Number => value.ToDouble(),
+                DataFieldType.Currency => Math.Round(value.ToDouble(), 2),
+                DataFieldType.Date => value.ToUniversalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                DataFieldType.Boolean => value.AsBoolean ? "Yes" : "No",
+                // A status that is not in the list shows as stored
+                DataFieldType.Choice => field.Choices.FirstOrDefault(c => c.Value == value)?.Label ?? value.ToString(),
+                _ => value.ToString()
+            };
+        }
+    }
+}

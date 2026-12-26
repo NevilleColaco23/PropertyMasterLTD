@@ -17,6 +17,7 @@ public static class ApplicationStartup
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(RequestValidationBehavior<,>));
 
         services.AddScoped<PropertyMaster.Application.Reports.IReportAccessService, PropertyMaster.Application.Reports.ReportAccessService>();
+        services.AddScoped<PropertyMaster.Application.DataQueries.IDataQueryAccess, PropertyMaster.Application.DataQueries.DataQueryAccess>();
         services.AddScoped<PropertyMaster.Application.Guests.IGuestMasterAccess, PropertyMaster.Application.Guests.GuestMasterAccess>();
         services.AddScoped<PropertyMaster.Application.Posts.IPostFileStore, PropertyMaster.Application.Posts.MongoPostFileStore>();
         services.AddScoped<PropertyMaster.Application.StaffMaster.IStaffMasterAccess, PropertyMaster.Application.StaffMaster.StaffMasterAccess>();

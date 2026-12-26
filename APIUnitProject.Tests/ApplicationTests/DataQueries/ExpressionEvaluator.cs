@@ -1,0 +1,57 @@
+using MongoDB.Bson;
+
+namespace APIUnitProject.Tests.ApplicationTests.DataQueries
+{
+    /// <summary>
+    /// Works out the few MongoDB expressions the Query Builder's fields use, so their rules can be compared with
+    /// ReportBooking without a database. Not a full MongoDB: an operator it does not know throws. null = missing.
+    /// </summary>
+    internal static class ExpressionEvaluator
+    {
+        public static BsonValue? Eval(BsonValue e, BsonDocument doc)
+        {
+            if (e.IsString && e.AsString.StartsWith('$')) return doc.TryGetValue(e.AsString[1..], out var v) ? v : null;
+            if (e.IsBsonArray) return new BsonArray(e.AsBsonArray.Select(x => Eval(x, doc) ?? BsonNull.Value));
+            if (e is not BsonDocument op) return e;
+
+            var (name, arg) = (op.GetElement(0).Name, op.GetElement(0).Value);
+            BsonValue? Arg(int i) => Eval(arg.AsBsonArray[i], doc);
+            BsonValue? One() => Eval(arg, doc);
+            switch (name)
+            {
+                case "$cond": return Truthy(Arg(0)) ? Arg(1) : Arg(2);
+                case "$ifNull": return Arg(0) is { IsBsonNull: false } first ? first : Arg(1);
+                case "$and": return arg.AsBsonArray.All(x => Truthy(Eval(x, doc)));
+                case "$eq": return Same(Arg(0), Arg(1));
+                case "$ne": return !Same(Arg(0), Arg(1));
+                case "$in": return ((BsonArray)Arg(1)!).Any(x => Same(Arg(0), x));
+                case "$type": return One() switch { null => "missing", { IsValidDateTime: true } => "date", { IsBsonNull: true } => "null", var v => v.BsonType.ToString() };
+                case "$isNumber": return One() is { IsNumeric: true };
+                case "$toDouble": return One()!.ToDouble();
+                case "$toLower": return One() is { IsBsonNull: false } l ? l.AsString.ToLowerInvariant() : "";
+                case "$trim": return Eval(arg["input"], doc) is { IsBsonNull: false } t ? t.AsString.Trim() : BsonNull.Value;
+                case "$floor": return Math.Floor(One()!.ToDouble());
+                case "$round": return Math.Round(Arg(0)!.ToDouble(), arg[1].AsInt32);
+                case "$max": return arg.AsBsonArray.Select(x => Eval(x, doc)).Where(x => x is { IsBsonNull: false }).Max(x => x!.ToDouble());
+                case "$divide": return Arg(0)!.ToDouble() / Arg(1)!.ToDouble();
+                case "$subtract":
+                    var (a, b) = (Arg(0)!, Arg(1)!);
+                    return a.IsValidDateTime ? a.AsBsonDateTime.MillisecondsSinceEpoch - b.AsBsonDateTime.MillisecondsSinceEpoch : a.ToDouble() - b.ToDouble();
+                case "$switch":
+                    foreach (var branch in arg["branches"].AsBsonArray)
+                        if (Truthy(Eval(branch["case"], doc))) return Eval(branch["then"], doc);
+                    return Eval(arg["default"], doc);
+                case "$convert":
+                    var input = Eval(arg["input"], doc);
+                    if (input is null or { IsBsonNull: true }) return BsonNull.Value;
+                    return arg["to"].AsString == "string" ? input.ToString()! : input.IsNumeric ? input.ToInt64() : BsonNull.Value;
+                default: throw new NotSupportedException(name);
+            }
+        }
+
+        private static bool Truthy(BsonValue? v) => v is { IsBsonNull: false } && (!v.IsBoolean || v.AsBoolean);
+
+        // As in MongoDB, missing is not equal to null in an expression, and numbers compare across types
+        private static bool Same(BsonValue? a, BsonValue? b) => a is null || b is null ? a is null && b is null : a.CompareTo(b) == 0;
+    }
+}

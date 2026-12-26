@@ -1,0 +1,157 @@
+using System.Net;
+using System.Security.Claims;
+using MediatR;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using MongoDB.Driver;
+using Moq;
+using PropertyMaster.Application.Common.MenuPermissions;
+using PropertyMaster.Application.DataQueries;
+using PropertyMaster.WebApi.API;
+using PropertyMaster.WebApi.API.V1;
+
+namespace APIUnitProject.Tests.ControllersTest
+{
+    public class DataQueriesControllerTests
+    {
+        private readonly Mock<IMediator> _mediator = new();
+        private RunDataQuery? _ran;
+        private GetDataCatalogQuery? _catalog;
+
+        public DataQueriesControllerTests()
+        {
+            _mediator.Setup(m => m.Send(It.IsAny<RunDataQuery>(), It.IsAny<CancellationToken>()))
+                .Callback((IRequest<DataQueryResult> q, CancellationToken _) => _ran = (RunDataQuery)q);
+            _mediator.Setup(m => m.Send(It.IsAny<GetDataCatalogQuery>(), It.IsAny<CancellationToken>()))
+                .Callback((IRequest<DataCatalogDto> q, CancellationToken _) => _catalog = (GetDataCatalogQuery)q);
+        }
+
+        private DataQueriesController Controller(IUserPropertyScope scope, params string[] viewable)
+        {
+            var menus = new Mock<IMenuPageAccess>();
+            menus.Setup(m => m.ForUser(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((int _, string page, CancellationToken _) => new PageAccess(viewable.Contains(page), false));
+            return TestAccess.SignedIn(new DataQueriesController(_mediator.Object, new DataQueryAccess(menus.Object), scope));
+        }
+
+        private static DataQueryRequest Ask(string dataSet, params int[] propertyIds) =>
+            new() { DataSet = dataSet, Columns = new() { "property" }, PropertyIds = propertyIds.ToList() };
+
+        private static int? Status(IActionResult? result) => Assert.IsAssignableFrom<ObjectResult>(result).StatusCode;
+
+        [Fact]
+        public async Task RequestedProperties_OutsideTheUsersList_AreDropped()
+        {
+            await Controller(TestAccess.Scope(5, 7).Object, "query-builder", "rooms-master").Run(Ask("rooms", 7, 99), default);
+            Assert.Equal(new[] { 7 }, _ran!.ScopePropertyIds);
+            Assert.Equal(new[] { 5, 7 }, _ran.PermittedPropertyIds);
+        }
+
+        [Fact]
+        public async Task OnlyOtherProperties_NeverMeansAllProperties()
+        {
+            await Controller(TestAccess.Scope(5, 7).Object, "query-builder", "rooms-master").Run(Ask("rooms", 99), default);
+            Assert.Empty(_ran!.ScopePropertyIds);
+        }
+
+        [Theory]
+        [InlineData("guests", new[] { "query-builder", "bookingsReport", "rooms-master" })]   // no Guest Master
+        [InlineData("bookings", new[] { "query-builder", "guest-master" })]
+        [InlineData("rooms", new[] { "rooms-master" })]   // no Query Builder
+        public async Task WithoutBothPages_TheAnswerIs403(string dataSet, string[] viewable)
+        {
+            Assert.Equal(403, Status((await Controller(TestAccess.Scope(5).Object, viewable).Run(Ask(dataSet), default)).Result));
+            Assert.Null(_ran);
+        }
+
+        [Fact]
+        public async Task Catalog_NeedsTheQueryBuilderPage()
+        {
+            Assert.Equal(403, Status((await Controller(TestAccess.Scope(5).Object, "rooms-master").GetCatalog(default)).Result));
+            Assert.Null(_catalog);
+        }
+
+        [Fact]
+        public async Task UnknownDataSet_Is400() =>
+            Assert.Equal(400, Status((await Controller(TestAccess.Scope(5).Object, "query-builder").Run(Ask("Users"), default)).Result));
+
+        [Fact]
+        public async Task DemoGuest_UsesAllDataSets_ForTheDemoPropertyOnly()
+        {
+            var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["GuestSettings:DemoPropertyId"] = "-1" }).Build();
+            var controller = Controller(new MongoUserPropertyScope(Mock.Of<IMongoDatabase>(MockBehavior.Strict), settings));
+            controller.ControllerContext.HttpContext.User = User("9", guest: true);
+
+            foreach (var dataSet in new[] { "bookings", "guests", "rooms" })
+            {
+                await controller.Run(Ask(dataSet), default);
+                Assert.Equal(new[] { -1 }, _ran!.ScopePropertyIds);
+                Assert.Equal(new[] { -1 }, _ran.PermittedPropertyIds);
+
+                await controller.Run(Ask(dataSet, 5), default);
+                Assert.Empty(_ran!.ScopePropertyIds);
+            }
+
+            await controller.GetCatalog(default);
+            Assert.Equal(new[] { -1 }, _catalog!.PermittedPropertyIds);
+        }
+
+        // ----- Rate limit -----
+
+        private static ClaimsPrincipal User(string id, bool guest = false)
+        {
+            var claims = new List<Claim> { new("sub", id) };
+            if (guest) claims.Add(new Claim("role", "Guest"));
+            return new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
+        }
+
+        [Fact]
+        public async Task RateLimit_Is30AMinutePerUser_AndPerAddressForDemoGuests()
+        {
+            var builder = WebApplication.CreateBuilder();
+            builder.Logging.ClearProviders();
+            builder.WebHost.UseUrls("http://127.0.0.1:0");
+            builder.Services.AddMyAccountEmailRateLimit();
+            builder.Services.AddMyDataQueryRateLimit(new ConfigurationBuilder().Build());
+            await using var app = builder.Build();
+            app.Use((http, next) =>
+            {
+                http.User = User(http.Request.Headers["X-User"].ToString(), http.Request.Headers.ContainsKey("X-Guest"));
+                return next(http);
+            });
+            app.UseRateLimiter();
+            app.MapGet("/run", () => "ok").RequireRateLimiting(DataQueryRateLimit.PolicyName);
+            await app.StartAsync();
+            using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+
+            async Task<HttpStatusCode> Get(string user, string ip, bool guest = false)
+            {
+                var request = new HttpRequestMessage(HttpMethod.Get, "/run");
+                request.Headers.Add("X-User", user);
+                request.Headers.Add("X-Forwarded-For", ip);
+                if (guest) request.Headers.Add("X-Guest", "1");
+                return (await client.SendAsync(request)).StatusCode;
+            }
+
+            for (var i = 0; i < 30; i++)
+            {
+                Assert.Equal(HttpStatusCode.OK, await Get("1", "203.0.113.1"));
+                Assert.Equal(HttpStatusCode.OK, await Get("9", "203.0.113.1", guest: true));
+            }
+            Assert.Equal(HttpStatusCode.TooManyRequests, await Get("1", "203.0.113.2"));   // another address does not help a user
+            Assert.Equal(HttpStatusCode.OK, await Get("2", "203.0.113.1"));
+            Assert.Equal(HttpStatusCode.TooManyRequests, await Get("9", "203.0.113.1", guest: true));
+            Assert.Equal(HttpStatusCode.OK, await Get("9", "203.0.113.2", guest: true));
+        }
+
+        [Fact]
+        public void Run_UsesTheRateLimit() => Assert.Equal(DataQueryRateLimit.PolicyName, Assert.IsType<EnableRateLimitingAttribute>(
+            Assert.Single(typeof(DataQueriesController).GetMethod(nameof(DataQueriesController.Run))!
+                .GetCustomAttributes(typeof(EnableRateLimitingAttribute), false))).PolicyName);
+    }
+}
