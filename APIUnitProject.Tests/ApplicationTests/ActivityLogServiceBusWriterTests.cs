@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Messaging.Shared;
 using Messaging.Shared.Models;
@@ -16,6 +17,7 @@ namespace APIUnitProject.Tests.ApplicationTests
     /// ActivityLogWriter with Service Bus: sends every field with a MessageId, and never loses a record or fails the
     /// request when sending fails (falls back to a direct MongoDB write with the same MessageId).
     /// </summary>
+    [Collection(NotParallelCollection.Name)]   // SendTooSlow_... measures time
     public class ActivityLogServiceBusWriterTests
     {
         private readonly Mock<IUserActivityRepository> _repository = new();
@@ -180,10 +182,10 @@ namespace APIUnitProject.Tests.ApplicationTests
                 .Returns<UserActivityEvent, string, string, CancellationToken>((_, _, _, ct) => Task.Delay(Timeout.Infinite, ct));
             var log = FullLog();
 
-            var started = DateTime.UtcNow;
+            var elapsed = Stopwatch.StartNew();
             await writer.WriteAsync(log);
 
-            Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(5));
+            Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(5));
             _repository.Verify(r => r.LogActivityAsync(log), Times.Once);
             Assert.Equal(ActivityLogSource.DirectFallback, log.Source);
         }
