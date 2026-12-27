@@ -78,9 +78,10 @@ public class SemanticKernelQuerySuggester : IQuerySuggester
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["language", "dataSet", "columns", "match", "conditions", "groupBy", "totals", "sortField", "sortDirection", "notUnderstood"],
+          "required": ["language", "mentionsCancelledOrStatus", "dataSet", "columns", "match", "conditions", "groupBy", "totals", "sortField", "sortDirection", "notUnderstood"],
           "properties": {
             "language": { "type": "string", "enum": ["en", "de"] },
+            "mentionsCancelledOrStatus": { "type": "boolean" },
             "dataSet": { "type": ["string", "null"] },
             "columns": { "type": "array", "items": { "type": "string" } },
             "match": { "type": "string", "enum": ["all", "any"] },
@@ -157,33 +158,33 @@ public class SemanticKernelQuerySuggester : IQuerySuggester
         - Never guess. Everything the sentence asks for that the catalog cannot express goes into notUnderstood: one short note for each part, quoting that part, in the language of the sentence. Leave that part out of the query. If all is expressed, notUnderstood is [].
         - An unknown hotel, status or other choice is not understood: leave out that whole condition and add a note. Never use part of a condition.
         - dataSet: what the list is about. null if none fits.
-        - conditions: only what the sentence asks for{(HasBookings(request.Catalog) ? ", with one exception (see \"Cancelled bookings\")" : "")}. Fields with canFilter false cannot be used. match is "all" when every condition must be true, "any" when one is enough. A mix of both cannot be expressed: add a note.
+        - conditions: only what the sentence asks for. Fields with canFilter false cannot be used. "or" between values of the same field is one condition with a list ("isAnyOf") and does not change match. match is "any" only when "or" stands between conditions on different fields, in all other cases "all". A mix of both cannot be expressed: add a note.
         - values are strings, as many as the comparison's "values" says: none = [], one = 1, two = 2 (the smaller first), days = 1 whole number, list = 1 or more choice keys. Dates are yyyy-MM-dd, numbers are plain digits with a dot for decimals.
         - Keep relative dates relative when a comparison fits exactly ("next 7 days", "this month", "today"). "last" and "next" N days count today as one of the days. Otherwise work out the dates from today, with weeks from Monday to Sunday.
         - groupBy and totals: only when the sentence asks for figures of groups ("per source", "by month", "how many ... for each", "je Quelle", "pro Monat"), otherwise both []. Then there is one row for each group instead of a list, and columns is [].
+          Details of single records (a name, a room, an email address, also ones the catalog does not have) mean a list: both [].
+          "by" or "nach" with a date and no word for a figure (how many, number, count, sum, total, revenue, average, per, for each, Anzahl, Summe, Umsatz, je, pro) is the order of a list: use sortField. "by" with a period (by day, by week, by month) or with a field such as source or status still means groups.
           groupBy has 1 or {request.Catalog.Limits.MaxGroupFields} different fields with canGroup true. "by" is one of the periods for a date field (weeks start on Monday), otherwise null.
           totals has 1 to {request.Catalog.Limits.MaxTotals} entries. kind is one of the totals. "count" has field null; every other kind needs a field with canTotal true. Use only "count" when the sentence names no other figure.
           A figure the catalog does not have, a percentage, or a total of everything without any group cannot be expressed: add a note. Never use another figure in its place. Amounts are kept apart by currency (rooms: by hotel) automatically: do not add a group for that.
         - columns: only when the sentence names the columns to show, otherwise [].
         - sortField: only when the sentence asks for an order, and only a field with canSort true, otherwise null with sortDirection "asc". With groupBy: the field of a group, "count", or kind and field of one of the totals as in "sum_totalPrice". "Newest", "latest", "highest" are "desc".
         - language: the language of the sentence.
-        {(HasBookings(request.Catalog) ? RevenueRule + CancelledRule : "")}
+        - mentionsCancelledOrStatus: true when the sentence mentions cancellations in any way (also "including cancelled") or asks for a booking status (booked, checked in, checked out, cancelled), otherwise false.
+        {(HasBookings(request.Catalog) ? BookingRules : "")}
         Catalog ("choices": "hotels" means the keys in "hotels"):
         {Describe(request.Catalog)}
         """;
 
     private static bool HasBookings(DataCatalogDto catalog) => catalog.DataSets.Any(s => s.Key == "bookings");
 
-    /// <summary>The same date and amount as the Revenue report, so both show the same figures.</summary>
-    internal const string RevenueRule = """
+    /// <summary>
+    /// Check-in is the usual date of a booking. Revenue has the same date and amount as the Revenue report, so both show
+    /// the same figures.
+    /// </summary>
+    internal const string BookingRules = """
         - Revenue ("Umsatz") is the sum of totalPrice of bookings. Revenue per day, week or month without another date means groupBy checkIn. This needs no note.
-
-        """;
-
-    /// <summary>The one condition the model adds by itself. It is a normal one: the user sees it and can remove it.</summary>
-    internal const string CancelledRule = """
-        - Cancelled bookings: when dataSet is "bookings" and the sentence says nothing about cancellations or a booking status, add the condition {"field":"status","comparison":"isNoneOf","values":["cancelled"]}. This needs no note. It applies to a list and in the same way to groups and totals.
-          Do not add it when the sentence mentions cancelled bookings or cancellations in any way (also "all bookings including cancelled"), when it asks for a booking status (booked, checked in, checked out, cancelled), or when match is "any".
+        - Bookings in a period ("this month", "next week") without saying which date means checkIn. This needs no note. When bookings were made means bookingDate.
 
         """;
 

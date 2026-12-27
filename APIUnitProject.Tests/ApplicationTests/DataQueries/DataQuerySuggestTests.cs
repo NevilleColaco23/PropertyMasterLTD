@@ -70,13 +70,16 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
         private object[] _groups = Array.Empty<object>();
         private object[] _totals = Array.Empty<object>();
 
+        /// <summary>True here, so that only the tests about cancelled bookings get their condition.</summary>
+        private bool _mentionsCancelledOrStatus = true;
+
         private static object Cond(string field, string comparison, params object[] values) => new { field, comparison, values };
 
         private void AiSays(string? dataSet, object[]? conditions = null, string[]? columns = null, string? sortField = null, string sortDirection = "asc",
             string match = "all", string language = "en", params string[] notUnderstood) =>
             _ai.Answer = () => new QuerySuggesterAnswer(JsonSerializer.Serialize(new
             {
-                language, dataSet, columns = columns ?? Array.Empty<string>(), match, conditions = conditions ?? Array.Empty<object>(),
+                language, mentionsCancelledOrStatus = _mentionsCancelledOrStatus, dataSet, columns = columns ?? Array.Empty<string>(), match, conditions = conditions ?? Array.Empty<object>(),
                 groupBy = _groups, totals = _totals, sortField, sortDirection, notUnderstood
             }));
 
@@ -169,6 +172,88 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
             }, suggestion.NotUnderstood);
         }
 
+        // ----- Cancelled bookings -----
+
+        private async Task<string[]> ConditionsOf(string dataSet, string match = "all", params object[] conditions)
+        {
+            _mentionsCancelledOrStatus = false;
+            AiSays(dataSet, conditions, match: match);
+            return (await Suggested()).Query.Conditions.Select(c => $"{c.Field} {c.Comparison} {string.Join("|", c.Values)}").ToArray();
+        }
+
+        [Fact]
+        public async Task CancelledBookings_AreLeftOut_ByAConditionTheUserSees()
+        {
+            Assert.Equal(new[] { "nights gt 2", "status isNoneOf cancelled" }, await ConditionsOf("bookings", "all", Cond("nights", "gt", "2")));
+            Assert.Empty((await Suggested()).NotUnderstood);
+
+            // It is one the API accepts
+            var added = DataQueryCatalog.Find("bookings")!.WithoutCancelled!;
+            DataQueryValidator.Validate(new DataQueryRequest
+            {
+                Columns = new() { "room" }, Conditions = new() { new DataQueryCondition { Field = added.Field, Comparison = added.Comparison, Values = added.Values.Select(v => JsonSerializer.SerializeToElement(v)).ToList() } }
+            }, DataQueryCatalog.Find("bookings")!, DateTime.UtcNow);
+        }
+
+        [Fact]
+        public async Task CancelledBookings_AreLeftOutOfGroupsToo()
+        {
+            _groups = new object[] { new { field = "source", by = (string?)null } };
+            _totals = new object[] { new { kind = "count", field = (string?)null } };
+            Assert.Equal(new[] { "status isNoneOf cancelled" }, await ConditionsOf("bookings"));
+            Assert.NotNull((await Suggested()).Query.GroupBy);
+        }
+
+        [Fact]
+        public async Task ASentenceAboutCancellationsOrAStatus_GetsNoExtraCondition()
+        {
+            _mentionsCancelledOrStatus = true;
+            AiSays("bookings", new[] { Cond("nights", "gt", "2") });
+            Assert.Equal("nights", Assert.Single((await Suggested()).Query.Conditions).Field);
+        }
+
+        [Fact]
+        public async Task WithMatchAny_OrAConditionOnTheStatus_NothingIsAdded()
+        {
+            Assert.Equal(2, (await ConditionsOf("bookings", "any", Cond("nights", "gt", "2"), Cond("room", "is", "12"))).Length);
+            Assert.Equal(new[] { "status isAnyOf checkedin" }, await ConditionsOf("bookings", "all", Cond("status", "isAnyOf", "checkedin")));
+        }
+
+        [Fact]
+        public async Task OtherData_HasNothingToLeaveOut()
+        {
+            Assert.Empty(await ConditionsOf("rooms"));
+            Assert.Empty(await ConditionsOf("guests"));
+        }
+
+        [Fact]
+        public async Task ADroppedConditionOnTheStatus_IsNotReplaced()
+        {
+            Assert.Equal(new[] { "nights gt 2" }, await ConditionsOf("bookings", "all", Cond("nights", "gt", "2"), Cond("status", "isAnyOf", "waiting")));
+            Assert.Equal("The condition “Status: waiting” could not be used.", Assert.Single((await Suggested()).NotUnderstood));
+        }
+
+        [Theory]
+        [InlineData("en", "Cancelled bookings are included")]
+        [InlineData("de", "Stornierte Buchungen sind enthalten")]
+        public async Task WithTheMostConditions_NoneIsDropped_AndANoteSaysCancelledAreIncluded(string language, string note)
+        {
+            _mentionsCancelledOrStatus = false;
+            AiSays("bookings", Enumerable.Range(1, 9).Select(n => Cond("nights", "ne", n.ToString())).ToArray(), language: language);
+            Assert.Equal("status", (await Suggested()).Query.Conditions[9].Field);   // the last free place
+
+            AiSays("bookings", Enumerable.Range(1, 10).Select(n => Cond("nights", "ne", n.ToString())).ToArray(), language: language);
+            var suggestion = await Suggested();
+            Assert.Equal(10, suggestion.Query.Conditions.Count);
+            Assert.All(suggestion.Query.Conditions, c => Assert.Equal("nights", c.Field));
+            Assert.StartsWith(note, Assert.Single(suggestion.NotUnderstood));
+        }
+
+        [Fact]
+        public void AnAnswerThatDoesNotSay_IsUnusable() => Assert.Null(QuerySuggestionReader.Read(new QuerySuggesterAnswer(
+            """{"language":"en","dataSet":"bookings","columns":[],"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}"""),
+            DataQueryCatalog.DataSets).Query);
+
         // ----- Groups and totals -----
 
         [Fact]
@@ -250,7 +335,7 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
             Assert.DoesNotContain(typeof(SuggestedDataQuery).GetProperties(), p => p.Name.Contains("Property"));
 
             _ai.Answer = () => new QuerySuggesterAnswer("""
-                {"language":"en","dataSet":"bookings","columns":[],"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[],"propertyIds":[1,2,3]}
+                {"language":"en","mentionsCancelledOrStatus":true,"dataSet":"bookings","columns":[],"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[],"propertyIds":[1,2,3]}
                 """);
             Assert.Equal(DataQuerySuggestOutcome.Unusable, (await Ask()).Outcome);
         }
@@ -270,10 +355,10 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
         [InlineData("null")]
         [InlineData("Here are your bookings!")]
         [InlineData("{\"dataSet\":\"bookings\"}")]
-        [InlineData("""{"language":"en","dataSet":"bookings","columns":null,"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""")]
-        [InlineData("""{"language":"en","dataSet":"bookings","columns":[],"match":"all","conditions":[null],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""")]
-        [InlineData("""{"language":"en","dataSet":"bookings","columns":[],"match":"most","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""")]
-        [InlineData("""{"language":"en","dataSet":"bookings","dataSet":"rooms","columns":[],"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""")]
+        [InlineData("""{"language":"en","mentionsCancelledOrStatus":true,"dataSet":"bookings","columns":null,"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""")]
+        [InlineData("""{"language":"en","mentionsCancelledOrStatus":true,"dataSet":"bookings","columns":[],"match":"all","conditions":[null],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""")]
+        [InlineData("""{"language":"en","mentionsCancelledOrStatus":true,"dataSet":"bookings","columns":[],"match":"most","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""")]
+        [InlineData("""{"language":"en","mentionsCancelledOrStatus":true,"dataSet":"bookings","dataSet":"rooms","columns":[],"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""")]
         public async Task UnreadableAnswer_GivesAClearMessage_AndIsCounted(string json)
         {
             _ai.Answer = () => new QuerySuggesterAnswer(json);

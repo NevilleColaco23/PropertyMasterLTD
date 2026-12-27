@@ -32,7 +32,7 @@ namespace APIUnitProject.Tests.AssistantTests
 
         private static QuerySuggesterAnswer Says(int tokens, string field, string comparison, string[] values, params string[] notes) => new(JsonSerializer.Serialize(new
         {
-            language = "en", dataSet = "bookings", columns = Array.Empty<string>(), match = "all", conditions = new[] { new { field, comparison, values } },
+            language = "en", mentionsCancelledOrStatus = true, dataSet = "bookings", columns = Array.Empty<string>(), match = "all", conditions = new[] { new { field, comparison, values } },
             groupBy = Array.Empty<object>(), totals = Array.Empty<object>(), sortField = (string?)null, sortDirection = "asc", notUnderstood = notes
         }), OutputTokens: tokens);
 
@@ -63,7 +63,7 @@ namespace APIUnitProject.Tests.AssistantTests
         {
             var other = new QuerySentence("s", "en", "weather", new());
             var outcomes = await QuerySentences.RunAsync(new[] { other, other }, new Scripted(
-                () => new("""{"language":"en","dataSet":null,"columns":[],"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":["weather"]}"""),
+                () => new("""{"language":"en","mentionsCancelledOrStatus":true,"dataSet":null,"columns":[],"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":["weather"]}"""),
                 () => new("no JSON")), _ => { });
             Assert.Equal(new[] { true, false }, outcomes.Select(o => o.Matches));
         }

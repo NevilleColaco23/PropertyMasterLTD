@@ -64,7 +64,7 @@ namespace APIUnitProject.Tests.AssistantTests
             var format = body.GetProperty("response_format");
             Assert.Equal("json_schema", format.GetProperty("type").GetString());
             Assert.True(format.GetProperty("json_schema").GetProperty("strict").GetBoolean());
-            Assert.Equal(10, format.GetProperty("json_schema").GetProperty("schema").GetProperty("required").GetArrayLength());
+            Assert.Equal(11, format.GetProperty("json_schema").GetProperty("schema").GetProperty("required").GetArrayLength());
             foreach (var absent in new[] { "max_tokens", "tools", "tool_choice", "temperature" }) Assert.False(body.TryGetProperty(absent, out _), absent);
             Assert.Equal(321, answer.OutputTokens);
             Assert.False(answer.CutOff);
@@ -108,6 +108,15 @@ namespace APIUnitProject.Tests.AssistantTests
         }
 
         [Fact]
+        public async Task TheModelIsTold_ThatOrWithinOneField_DoesNotChangeMatch()
+        {
+            await Suggester(AssistantProvider.AzureOpenAI).SuggestAsync(Ask);
+            var system = Messages(JsonDocument.Parse(_http.Body).RootElement)[0].Text;
+            Assert.Contains("one condition with a list (\"isAnyOf\") and does not change match", system);
+            Assert.Contains("match is \"any\" only when \"or\" stands between conditions on different fields", system);
+        }
+
+        [Fact]
         public async Task TheModelIsTold_WhatCanBeGrouped_AndWhatRevenueIs()
         {
             await Suggester(AssistantProvider.AzureOpenAI).SuggestAsync(Ask);
@@ -115,36 +124,26 @@ namespace APIUnitProject.Tests.AssistantTests
             foreach (var told in new[] { "\"canGroup\":true", "\"canTotal\":true", "\"totals\":[\"count\",\"sum\",\"average\",\"minimum\",\"maximum\"]", "\"periods\":[\"day\",\"week\",\"month\"]" })
                 Assert.Contains(told, system);
             Assert.Contains("means groupBy checkIn", system);
-            Assert.Contains("in the same way to groups and totals", system);
+            Assert.Contains("Details of single records", system);
+            Assert.Contains("is the order of a list: use sortField", system);
+            Assert.Contains("\"by\" with a period (by day, by week, by month)", system);
 
             await Suggester(AssistantProvider.AzureOpenAI).SuggestAsync(Ask with { Catalog = DataQueryCatalog.Describe(new[] { "query-builder", "rooms-master" }, new Dictionary<int, string>()) });
             Assert.DoesNotContain("Revenue", Messages(JsonDocument.Parse(_http.Body).RootElement)[0].Text);
         }
 
         [Fact]
-        public async Task TheModelIsTold_ToLeaveOutCancelledBookings_OnlyWhenTheUserHasBookings()
+        public async Task TheModelIsAsked_WhetherCancelledOrAStatusIsMentioned_AndWhichDateAPeriodMeans()
         {
-            const string condition = """{"field":"status","comparison":"isNoneOf","values":["cancelled"]}""";
             await Suggester(AssistantProvider.AzureOpenAI).SuggestAsync(Ask);
             var system = Messages(JsonDocument.Parse(_http.Body).RootElement)[0].Text;
-            Assert.Contains(condition, system);
-            Assert.Contains("with one exception", system);
-            Assert.Contains("when match is \"any\"", system);
+            Assert.Contains("- mentionsCancelledOrStatus: true when", system);
+            Assert.DoesNotContain("isNoneOf\",\"values\":[\"cancelled\"]", system);   // the server adds the condition
+            Assert.Contains("without saying which date means checkIn", system);
+            Assert.Contains("When bookings were made means bookingDate", system);
 
-            // The condition in the rule is one the API accepts, so it reaches the page like any other
-            var reading = QuerySuggestionReader.Read(new QuerySuggesterAnswer(
-                "{\"language\":\"en\",\"dataSet\":\"bookings\",\"columns\":[],\"match\":\"all\",\"conditions\":[" + condition
-                + "],\"groupBy\":[],\"totals\":[],\"sortField\":null,\"sortDirection\":\"asc\",\"notUnderstood\":[]}"), DataQueryCatalog.DataSets);
-            Assert.Equal("status", Assert.Single(reading.Query!.Conditions).Field);
-            Assert.Empty(reading.NotUnderstood);
-
-            await Suggester(AssistantProvider.AzureOpenAI).SuggestAsync(Ask with
-            {
-                Catalog = DataQueryCatalog.Describe(new[] { "query-builder", "rooms-master" }, new Dictionary<int, string>())
-            });
-            var roomsOnly = Messages(JsonDocument.Parse(_http.Body).RootElement)[0].Text;
-            Assert.DoesNotContain("ancelled", roomsOnly);
-            Assert.DoesNotContain("exception", roomsOnly);
+            await Suggester(AssistantProvider.AzureOpenAI).SuggestAsync(Ask with { Catalog = DataQueryCatalog.Describe(new[] { "query-builder", "rooms-master" }, new Dictionary<int, string>()) });
+            Assert.DoesNotContain("bookingDate", Messages(JsonDocument.Parse(_http.Body).RootElement)[0].Text);
         }
 
         [Fact]
