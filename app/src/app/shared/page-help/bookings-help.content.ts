@@ -224,7 +224,8 @@ export const QUERY_BUILDER_HELP: HelpGuideData = {
       bullets: [
         'Look, at the top right, changes the colours and the picture above the results. Your question and the results stay. The choice is remembered on this device.',
         'Hotel windows shows your hotel with a window for each room. The rooms on the current page of the results are lit. Click a lit window to see its rows, or a row to see its window.',
-        'It needs one selected hotel with at most 80 rooms, access to Rooms Master and the Room column. Without them you see the table, which always has everything.',
+        '3D hotel is the hotel at night. The rooms of the results glow and slide out, and groups become towers. Drag sideways to turn it, tap a glowing room to see its rows, or click a row to fly to its room.',
+        'These pictures need one selected hotel with at most 80 rooms, access to Rooms Master and the Room column. Without them you see the table, which always has everything.',
         'If your device is set to show less movement, nothing moves.'
       ]
     },

@@ -232,6 +232,7 @@ export class QueryBuilderComponent implements OnInit {
       hotels: hotels.map(id => ({ id, name: names.find(n => n.key === String(id))?.label ?? '' })),
       canSeeRooms: !!catalog?.dataSets.some(s => s.key === 'rooms'),
       roomColumn: shown?.request.dataSet === 'rooms' ? 'code' : 'room',
+      currencyKey: catalog && shown ? findDataSet(catalog, shown.request.dataSet)?.currencyField ?? null : null,
       selected: this.selected(), rowAt: this.rowAt
     };
   });

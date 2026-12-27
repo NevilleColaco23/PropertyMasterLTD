@@ -59,12 +59,14 @@ export class LookStageComponent implements OnDestroy {
   private async load(look: Look): Promise<void> {
     const turn = ++this.turn;
     this.remove();
+    this.host.style.height = look.height ?? '';
     this.say(null);
     if (!look.picture) return;
     try {
       const type = await look.picture();
       if (turn !== this.turn) return;
       const element = document.createElement('div');
+      if (look.height) element.style.height = '100%';
       this.host.append(element);
       this.picture = createComponent(type, { environmentInjector: this.environment, elementInjector: this.injector, hostElement: element });
       const { instance } = this.picture;

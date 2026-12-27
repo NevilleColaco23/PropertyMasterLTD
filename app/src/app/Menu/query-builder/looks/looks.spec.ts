@@ -14,6 +14,7 @@ import { ANIMATED_ROWS, LookPicture, PictureInput, ROW_TIMES } from './look-pict
 import { LOOKS, LookColors, lookKey, rememberLook, rememberedLook } from './looks';
 
 const signIn = (id: number) => setAccessToken(`x.${btoa(JSON.stringify({ sub: String(id) }))}.x`);
+const WINDOWS = LOOKS.find(l => l.key === 'hotel-windows')!, NONE = LOOKS.find(l => l.key === 'none')!;
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 describe('Query Builder looks', () => {
@@ -38,7 +39,7 @@ describe('Query Builder looks', () => {
   beforeEach(() => {
     signIn(7);
     localStorage.setItem('selectedPropertyIds', '[5]');
-    localStorage.removeItem(lookKey());
+    localStorage.setItem(lookKey(), 'hotel-windows');
     const service = {
       available: signal(true), checked: signal(true), whyNot: signal<string | null>(null), remainingToday: signal<number | null>(5), refreshStatus: () => undefined
     };
@@ -58,7 +59,7 @@ describe('Query Builder looks', () => {
     if (realStorage === null) localStorage.removeItem('selectedPropertyIds'); else localStorage.setItem('selectedPropertyIds', realStorage);
   });
 
-  async function settle(): Promise<void> { await LOOKS[0].picture?.().catch(() => null); await wait(0); detect(); }
+  async function settle(): Promise<void> { await WINDOWS.picture?.().catch(() => null); await wait(0); detect(); }
   /** The page with the picture loaded, and the hotel's rooms when it asks for them. */
   async function open(rooms: string[] | null = ['101', '102', '201', '202'], catalog = testCatalog()): Promise<void> {
     fixture = TestBed.createComponent(QueryBuilderComponent);
@@ -100,10 +101,11 @@ describe('Query Builder looks', () => {
   });
 
   it('remembers the look for each user', () => {
-    rememberLook(LOOKS[1]);
+    rememberLook(NONE);
     expect(rememberedLook().key).toBe('none');
     signIn(8);
-    expect(rememberedLook()).toBe(LOOKS[0]);
+    expect(rememberedLook()).withContext('has not chosen').toBe(LOOKS[0]);
+    expect(LOOKS[0].key).toBe('hotel-3d');
     signIn(7);
     expect(rememberedLook().key).toBe('none');
   });
@@ -115,7 +117,7 @@ describe('Query Builder looks', () => {
     spyOn(Storage.prototype, 'getItem').and.throwError('blocked');
     spyOn(Storage.prototype, 'setItem').and.throwError('blocked');
     expect(rememberedLook()).toBe(LOOKS[0]);
-    expect(() => rememberLook(LOOKS[1])).not.toThrow();
+    expect(() => rememberLook(NONE)).not.toThrow();
   });
 
   it('text has a contrast of at least 4.5 on everything it stands on', () => {
@@ -139,8 +141,8 @@ describe('Query Builder looks', () => {
     get('.look-btn').click();
     detect();
     const items = Array.from(document.querySelectorAll<HTMLElement>('[role=menuitemradio]'));
-    expect(items.map(i => i.getAttribute('aria-checked'))).toEqual(['true', 'false']);
-    items[1].click();
+    expect(items.map(i => i.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
+    items[2].click();
     detect();
     expect(get('app-look-stage')).toBeNull();
     expect(page().style.getPropertyValue('--qb-page')).toBe('');
@@ -148,7 +150,7 @@ describe('Query Builder looks', () => {
     expect(get('.results tbody').textContent).toBe(rows);
     expect(get<HTMLTextAreaElement>('textarea').value).toBe('late payers');
 
-    fixture.componentInstance.onLook(LOOKS[0]);
+    fixture.componentInstance.onLook(WINDOWS);
     detect();
     await settle();
     expect(lit()).toEqual(['202', '101']);
@@ -430,7 +432,7 @@ describe('Query Builder looks', () => {
   });
 
   it('goes on without a picture when its file cannot be loaded', async () => {
-    spyOn(LOOKS[0], 'picture' as never).and.returnValue(Promise.reject(new Error('offline')) as never);
+    spyOn(WINDOWS, 'picture' as never).and.returnValue(Promise.reject(new Error('offline')) as never);
     await open(null);
     noPicture('Hotel windows could not be loaded');
     found('101');
@@ -438,7 +440,7 @@ describe('Query Builder looks', () => {
   });
 
   it('goes on without a picture when it breaks', async () => {
-    const type = await LOOKS[0].picture!();
+    const type = await WINDOWS.picture!();
     const show = spyOn(type.prototype as LookPicture, 'show').and.callFake((input: PictureInput) => { if (input.state === 'result') throw new Error('broken'); });
     await open(null);
     found('101');

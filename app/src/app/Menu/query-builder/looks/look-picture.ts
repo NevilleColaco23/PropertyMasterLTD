@@ -33,6 +33,8 @@ export interface PictureInput {
   canSeeRooms: boolean;
   /** The column with the room's code. It is not always among the columns of the page. */
   roomColumn: string;
+  /** The column with the currency of a row's amounts; null when they have none. It is not always among the columns of the page. */
+  currencyKey: string | null;
   /** Positions of the selected rows on the page. */
   selected: number[];
   /** The table row at a position, to let something travel to it. */

@@ -16,10 +16,21 @@ export interface Look {
   colors: LookColors | null;
   /** Loads the picture, only when the look is in use. Null: no picture. */
   picture: (() => Promise<Type<LookPicture>>) | null;
+  /** The picture's height, for one that takes a moment to load: its place is there from the start. */
+  height?: string;
 }
 
 /** The looks in the "Look" menu. The first one is the start look. */
 export const LOOKS: Look[] = [
+  {
+    key: 'hotel-3d', name: '3D hotel', height: 'clamp(320px, 46vh, 520px)',
+    colors: {
+      page: '#060c1c', panel: '#0d1730', field: '#14203f', head: '#101b38', line: '#233560', rule: '#233560', 'rule-soft': '#1c2a4e', border: '#6d83b8', 'border-soft': '#3d5288',
+      ink: '#f1f6ff', text: '#dbe5f7', dim: '#a8b8d8', faint: '#93a5cb', accent: '#ffc864', 'accent-soft': '#1d2b52', 'on-accent': '#2a1a00',
+      error: '#ff9d94', warn: '#ffd58a', 'warn-mark': '#ffc864', hover: '#16234a'
+    },
+    picture: () => import('./hotel-3d/hotel-3d.component').then(m => m.Hotel3dComponent)
+  },
   {
     key: 'hotel-windows', name: 'Hotel windows',
     colors: {

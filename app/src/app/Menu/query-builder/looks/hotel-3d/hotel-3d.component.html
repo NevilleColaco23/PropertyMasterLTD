@@ -1,0 +1,13 @@
+<div class="view" (pointerdown)="onDown($event)" (pointermove)="onMove($event)" (pointerup)="onUp($event)" (pointercancel)="onCancel()">
+  <div class="labels"></div>
+  <div class="top">
+    <div class="about">
+      <span class="hotel">{{ hotel() }}</span>
+      @if (towers(); as t) {
+        <span class="title">{{ t.title }}</span>
+        @if (t.note) { <span class="more">{{ t.note }}</span> }
+      }
+    </div>
+    <span class="found"><b class="number"></b> {{ noun() }}</span>
+  </div>
+</div>
