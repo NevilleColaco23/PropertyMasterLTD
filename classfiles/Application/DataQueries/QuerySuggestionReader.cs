@@ -33,9 +33,23 @@ namespace PropertyMaster.Application.DataQueries
             public required List<string> Columns { get; init; }
             public required string Match { get; init; }
             public required List<Condition> Conditions { get; init; }
+            public required List<Group> GroupBy { get; init; }
+            public required List<Total> Totals { get; init; }
             public required string? SortField { get; init; }
             public required string SortDirection { get; init; }
             public required List<string> NotUnderstood { get; init; }
+        }
+
+        private sealed class Group
+        {
+            public required string Field { get; init; }
+            public required string? By { get; init; }
+        }
+
+        private sealed class Total
+        {
+            public required string Kind { get; init; }
+            public required string? Field { get; init; }
         }
 
         private sealed class Condition
@@ -59,7 +73,7 @@ namespace PropertyMaster.Application.DataQueries
             }
             // A null inside a list gets past the serializer
             if (answer == null || answer.Match is not ("all" or "any") || answer.Columns.Contains(null!)
-                || answer.Conditions.Contains(null!) || answer.NotUnderstood.Contains(null!))
+                || answer.Conditions.Contains(null!) || answer.GroupBy.Contains(null!) || answer.Totals.Contains(null!) || answer.NotUnderstood.Contains(null!))
                 return new(null, Array.Empty<string>(), UnusableAnswer);
 
             var german = answer.Language == "de";
@@ -75,11 +89,21 @@ namespace PropertyMaster.Application.DataQueries
 
             var parts = DataQueryParts.Keep(dataSet, answer.Columns, answer.Match,
                 answer.Conditions.Select(c => new DataQueryCondition { Field = c.Field, Comparison = c.Comparison, Values = c.Values }),
-                answer.SortField, answer.SortDirection);
+                answer.SortField, answer.SortDirection,
+                answer.GroupBy.Select(g => new SuggestedGroup(g.Field, g.By)).ToList(), answer.Totals.Select(t => new SuggestedTotal(t.Kind, t.Field)).ToList());
 
             var dropped = new List<string>();
             foreach (var key in parts.DroppedColumns)
                 dropped.Add(Say($"The column “{Name(key)}” could not be used.", $"Die Spalte „{Name(key)}“ konnte nicht verwendet werden."));
+            foreach (var g in parts.DroppedGroups)
+                dropped.Add(Say($"The group by “{Name(g.Field)}” could not be used.", $"Die Gruppierung nach „{Name(g.Field)}“ konnte nicht verwendet werden."));
+            foreach (var t in parts.DroppedTotals)
+            {
+                var what = Cut(t.Field == null ? t.Kind : $"{t.Kind}: {Name(t.Field)}");
+                dropped.Add(Say($"The total “{what}” could not be used.", $"Die Summe „{what}“ konnte nicht verwendet werden."));
+            }
+            if (parts.GroupingLost)
+                dropped.Add(Say("There is no group with a total left, so this is a list.", "Es bleibt keine Gruppe mit einer Summe übrig, daher ist dies eine Liste."));
             foreach (var c in parts.DroppedConditions)
             {
                 var what = Name(c.Field!);
@@ -91,7 +115,7 @@ namespace PropertyMaster.Application.DataQueries
                 dropped.Add(Say($"The sorting by “{Name(by)}” could not be used.", $"Die Sortierung nach „{Name(by)}“ konnte nicht verwendet werden."));
 
             var query = parts.Query;
-            if (query.SortField == null)
+            if (query.SortField == null && query.GroupBy == null)
                 query = query with { SortField = dataSet.Fields.FirstOrDefault(f => f.Key == dataSet.DefaultSort && f.CanSort)?.Key };
 
             // Ours come first: they must not be lost behind a long list from the model

@@ -1,0 +1,38 @@
+<div class="pickers">
+  @if (totals().length > 1) {
+    <label>Total
+      <select class="chart-total" (change)="onTotal($any($event.target).value)">
+        @for (t of totals(); track t.key) { <option [value]="t.key" [selected]="t.key === total().key">{{ t.label }}</option> }
+      </select>
+    </label>
+  }
+  @if (splits().length > 1) {
+    <label>{{ split()!.label }}
+      <select class="chart-split" (change)="chosenSplit.set($any($event.target).value)">
+        @for (s of splits(); track s) { <option [value]="s" [selected]="s === chosenSplit()">{{ splitLabel(s) }}</option> }
+      </select>
+    </label>
+  }
+</div>
+
+@if (chart(); as c) {
+  @if (!isLine() && c.groups > maxBars) { <p class="chart-note">Only the {{ maxBars }} highest of {{ c.groups.toLocaleString() }} are in the chart. The table has them all.</p> }
+  @if (hasMore()) { <p class="chart-note">The chart is made from the first {{ rows().length.toLocaleString() }} groups only.</p> }
+  @if (c.withoutDate) { <p class="chart-note">Rows without a date are not in the chart. The table has them as “(blank)”.</p> }
+  @if (c.gapsHidden) { <p class="chart-note">The dates are too far apart to show the time between them. The line has only dates with data.</p> }
+
+  @if (c.points.length) {
+    <div class="canvas" [style.height.px]="height()">
+      <canvas baseChart role="img" [attr.aria-label]="summary()" [type]="config().type" [data]="config().data" [options]="config().options"></canvas>
+    </div>
+    <table class="for-screen-readers">
+      <caption>{{ title() }}</caption>
+      <thead><tr><th scope="col">{{ group().label }}</th><th scope="col">{{ title() }}</th></tr></thead>
+      <tbody>
+        @for (p of c.points; track $index) { <tr><th scope="row">{{ label(p.group) }}</th><td>{{ amount(p.value) || 'No data' }}</td></tr> }
+      </tbody>
+    </table>
+  } @else {
+    <p class="chart-note">There is nothing to draw here. The table has the results.</p>
+  }
+}

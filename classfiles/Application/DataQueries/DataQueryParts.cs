@@ -6,8 +6,10 @@ namespace PropertyMaster.Application.DataQueries
 {
     /// <summary>What is left of a query that was not made on the page just now, and what had to be left out.</summary>
     /// <param name="Query">SortField is null when there was none or it was left out.</param>
+    /// <param name="GroupingLost">It asked for groups, but no group or no total is left: it is a list now.</param>
     public sealed record KeptQueryParts(
-        SuggestedDataQuery Query, IReadOnlyList<string> DroppedColumns, IReadOnlyList<DataQueryCondition> DroppedConditions, string? DroppedSort);
+        SuggestedDataQuery Query, IReadOnlyList<string> DroppedColumns, IReadOnlyList<DataQueryCondition> DroppedConditions, string? DroppedSort,
+        IReadOnlyList<SuggestedGroup> DroppedGroups, IReadOnlyList<SuggestedTotal> DroppedTotals, bool GroupingLost);
 
     /// <summary>
     /// Checks a query part by part with the validator of the run endpoint: the AI's answer, and a saved query whose
@@ -17,7 +19,8 @@ namespace PropertyMaster.Application.DataQueries
     {
         /// <param name="dataSet">From <see cref="DataQueryCatalog.ForUser"/>.</param>
         public static KeptQueryParts Keep(DataSetDefinition dataSet, IEnumerable<string> columns, string match,
-            IEnumerable<DataQueryCondition> conditions, string? sortField, string sortDirection)
+            IEnumerable<DataQueryCondition> conditions, string? sortField, string sortDirection,
+            IReadOnlyCollection<SuggestedGroup>? groupBy = null, IReadOnlyCollection<SuggestedTotal>? totals = null)
         {
             var anyColumn = new List<string?> { dataSet.Fields[0].Key };
             bool Passes(DataQueryRequest request)
@@ -26,11 +29,20 @@ namespace PropertyMaster.Application.DataQueries
                 catch (InputValidationException) { return false; }
             }
 
+            var (groups, droppedGroups) = Split(groupBy, DataGrouping.MaxFields, g => g.Field,
+                g => Passes(new() { GroupBy = new() { Sent(g) }, Totals = new() { new() { Kind = "count" } } }));
+            var anyGroup = dataSet.Fields.Where(f => f.CanGroup && f.Type != DataFieldType.Date).Take(1).Select(f => (DataQueryGroup?)new DataQueryGroup { Field = f.Key }).ToList();
+            var (keptTotals, droppedTotals) = Split(totals, DataGrouping.MaxTotals, t => (t.Kind, t.Field ?? ""),
+                t => Passes(new() { GroupBy = anyGroup, Totals = new() { Sent(t) } }));
+            var grouped = groups.Count > 0 && keptTotals.Count > 0;
+            var groupingLost = !grouped && (groupBy is { Count: > 0 } || totals is { Count: > 0 });
+
             var keptColumns = new List<string>();
             var droppedColumns = new List<string>();
-            foreach (var key in columns.Distinct())
-                (keptColumns.Count < DataQueryValidator.MaxColumns && Passes(new() { Columns = new() { key } }) ? keptColumns : droppedColumns).Add(key);
-            if (keptColumns.Count == 0) keptColumns = dataSet.DefaultColumns.Where(key => dataSet.Fields.Any(f => f.Key == key)).ToList();
+            // A field that is grouped by has its column anyway
+            foreach (var key in columns.Distinct().Where(key => !grouped || groups.All(g => g.Field != key)))
+                (!grouped && keptColumns.Count < DataQueryValidator.MaxColumns && Passes(new() { Columns = new() { key } }) ? keptColumns : droppedColumns).Add(key);
+            if (keptColumns.Count == 0 && !grouped) keptColumns = dataSet.DefaultColumns.Where(key => dataSet.Fields.Any(f => f.Key == key)).ToList();
 
             var keptConditions = new List<SuggestedCondition>();
             var droppedConditions = new List<DataQueryCondition>();
@@ -43,10 +55,25 @@ namespace PropertyMaster.Application.DataQueries
             }
 
             var sorted = !string.IsNullOrEmpty(sortField);
-            var sortPasses = sorted && Passes(new() { Columns = anyColumn, SortField = sortField, SortDirection = sortDirection });
+            var sortPasses = sorted && Passes(grouped
+                ? new() { GroupBy = groups.Select(Sent).ToList(), Totals = keptTotals.Select(Sent).ToList(), SortField = sortField, SortDirection = sortDirection }
+                : new() { Columns = anyColumn, SortField = sortField, SortDirection = sortDirection });
             return new KeptQueryParts(
-                new SuggestedDataQuery(dataSet.Key, keptColumns, match, keptConditions, sortPasses ? sortField : null, sortPasses && sortDirection == "desc" ? "desc" : "asc"),
-                droppedColumns, droppedConditions, sorted && !sortPasses ? sortField : null);
+                new SuggestedDataQuery(dataSet.Key, keptColumns, match, keptConditions, sortPasses ? sortField : null, sortPasses && sortDirection == "desc" ? "desc" : "asc",
+                    GroupBy: grouped ? groups : null, Totals: grouped ? keptTotals : null),
+                // The order of groups that are gone needs no word of its own
+                droppedColumns, droppedConditions, sorted && !sortPasses && !groupingLost ? sortField : null, droppedGroups, droppedTotals, groupingLost);
+        }
+
+        private static DataQueryGroup? Sent(SuggestedGroup g) => new() { Field = g.Field, By = g.By };
+        private static DataQueryTotal? Sent(SuggestedTotal t) => new() { Kind = t.Kind, Field = t.Field };
+
+        /// <summary>What passes, up to the limit, and what does not. The same thing twice counts once.</summary>
+        private static (List<T> Kept, List<T> Dropped) Split<T, TKey>(IEnumerable<T>? all, int max, Func<T, TKey> key, Func<T, bool> passes)
+        {
+            var (kept, dropped) = (new List<T>(), new List<T>());
+            foreach (var part in (all ?? Array.Empty<T>()).DistinctBy(key)) (kept.Count < max && passes(part) ? kept : dropped).Add(part);
+            return (kept, dropped);
         }
 
         /// <summary>A value as the run endpoint takes it: text, or a number written out.</summary>

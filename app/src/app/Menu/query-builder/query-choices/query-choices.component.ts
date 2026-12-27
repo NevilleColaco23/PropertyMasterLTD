@@ -2,13 +2,14 @@ import { Component, ElementRef, Injector, afterNextRender, computed, inject, inp
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
-import { Catalog, CatalogField, SortDirection } from '../query-builder.service';
+import { Catalog, CatalogField, QueryGroup, QueryTotal, SortDirection } from '../query-builder.service';
 import {
-  ConditionChoice, QueryChoices, comparisonsOf, conditionOn, findDataSet, findField, hotelsNotSelected, startingChoices, withComparison
+  ConditionChoice, GroupChoices, QueryChoices, comparisonsOf, conditionOn, findDataSet, findField, groupColumns, groupOn, groupsOf, hotelsNotSelected,
+  startingChoices, totalKey, withComparison, withMode, withSort
 } from '../query-builder.logic';
 
 /**
- * The choices of a query: data set, conditions, columns and sort, with Run and Clear. It can be opened and closed.
+ * The choices of a query: data set, conditions, columns (or groups and totals) and sort, with Run and Clear. It can be opened and closed.
  * Every field and comparison comes from the catalog; nothing here knows one by name.
  */
 @Component({
@@ -54,7 +55,7 @@ export class QueryChoicesComponent {
 
   onDataSet(key: string): void {
     const dataSet = findDataSet(this.catalog(), key);
-    if (dataSet) this.choices.set(startingChoices(dataSet));
+    if (dataSet) this.choices.set(withMode(this.catalog(), startingChoices(dataSet), !!this.groups()));
   }
 
   // ---------- conditions ----------
@@ -144,9 +145,80 @@ export class QueryChoicesComponent {
     this.focus('.columns-btn');
   }
 
-  onSortField(key: string): void { this.change({ sortField: key || null }); }
-  onSortDirection(value: string): void { this.change({ sortDirection: value as SortDirection }); }
+  onSortField(key: string): void { this.choices.update(c => withSort(c, key || null, this.sort().sortDirection)); }
+  onSortDirection(value: string): void { this.choices.update(c => withSort(c, this.sort().sortField, value as SortDirection)); }
   onMatch(value: string): void { this.change({ match: value === 'any' ? 'any' : 'all' }); }
+
+  // ---------- groups and totals ----------
+
+  readonly groups = computed(() => groupsOf(this.choices()));
+  /** The order of the mode on screen. */
+  readonly sort = computed(() => this.groups() ?? this.choices());
+  readonly groupFields = computed(() => this.dataSet()?.fields.filter(f => f.canGroup) ?? []);
+  readonly totalFields = computed(() => this.dataSet()?.fields.filter(f => f.canTotal) ?? []);
+  /** A data set without numbers can only be counted. */
+  readonly totalKinds = computed(() => this.catalog().totals.filter(t => t.key === 'count' || this.totalFields().length > 0));
+  /** What the results can be sorted by, with its label. */
+  readonly sortChoices = computed(() => this.groups() ? groupColumns(this.catalog(), this.choices()) : this.sortFields());
+  readonly secondGroup = computed(() => this.groups()?.by[1]?.field ?? '');
+  readonly nextTotal = computed(() => {
+    const totals = this.groups()?.totals ?? [];
+    if (totals.length >= this.catalog().limits.maxTotals) return null;
+    const all: QueryTotal[] = this.totalKinds().flatMap((k): QueryTotal[] =>
+      k.key === 'count' ? [{ kind: k.key, field: null }] : this.totalFields().map(f => ({ kind: k.key, field: f.key })));
+    return all.find(t => totals.every(x => totalKey(x) !== totalKey(t))) ?? null;
+  });
+
+  onMode(grouped: boolean): void { this.showColumns.set(false); this.choices.update(c => withMode(this.catalog(), c, grouped)); }
+
+  isDate(group: QueryGroup): boolean { return findField(this.catalog(), this.choices().dataSet, group.field)?.type === 'date'; }
+
+  /** The other group's field is not offered: the two must differ. */
+  groupFieldsFor(index: number): CatalogField[] {
+    const other = this.groups()?.by[1 - index]?.field;
+    return this.groupFields().filter(f => f.key !== other);
+  }
+
+  onGroup(index: number, key: string): void {
+    const by = [...(this.groups()?.by ?? [])];
+    const field = this.groupFields().find(f => f.key === key);
+    if (field) by[index] = groupOn(field); else by.splice(index, 1);
+    this.changeGroups({ by });
+  }
+
+  onPeriod(index: number, by: string): void { this.changeGroups({ by: this.groups()!.by.map((g, i) => i === index ? { ...g, by } : g) }); }
+
+  onTotalKind(index: number, kind: string): void {
+    const field = kind === 'count' ? null : this.groups()!.totals[index].field ?? this.totalFields()[0]?.key ?? null;
+    this.changeTotal(index, { kind, field });
+  }
+
+  onTotalField(index: number, field: string): void { this.changeTotal(index, { ...this.groups()!.totals[index], field }); }
+
+  addTotal(): void {
+    const next = this.nextTotal(), groups = this.groups();
+    if (!next || !groups) return;
+    this.changeGroups({ totals: [...groups.totals, next] });
+    this.focus('.total:last-of-type select');
+  }
+
+  removeTotal(index: number): void {
+    this.changeGroups({ totals: this.groups()!.totals.filter((_, i) => i !== index) });
+    this.focus('.add-total');
+  }
+
+  private changeTotal(index: number, total: QueryTotal): void {
+    this.changeGroups({ totals: this.groups()!.totals.map((t, i) => i === index ? total : t) });
+  }
+
+  /** An order by something that is gone goes too. */
+  private changeGroups(part: Partial<GroupChoices>): void {
+    const groups = this.groups();
+    if (!groups) return;
+    const next: QueryChoices = { ...this.choices(), groups: { ...groups, ...part } };
+    const known = groupColumns(this.catalog(), next).some(c => c.key === groups.sortField);
+    this.choices.set(known ? next : withSort(next, null, 'asc'));
+  }
 
   // ---------- run ----------
 

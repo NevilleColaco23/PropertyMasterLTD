@@ -12,7 +12,7 @@ namespace PropertyMaster.Application.DataQueries
             {
                 DataFieldType.Number => "number",
                 DataFieldType.Currency => "currency",
-                DataFieldType.Date => "date",
+                DataFieldType.Date => f.Period == DataPeriod.Month ? "month" : "date",
                 _ => "text"
             })).ToList();
 

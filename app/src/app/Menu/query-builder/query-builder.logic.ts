@@ -1,12 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
-  Catalog, CatalogChoice, CatalogComparison, CatalogDataSet, CatalogField, ComparisonValues, QueryRequest, SavedChoices, SortDirection, Suggestion
+  Catalog, CatalogChoice, CatalogComparison, CatalogDataSet, CatalogField, ComparisonValues, QueryGroup, QueryRequest, QueryTotal, SavedChoices, SortDirection, Suggestion
 } from './query-builder.service';
 
 /** One condition row on the screen. The id stays with the row when others are removed. */
 export interface ConditionChoice { id: number; field: string; comparison: string; values: string[]; }
 
-/** Everything the user has chosen. */
+/** What is chosen in "Group and total". The sort field is a group's field, "count" or a total such as "sum_price"; null is the usual order. */
+export interface GroupChoices { by: QueryGroup[]; totals: QueryTotal[]; sortField: string | null; sortDirection: SortDirection; }
+
+/** Everything the user has chosen. The choices of the mode that is not on screen are kept, but not run or saved. */
 export interface QueryChoices {
   dataSet: string;
   columns: string[];
@@ -14,6 +17,8 @@ export interface QueryChoices {
   conditions: ConditionChoice[];
   sortField: string | null;
   sortDirection: SortDirection;
+  grouped?: boolean;
+  groups?: GroupChoices;
 }
 
 let lastId = 0;
@@ -44,6 +49,13 @@ export function startingChoices(dataSet: CatalogDataSet): QueryChoices {
 
 /** The choices the user would have made by hand for this query. */
 export function suggestedChoices(query: Suggestion['query']): QueryChoices {
+  if (query.groupBy?.length && query.totals?.length) {
+    const { sortField, sortDirection } = query;
+    return {
+      ...suggestedChoices({ ...query, groupBy: null, totals: null, sortField: null, sortDirection: 'asc' }), grouped: true,
+      groups: { by: query.groupBy.map(g => ({ ...g })), totals: query.totals.map(t => ({ ...t })), sortField, sortDirection }
+    };
+  }
   return {
     dataSet: query.dataSet,
     columns: [...query.columns],
@@ -52,6 +64,88 @@ export function suggestedChoices(query: Suggestion['query']): QueryChoices {
     sortField: query.sortField,
     sortDirection: query.sortDirection,
   };
+}
+
+// ---------- groups and totals ----------
+
+export interface GroupColumn { key: string; label: string; }
+
+/** The groups and totals of the choices, or null when they are a list. */
+export const groupsOf = (choices: QueryChoices): GroupChoices | null => choices.grouped && choices.groups ? choices.groups : null;
+
+/** A field to group by; a date starts with its months. */
+export const groupOn = (field: CatalogField): QueryGroup => ({ field: field.key, by: field.type === 'date' ? 'month' : null });
+
+/** The key of a total's column, as the API names it. */
+export const totalKey = (t: QueryTotal): string => t.field ? `${t.kind}_${t.field}` : t.kind;
+
+/** The other mode. What was chosen in it before is still there. */
+export function withMode(catalog: Catalog, choices: QueryChoices, grouped: boolean): QueryChoices {
+  const dataSet = findDataSet(catalog, choices.dataSet);
+  if (!dataSet) return choices;
+  if (!grouped) return { ...choices, grouped, columns: choices.columns.length ? choices.columns : startingChoices(dataSet).columns };
+  const first = dataSet.fields.find(f => f.canGroup);
+  if (!first) return choices;
+  return { ...choices, grouped, groups: choices.groups ?? { by: [groupOn(first)], totals: [{ kind: 'count', field: null }], sortField: null, sortDirection: 'asc' } };
+}
+
+/** The field the API keeps the money of this query apart by; none without a total of money. */
+export function splitOf(catalog: Catalog, dataSet: string, totals: QueryTotal[]): CatalogField | undefined {
+  return totals.some(t => findField(catalog, dataSet, t.field)?.type === 'currency')
+    ? findField(catalog, dataSet, findDataSet(catalog, dataSet)?.splitField ?? null) : undefined;
+}
+
+/** The columns of the groups and totals, which are also what they can be sorted by. */
+export function groupColumns(catalog: Catalog, choices: QueryChoices): GroupColumn[] {
+  const groups = groupsOf(choices);
+  if (!groups) return [];
+  const label = (key: string | null) => findField(catalog, choices.dataSet, key)?.label ?? '';
+  const split = splitOf(catalog, choices.dataSet, groups.totals);
+  return [
+    ...groups.by.map(g => ({ key: g.field, label: label(g.field) })),
+    ...(split && groups.by.every(g => g.field !== split.key) ? [{ key: split.key, label: split.label }] : []),
+    ...groups.totals.map(t => ({ key: totalKey(t), label: describeTotal(catalog, choices.dataSet, t) }))
+  ];
+}
+
+/** "Sum of total price", or "Count". */
+export function describeTotal(catalog: Catalog, dataSet: string, total: QueryTotal): string {
+  const kind = catalog.totals.find(t => t.key === total.kind)?.label ?? total.kind;
+  const field = findField(catalog, dataSet, total.field);
+  return field ? `${kind} of ${inSentence(field.label)}` : kind;
+}
+
+/** What the results are sorted by: the chosen order, or for groups the API's usual one. */
+export function sortOf(catalog: Catalog, choices: QueryChoices): { field: string | null; direction: SortDirection } {
+  const groups = groupsOf(choices);
+  if (!groups) return { field: choices.sortField, direction: choices.sortDirection };
+  if (groups.sortField) return { field: groups.sortField, direction: groups.sortDirection };
+  if (findField(catalog, choices.dataSet, groups.by[0]?.field)?.type === 'date') return { field: groups.by[0].field, direction: 'asc' };
+  return { field: groups.totals.length ? totalKey(groups.totals[0]) : null, direction: 'desc' };
+}
+
+export function withSort(choices: QueryChoices, sortField: string | null, sortDirection: SortDirection): QueryChoices {
+  const groups = groupsOf(choices);
+  return groups ? { ...choices, groups: { ...groups, sortField, sortDirection } } : { ...choices, sortField, sortDirection };
+}
+
+/** Whether both show the same columns of groups, or are both lists: then one can take over the order of the other. */
+export function sameShape(a: QueryChoices, b: QueryChoices): boolean {
+  const key = (c: QueryChoices) => JSON.stringify([c.dataSet, groupsOf(c)?.by.map(g => [g.field, g.by]), groupsOf(c)?.totals.map(totalKey)]);
+  return key(a) === key(b);
+}
+
+/** Cancelled rows are in the totals of this query, because no condition says anything about them. */
+export function includesCancelled(catalog: Catalog, choices: QueryChoices): boolean {
+  const without = findDataSet(catalog, choices.dataSet)?.withoutCancelled;
+  return !!without && !!groupsOf(choices) && choices.conditions.every(c => c.field !== without.field);
+}
+
+/** The choices without cancelled rows. Null when one more condition cannot do that: with "any" it would add rows. */
+export function leaveOutCancelled(catalog: Catalog, choices: QueryChoices): QueryChoices | null {
+  const without = findDataSet(catalog, choices.dataSet)?.withoutCancelled;
+  if (!without || choices.conditions.length >= catalog.limits.maxConditions || (choices.conditions.length > 1 && choices.match === 'any')) return null;
+  return { ...choices, match: 'all', conditions: [...choices.conditions, { ...without, id: ++lastId, values: [...without.values] }] };
 }
 
 /** The hotels a condition asks for that are not selected in the app, where the query finds nothing. No selection means all hotels. */
@@ -77,9 +171,11 @@ export function withComparison(catalog: Catalog, dataSet: string, condition: Con
 }
 
 export function buildRequest(catalog: Catalog, choices: QueryChoices, propertyIds: number[], localDate: string, pageSize: number): QueryRequest {
+  const groups = groupsOf(choices);
   return {
     dataSet: choices.dataSet,
-    columns: [...choices.columns],
+    columns: groups ? [] : [...choices.columns],
+    ...(groups ? { groupBy: groups.by.map(g => ({ ...g })), totals: groups.totals.map(t => ({ ...t })) } : {}),
     match: choices.conditions.length > 1 ? choices.match : 'all',
     conditions: choices.conditions.map(c => {
       const field = findField(catalog, choices.dataSet, c.field);
@@ -88,8 +184,8 @@ export function buildRequest(catalog: Catalog, choices: QueryChoices, propertyId
       // An empty box goes as it is: the API answers with a message for that condition
       return { field: c.field, comparison: c.comparison, values: c.values.map(v => isNumber && v !== '' && isFinite(Number(v)) ? Number(v) : v) };
     }),
-    sortField: choices.sortField,
-    sortDirection: choices.sortDirection,
+    sortField: (groups ?? choices).sortField,
+    sortDirection: (groups ?? choices).sortDirection,
     page: 1,
     pageSize,
     propertyIds,
@@ -105,8 +201,8 @@ export function sameQuery(a: QueryRequest, b: QueryRequest): boolean {
 
 /** What is saved of the choices. */
 export function savedChoices(catalog: Catalog, choices: QueryChoices): SavedChoices {
-  const { dataSet, columns, match, conditions, sortField, sortDirection } = buildRequest(catalog, choices, [], '', 1);
-  return { dataSet, columns, match, conditions, sortField, sortDirection };
+  const { page, pageSize, propertyIds, localDate, ...saved } = buildRequest(catalog, choices, [], '', 1);
+  return saved;
 }
 
 /** Whether both would be saved as the same query. The API stores text without spaces around it. */
@@ -123,7 +219,20 @@ export function sameChoices(catalog: Catalog, a: QueryChoices, b: QueryChoices):
 
 // ---------- the sentence ----------
 
-const inSentence = (label: string) => label.charAt(0).toLowerCase() + label.slice(1);
+function inSentence(label: string): string { return label.charAt(0).toLowerCase() + label.slice(1); }
+
+/** "by source and month of check-in, with count and sum of total price, separately for each currency". */
+function describeGroups(catalog: Catalog, dataSet: string, groups: GroupChoices): string {
+  const and = (parts: string[]) => parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+  const by = groups.by.map(g => {
+    const field = inSentence(findField(catalog, dataSet, g.field)?.label ?? '…');
+    const period = catalog.periods.find(p => p.key === g.by)?.label;
+    return period ? `${inSentence(period)} of ${field}` : field;
+  });
+  const split = splitOf(catalog, dataSet, groups.totals);
+  return ` by ${and(by)}, with ${and(groups.totals.map(t => inSentence(describeTotal(catalog, dataSet, t))))}`
+    + (split && groups.by.every(g => g.field !== split.key) ? `, separately for each ${inSentence(split.label)}` : '');
+}
 
 function describeCondition(catalog: Catalog, dataSet: string, condition: ConditionChoice): string {
   const field = findField(catalog, dataSet, condition.field);
@@ -153,12 +262,14 @@ export function describeQuery(catalog: Catalog, choices: QueryChoices): string {
   if (!dataSet) return '';
 
   const conditions = choices.conditions.map(c => describeCondition(catalog, choices.dataSet, c)).filter(Boolean);
-  let text = dataSet.label;
+  const groups = groupsOf(choices);
+  let text = dataSet.label + (groups ? describeGroups(catalog, choices.dataSet, groups) : '');
+  if (groups && conditions.length) text += ',';
   if (conditions.length > 1 && choices.match === 'any') text += ` where any of these is true: ${conditions.join('; ')}`;
   else if (conditions.length) text += ` where ${conditions.join(' and ')}`;
 
-  const sort = findField(catalog, choices.dataSet, choices.sortField);
-  if (sort) text += `, sorted by ${inSentence(sort.label)}${choices.sortDirection === 'desc' ? ' (descending)' : ''}`;
+  const sort = groups ? groupColumns(catalog, choices).find(c => c.key === groups.sortField) : findField(catalog, choices.dataSet, choices.sortField);
+  if (sort) text += `, sorted by ${inSentence(sort.label)}${(groups ?? choices).sortDirection === 'desc' ? ' (descending)' : ''}`;
   return text;
 }
 
@@ -177,6 +288,10 @@ export function formatValue(value: unknown, format: string, currency: string | n
       }
     }
     case 'number': return Number(value).toLocaleString();
+    case 'month': {
+      const [y, m] = String(value).split('-').map(Number);
+      return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+    }
     case 'date': {
       const [y, m, d] = String(value).split('-').map(Number);
       return y && m && d ? new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : String(value);
@@ -184,6 +299,9 @@ export function formatValue(value: unknown, format: string, currency: string | n
     default: return String(value);
   }
 }
+
+/** The name of a group; rows without a value are a group too. */
+export const formatGroup = (value: unknown, format: string): string => formatValue(value, format, null) || '(blank)';
 
 /** The browser's own date as yyyy-MM-dd (not UTC: near midnight that is another day). */
 export function localToday(now = new Date()): string {

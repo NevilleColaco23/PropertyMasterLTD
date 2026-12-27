@@ -32,6 +32,15 @@ namespace PropertyMaster.Application.DataQueries
         /// <summary>The expression gives a guest id; the name is looked up for the rows of the page.</summary>
         public bool IsGuestName { get; init; }
 
+        /// <summary>Rows can be put together by this field.</summary>
+        public bool CanGroup { get; init; }
+
+        /// <summary>Its sum, average, minimum and maximum mean something. Only for numbers and money.</summary>
+        public bool CanTotal { get; init; }
+
+        /// <summary>For a date that rows are put together by: the period of a group.</summary>
+        public DataPeriod? Period { get; init; }
+
         /// <summary>A page the user must also be able to view, besides the data set's own.</summary>
         public string? RequiredPage { get; init; }
     }
@@ -44,6 +53,18 @@ namespace PropertyMaster.Application.DataQueries
     {
         /// <summary>The field with the currency of the row's amounts; null when the data has none.</summary>
         public string? CurrencyField { get; init; }
+
+        /// <summary>
+        /// The field that totals of money are always kept apart by, so different currencies are never added up: the
+        /// currency, or the hotel where the data has none.
+        /// </summary>
+        public string? SplitField { get; init; }
+
+        /// <summary>What to tell the user when the split is not by currency.</summary>
+        public string? SplitNote { get; init; }
+
+        /// <summary>The condition that leaves out cancelled rows; null when there are none.</summary>
+        public DataDefaultConditionDto? WithoutCancelled { get; init; }
 
         /// <summary>What the page starts with: the usual columns, one condition at most, and the sort field.</summary>
         public IReadOnlyList<string> DefaultColumns { get; init; } = Array.Empty<string>();
@@ -99,26 +120,28 @@ namespace PropertyMaster.Application.DataQueries
                 Property("propertyId"),
                 new DataField("guestName", "Guest name", DataFieldType.Text, DataExpressions.Id("guestId"))
                     { CanFilter = false, CanSort = false, IsGuestName = true, RequiredPage = GuestsPage },
-                new DataField("room", "Room", DataFieldType.Text, DataExpressions.Text("roomNumber")),
-                new DataField("bookingDate", "Booking date", DataFieldType.Date, DataExpressions.Date("bookingDate")),
-                new DataField("checkIn", "Check-in", DataFieldType.Date, DataExpressions.CheckIn()),
-                new DataField("checkOut", "Check-out", DataFieldType.Date, DataExpressions.CheckOut()),
-                new DataField("nights", "Nights", DataFieldType.Number, DataExpressions.Nights()),
-                new DataField("guests", "Guests", DataFieldType.Number, DataExpressions.NumberOrZero("numberOfGuests")),
-                new DataField("status", "Status", DataFieldType.Choice, DataExpressions.BookingStatus()) { Choices = Statuses },
-                new DataField("confirmed", "Confirmed", DataFieldType.Boolean, DataExpressions.IsTrue("isConfirmed")),
+                new DataField("room", "Room", DataFieldType.Text, DataExpressions.Text("roomNumber")) { CanGroup = true },
+                new DataField("bookingDate", "Booking date", DataFieldType.Date, DataExpressions.Date("bookingDate")) { CanGroup = true },
+                new DataField("checkIn", "Check-in", DataFieldType.Date, DataExpressions.CheckIn()) { CanGroup = true },
+                new DataField("checkOut", "Check-out", DataFieldType.Date, DataExpressions.CheckOut()) { CanGroup = true },
+                new DataField("nights", "Nights", DataFieldType.Number, DataExpressions.Nights()) { CanGroup = true, CanTotal = true },
+                new DataField("guests", "Guests", DataFieldType.Number, DataExpressions.NumberOrZero("numberOfGuests")) { CanGroup = true, CanTotal = true },
+                new DataField("status", "Status", DataFieldType.Choice, DataExpressions.BookingStatus()) { Choices = Statuses, CanGroup = true },
+                new DataField("confirmed", "Confirmed", DataFieldType.Boolean, DataExpressions.IsTrue("isConfirmed")) { CanGroup = true },
                 MasterId("paymentStatus", "Payment status", "paymentStatusId", PaymentStatuses),
                 MasterId("source", "Source", "bookingSourceId", Sources),
-                new DataField("totalPrice", "Total price", DataFieldType.Currency, DataExpressions.NumberOrZero("totalPrice")),
-                new DataField("tax", "Tax", DataFieldType.Currency, DataExpressions.NumberOrZero("taxAmount")),
-                new DataField("paid", "Paid", DataFieldType.Currency, DataExpressions.Paid()),
-                new DataField("balance", "Unpaid balance", DataFieldType.Currency, DataExpressions.Balance()),
-                new DataField("currency", "Currency", DataFieldType.Text, DataExpressions.Text("currency")),
-                new DataField("cancelledOn", "Cancelled on", DataFieldType.Date, DataExpressions.CancelledOn()),
-                new DataField("cancellationReason", "Cancellation reason", DataFieldType.Text, DataExpressions.Text("cancellationReason"))
+                new DataField("totalPrice", "Total price", DataFieldType.Currency, DataExpressions.NumberOrZero("totalPrice")) { CanTotal = true },
+                new DataField("tax", "Tax", DataFieldType.Currency, DataExpressions.NumberOrZero("taxAmount")) { CanTotal = true },
+                new DataField("paid", "Paid", DataFieldType.Currency, DataExpressions.Paid()) { CanTotal = true },
+                new DataField("balance", "Unpaid balance", DataFieldType.Currency, DataExpressions.Balance()) { CanTotal = true },
+                new DataField("currency", "Currency", DataFieldType.Text, DataExpressions.Text("currency")) { CanGroup = true },
+                new DataField("cancelledOn", "Cancelled on", DataFieldType.Date, DataExpressions.CancelledOn()) { CanGroup = true },
+                new DataField("cancellationReason", "Cancellation reason", DataFieldType.Text, DataExpressions.Text("cancellationReason")) { CanGroup = true }
             })
             {
                 CurrencyField = "currency",
+                SplitField = "currency",
+                WithoutCancelled = new DataDefaultConditionDto("status", "isNoneOf", new[] { "cancelled" }),
                 DefaultColumns = new[] { "bookingId", "guestName", "room", "checkIn", "checkOut", "status", "totalPrice", "balance" },
                 DefaultConditions = new[] { new DataDefaultConditionDto("checkIn", "thisMonth", Array.Empty<string>()) },
                 DefaultSort = "checkIn",
@@ -132,8 +155,8 @@ namespace PropertyMaster.Application.DataQueries
                 Property("propertyId"),
                 new DataField("firstName", "First name", DataFieldType.Text, DataExpressions.Text("firstName", "FirstName")),
                 new DataField("lastName", "Last name", DataFieldType.Text, DataExpressions.Text("lastName", "LastName")),
-                new DataField("nationality", "Nationality", DataFieldType.Text, DataExpressions.Text("nationality")),
-                new DataField("needsDetails", "Needs details", DataFieldType.Boolean, DataExpressions.IsTrue("needsDetails"))
+                new DataField("nationality", "Nationality", DataFieldType.Text, DataExpressions.Text("nationality")) { CanGroup = true },
+                new DataField("needsDetails", "Needs details", DataFieldType.Boolean, DataExpressions.IsTrue("needsDetails")) { CanGroup = true }
             })
             {
                 DefaultColumns = new[] { "property", "firstName", "lastName", "nationality", "needsDetails" },
@@ -145,12 +168,15 @@ namespace PropertyMaster.Application.DataQueries
                 Property("PropertyId"),
                 new DataField("code", "Room code", DataFieldType.Text, DataExpressions.Text("RoomCode")),
                 new DataField("name", "Room name", DataFieldType.Text, DataExpressions.Text("RoomName")),
-                new DataField("type", "Room type", DataFieldType.Text, DataExpressions.Text("roomType", "RoomType")),
-                new DataField("sleeps", "Sleeps", DataFieldType.Number, DataExpressions.Number("capacity", "Capacity")),
-                new DataField("nightlyRate", "Nightly rate", DataFieldType.Currency, DataExpressions.Number("pricePerNight", "PricePerNight")),
-                new DataField("active", "Active", DataFieldType.Boolean, DataExpressions.IsTrue("Active"))
+                new DataField("type", "Room type", DataFieldType.Text, DataExpressions.Text("roomType", "RoomType")) { CanGroup = true },
+                new DataField("sleeps", "Sleeps", DataFieldType.Number, DataExpressions.Number("capacity", "Capacity")) { CanGroup = true, CanTotal = true },
+                new DataField("nightlyRate", "Nightly rate", DataFieldType.Currency, DataExpressions.Number("pricePerNight", "PricePerNight")) { CanTotal = true },
+                new DataField("active", "Active", DataFieldType.Boolean, DataExpressions.IsTrue("Active")) { CanGroup = true }
             })
             {
+                // Neither a room nor a hotel has a currency in this app: two hotels can mean different ones
+                SplitField = "property",
+                SplitNote = "Room rates have no currency, so they are shown for each hotel separately.",
                 DefaultColumns = new[] { "property", "code", "name", "type", "sleeps", "nightlyRate", "active" },
                 DefaultSort = "code",
                 Examples = new[] { "Active rooms that sleep 4 or more" }
@@ -222,13 +248,16 @@ namespace PropertyMaster.Application.DataQueries
         public static DataCatalogDto Describe(IReadOnlyCollection<string> viewablePages, IReadOnlyDictionary<int, string> hotels) => new(
             DataSets.Where(s => viewablePages.Contains(s.Page)).Select(s => ForUser(s, viewablePages, hotels))
                 .Select(s => new DataSetDto(s.Key, s.Label, s.Fields.Select(f => new DataFieldDto(
-                    f.Key, f.Label, Name(f.Type), f.CanFilter, f.CanSort, f.IsProperty,
-                    f.Choices.Select(c => new DataChoiceDto(c.Key, c.Label)).ToList())).ToList(), s.CurrencyField, Defaults(s), s.Examples))
+                    f.Key, f.Label, Name(f.Type), f.CanFilter, f.CanSort, f.CanGroup, f.CanTotal, f.IsProperty,
+                    f.Choices.Select(c => new DataChoiceDto(c.Key, c.Label)).ToList())).ToList(), s.CurrencyField, s.SplitField, s.SplitNote,
+                    s.WithoutCancelled, Defaults(s), s.Examples))
                 .ToList(),
             Comparisons.ToDictionary(c => Name(c.Key), c => (IReadOnlyList<DataComparisonDto>)c.Value
                 .Select(x => new DataComparisonDto(x.Key, x.Label, x.Input.ToString().ToLowerInvariant(), x.Sentence, x.Excludes)).ToList()),
+            Enum.GetValues<DataTotalKind>().Select(k => new DataChoiceDto(DataGrouping.Key(k), DataGrouping.Label(k))).ToList(),
+            Enum.GetValues<DataPeriod>().Select(p => new DataChoiceDto(DataGrouping.Key(p), p.ToString())).ToList(),
             new DataQueryLimitsDto(DataQueryValidator.MaxColumns, DataQueryValidator.MaxConditions, DataQueryValidator.MaxListValues,
-                DataQueryValidator.MaxTextLength, DataQueryValidator.MaxPageSize));
+                DataQueryValidator.MaxTextLength, DataQueryValidator.MaxPageSize, DataGrouping.MaxFields, DataGrouping.MaxTotals, DataGrouping.MaxGroups));
 
         /// <summary>The defaults that are left of a data set from <see cref="ForUser"/>: a field the user may not see is not in it.</summary>
         private static DataSetDefaultsDto Defaults(DataSetDefinition dataSet) => new(
@@ -243,11 +272,12 @@ namespace PropertyMaster.Application.DataQueries
         private static DataChoice Same(string key, string label) => new(key, label, key);
 
         private static DataField Property(string databaseField) =>
-            new("property", "Property", DataFieldType.Choice, "$" + databaseField) { IsProperty = true };
+            new("property", "Property", DataFieldType.Choice, "$" + databaseField) { IsProperty = true, CanGroup = true };
 
         private static DataField MasterId(string key, string label, string databaseField, (long Id, string Key, string Label)[] known) =>
             new(key, label, DataFieldType.Choice, DataExpressions.MasterId(databaseField, known.Select(k => (k.Id, k.Key))))
             {
+                CanGroup = true,
                 Choices = known.Select(k => Same(k.Key, k.Label)).Append(Same(UnknownKey, "Unknown")).ToList()
             };
     }

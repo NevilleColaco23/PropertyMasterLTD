@@ -104,7 +104,7 @@
         <section class="panel results" aria-label="Results" [attr.aria-busy]="!!pending()">
           @if (pending()) { <mat-progress-bar mode="indeterminate" aria-label="Running the query" /> }
 
-          <div class="results-head" [class.quiet]="!pending() && !changed() && !problem() && !exportNote()">
+          <div class="results-head" [class.quiet]="!pending() && !changed() && !problem() && !exportNote() && !groupNotes().length && !cancelledIncluded()">
             <div role="status">
               @if (pending()) {
                 <p class="note">Running the query…</p>
@@ -112,6 +112,15 @@
                 <p class="note changed"><mat-icon>sync_problem</mat-icon> Your choices have changed since these results. Press Run to update them.</p>
               }
             </div>
+            @if (!pending()) {
+              @if (cancelledIncluded()) {
+                <p class="note changed cancelled-note" role="status">
+                  <mat-icon>info</mat-icon> Cancelled bookings are included.
+                  @if (canLeaveOutCancelled()) { <button type="button" class="link-btn" (click)="leaveOutCancelled()">Leave them out</button> }
+                </p>
+              }
+              @for (note of groupNotes(); track note) { <p class="note changed group-note" role="status"><mat-icon>info</mat-icon> {{ note }}</p> }
+            }
             @if (exportNote()) { <p class="note changed export-note" role="alert"><mat-icon>warning_amber</mat-icon> {{ exportNote() }}</p> }
             @if (problem()) { <p class="problem" role="alert"><mat-icon>error_outline</mat-icon> {{ problem() }}</p> }
           </div>
@@ -123,6 +132,16 @@
                 <p>No results. Try fewer or wider conditions.</p>
               </div>
             } @else {
+              @if (chart(); as c) {
+                <div class="view-switch" role="group" aria-label="Show as">
+                  <button type="button" class="as-table" [attr.aria-pressed]="view() === 'table'" (click)="view.set('table')"><mat-icon>table_rows</mat-icon> Table</button>
+                  <button type="button" class="as-chart" [attr.aria-pressed]="view() === 'chart'" (click)="view.set('chart')"><mat-icon>bar_chart</mat-icon> Chart</button>
+                </div>
+                @if (showsChart()) {
+                  <app-group-chart [rows]="c.rows" [group]="c.group" [totals]="c.totals" [split]="c.split" [currencyKey]="c.currencyKey" [period]="c.period" [hasMore]="c.hasMore" />
+                }
+              }
+              @if (!showsChart()) {
               <div class="table-container" tabindex="0" role="region" aria-label="Results table">
                 <table>
                   <thead>
@@ -142,7 +161,7 @@
                     </tr>
                   </thead>
                   <tbody>
-                    @for (row of s.result.rows; track $index) {
+                    @for (row of table()!.rows; track $index) {
                       <tr>
                         @for (c of s.result.columns; track c.key) { <td [class.num]="isNumeric(c)">{{ formatCell(row, c) }}</td> }
                       </tr>
@@ -152,23 +171,26 @@
                   </tbody>
                 </table>
               </div>
+              }
 
               <div class="pager">
                 <button type="button" mat-stroked-button class="export-btn" (click)="exportCsv()" [disabled]="exporting() || !!pending() || changed()">
                   <mat-icon>download</mat-icon> {{ exporting() ? 'Exporting…' : 'Export CSV' }}
                 </button>
+                @if (!showsChart()) {
                 <label>Rows per page
                   <select (change)="setPageSize($any($event.target).value)">
-                    @for (n of pageSizes(); track n) { <option [value]="n" [selected]="n === s.result.pageSize">{{ n }}</option> }
+                    @for (n of pageSizes(); track n) { <option [value]="n" [selected]="n === table()!.pageSize">{{ n }}</option> }
                   </select>
                 </label>
                 <span class="range">{{ range() }}</span>
-                <button mat-icon-button type="button" (click)="goToPage(s.result.page - 1)" [disabled]="s.result.page <= 1" aria-label="Previous page">
+                <button mat-icon-button type="button" (click)="goToPage(table()!.page - 1)" [disabled]="table()!.page <= 1" aria-label="Previous page">
                   <mat-icon>chevron_left</mat-icon>
                 </button>
-                <button mat-icon-button type="button" (click)="goToPage(s.result.page + 1)" [disabled]="s.result.page >= pageCount()" aria-label="Next page">
+                <button mat-icon-button type="button" (click)="goToPage(table()!.page + 1)" [disabled]="table()!.page >= pageCount()" aria-label="Next page">
                   <mat-icon>chevron_right</mat-icon>
                 </button>
+                }
               </div>
             }
           } @else if (!pending() && !problem()) {

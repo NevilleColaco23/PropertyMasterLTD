@@ -8,6 +8,9 @@ namespace PropertyMaster.Application.DataQueries
     /// <summary>Writes the rows of a query as CSV, with the values the table shows.</summary>
     public static class DataQueryCsv
     {
+        /// <summary>The name of the group of rows without a value.</summary>
+        private const string Blank = "(blank)";
+
         public static string Build(DataQueryPlan plan, IEnumerable<BsonDocument> documents, IReadOnlyDictionary<long, string> guestNames)
         {
             // Amounts are plain numbers here, so their currency gets a column of its own when it is not one already
@@ -18,7 +21,7 @@ namespace PropertyMaster.Application.DataQueries
             foreach (var document in documents)
             {
                 var row = DataQueryRows.Row(plan, document, guestNames);
-                csv.Append(string.Join(",", columns.Select(c => Cell(c, row[c.Key])))).Append("\r\n");
+                csv.Append(string.Join(",", columns.Select(c => plan.Grouping != null && row[c.Key] == null && plan.Grouping.Keys.Any(k => k.Key == c.Key) ? Blank : Cell(c, row[c.Key])))).Append("\r\n");
             }
             return csv.ToString();
         }
@@ -30,7 +33,8 @@ namespace PropertyMaster.Application.DataQueries
             // + 0.0 turns "-0" into "0"
             (DataFieldType.Currency, double amount) => (amount + 0.0).ToString("0.00", CultureInfo.InvariantCulture),
             (DataFieldType.Number, double number) => (number + 0.0).ToString("0.##########", CultureInfo.InvariantCulture),
-            (DataFieldType.Date, string date) => date,
+            // A month as in the Revenue report: 2026-01
+            (DataFieldType.Date, string date) => field.Period == DataPeriod.Month ? date[..7] : date,
             _ => Csv.Cell(value.ToString())
         };
     }

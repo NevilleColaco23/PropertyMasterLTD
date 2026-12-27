@@ -1,0 +1,22 @@
+:host { display: block; padding: 14px 16px; }
+
+.pickers { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.pickers:empty { display: none; }
+.pickers label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #475467; }
+.pickers select { height: 34px; border: 1px solid #98a2b3; border-radius: 6px; background: #ffffff; font: inherit; color: #101828; }
+.pickers select:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 1px; }
+
+.chart-note { margin: 10px 0 0; font-size: 13px; color: #475467; }
+
+/* relative and a fixed height: Chart.js follows the size of this box */
+.canvas { position: relative; min-width: 0; margin-top: 12px; }
+
+.for-screen-readers {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

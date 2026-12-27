@@ -14,6 +14,10 @@ export interface CatalogField {
   type: FieldType;
   canFilter: boolean;
   canSort: boolean;
+  /** Rows can be put together by this field. */
+  canGroup: boolean;
+  /** Its sum, average, minimum and maximum can be asked for. */
+  canTotal: boolean;
   /** The choices are the user's hotels, with the property id as key. */
   isProperty: boolean;
   choices: CatalogChoice[];
@@ -24,6 +28,12 @@ export interface CatalogDataSet {
   fields: CatalogField[];
   /** Rows hold their currency under this key when they have a money column. Null: the data has no currency. */
   currencyField: string | null;
+  /** The API always keeps totals of money apart by this field. */
+  splitField: string | null;
+  /** What to tell the user about that; null when it needs no explanation. */
+  splitNote: string | null;
+  /** The condition that leaves out cancelled rows; null when there are none. */
+  withoutCancelled: { field: string; comparison: string; values: string[] } | null;
   defaults: {
     columns: string[];
     conditions: { field: string; comparison: string; values: string[] }[];
@@ -47,12 +57,25 @@ export interface CatalogComparison {
 export interface Catalog {
   dataSets: CatalogDataSet[];
   comparisons: Record<FieldType, CatalogComparison[]>;
-  limits: { maxColumns: number; maxConditions: number; maxListValues: number; maxTextLength: number; maxPageSize: number };
+  /** The kinds of totals; "count" needs no field. */
+  totals: CatalogChoice[];
+  /** What a date can be grouped by: day, week, month. */
+  periods: CatalogChoice[];
+  limits: { maxGroupFields: number; maxTotals: number; maxGroups: number; maxColumns: number; maxConditions: number; maxListValues: number; maxTextLength: number; maxPageSize: number };
 }
+
+/** A field to put rows together by. A date has a period. */
+export interface QueryGroup { field: string; by: string | null; }
+/** A count has no field. */
+export interface QueryTotal { kind: string; field: string | null; }
 
 export interface QueryRequest {
   dataSet: string;
+  /** Empty with groups. */
   columns: string[];
+  /** With totals: groups in place of a list. */
+  groupBy?: QueryGroup[];
+  totals?: QueryTotal[];
   match: 'all' | 'any';
   conditions: { field: string; comparison: string; values: (string | number)[] }[];
   sortField: string | null;
@@ -68,6 +91,9 @@ export interface Suggestion {
   query: {
     dataSet: string;
     columns: string[];
+    /** Null for a list. */
+    groupBy?: QueryGroup[] | null;
+    totals?: QueryTotal[] | null;
     match: 'all' | 'any';
     conditions: { field: string; comparison: string; values: string[] }[];
     sortField: string | null;
@@ -93,9 +119,12 @@ export interface SavedQuery {
 /** The rows of a query as a CSV file. With a limit, the file has only that many of them. */
 export interface ExportedFile { file: Blob; limit: number | null; }
 
-export interface QueryColumn { key: string; label: string; format: 'text' | 'number' | 'currency' | 'date'; }
+export interface QueryColumn { key: string; label: string; format: 'text' | 'number' | 'currency' | 'date' | 'month'; }
 export type QueryRow = Record<string, string | number | null | undefined>;
-export interface QueryResult { columns: QueryColumn[]; rows: QueryRow[]; total: number; page: number; pageSize: number; }
+export interface QueryResult { columns: QueryColumn[]; rows: QueryRow[]; total: number; page: number; pageSize: number;
+  /** There are more groups than the API gives. */
+  hasMore?: boolean;
+}
 
 /** The Query Builder's API. The page shows its own progress, so the full-screen loader stays away. */
 @Injectable({ providedIn: 'root' })

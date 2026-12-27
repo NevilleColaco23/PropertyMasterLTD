@@ -10,7 +10,7 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
     {
         public static BsonValue? Eval(BsonValue e, BsonDocument doc)
         {
-            if (e.IsString && e.AsString.StartsWith('$')) return doc.TryGetValue(e.AsString[1..], out var v) ? v : null;
+            if (e.IsString && e.AsString.StartsWith('$')) return Path(e.AsString[1..], doc);
             if (e.IsBsonArray) return new BsonArray(e.AsBsonArray.Select(x => Eval(x, doc) ?? BsonNull.Value));
             if (e is not BsonDocument op) return e;
 
@@ -31,6 +31,13 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
                 case "$toLower": return One() is { IsBsonNull: false } l ? l.AsString.ToLowerInvariant() : "";
                 case "$trim": return Eval(arg["input"], doc) is { IsBsonNull: false } t ? t.AsString.Trim() : BsonNull.Value;
                 case "$floor": return Math.Floor(One()!.ToDouble());
+                case "$add": return Arg(0)! is { IsValidDateTime: true } date ? new BsonDateTime(date.AsBsonDateTime.MillisecondsSinceEpoch + Arg(1)!.ToInt64()) : Arg(0)!.ToDouble() + Arg(1)!.ToDouble();
+                case "$multiply": return Arg(0)!.ToDouble() * Arg(1)!.ToDouble();
+                case "$year": return One()!.ToUniversalTime().Year;
+                case "$month": return One()!.ToUniversalTime().Month;
+                case "$dateFromParts": return new DateTime(Eval(arg["year"], doc)!.ToInt32(), Eval(arg["month"], doc)!.ToInt32(), 1, 0, 0, 0, DateTimeKind.Utc);
+                case "$literal": return arg;
+                case "$round" when Arg(0) is null or { IsBsonNull: true }: return BsonNull.Value;
                 case "$round": return Math.Round(Arg(0)!.ToDouble(), arg[1].AsInt32);
                 case "$max": return arg.AsBsonArray.Select(x => Eval(x, doc)).Where(x => x is { IsBsonNull: false }).Max(x => x!.ToDouble());
                 case "$divide": return Arg(0)!.ToDouble() / Arg(1)!.ToDouble();
@@ -47,6 +54,13 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
                     return arg["to"].AsString == "string" ? input.ToString()! : input.IsNumeric ? input.ToInt64() : BsonNull.Value;
                 default: throw new NotSupportedException(name);
             }
+        }
+
+        private static BsonValue? Path(string path, BsonDocument doc)
+        {
+            BsonValue? at = doc;
+            foreach (var name in path.Split('.')) at = at is BsonDocument d && d.TryGetValue(name, out var v) ? v : null;
+            return at;
         }
 
         private static bool Truthy(BsonValue? v) => v is { IsBsonNull: false } && (!v.IsBoolean || v.AsBoolean);

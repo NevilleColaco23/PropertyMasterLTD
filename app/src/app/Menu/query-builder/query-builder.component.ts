@@ -15,9 +15,10 @@ import { HelpButtonComponent } from '../../shared/help-button/help-button.compon
 import { QUERY_BUILDER_HELP } from '../../shared/page-help/bookings-help.content';
 import { Catalog, QueryBuilderService, QueryColumn, QueryRequest, QueryResult, QueryRow, SavedQuery, SortDirection, Suggestion } from './query-builder.service';
 import {
-  AskProblem, QueryChoices, QueryProblem, buildRequest, describeQuery, findDataSet, findField, formatValue, hotelsNotSelected, localToday, readAskProblem, readFileError,
-  readProblem, sameQuery, startingChoices, suggestedChoices
+  AskProblem, QueryChoices, QueryProblem, buildRequest, describeQuery, findDataSet, findField, formatGroup, formatValue, groupsOf, hotelsNotSelected, includesCancelled,
+  leaveOutCancelled, localToday, readAskProblem, readFileError, readProblem, sameQuery, sameShape, sortOf, splitOf, startingChoices, suggestedChoices, totalKey, withSort
 } from './query-builder.logic';
+import { GroupChartComponent } from './group-chart/group-chart.component';
 import { QueryChoicesComponent } from './query-choices/query-choices.component';
 import { QuerySentenceComponent } from './query-sentence/query-sentence.component';
 import { RefusedChoices, SavedQueriesComponent } from './saved-queries/saved-queries.component';
@@ -34,7 +35,7 @@ interface ShownQuery extends SentQuery { result: QueryResult; }
 @Component({
   selector: 'app-query-builder',
   standalone: true,
-  imports: [HelpButtonComponent, QueryChoicesComponent, QuerySentenceComponent, SavedQueriesComponent, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
+  imports: [GroupChartComponent, HelpButtonComponent, QueryChoicesComponent, QuerySentenceComponent, SavedQueriesComponent, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
   templateUrl: './query-builder.component.html',
   styleUrl: './query-builder.component.css',
   host: { '(window:focus)': 'readSelection()', '(window:storage)': 'readSelection()' }
@@ -93,7 +94,7 @@ export class QueryBuilderComponent implements OnInit {
   readonly problem = signal<string>('');
   /** The API's message for a condition, by the condition's id. */
   readonly conditionErrors = signal<Record<number, string>>({});
-  private pageSize = 25;
+  private readonly pageSize = signal(25);
 
   // ---------- the file ----------
   readonly exporting = signal(false);
@@ -116,16 +117,66 @@ export class QueryBuilderComponent implements OnInit {
   /** The choices or the selected hotels are no longer those of the results. */
   readonly changed = computed(() => {
     const catalog = this.catalog(), choices = this.choices(), shown = this.shown();
-    return !!catalog && !!choices && !!shown && !sameQuery(buildRequest(catalog, choices, this.propertyIds(), '', this.pageSize), shown.request);
+    return !!catalog && !!choices && !!shown && !sameQuery(buildRequest(catalog, choices, this.propertyIds(), '', this.pageSize()), shown.request);
+  });
+
+  // ---------- groups and totals ----------
+  /** The groups and totals of the results; null for a list. */
+  readonly shownGroups = computed(() => { const shown = this.shown(); return shown ? groupsOf(shown.choices) : null; });
+  /** All groups are here already, so the page turns their pages itself. */
+  private readonly groupPage = signal(1);
+  readonly view = signal<'table' | 'chart'>('table');
+
+  /** What the chart needs. Null when there is none: two group fields, or bars that are amounts of different currencies. */
+  readonly chart = computed(() => {
+    const catalog = this.catalog(), shown = this.shown(), groups = this.shownGroups();
+    if (!catalog || !shown || !groups || groups.by.length !== 1 || !shown.result.rows.length) return null;
+    const { columns, rows, hasMore } = shown.result;
+    const split = splitOf(catalog, shown.request.dataSet, groups.totals);
+    const group = columns.find(c => c.key === groups.by[0].field);
+    if (!group || split?.key === group.key) return null;
+    return {
+      rows, group, totals: columns.filter(c => groups.totals.some(t => totalKey(t) === c.key)), split: columns.find(c => c.key === split?.key) ?? null,
+      currencyKey: findDataSet(catalog, shown.request.dataSet)?.currencyField ?? null, period: groups.by[0].by, hasMore: !!hasMore
+    };
+  });
+  readonly showsChart = computed(() => this.view() === 'chart' && !!this.chart());
+
+  /** Notes above the groups. */
+  readonly groupNotes = computed(() => {
+    const catalog = this.catalog(), shown = this.shown(), groups = this.shownGroups();
+    if (!catalog || !shown || !groups || !shown.result.rows.length) return [];
+    const dataSet = findDataSet(catalog, shown.request.dataSet);
+    const notes: string[] = [];
+    if (shown.result.hasMore) notes.push(`Only the first ${shown.result.rows.length.toLocaleString()} groups are shown. There are more: add conditions or make bigger groups to see them all.`);
+    if (dataSet?.splitNote && splitOf(catalog, dataSet.key, groups.totals)) notes.push(dataSet.splitNote);
+    return notes;
+  });
+  /** Cancelled rows count in these totals and nobody asked for them. */
+  readonly cancelledIncluded = computed(() => {
+    const catalog = this.catalog(), shown = this.shown();
+    return !!catalog && !!shown && shown.result.rows.length > 0 && includesCancelled(catalog, shown.choices);
+  });
+  readonly canLeaveOutCancelled = computed(() => {
+    const catalog = this.catalog(), choices = this.choices();
+    return !!catalog && !!choices && !this.changed() && !!leaveOutCancelled(catalog, choices);
+  });
+
+  /** The page of the table on screen. A list has one page of rows here, groups have all of them. */
+  readonly table = computed(() => {
+    const result = this.shown()?.result;
+    if (!result || !this.shownGroups()) return result ?? null;
+    const pageSize = this.pageSize(), page = this.groupPage();
+    return { ...result, page, pageSize, rows: result.rows.slice((page - 1) * pageSize, page * pageSize) };
   });
 
   readonly pageCount = computed(() => {
-    const result = this.shown()?.result;
-    return result ? Math.max(1, Math.ceil(result.total / result.pageSize)) : 1;
+    const table = this.table();
+    return table ? Math.max(1, Math.ceil(table.total / table.pageSize)) : 1;
   });
 
   readonly range = computed(() => {
-    const r = this.shown()?.result;
+    const r = this.table();
     if (!r) return '';
     if (!r.rows.length) return `0 of ${r.total.toLocaleString()}`;
     const first = (r.page - 1) * r.pageSize + 1;
@@ -169,6 +220,7 @@ export class QueryBuilderComponent implements OnInit {
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(answer => {
       this.pending.set(null);
+      this.groupPage.set(1);
       if (answer?.result) this.shown.set({ ...answer.query, result: answer.result });
       else if (answer?.problem) this.showProblem(answer.problem, answer.query.choices);
     });
@@ -289,7 +341,8 @@ export class QueryBuilderComponent implements OnInit {
     const same = new Set(next.conditions.filter(c => before?.conditions.includes(c)).map(c => c.id));
     this.conditionErrors.update(errors => Object.fromEntries(Object.entries(errors).filter(([id]) => same.has(Number(id)))));
 
-    if (before && before.dataSet === next.dataSet && (before.sortField !== next.sortField || before.sortDirection !== next.sortDirection)) this.repeatSorted();
+    const catalog = this.catalog()!;
+    if (before && sameShape(before, next) && JSON.stringify(sortOf(catalog, before)) !== JSON.stringify(sortOf(catalog, next))) this.repeatSorted();
   }
 
   clear(): void {
@@ -321,7 +374,17 @@ export class QueryBuilderComponent implements OnInit {
     this.removed.set([]);
     this.hotelsPending.set(false);
     this.readSelection();
-    this.send({ request: buildRequest(catalog, choices, this.propertyIds(), localToday(), this.pageSize), choices });
+    this.send({ request: buildRequest(catalog, choices, this.propertyIds(), localToday(), this.pageSize()), choices });
+  }
+
+  /** Adds the condition that leaves out cancelled rows, where the user can see and remove it, and runs again. */
+  leaveOutCancelled(): void {
+    const catalog = this.catalog(), choices = this.choices();
+    const without = catalog && choices && leaveOutCancelled(catalog, choices);
+    if (!without) return;
+    this.stopAsking();
+    this.choices.set(without);
+    this.run();
   }
 
   private send(query: SentQuery): void {
@@ -337,20 +400,25 @@ export class QueryBuilderComponent implements OnInit {
     const last = this.pending() ?? this.shown();
     const choices = this.choices();
     if (!last || !choices || last.request.dataSet !== choices.dataSet) return;
-    const { sortField, sortDirection } = choices;
-    this.send({ request: { ...last.request, sortField, sortDirection, page: 1 }, choices: { ...last.choices, sortField, sortDirection } });
+    const groups = groupsOf(choices);
+    // Other groups or totals were not run yet, and their order means nothing for these
+    if (!!groups !== !!groupsOf(last.choices) || (groups && !sameShape(choices, last.choices))) return;
+    const { sortField, sortDirection } = groups ?? choices;
+    this.send({ request: { ...last.request, sortField, sortDirection, page: 1 }, choices: withSort(last.choices, sortField, sortDirection) });
   }
 
   goToPage(page: number): void {
     const shown = this.shown();
     if (!shown || this.pending() || page < 1 || page > this.pageCount()) return;
+    if (this.shownGroups()) return this.groupPage.set(page);
     this.send({ request: { ...shown.request, page }, choices: shown.choices });
   }
 
   setPageSize(value: string): void {
-    this.pageSize = Number(value);
+    this.pageSize.set(Number(value));
+    this.groupPage.set(1);
     const last = this.pending() ?? this.shown();
-    if (last) this.send({ request: { ...last.request, page: 1, pageSize: this.pageSize }, choices: last.choices });
+    if (last && !groupsOf(last.choices)) this.send({ request: { ...last.request, page: 1, pageSize: this.pageSize() }, choices: last.choices });
   }
 
   /** Downloads every row of what the results show, not only this page. */
@@ -369,7 +437,7 @@ export class QueryBuilderComponent implements OnInit {
         link.download = `${shown.request.dataSet}_${localToday()}.csv`;   // never the name of a saved query: it can hold a guest's name
         link.click();
         URL.revokeObjectURL(url);
-        if (limit) this.exportNote.set(`The file has only the first ${limit.toLocaleString()} rows. There are more: add conditions to get them in smaller files.`);
+        if (limit) this.exportNote.set(`The file has only the first ${limit.toLocaleString()} ${groupsOf(shown.choices) ? 'groups' : 'rows'}. There are more: add conditions to get them in smaller files.`);
       },
       error: async (error: unknown) => {
         const reason = await readFileError(error);
@@ -397,8 +465,9 @@ export class QueryBuilderComponent implements OnInit {
   // ---------- table ----------
 
   canSort(column: QueryColumn): boolean {
-    const shown = this.shown(), catalog = this.catalog();
-    return !!shown && !!catalog && shown.request.dataSet === this.choices()?.dataSet
+    const shown = this.shown(), catalog = this.catalog(), choices = this.choices();
+    if (this.shownGroups()) return !!choices && sameShape(shown!.choices, choices);
+    return !!shown && !!catalog && !!choices && !groupsOf(choices) && shown.request.dataSet === this.choices()?.dataSet
       && !!findField(catalog, shown.request.dataSet, column.key)?.canSort;
   }
 
@@ -406,16 +475,17 @@ export class QueryBuilderComponent implements OnInit {
     const choices = this.choices(), shown = this.shown();
     if (!choices || !shown || !this.canSort(column)) return;
     this.stopAsking();
-    const { sortField, sortDirection } = shown.request;
+    const { field: sortField, direction: sortDirection } = sortOf(this.catalog()!, shown.choices);
     // As in the reports: numbers and dates start with the biggest or latest, text with A
     const direction: SortDirection = sortField === column.key ? (sortDirection === 'asc' ? 'desc' : 'asc') : column.format === 'text' ? 'asc' : 'desc';
-    this.choices.set({ ...choices, sortField: column.key, sortDirection: direction });
+    this.choices.set(withSort(choices, column.key, direction));
     this.repeatSorted();
   }
 
   sortedBy(column: QueryColumn): SortDirection | null {
-    const request = this.shown()?.request;
-    return request?.sortField === column.key ? request.sortDirection : null;
+    const shown = this.shown();
+    const sort = shown ? sortOf(this.catalog()!, shown.choices) : null;
+    return sort?.field === column.key ? sort.direction : null;
   }
 
   ariaSort(column: QueryColumn): 'ascending' | 'descending' | 'none' {
@@ -427,7 +497,8 @@ export class QueryBuilderComponent implements OnInit {
 
   /** Money shows the currency of its own row. */
   formatCell(row: QueryRow, column: QueryColumn): string {
-    const catalog = this.catalog(), shown = this.shown();
+    const catalog = this.catalog(), shown = this.shown(), groups = this.shownGroups();
+    if (groups && !groups.totals.some(t => totalKey(t) === column.key)) return formatGroup(row[column.key], column.format);
     const key = catalog && shown ? findDataSet(catalog, shown.request.dataSet)?.currencyField : null;
     return formatValue(row[column.key], column.format, key ? String(row[key] ?? '') || null : null);
   }

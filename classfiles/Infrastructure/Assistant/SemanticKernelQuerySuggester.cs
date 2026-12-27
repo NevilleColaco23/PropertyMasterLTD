@@ -78,7 +78,7 @@ public class SemanticKernelQuerySuggester : IQuerySuggester
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["language", "dataSet", "columns", "match", "conditions", "sortField", "sortDirection", "notUnderstood"],
+          "required": ["language", "dataSet", "columns", "match", "conditions", "groupBy", "totals", "sortField", "sortDirection", "notUnderstood"],
           "properties": {
             "language": { "type": "string", "enum": ["en", "de"] },
             "dataSet": { "type": ["string", "null"] },
@@ -94,6 +94,30 @@ public class SemanticKernelQuerySuggester : IQuerySuggester
                   "field": { "type": "string" },
                   "comparison": { "type": "string" },
                   "values": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            },
+            "groupBy": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["field", "by"],
+                "properties": {
+                  "field": { "type": "string" },
+                  "by": { "type": ["string", "null"] }
+                }
+              }
+            },
+            "totals": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["kind", "field"],
+                "properties": {
+                  "kind": { "type": "string" },
+                  "field": { "type": ["string", "null"] }
                 }
               }
             },
@@ -113,10 +137,12 @@ public class SemanticKernelQuerySuggester : IQuerySuggester
         {
             s.Key,
             s.Label,
-            fields = s.Fields.Select(f => new { f.Key, f.Label, f.Type, f.CanFilter, f.CanSort, choices = f.IsProperty ? "hotels" : (object)f.Choices })
+            fields = s.Fields.Select(f => new { f.Key, f.Label, f.Type, f.CanFilter, f.CanSort, f.CanGroup, f.CanTotal, choices = f.IsProperty ? "hotels" : (object)f.Choices })
         }),
         hotels = catalog.DataSets.SelectMany(s => s.Fields).FirstOrDefault(f => f.IsProperty)?.Choices ?? Array.Empty<DataChoiceDto>(),
-        comparisons = catalog.Comparisons.ToDictionary(c => c.Key, c => c.Value.Select(x => new { x.Key, x.Label, x.Values }))
+        comparisons = catalog.Comparisons.ToDictionary(c => c.Key, c => c.Value.Select(x => new { x.Key, x.Label, x.Values })),
+        totals = catalog.Totals.Select(t => t.Key),
+        periods = catalog.Periods.Select(p => p.Key)
     }, Compact);
 
     private static string SystemPrompt(QuerySuggesterRequest request) => $"""
@@ -131,22 +157,32 @@ public class SemanticKernelQuerySuggester : IQuerySuggester
         - Never guess. Everything the sentence asks for that the catalog cannot express goes into notUnderstood: one short note for each part, quoting that part, in the language of the sentence. Leave that part out of the query. If all is expressed, notUnderstood is [].
         - An unknown hotel, status or other choice is not understood: leave out that whole condition and add a note. Never use part of a condition.
         - dataSet: what the list is about. null if none fits.
-        - conditions: only what the sentence asks for{(LeavesOutCancelled(request.Catalog) ? ", with one exception (see \"Cancelled bookings\")" : "")}. Fields with canFilter false cannot be used. match is "all" when every condition must be true, "any" when one is enough. A mix of both cannot be expressed: add a note.
+        - conditions: only what the sentence asks for{(HasBookings(request.Catalog) ? ", with one exception (see \"Cancelled bookings\")" : "")}. Fields with canFilter false cannot be used. match is "all" when every condition must be true, "any" when one is enough. A mix of both cannot be expressed: add a note.
         - values are strings, as many as the comparison's "values" says: none = [], one = 1, two = 2 (the smaller first), days = 1 whole number, list = 1 or more choice keys. Dates are yyyy-MM-dd, numbers are plain digits with a dot for decimals.
         - Keep relative dates relative when a comparison fits exactly ("next 7 days", "this month", "today"). "last" and "next" N days count today as one of the days. Otherwise work out the dates from today, with weeks from Monday to Sunday.
+        - groupBy and totals: only when the sentence asks for figures of groups ("per source", "by month", "how many ... for each", "je Quelle", "pro Monat"), otherwise both []. Then there is one row for each group instead of a list, and columns is [].
+          groupBy has 1 or {request.Catalog.Limits.MaxGroupFields} different fields with canGroup true. "by" is one of the periods for a date field (weeks start on Monday), otherwise null.
+          totals has 1 to {request.Catalog.Limits.MaxTotals} entries. kind is one of the totals. "count" has field null; every other kind needs a field with canTotal true. Use only "count" when the sentence names no other figure.
+          A figure the catalog does not have, a percentage, or a total of everything without any group cannot be expressed: add a note. Never use another figure in its place. Amounts are kept apart by currency (rooms: by hotel) automatically: do not add a group for that.
         - columns: only when the sentence names the columns to show, otherwise [].
-        - sortField: only when the sentence asks for an order, and only a field with canSort true, otherwise null with sortDirection "asc". "Newest", "latest", "highest" are "desc".
+        - sortField: only when the sentence asks for an order, and only a field with canSort true, otherwise null with sortDirection "asc". With groupBy: the field of a group, "count", or kind and field of one of the totals as in "sum_totalPrice". "Newest", "latest", "highest" are "desc".
         - language: the language of the sentence.
-        {(LeavesOutCancelled(request.Catalog) ? CancelledRule : "")}
+        {(HasBookings(request.Catalog) ? RevenueRule + CancelledRule : "")}
         Catalog ("choices": "hotels" means the keys in "hotels"):
         {Describe(request.Catalog)}
         """;
 
-    private static bool LeavesOutCancelled(DataCatalogDto catalog) => catalog.DataSets.Any(s => s.Key == "bookings");
+    private static bool HasBookings(DataCatalogDto catalog) => catalog.DataSets.Any(s => s.Key == "bookings");
+
+    /// <summary>The same date and amount as the Revenue report, so both show the same figures.</summary>
+    internal const string RevenueRule = """
+        - Revenue ("Umsatz") is the sum of totalPrice of bookings. Revenue per day, week or month without another date means groupBy checkIn. This needs no note.
+
+        """;
 
     /// <summary>The one condition the model adds by itself. It is a normal one: the user sees it and can remove it.</summary>
     internal const string CancelledRule = """
-        - Cancelled bookings: when dataSet is "bookings" and the sentence says nothing about cancellations or a booking status, add the condition {"field":"status","comparison":"isNoneOf","values":["cancelled"]}. This needs no note.
+        - Cancelled bookings: when dataSet is "bookings" and the sentence says nothing about cancellations or a booking status, add the condition {"field":"status","comparison":"isNoneOf","values":["cancelled"]}. This needs no note. It applies to a list and in the same way to groups and totals.
           Do not add it when the sentence mentions cancelled bookings or cancellations in any way (also "all bookings including cancelled"), when it asks for a booking status (booked, checked in, checked out, cancelled), or when match is "any".
 
         """;

@@ -21,6 +21,8 @@ namespace PropertyMaster.Application.DataQueries
     {
         public string? DataSet { get; init; }
         public List<string?>? Columns { get; init; }
+        public List<DataQueryGroup?>? GroupBy { get; init; }
+        public List<DataQueryTotal?>? Totals { get; init; }
         public string? Match { get; init; }
         public List<DataQueryCondition?>? Conditions { get; init; }
         public string? SortField { get; init; }
@@ -69,13 +71,16 @@ namespace PropertyMaster.Application.DataQueries
             var plan = DataQueryValidator.Validate(new DataQueryRequest
             {
                 DataSet = sent.DataSet, Columns = sent.Columns, Match = sent.Match, Conditions = sent.Conditions,
+                GroupBy = sent.GroupBy, Totals = sent.Totals,
                 SortField = sent.SortField, SortDirection = sent.SortDirection
             }, DataQueryCatalog.ForUser(dataSet, viewablePages, hotels), DateTime.UtcNow);
 
             return new SavedQueryDocument
             {
                 DataSet = dataSet.Key,
-                Columns = plan.Columns.Select(c => c.Key).ToList(),
+                Columns = plan.Grouping == null ? plan.Columns.Select(c => c.Key).ToList() : new(),
+                GroupBy = plan.Grouping?.By.Select(f => new SavedQueryGroup { Field = f.Key, By = f.Period is { } period ? DataGrouping.Key(period) : null }).ToList(),
+                Totals = plan.Grouping?.Totals.Select(t => new SavedQueryTotal { Kind = DataGrouping.Key(t.Kind), Field = t.Field?.Key }).ToList(),
                 Match = plan.MatchAny ? "any" : "all",
                 Conditions = (sent.Conditions ?? new()).Select((c, i) => new SavedQueryCondition
                 {
@@ -107,12 +112,16 @@ namespace PropertyMaster.Application.DataQueries
                 saved.Query.Conditions.Select(c => new DataQueryCondition
                 {
                     Field = c.Field, Comparison = c.Comparison, Values = c.Values.Select(v => JsonSerializer.SerializeToElement(v)).ToList()
-                }), saved.Query.SortField, saved.Query.SortDirection);
+                }), saved.Query.SortField, saved.Query.SortDirection,
+                saved.Query.GroupBy?.Select(g => new SuggestedGroup(g.Field, g.By)).ToList(), saved.Query.Totals?.Select(t => new SuggestedTotal(t.Kind, t.Field)).ToList());
 
             string Named(string what, string? key) => full.Fields.FirstOrDefault(f => f.Key == key) is { } field
                 ? $"{what} “{field.Label}”" : $"{what} a field that is no longer offered";
 
             return Dto(parts.Query, parts.DroppedColumns.Select(key => Named("the column", key))
+                .Concat(parts.DroppedGroups.Select(g => Named("the group by", g.Field)))
+                .Concat(parts.DroppedTotals.Select(t => Named("the total of", t.Field)))
+                .Concat(parts.GroupingLost ? new[] { "the groups and totals: it opens as a list" } : Array.Empty<string>())
                 // The condition of a hotel holds only its id, and even that is not repeated
                 .Concat(parts.DroppedConditions.Select(c => full.Fields.Any(f => f.IsProperty && f.Key == c.Field) ? HiddenHotel : Named("the condition on", c.Field)))
                 .Concat(parts.DroppedSort is { } sort ? new[] { Named("the sorting by", sort) } : Array.Empty<string>())

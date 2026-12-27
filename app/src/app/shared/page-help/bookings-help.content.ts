@@ -177,10 +177,27 @@ export const QUERY_BUILDER_HELP: HelpGuideData = {
         'Press Change by hand to open the choices.',
         'Under Show, choose what you want a list of. You see only what you have access to.',
         'Add the conditions the rows must meet, or remove them all to see everything.',
-        'Choose the columns and the order.',
+        'Choose the columns and the order. For figures in place of a list, see "Group and total" below.',
         'Press Run, or Enter in a value box.'
       ],
       note: 'The line "Understood as" says in plain words what the results show.'
+    },
+    {
+      id: 'groups', title: 'Group and total', icon: 'bar_chart',
+      steps: [
+        'Under Show, switch from List to Group and total.',
+        'Choose one or two fields to group by. A date can be grouped by day, week (from Monday) or month.',
+        'Choose up to 5 totals: the count, or the sum, average, minimum or maximum of a number or an amount.',
+        'Press Run. With one group field you can switch between Table and Chart.'
+      ],
+      bullets: [
+        'You can also ask in your own words, for example "Revenue per month". That is the total price by check-in date, as in the Revenue report.',
+        'Different currencies are never added up: amounts have one row for each currency, and are sorted within it. Room rates have no currency, so they are shown for each hotel separately.',
+        'When cancelled bookings are in the totals, a note says so. Leave them out adds the condition for you.',
+        'The chart shows one total and one currency at a time, and at most the 20 highest bars. The table has all groups.',
+        'You see at most 1,000 groups. If there are more, a note tells you.',
+        '"(blank)" is the group of rows without a value.'
+      ]
     },
     {
       id: 'conditions', title: 'Conditions', icon: 'filter_alt',
@@ -198,7 +215,7 @@ export const QUERY_BUILDER_HELP: HelpGuideData = {
         'Columns lets you choose the columns and their order. Press Run to see the change.',
         'Click a column heading to sort by it, and click it again to turn the order around.',
         'Changing the page or the order repeats the last query. Other changes wait until you press Run, and a note tells you so.',
-        'Amounts show the currency of their own booking. They are not added up.',
+        'Amounts in a list show the currency of their own booking.',
         'Clear empties the text box, puts back the choices the page starts with and removes the results.'
       ]
     },
@@ -221,7 +238,7 @@ export const QUERY_BUILDER_HELP: HelpGuideData = {
       id: 'export', title: 'Export to CSV', icon: 'download',
       bullets: [
         'Export CSV downloads all rows of the results, not only the page you see, with the same columns and order.',
-        'The file has at most 10,000 rows. If there are more, the page tells you. Add conditions to make smaller files.',
+        'The file has at most 10,000 rows, or 1,000 groups. If there are more, the page tells you. Add conditions to make smaller files.',
         'Amounts are plain numbers, so the file also has a Currency column when there is one.',
         'If your choices have changed, press Run first. An export counts as one query for the limit per minute.'
       ]

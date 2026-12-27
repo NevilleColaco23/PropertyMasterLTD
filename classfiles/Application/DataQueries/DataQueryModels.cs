@@ -12,14 +12,24 @@ namespace PropertyMaster.Application.DataQueries
     public sealed class DataQueryRequest
     {
         public string? DataSet { get; init; }
+        /// <summary>The columns of a list. Not together with GroupBy and Totals.</summary>
         public List<string?>? Columns { get; init; }
+
+        /// <summary>One or two fields. With Totals: one row for each group in place of the rows themselves.</summary>
+        public List<DataQueryGroup?>? GroupBy { get; init; }
+
+        /// <summary>One to five totals of each group.</summary>
+        public List<DataQueryTotal?>? Totals { get; init; }
 
         /// <summary>all (default) or any.</summary>
         public string? Match { get; init; }
 
         public List<DataQueryCondition?>? Conditions { get; init; }
 
-        /// <summary>Empty: newest records first.</summary>
+        /// <summary>
+        /// Empty: newest records first. With groups: the field of a group, "count", or a total such as "sum_totalPrice";
+        /// empty: dates in order, anything else by the first total, highest first.
+        /// </summary>
         public string? SortField { get; init; }
 
         /// <summary>asc (default) or desc.</summary>
@@ -49,19 +59,44 @@ namespace PropertyMaster.Application.DataQueries
         public List<JsonElement>? Values { get; init; }
     }
 
+    /// <summary>A field to put rows together by.</summary>
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed class DataQueryGroup
+    {
+        public string? Field { get; init; }
+
+        /// <summary>day, week (from Monday) or month: needed for a date, and only for a date.</summary>
+        public string? By { get; init; }
+    }
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed class DataQueryTotal
+    {
+        /// <summary>count, sum, average, minimum or maximum.</summary>
+        public string? Kind { get; init; }
+
+        /// <summary>A number or money field; empty for a count.</summary>
+        public string? Field { get; init; }
+    }
+
+    /// <param name="HasMore">Only with groups: there are more than the `Total` groups in this answer, which are the first in the chosen order.</param>
     public sealed record DataQueryResult(
-        IReadOnlyList<ReportColumn> Columns, IReadOnlyList<Dictionary<string, object?>> Rows, long Total, int Page, int PageSize);
+        IReadOnlyList<ReportColumn> Columns, IReadOnlyList<Dictionary<string, object?>> Rows, long Total, int Page, int PageSize, bool HasMore = false);
 
     // ----- The catalog as the client sees it: no collection, field or stored id -----
 
     public sealed record DataCatalogDto(
-        IReadOnlyList<DataSetDto> DataSets, IReadOnlyDictionary<string, IReadOnlyList<DataComparisonDto>> Comparisons, DataQueryLimitsDto Limits);
+        IReadOnlyList<DataSetDto> DataSets, IReadOnlyDictionary<string, IReadOnlyList<DataComparisonDto>> Comparisons,
+        IReadOnlyList<DataChoiceDto> Totals, IReadOnlyList<DataChoiceDto> Periods, DataQueryLimitsDto Limits);
 
     /// <param name="CurrencyField">Rows hold their currency under this key whenever a money column was asked for, also when it is not a column itself. Null: the data has no currency.</param>
+    /// <param name="SplitField">The field that totals of money are always kept apart by. The API adds it by itself.</param>
+    /// <param name="SplitNote">What to tell the user about that; null when it needs no explanation.</param>
+    /// <param name="WithoutCancelled">The condition that leaves out cancelled rows; null when there are none.</param>
     /// <param name="Defaults">What the page starts with, only with fields this user may see.</param>
     /// <param name="Examples">Sentences to offer for the plain English box.</param>
-    public sealed record DataSetDto(string Key, string Label, IReadOnlyList<DataFieldDto> Fields, string? CurrencyField, DataSetDefaultsDto Defaults,
-        IReadOnlyList<string> Examples);
+    public sealed record DataSetDto(string Key, string Label, IReadOnlyList<DataFieldDto> Fields, string? CurrencyField, string? SplitField, string? SplitNote,
+        DataDefaultConditionDto? WithoutCancelled, DataSetDefaultsDto Defaults, IReadOnlyList<string> Examples);
 
     public sealed record DataSetDefaultsDto(
         IReadOnlyList<string> Columns, IReadOnlyList<DataDefaultConditionDto> Conditions, string? SortField, string SortDirection);
@@ -70,7 +105,7 @@ namespace PropertyMaster.Application.DataQueries
 
     /// <param name="IsProperty">The choices are the user's hotels, with the property id as key.</param>
     public sealed record DataFieldDto(
-        string Key, string Label, string Type, bool CanFilter, bool CanSort, bool IsProperty, IReadOnlyList<DataChoiceDto> Choices);
+        string Key, string Label, string Type, bool CanFilter, bool CanSort, bool CanGroup, bool CanTotal, bool IsProperty, IReadOnlyList<DataChoiceDto> Choices);
 
     public sealed record DataChoiceDto(string Key, string Label);
 
@@ -79,5 +114,6 @@ namespace PropertyMaster.Application.DataQueries
     /// <param name="Excludes">The chosen values are left out, not asked for ("is none of").</param>
     public sealed record DataComparisonDto(string Key, string Label, string Values, string Sentence, bool Excludes);
 
-    public sealed record DataQueryLimitsDto(int MaxColumns, int MaxConditions, int MaxListValues, int MaxTextLength, int MaxPageSize);
+    public sealed record DataQueryLimitsDto(int MaxColumns, int MaxConditions, int MaxListValues, int MaxTextLength, int MaxPageSize,
+        int MaxGroupFields, int MaxTotals, int MaxGroups);
 }

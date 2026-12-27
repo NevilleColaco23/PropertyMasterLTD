@@ -49,5 +49,21 @@
   { "id": "q-de-08", "language": "de", "text": "Wie wird das Wetter am Wochenende?",
     "accepted": [] },
   { "id": "q-de-09", "language": "de", "text": "Stornierte Buchungen im Alpine Lodge",
-    "accepted": [ { "dataSet": "bookings", "conditions": [ { "field": "status", "comparison": "isAnyOf", "values": ["cancelled"] }, { "field": "property", "comparison": "isAnyOf", "values": ["2"] } ] } ] }
+    "accepted": [ { "dataSet": "bookings", "conditions": [ { "field": "status", "comparison": "isAnyOf", "values": ["cancelled"] }, { "field": "property", "comparison": "isAnyOf", "values": ["2"] } ] } ] },
+  { "id": "q-en-15", "language": "en", "text": "Revenue per month",
+    "accepted": [ { "dataSet": "bookings", "conditions": [ { "field": "status", "comparison": "isNoneOf", "values": ["cancelled"] } ], "groupBy": [ { "field": "checkIn", "by": "month" } ], "totals": [ { "kind": "sum", "field": "totalPrice" } ] } ] },
+  { "id": "q-en-16", "language": "en", "text": "How many bookings are there per source?",
+    "accepted": [ { "dataSet": "bookings", "conditions": [ { "field": "status", "comparison": "isNoneOf", "values": ["cancelled"] } ], "groupBy": [ { "field": "source" } ], "totals": [ { "kind": "count" } ] } ] },
+  { "id": "q-en-17", "language": "en", "text": "Average nightly rate by room type",
+    "accepted": [ { "dataSet": "rooms", "conditions": [], "groupBy": [ { "field": "type" } ], "totals": [ { "kind": "average", "field": "nightlyRate" } ] } ] },
+  { "id": "q-en-18", "language": "en", "text": "Number of cancelled bookings by source and check-in week",
+    "accepted": [ { "dataSet": "bookings", "conditions": [ { "field": "status", "comparison": "isAnyOf", "values": ["cancelled"] } ], "groupBy": [ { "field": "source" }, { "field": "checkIn", "by": "week" } ], "totals": [ { "kind": "count" } ] } ] },
+  { "id": "q-en-19", "language": "en", "text": "Median nightly rate of the rooms by hotel", "notUnderstood": true,
+    "accepted": [ { "dataSet": "rooms", "conditions": [] } ] },
+  { "id": "q-de-10", "language": "de", "text": "Umsatz pro Monat",
+    "accepted": [ { "dataSet": "bookings", "conditions": [ { "field": "status", "comparison": "isNoneOf", "values": ["cancelled"] } ], "groupBy": [ { "field": "checkIn", "by": "month" } ], "totals": [ { "kind": "sum", "field": "totalPrice" } ] } ] },
+  { "id": "q-de-11", "language": "de", "text": "Anzahl der Gäste je Nationalität, die meisten zuerst",
+    "accepted": [ { "dataSet": "guests", "conditions": [], "groupBy": [ { "field": "nationality" } ], "totals": [ { "kind": "count" } ], "sortField": "count", "sortDirection": "desc" } ] },
+  { "id": "q-de-12", "language": "de", "text": "Offener Betrag je Hotel",
+    "accepted": [ { "dataSet": "bookings", "conditions": [ { "field": "status", "comparison": "isNoneOf", "values": ["cancelled"] } ], "groupBy": [ { "field": "property" } ], "totals": [ { "kind": "sum", "field": "balance" } ] } ] }
 ]

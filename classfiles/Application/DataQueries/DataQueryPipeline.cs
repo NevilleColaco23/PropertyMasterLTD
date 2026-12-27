@@ -12,6 +12,7 @@ namespace PropertyMaster.Application.DataQueries
         public const string RowsKey = "rows";
         public const string TotalKey = "total";
         private const string SortKey = "_sort";
+        private const string SplitKey = "_split";
 
         /// <summary>One page of rows and the total, in one document.</summary>
         /// <param name="propertyIds">The permitted properties. Must not be empty: with none, the database is not asked at all.</param>
@@ -32,7 +33,7 @@ namespace PropertyMaster.Application.DataQueries
             return stages;
         }
 
-        /// <summary>The first rows of the same query, each as a document of its own: so many do not fit in one (16 MB).</summary>
+        /// <summary>The first rows, or groups, of the same query, each as a document of its own: so many do not fit in one (16 MB).</summary>
         public static List<BsonDocument> BuildRows(DataQueryPlan plan, IReadOnlyCollection<int> propertyIds, int limit)
         {
             var (stages, sort) = Matching(plan, propertyIds);
@@ -57,6 +58,8 @@ namespace PropertyMaster.Application.DataQueries
                 stages.Add(new BsonDocument("$match", new BsonDocument(plan.MatchAny ? "$or" : "$and",
                     new BsonArray(plan.Conditions.Select(c => Condition(c, plan.Today))))));
 
+            if (plan.Grouping is { } grouping) return (stages, Group(stages, plan, grouping));
+
             var sort = new BsonDocument();
             if (plan.Sort is { } by)
             {
@@ -74,13 +77,67 @@ namespace PropertyMaster.Application.DataQueries
             return (stages, sort);
         }
 
+        /// <summary>
+        /// Puts the rows that are left into groups and gives the order of the groups. After it a document has the same
+        /// keys as the columns. The field that keeps money apart is always part of the group.
+        /// </summary>
+        private static BsonDocument Group(List<BsonDocument> stages, DataQueryPlan plan, DataGrouping grouping)
+        {
+            var id = new BsonDocument(grouping.Keys.Select(f => new BsonElement(f.Key, f switch
+            {
+                { Period: { } period } => DataExpressions.PeriodStart("$" + f.Key, period),
+                { Type: DataFieldType.Text } => DataExpressions.Trimmed("$" + f.Key),
+                _ => "$" + f.Key
+            })));
+            var group = new BsonDocument("_id", id);
+            var shape = new BsonDocument("_id", 1);
+            foreach (var key in grouping.Keys) shape.Add(key.Key, "$_id." + key.Key);
+            foreach (var total in grouping.Totals)
+            {
+                group.Add(total.Key, total.Kind switch
+                {
+                    DataTotalKind.Count => new BsonDocument("$sum", 1),
+                    DataTotalKind.Sum => new BsonDocument("$sum", "$" + total.Field!.Key),
+                    DataTotalKind.Average => new BsonDocument("$avg", "$" + total.Field!.Key),
+                    DataTotalKind.Minimum => new BsonDocument("$min", "$" + total.Field!.Key),
+                    DataTotalKind.Maximum => new BsonDocument("$max", "$" + total.Field!.Key),
+                    _ => throw new InvalidOperationException($"Total '{total.Kind}' is in the catalog but not in the pipeline builder.")
+                });
+                // Rounded here, so the table, the chart, the file and the order all use the same amount
+                shape.Add(total.Key, new BsonDocument("$round", new BsonArray { "$" + total.Key, 2 }));
+            }
+            stages.Add(new BsonDocument("$group", group));
+            stages.Add(new BsonDocument("$project", shape));
+
+            var (by, descending) = plan.Sort is { } chosen ? (chosen, plan.Descending) : grouping.DefaultSort;
+            var sort = new BsonDocument();
+            // 10,000 INR is not more than 500 EUR: amounts are only compared within one currency (or hotel)
+            if (by.Type == DataFieldType.Currency) sort.Add(SortKeyOf(grouping.Split!, SplitKey), 1);
+            sort.Add(SortKeyOf(by, SortKey), descending ? -1 : 1);
+            sort.Add("_id", 1);
+            return sort;
+
+            string SortKeyOf(DataField field, string labelKey)
+            {
+                if (field.Type != DataFieldType.Choice || field.Choices.Count == 0) return field.Key;
+                stages.Add(new BsonDocument("$addFields", new BsonDocument(labelKey, LabelOf(field))));
+                return labelKey;
+            }
+        }
+
         /// <summary>Only the fields the query uses, under their catalog keys.</summary>
         private static BsonDocument Fields(DataQueryPlan plan)
         {
             var project = new BsonDocument("_id", 1);
-            var used = plan.Columns.Concat(plan.Conditions.Select(c => c.Field));
-            if (plan.Sort != null) used = used.Append(plan.Sort);
-            if (plan.RowCurrency != null) used = used.Append(plan.RowCurrency);
+            var used = plan.Conditions.Select(c => c.Field);
+            if (plan.Grouping is { } grouping)
+                used = grouping.Keys.Concat(grouping.Totals.Select(t => t.Field).OfType<DataField>()).Concat(used);
+            else
+            {
+                used = plan.Columns.Concat(used);
+                if (plan.Sort != null) used = used.Append(plan.Sort);
+                if (plan.RowCurrency != null) used = used.Append(plan.RowCurrency);
+            }
             foreach (var field in used.DistinctBy(f => f.Key)) project.Add(field.Key, field.Expression);
             return project;
         }

@@ -1,5 +1,8 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { ConditionChoice, QueryChoices, buildRequest, describeQuery, localToday, readProblem, startingChoices, withComparison } from './query-builder.logic';
+import {
+  ConditionChoice, GroupChoices, QueryChoices, buildRequest, describeQuery, groupColumns, includesCancelled, leaveOutCancelled, localToday, readProblem, sameChoices, savedChoices,
+  sortOf, startingChoices, suggestedChoices, withComparison, withMode
+} from './query-builder.logic';
 import { testCatalog } from './query-builder.testing';
 
 describe('Query Builder logic', () => {
@@ -64,6 +67,64 @@ describe('Query Builder logic', () => {
       expect(say({ conditions: [cond('room', 'is', '')], sortField: null })).toBe('Bookings where room is …');
       expect(say({ conditions: [cond('state', 'any')], sortField: null })).toBe('Bookings where status is …');
       expect(say({ conditions: [cond('room', 'is', '$& {1}')], sortField: null })).toBe('Bookings where room is “$& {1}”');
+    });
+  });
+
+  describe('groups and totals', () => {
+    const grouped = (groups: Partial<GroupChoices> = {}, over: Partial<QueryChoices> = {}): QueryChoices => ({
+      ...choose({ conditions: [], ...over }), grouped: true,
+      groups: { by: [{ field: 'state', by: null }], totals: [{ kind: 'count', field: null }, { kind: 'sum', field: 'owed' }], sortField: null, sortDirection: 'asc', ...groups }
+    });
+    const say = (choices: QueryChoices) => describeQuery(catalog, choices);
+
+    it('the sentence says the groups, the totals and what money is kept apart by', () => {
+      expect(say(grouped())).toBe('Bookings by status, with count and sum of unpaid balance, separately for each currency');
+      expect(say(grouped({ by: [{ field: 'arrival', by: 'month' }, { field: 'state', by: null }], totals: [{ kind: 'count', field: null }], sortField: 'count', sortDirection: 'desc' },
+        { conditions: [cond('state', 'any', 'a')] }))).toBe('Bookings by month of check-in and status, with count, where status is Booked, sorted by count (descending)');
+      expect(say(grouped({ by: [{ field: 'money', by: null }] }))).toBe('Bookings by currency, with count and sum of unpaid balance');
+      expect(say({ ...withMode(catalog, startingChoices(catalog.dataSets[1]), true), groups: { by: [{ field: 'kind', by: null }], totals: [{ kind: 'average', field: 'rate' }], sortField: null, sortDirection: 'asc' } }))
+        .toBe('Rooms by room type, with average of nightly rate, separately for each property');
+    });
+
+    it('the request has the groups and totals and no columns; a list has neither', () => {
+      const request = buildRequest(catalog, grouped({ sortField: 'sum_owed', sortDirection: 'desc' }), [5], '2026-03-15', 25);
+      expect(request.columns).toEqual([]);
+      expect(request.groupBy).toEqual([{ field: 'state', by: null }]);
+      expect(request.totals).toEqual([{ kind: 'count', field: null }, { kind: 'sum', field: 'owed' }]);
+      expect([request.sortField, request.sortDirection]).toEqual(['sum_owed', 'desc']);
+      expect('groupBy' in buildRequest(catalog, choose(), [5], '2026-03-15', 25)).toBeFalse();
+    });
+
+    it('the other mode is kept, but only the one on screen counts', () => {
+      const list = withMode(catalog, grouped(), false);
+      expect(list.columns).toEqual(['room', 'who', 'arrival', 'owed']);
+      expect(savedChoices(catalog, list).groupBy).toBeUndefined();
+      expect(withMode(catalog, list, true).groups).toEqual(grouped().groups);
+      expect(sameChoices(catalog, list, choose({ conditions: [] }))).toBeTrue();
+      expect(sameChoices(catalog, list, grouped())).toBeFalse();
+    });
+
+    it('a suggestion or saved query with groups opens as groups, and still has columns for a list', () => {
+      const saved = savedChoices(catalog, grouped());
+      const opened = suggestedChoices({ ...saved, conditions: [] });
+      expect(sameChoices(catalog, opened, grouped())).toBeTrue();
+      expect(withMode(catalog, opened, false).columns.length).toBeGreaterThan(0);
+    });
+
+    it('knows the columns, and the usual order: dates as they come, others by the first total', () => {
+      expect(groupColumns(catalog, grouped()).map(c => `${c.key}: ${c.label}`)).toEqual(['state: Status', 'money: Currency', 'count: Count', 'sum_owed: Sum of unpaid balance']);
+      expect(sortOf(catalog, grouped())).toEqual({ field: 'count', direction: 'desc' });
+      expect(sortOf(catalog, grouped({ by: [{ field: 'arrival', by: 'week' }] }))).toEqual({ field: 'arrival', direction: 'asc' });
+    });
+
+    it('cancelled bookings are left out with a condition, but not where it would add rows', () => {
+      expect(includesCancelled(catalog, grouped())).toBeTrue();
+      expect(includesCancelled(catalog, choose({ conditions: [] }))).toBeFalse();   // a list
+      const without = leaveOutCancelled(catalog, grouped({}, { match: 'any', conditions: [cond('nights', 'gt', '2')] }))!;
+      expect(without.match).toBe('all');
+      expect(without.conditions.map(c => [c.field, c.comparison, ...c.values])).toEqual([['nights', 'gt', '2'], ['state', 'not', 'c']]);
+      expect(includesCancelled(catalog, without)).toBeFalse();
+      expect(leaveOutCancelled(catalog, grouped({}, { match: 'any', conditions: [cond('nights', 'gt', '2'), cond('room', 'none')] }))).toBeNull();
     });
   });
 

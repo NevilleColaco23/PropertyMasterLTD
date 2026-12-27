@@ -13,6 +13,9 @@ namespace PropertyMaster.Application.DataQueries
         DataSetDefinition DataSet, IReadOnlyList<DataField> Columns, bool MatchAny, IReadOnlyList<PlannedCondition> Conditions,
         DataField? Sort, bool Descending, int Page, int PageSize, DateTime Today)
     {
+        /// <summary>Set in the "Group and total" mode. The columns are then the groups and totals, and Sort is one of them.</summary>
+        public DataGrouping? Grouping { get; init; }
+
         /// <summary>
         /// The currency of the rows, when a money column was asked for. Read along with the columns and put in every
         /// row, but not a column: it does not count for the limit and is not in the result's columns.
@@ -39,7 +42,8 @@ namespace PropertyMaster.Application.DataQueries
         /// <param name="utcNow">Used for "today" only when the browser sent no date.</param>
         public static DataQueryPlan Validate(DataQueryRequest request, DataSetDefinition dataSet, DateTime utcNow)
         {
-            var columns = Columns(request.Columns, dataSet);
+            var grouping = Grouping(request, dataSet);
+            var columns = grouping?.Columns ?? Columns(request.Columns, dataSet);
 
             var matchAny = request.Match switch
             {
@@ -55,7 +59,7 @@ namespace PropertyMaster.Application.DataQueries
             DataField? sort = null;
             if (!string.IsNullOrEmpty(request.SortField))
             {
-                sort = Field(dataSet, request.SortField) ?? throw Refuse("sort", "The sort field is not available.");
+                sort = (grouping == null ? Field(dataSet, request.SortField) : columns.FirstOrDefault(c => c.Key == request.SortField)) ?? throw Refuse("sort", "The sort field is not available.");
                 if (!sort.CanSort) throw Refuse("sort", $"{sort.Label} cannot be sorted.");
             }
 
@@ -69,7 +73,8 @@ namespace PropertyMaster.Application.DataQueries
             if (request.Page is < 1 or > MaxPage) throw Refuse("page", $"Page must be between 1 and {MaxPage}.");
             if (request.PageSize is < 1 or > MaxPageSize) throw Refuse("pageSize", $"Page size must be between 1 and {MaxPageSize}.");
 
-            return new DataQueryPlan(dataSet, columns, matchAny, conditions, sort, descending, request.Page, request.PageSize, Today(request.LocalDate, utcNow));
+            return new DataQueryPlan(dataSet, columns, matchAny, conditions, sort, descending, request.Page, request.PageSize, Today(request.LocalDate, utcNow))
+                { Grouping = grouping };
         }
 
         /// <summary>The browser's date, or the UTC day when it sent none.</summary>
@@ -77,6 +82,45 @@ namespace PropertyMaster.Application.DataQueries
         {
             if (string.IsNullOrEmpty(localDate)) return DateTime.SpecifyKind(utcNow.Date, DateTimeKind.Utc);
             return TryDay(localDate, out var day) ? day : throw Refuse("localDate", "The local date must look like 2026-01-31.");
+        }
+
+        /// <summary>The groups and totals, or null for a list.</summary>
+        private static DataGrouping? Grouping(DataQueryRequest request, DataSetDefinition dataSet)
+        {
+            var groups = request.GroupBy ?? new List<DataQueryGroup?>();
+            var totals = request.Totals ?? new List<DataQueryTotal?>();
+            if (groups.Count == 0 && totals.Count == 0) return null;
+            if (groups.Count is 0 or > DataGrouping.MaxFields) throw Refuse("groupBy", $"Group by 1 to {DataGrouping.MaxFields} fields.");
+            if (totals.Count is 0 or > DataGrouping.MaxTotals) throw Refuse("totals", $"Choose 1 to {DataGrouping.MaxTotals} totals.");
+            if (request.Columns is { Count: > 0 }) throw Refuse("columns", "Columns cannot be chosen together with groups.");
+
+            var by = groups.Select(g => Group(g, dataSet)).ToList();
+            if (by.DistinctBy(f => f.Key).Count() < by.Count) throw Refuse("groupBy", "Group by two different fields.");
+            var planned = totals.Select(t => Total(t, dataSet)).ToList();
+            if (planned.DistinctBy(t => t.Key).Count() < planned.Count) throw Refuse("totals", "The same total is chosen twice.");
+
+            // Never left to the client, and never added up when the field is missing
+            var split = planned.Any(t => t.Field?.Type == DataFieldType.Currency)
+                ? Field(dataSet, dataSet.SplitField) ?? throw Refuse("totals", "Totals of money are not available here.") : null;
+            return new DataGrouping(by, split, planned);
+        }
+
+        private static DataField Group(DataQueryGroup? sent, DataSetDefinition dataSet)
+        {
+            var field = Field(dataSet, sent?.Field) ?? throw Refuse("groupBy", "A field to group by is not available.");
+            if (!field.CanGroup) throw Refuse("groupBy", $"{field.Label} cannot be used to group by.");
+            if (field.Type != DataFieldType.Date)
+                return string.IsNullOrEmpty(sent!.By) ? field : throw Refuse("groupBy", $"{field.Label} is not a date, so it has no day, week or month.");
+            return DataGrouping.In(field, DataGrouping.FindPeriod(sent!.By) ?? throw Refuse("groupBy", $"{field.Label}: choose day, week or month."));
+        }
+
+        private static PlannedTotal Total(DataQueryTotal? sent, DataSetDefinition dataSet)
+        {
+            var kind = DataGrouping.FindKind(sent?.Kind) ?? throw Refuse("totals", "One of the totals is not available.");
+            if (kind == DataTotalKind.Count)
+                return string.IsNullOrEmpty(sent!.Field) ? new PlannedTotal(kind, null) : throw Refuse("totals", "A count has no field.");
+            var field = Field(dataSet, sent!.Field) ?? throw Refuse("totals", "The field of a total is not available.");
+            return field.CanTotal ? new PlannedTotal(kind, field) : throw Refuse("totals", $"{field.Label} cannot be added up.");
         }
 
         private static List<DataField> Columns(List<string?>? sent, DataSetDefinition dataSet)

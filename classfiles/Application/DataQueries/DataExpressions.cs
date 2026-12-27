@@ -45,6 +45,32 @@ namespace PropertyMaster.Application.DataQueries
 
         private static BsonValue IsDate(BsonValue value) => Op("$eq", Op("$type", value), "date");
 
+        /// <summary>
+        /// The first day of the date's period, as the Revenue report's PeriodStart: weeks start on Monday. Worked out by
+        /// hand because $dateTrunc needs MongoDB 5.
+        /// </summary>
+        public static BsonValue PeriodStart(BsonValue date, DataPeriod period)
+        {
+            BsonValue Steps(int firstDay, long days)
+            {
+                var origin = new BsonDateTime(firstDay * DayMs);
+                return Op("$add", origin, Op("$multiply", Op("$floor", Op("$divide", Op("$subtract", date, origin), days * DayMs)), days * DayMs));
+            }
+            return Cond(Op("$eq", Op("$ifNull", date, BsonNull.Value), BsonNull.Value), BsonNull.Value, period switch
+            {
+                DataPeriod.Month => Op("$dateFromParts", new BsonDocument { { "year", Op("$year", date) }, { "month", Op("$month", date) } }),
+                DataPeriod.Week => Steps(-3, 7),   // 1970-01-01 was a Thursday, so the Monday before it is day -3
+                _ => Steps(0, 1)
+            });
+        }
+
+        /// <summary>Text to put rows together by: spaces around it make no difference, and empty text is blank.</summary>
+        public static BsonValue Trimmed(BsonValue text)
+        {
+            var trimmed = Op("$trim", new BsonDocument("input", text));
+            return Cond(Op("$in", Op("$ifNull", trimmed, ""), new BsonArray { "" }), BsonNull.Value, trimmed);
+        }
+
         /// <summary>True only when the stored value is true.</summary>
         public static BsonValue IsTrue(string name) => Op("$eq", Path(name), true);
 

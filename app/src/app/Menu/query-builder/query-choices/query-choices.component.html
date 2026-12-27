@@ -17,6 +17,10 @@
             }
           </select>
         </label>
+        <div class="mode" role="radiogroup" aria-label="Kind of result">
+          <label><input type="radio" name="query-mode" value="list" [checked]="!groups()" (change)="onMode(false)" /><span>List</span></label>
+          <label><input type="radio" name="query-mode" value="groups" [checked]="!!groups()" (change)="onMode(true)" /><span>Group and total</span></label>
+        </div>
       </div>
 
       <!-- ================= Conditions ================= -->
@@ -101,8 +105,65 @@
         @if (conditionsFull()) { <span class="none"> At most {{ catalog().limits.maxConditions }} conditions.</span> }
       </fieldset>
 
+      <!-- ================= Groups and totals ================= -->
+      @if (groups(); as g) {
+        <fieldset class="group-by">
+          <legend>Group by</legend>
+          <div class="line">
+            @for (n of [0, 1]; track n) {
+              @if (n === 0 || g.by.length) {
+                <label class="control">
+                  <span>{{ n === 0 ? 'Field' : 'And by' }}</span>
+                  <select class="group-select" (change)="onGroup(n, $any($event.target).value)">
+                    @if (n === 1) { <option value="" [selected]="!secondGroup()">Nothing else</option> }
+                    @for (f of groupFieldsFor(n); track f.key) { <option [value]="f.key" [selected]="f.key === g.by[n]?.field">{{ f.label }}</option> }
+                  </select>
+                </label>
+                @if (g.by[n]; as group) {
+                  @if (isDate(group)) {
+                    <label class="control">
+                      <span>Each</span>
+                      <select class="period-select" (change)="onPeriod(n, $any($event.target).value)">
+                        @for (p of catalog().periods; track p.key) { <option [value]="p.key" [selected]="p.key === group.by">{{ p.label }}</option> }
+                      </select>
+                    </label>
+                  }
+                }
+              }
+            }
+          </div>
+        </fieldset>
+
+        <fieldset class="totals">
+          <legend>Totals</legend>
+          @for (t of g.totals; track $index; let i = $index) {
+            <div class="line total" role="group" [attr.aria-label]="'Total ' + (i + 1)">
+              <label class="control">
+                <span>Total</span>
+                <select class="total-kind" (change)="onTotalKind(i, $any($event.target).value)">
+                  @for (k of totalKinds(); track k.key) { <option [value]="k.key" [selected]="k.key === t.kind">{{ k.label }}</option> }
+                </select>
+              </label>
+              @if (t.field) {
+                <label class="control">
+                  <span>Of</span>
+                  <select class="total-field" (change)="onTotalField(i, $any($event.target).value)">
+                    @for (f of totalFields(); track f.key) { <option [value]="f.key" [selected]="f.key === t.field">{{ f.label }}</option> }
+                  </select>
+                </label>
+              }
+              @if (g.totals.length > 1) {
+                <button type="button" mat-icon-button class="remove" (click)="removeTotal(i)" [attr.aria-label]="'Remove total ' + (i + 1)"><mat-icon>close</mat-icon></button>
+              }
+            </div>
+          }
+          <button type="button" mat-stroked-button class="add-total" [disabled]="!nextTotal()" (click)="addTotal()"><mat-icon>add</mat-icon> Add total</button>
+        </fieldset>
+      }
+
       <!-- ================= Columns and sort ================= -->
       <div class="line">
+        @if (!groups()) {
         <div class="column-picker" (keydown.escape)="closeColumns($event)">
           <button type="button" mat-stroked-button class="columns-btn" (click)="showColumns.set(!showColumns())" [attr.aria-expanded]="showColumns()">
             <mat-icon>view_column</mat-icon>
@@ -134,19 +195,21 @@
           }
         </div>
 
+        }
+
         <label class="control">
           <span>Sort by</span>
           <select class="sort-field" (change)="onSortField($any($event.target).value)">
-            <option value="" [selected]="!choices().sortField">Newest records first</option>
-            @for (f of sortFields(); track f.key) { <option [value]="f.key" [selected]="f.key === choices().sortField">{{ f.label }}</option> }
+            <option value="" [selected]="!sort().sortField">{{ groups() ? 'Dates in order, others highest first' : 'Newest records first' }}</option>
+            @for (f of sortChoices(); track f.key) { <option [value]="f.key" [selected]="f.key === sort().sortField">{{ f.label }}</option> }
           </select>
         </label>
-        @if (choices().sortField) {
+        @if (sort().sortField) {
           <label class="control">
             <span>Order</span>
             <select class="sort-direction" (change)="onSortDirection($any($event.target).value)">
-              <option value="asc" [selected]="choices().sortDirection === 'asc'">Ascending</option>
-              <option value="desc" [selected]="choices().sortDirection === 'desc'">Descending</option>
+              <option value="asc" [selected]="sort().sortDirection === 'asc'">Ascending</option>
+              <option value="desc" [selected]="sort().sortDirection === 'desc'">Descending</option>
             </select>
           </label>
         }

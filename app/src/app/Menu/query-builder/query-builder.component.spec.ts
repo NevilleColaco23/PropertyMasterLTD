@@ -749,4 +749,146 @@ describe('QueryBuilderComponent', () => {
       backend.expectNone('/api/DataQueries/suggest');
     });
   });
+
+  // ---------- groups and totals ----------
+
+  const groupResult = (over = {}) => ({
+    columns: [{ key: 'state', label: 'Status', format: 'text' }, { key: 'money', label: 'Currency', format: 'text' }, { key: 'count', label: 'Count', format: 'number' }, { key: 'sum_owed', label: 'Sum of unpaid balance', format: 'currency' }],
+    rows: [{ state: 'Booked', money: 'EUR', count: 3, sum_owed: 80.5 }, { state: null, money: 'INR', count: 1, sum_owed: 1200 }],
+    total: 2, page: 1, pageSize: 1000, hasMore: false, ...over
+  });
+
+  /** Bookings by status, with count and the sum of the unpaid balance, already run. */
+  function runGroups(over = {}): QueryRequest {
+    open();
+    click('.mode input[value=groups]');
+    choose(get('.group-select'), 'state');
+    click('.add-total');
+    choose(all<HTMLSelectElement>('.total-kind')[1], 'sum');
+    choose(get('.total-field'), 'owed');
+    click('.run-btn');
+    const request = sent();
+    answer(request, groupResult(over));
+    return body(request);
+  }
+
+  it('groups and totals are chosen in place of columns, and run', () => {
+    const request = runGroups();
+    expect(get('.column-picker')).toBeNull();
+    expect(request.groupBy).toEqual([{ field: 'state', by: null }]);
+    expect(request.totals).toEqual([{ kind: 'count', field: null }, { kind: 'sum', field: 'owed' }]);
+    expect(understood()).toContain('Bookings by status, with count and sum of unpaid balance, separately for each currency, where check-in is this month');
+    const cells = all('.table-container tbody td').map(c => c.textContent!.trim());
+    expect(cells[3]).toContain('80.50');
+    expect(cells[4]).toBe('(blank)');
+  });
+
+  it('a date group has a period, and the second group cannot be the first again', () => {
+    open();
+    click('.mode input[value=groups]');
+    choose(get('.group-select'), 'arrival');
+    expect(get<HTMLSelectElement>('.period-select').value).toBe('month');
+    choose(get('.period-select'), 'week');
+    expect(understood()).toContain('by week of check-in, with count');
+    expect(Array.from(all<HTMLSelectElement>('.group-select')[1].options).map(o => o.value)).not.toContain('arrival');
+    choose(all<HTMLSelectElement>('.group-select')[1], 'state');
+    expect(understood()).toContain('by week of check-in and status');
+  });
+
+  it('going back to the list has its columns again, without running anything', () => {
+    runGroups();
+    click('.mode input[value=list]');
+    expect(get('.column-picker')).not.toBeNull();
+    expect(text()).toContain('Your choices have changed');
+    click('.run-btn');
+    const request = sent();
+    expect(body(request).groupBy).toBeUndefined();
+    expect(body(request).columns).toEqual(['room', 'who', 'arrival', 'owed']);
+    answer(request);
+  });
+
+  it('a heading sorts the groups in the API; an order by a total that is removed goes too', () => {
+    runGroups();
+    expect(all('th')[2].getAttribute('aria-sort')).toBe('descending');   // the usual order
+    all<HTMLButtonElement>('.sort-btn')[3].click(); detect();
+    const request = sent();
+    expect([body(request).sortField, body(request).sortDirection]).toEqual(['sum_owed', 'desc']);
+    answer(request, groupResult());
+
+    all<HTMLButtonElement>('.totals .remove')[1].click(); detect();   // runs nothing: afterEach checks
+    expect(get<HTMLSelectElement>('.sort-field').value).toBe('');
+    expect(text()).toContain('Your choices have changed');
+  });
+
+  it('pages through the groups without asking the API again', () => {
+    runGroups({ rows: Array.from({ length: 30 }, (_, i) => ({ state: `S${i}`, money: 'EUR', count: i, sum_owed: i })), total: 30 });
+    expect(all('.table-container tbody tr').length).toBe(25);
+    expect(get('.range').textContent).toContain('1–25 of 30');
+    click('[aria-label="Next page"]');
+    expect(all('.table-container tbody tr').length).toBe(5);
+    choose(get('.pager select'), '50');
+    expect(all('.table-container tbody tr').length).toBe(30);
+  });
+
+  it('says when there are more groups than it shows', () => {
+    runGroups({ hasMore: true });
+    expect(get('.group-note').textContent).toContain('Only the first 2 groups are shown');
+  });
+
+  it('offers to leave out cancelled bookings, with a condition the user can see', () => {
+    runGroups();
+    expect(get('.cancelled-note').textContent).toContain('Cancelled bookings are included.');
+    click('.cancelled-note button');
+    const request = sent();
+    expect(body(request).conditions.at(-1)).toEqual({ field: 'state', comparison: 'not', values: ['c'] });
+    answer(request, groupResult());
+    expect(get('.cancelled-note')).toBeNull();
+    expect(understood()).toContain('status is not Cancelled');
+    expect(all('.condition').length).toBe(2);
+  });
+
+  it('a list says nothing about cancelled bookings', () => {
+    open(); click('.run-btn'); answer(sent());
+    expect(get('.cancelled-note')).toBeNull();
+    expect(get('.view-switch')).toBeNull();
+  });
+
+  it('one group field can be shown as a chart; two cannot, and neither can amounts by currency', () => {
+    runGroups();
+    click('.as-chart');
+    expect(get('app-group-chart canvas')).not.toBeNull();
+    expect(get('.table-container')).toBeNull();
+    expect(get('.for-screen-readers')).not.toBeNull();
+    expect(get('.export-btn')).not.toBeNull();
+    click('.as-table');
+    expect(get('.table-container')).not.toBeNull();
+
+    choose(all<HTMLSelectElement>('.group-select')[1], 'nights');
+    click('.run-btn'); answer(sent(), groupResult());
+    expect(get('.view-switch')).toBeNull();
+
+    choose(all<HTMLSelectElement>('.group-select')[1], '');
+    choose(get('.group-select'), 'money');
+    click('.run-btn'); answer(sent(), groupResult());
+    expect(get('.view-switch')).toBeNull();
+  });
+
+  it('exports the groups, and a sentence can fill them in', () => {
+    start();
+    fixture.componentInstance.text.set('Unpaid balance per month');
+    fixture.componentInstance.ask();
+    backend.expectOne('/api/DataQueries/suggest').flush(testSuggestion({ columns: [], groupBy: [{ field: 'arrival', by: 'month' }], totals: [{ kind: 'sum', field: 'owed' }] }));
+    detect();
+    const request = sent();
+    expect(body(request).groupBy).toEqual([{ field: 'arrival', by: 'month' }]);
+    answer(request, groupResult());
+    expect(understood()).toContain('Bookings by month of check-in, with sum of unpaid balance');
+
+    click('.export-btn');
+    const file = backend.expectOne('/api/DataQueries/export');
+    expect(file.request.body.totals).toEqual([{ kind: 'sum', field: 'owed' }]);
+    file.flush(new Blob(['x']), { headers: { 'X-Export-Limited': '1000' } });
+    detect();
+    expect(get('.export-note').textContent).toContain('groups');
+  });
 });

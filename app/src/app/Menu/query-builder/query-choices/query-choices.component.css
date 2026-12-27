@@ -37,7 +37,7 @@
 .control { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; color: #475467; }
 
 select,
-input:not([type='checkbox']),
+input:not([type='checkbox'], [type='radio']),
 .list-select {
   box-sizing: border-box;
   width: 100%;
@@ -80,6 +80,16 @@ legend { padding: 0 0 8px; font-size: 14px; font-weight: 600; color: #101828; }
 .row-hint mat-icon { flex: none; width: 18px; height: 18px; font-size: 18px; }
 .none { margin: 0; font-size: 13px; color: #475467; }
 
+/* ---------- List, or groups and totals ---------- */
+.mode { display: inline-flex; border: 1px solid #98a2b3; border-radius: 8px; overflow: hidden; background: #ffffff; }
+.mode label { position: relative; cursor: pointer; }
+.mode label + label { border-left: 1px solid #98a2b3; }
+.mode input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.mode span { display: block; padding: 0 14px; font-size: 14px; line-height: 36px; color: #344054; white-space: nowrap; }
+.mode input:checked + span { background: #e8f0fe; color: #1d4ed8; font-weight: 600; }
+.mode input:focus-visible + span { outline: 2px solid #1d4ed8; outline-offset: -3px; border-radius: 8px; }
+button.add-total { border-radius: 8px; }
+
 /* ---------- Columns ---------- */
 .column-picker { position: relative; }
 button.columns-btn, button.add-condition, button.clear-btn { border-radius: 8px; }
@@ -119,5 +129,9 @@ button.columns-btn, button.add-condition, button.clear-btn { border-radius: 8px;
   .condition > .control, .values { grid-column: 1; }
   .remove { grid-column: 2; grid-row: 1; }
   .line { flex-direction: column; align-items: stretch; }
+  fieldset > .line { width: 100%; }
+  .line.total { flex-direction: row; align-items: flex-end; }
+  .line.total .control { flex: 1; min-width: 0; }
+  .mode { align-self: flex-start; }
   .actions button { flex: 1; }
 }

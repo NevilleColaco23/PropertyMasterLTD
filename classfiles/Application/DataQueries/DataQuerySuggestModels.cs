@@ -16,9 +16,17 @@ namespace PropertyMaster.Application.DataQueries
     }
 
     /// <summary>The run request without its page and property ids: which hotels are read is never up to a sentence.</summary>
+    /// <param name="GroupBy">Null for a list. With groups, Columns is empty.</param>
     public sealed record SuggestedDataQuery(
         string DataSet, IReadOnlyList<string> Columns, string Match, IReadOnlyList<SuggestedCondition> Conditions,
-        string? SortField, string SortDirection, string? LocalDate = null);
+        string? SortField, string SortDirection, string? LocalDate = null,
+        IReadOnlyList<SuggestedGroup>? GroupBy = null, IReadOnlyList<SuggestedTotal>? Totals = null);
+
+    /// <param name="By">day, week or month for a date, otherwise null.</param>
+    public sealed record SuggestedGroup(string Field, string? By = null);
+
+    /// <param name="Field">Null for a count.</param>
+    public sealed record SuggestedTotal(string Kind, string? Field = null);
 
     public sealed record SuggestedCondition(string Field, string Comparison, IReadOnlyList<string> Values);
 

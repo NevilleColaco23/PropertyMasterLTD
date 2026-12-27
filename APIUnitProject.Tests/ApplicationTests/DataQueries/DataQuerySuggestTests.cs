@@ -67,13 +67,17 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
                 new SuggestDataQuery(new SuggestDataQueryRequest { Text = text, LocalDate = localDate }, caller ?? User, pages ?? AllPages, new[] { 5, 7 }), default);
         }
 
+        private object[] _groups = Array.Empty<object>();
+        private object[] _totals = Array.Empty<object>();
+
         private static object Cond(string field, string comparison, params object[] values) => new { field, comparison, values };
 
         private void AiSays(string? dataSet, object[]? conditions = null, string[]? columns = null, string? sortField = null, string sortDirection = "asc",
             string match = "all", string language = "en", params string[] notUnderstood) =>
             _ai.Answer = () => new QuerySuggesterAnswer(JsonSerializer.Serialize(new
             {
-                language, dataSet, columns = columns ?? Array.Empty<string>(), match, conditions = conditions ?? Array.Empty<object>(), sortField, sortDirection, notUnderstood
+                language, dataSet, columns = columns ?? Array.Empty<string>(), match, conditions = conditions ?? Array.Empty<object>(),
+                groupBy = _groups, totals = _totals, sortField, sortDirection, notUnderstood
             }));
 
         private async Task<DataQuerySuggestion> Suggested()
@@ -165,6 +169,54 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
             }, suggestion.NotUnderstood);
         }
 
+        // ----- Groups and totals -----
+
+        [Fact]
+        public async Task GroupsAndTotals_AreFilledIn_WithTheirOwnSort()
+        {
+            _groups = new object[] { new { field = "checkIn", by = "month" }, new { field = "source", by = (string?)null } };
+            _totals = new object[] { new { kind = "sum", field = "totalPrice" }, new { kind = "count", field = (string?)null } };
+            AiSays("bookings", new[] { Cond("status", "isNoneOf", "cancelled") }, columns: new[] { "checkIn" }, sortField: "sum_totalPrice", sortDirection: "desc");
+
+            var suggestion = await Suggested();
+            Assert.Empty(suggestion.NotUnderstood);
+            Assert.Empty(suggestion.Query.Columns);
+            Assert.Equal(new[] { new SuggestedGroup("checkIn", "month"), new SuggestedGroup("source") }, suggestion.Query.GroupBy);
+            Assert.Equal(new[] { new SuggestedTotal("sum", "totalPrice"), new SuggestedTotal("count") }, suggestion.Query.Totals);
+            Assert.Equal(("sum_totalPrice", "desc"), (suggestion.Query.SortField, suggestion.Query.SortDirection));
+        }
+
+        [Fact]
+        public async Task GroupsAndTotals_ThatFail_AreDropped_WithNotes()
+        {
+            _groups = new object[] { new { field = "guestName", by = (string?)null }, new { field = "source", by = (string?)null } };
+            _totals = new object[] { new { kind = "median", field = "totalPrice" }, new { kind = "count", field = (string?)null } };
+            AiSays("bookings", columns: new[] { "room" });
+
+            var suggestion = await Suggested();
+            Assert.Equal("source", Assert.Single(suggestion.Query.GroupBy!).Field);
+            Assert.Equal("count", Assert.Single(suggestion.Query.Totals!).Kind);
+            Assert.Null(suggestion.Query.SortField);   // the usual order of groups, not that of a list
+            Assert.Equal(new[]
+            {
+                "The column “Room” could not be used.", "The group by “Guest name” could not be used.", "The total “median: Total price” could not be used."
+            }, suggestion.NotUnderstood);
+        }
+
+        [Fact]
+        public async Task WithNoTotalLeft_ItIsAList_ThatWaits()
+        {
+            _groups = new object[] { new { field = "source", by = (string?)null } };
+            _totals = new object[] { new { kind = "median", field = "totalPrice" } };
+            AiSays("bookings", sortField: "median_totalPrice", language: "de");
+
+            var suggestion = await Suggested();
+            Assert.Null(suggestion.Query.GroupBy);
+            Assert.NotEmpty(suggestion.Query.Columns);
+            Assert.Equal("checkIn", suggestion.Query.SortField);
+            Assert.Equal(new[] { "Die Summe „median: Total price“ konnte nicht verwendet werden.", "Es bleibt keine Gruppe mit einer Summe übrig, daher ist dies eine Liste." }, suggestion.NotUnderstood);
+        }
+
         [Fact]
         public async Task ConditionsOverTheLimit_AreNamedToo()
         {
@@ -198,7 +250,7 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
             Assert.DoesNotContain(typeof(SuggestedDataQuery).GetProperties(), p => p.Name.Contains("Property"));
 
             _ai.Answer = () => new QuerySuggesterAnswer("""
-                {"language":"en","dataSet":"bookings","columns":[],"match":"all","conditions":[],"sortField":null,"sortDirection":"asc","notUnderstood":[],"propertyIds":[1,2,3]}
+                {"language":"en","dataSet":"bookings","columns":[],"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[],"propertyIds":[1,2,3]}
                 """);
             Assert.Equal(DataQuerySuggestOutcome.Unusable, (await Ask()).Outcome);
         }
@@ -218,10 +270,10 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
         [InlineData("null")]
         [InlineData("Here are your bookings!")]
         [InlineData("{\"dataSet\":\"bookings\"}")]
-        [InlineData("""{"language":"en","dataSet":"bookings","columns":null,"match":"all","conditions":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""")]
-        [InlineData("""{"language":"en","dataSet":"bookings","columns":[],"match":"all","conditions":[null],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""")]
-        [InlineData("""{"language":"en","dataSet":"bookings","columns":[],"match":"most","conditions":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""")]
-        [InlineData("""{"language":"en","dataSet":"bookings","dataSet":"rooms","columns":[],"match":"all","conditions":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""")]
+        [InlineData("""{"language":"en","dataSet":"bookings","columns":null,"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""")]
+        [InlineData("""{"language":"en","dataSet":"bookings","columns":[],"match":"all","conditions":[null],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""")]
+        [InlineData("""{"language":"en","dataSet":"bookings","columns":[],"match":"most","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""")]
+        [InlineData("""{"language":"en","dataSet":"bookings","dataSet":"rooms","columns":[],"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""")]
         public async Task UnreadableAnswer_GivesAClearMessage_AndIsCounted(string json)
         {
             _ai.Answer = () => new QuerySuggesterAnswer(json);

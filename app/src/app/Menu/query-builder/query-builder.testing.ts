@@ -3,10 +3,10 @@ import { Catalog, CatalogField, FieldType, QueryResult, Suggestion } from './que
 /** Made-up catalog and answers for the Query Builder specs, in the shape the API gives them. */
 
 const field = (key: string, label: string, type: FieldType, over: Partial<CatalogField> = {}): CatalogField =>
-  ({ key, label, type, canFilter: true, canSort: true, isProperty: false, choices: [], ...over });
+  ({ key, label, type, canFilter: true, canSort: true, canGroup: false, canTotal: false, isProperty: false, choices: [], ...over });
 
 export function testCatalog(): Catalog {
-  const hotels = field('hotel', 'Property', 'choice', { isProperty: true, choices: [{ key: '5', label: 'Sea View' }, { key: '7', label: 'Alpine Lodge' }] });
+  const hotels = field('hotel', 'Property', 'choice', { isProperty: true, canGroup: true, choices: [{ key: '5', label: 'Sea View' }, { key: '7', label: 'Alpine Lodge' }] });
   const numbers: Catalog['comparisons']['number'] = [
     { key: 'eq', label: '=', values: 'one', sentence: 'is {0}', excludes: false },
     { key: 'gt', label: '>', values: 'one', sentence: 'is more than {0}', excludes: false },
@@ -15,18 +15,20 @@ export function testCatalog(): Catalog {
   return {
     dataSets: [
       {
-        key: 'stays', label: 'Bookings', currencyField: 'money', examples: ['Arrivals this month', 'Long stays'],
+        key: 'stays', label: 'Bookings', currencyField: 'money', splitField: 'money', splitNote: null,
+        withoutCancelled: { field: 'state', comparison: 'not', values: ['c'] }, examples: ['Arrivals this month', 'Long stays'],
         fields: [
           field('room', 'Room', 'text'), hotels,
           field('who', 'Guest name', 'text', { canFilter: false, canSort: false }),
-          field('arrival', 'Check-in', 'date'), field('nights', 'Nights', 'number'),
-          field('state', 'Status', 'choice', { choices: [{ key: 'a', label: 'Booked' }, { key: 'b', label: 'Checked in' }] }),
-          field('owed', 'Unpaid balance', 'currency'), field('money', 'Currency', 'text')
+          field('arrival', 'Check-in', 'date', { canGroup: true }), field('nights', 'Nights', 'number', { canGroup: true, canTotal: true }),
+          field('state', 'Status', 'choice', { canGroup: true, choices: [{ key: 'a', label: 'Booked' }, { key: 'b', label: 'Checked in' }, { key: 'c', label: 'Cancelled' }] }),
+          field('owed', 'Unpaid balance', 'currency', { canTotal: true }), field('money', 'Currency', 'text', { canGroup: true })
         ],
         defaults: { columns: ['room', 'who', 'arrival', 'owed'], conditions: [{ field: 'arrival', comparison: 'month', values: [] }], sortField: 'arrival', sortDirection: 'asc' }
       },
       {
-        key: 'rooms', label: 'Rooms', currencyField: null, examples: ['All rooms', 'One too many'], fields: [field('code', 'Room code', 'text'), hotels],
+        key: 'rooms', label: 'Rooms', currencyField: null, splitField: 'hotel', splitNote: 'Room rates have no currency.', withoutCancelled: null, examples: ['All rooms', 'One too many'],
+        fields: [field('code', 'Room code', 'text'), hotels, field('kind', 'Room type', 'text', { canGroup: true }), field('rate', 'Nightly rate', 'currency', { canTotal: true })],
         defaults: { columns: ['code'], conditions: [], sortField: null, sortDirection: 'asc' }
       }
     ],
@@ -40,7 +42,9 @@ export function testCatalog(): Catalog {
       choice: [{ key: 'any', label: 'is any of', values: 'list', sentence: 'is {0}', excludes: false }, { key: 'not', label: 'is none of', values: 'list', sentence: 'is not {0}', excludes: true }],
       boolean: [{ key: 'yes', label: 'is yes', values: 'none', sentence: 'is yes', excludes: false }]
     },
-    limits: { maxColumns: 20, maxConditions: 10, maxListValues: 50, maxTextLength: 200, maxPageSize: 100 }
+    totals: [{ key: 'count', label: 'Count' }, { key: 'sum', label: 'Sum' }, { key: 'average', label: 'Average' }],
+    periods: [{ key: 'day', label: 'Day' }, { key: 'week', label: 'Week' }, { key: 'month', label: 'Month' }],
+    limits: { maxGroupFields: 2, maxTotals: 5, maxGroups: 1000, maxColumns: 20, maxConditions: 10, maxListValues: 50, maxTextLength: 200, maxPageSize: 100 }
   };
 }
 

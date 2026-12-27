@@ -48,7 +48,7 @@ namespace PropertyMaster.WebApi.API.V1
             return Ok(await _mediator.Send(new GetDataCatalogQuery(viewable, permitted), cancellationToken));
         }
 
-        /// <summary>Runs a query and returns one page of rows. The property ids sent can narrow the user's own, never widen them.</summary>
+        /// <summary>Runs a query and returns one page of rows, or all groups (up to 1,000) when it groups. The property ids sent can narrow the user's own, never widen them.</summary>
         [HttpPost("run")]
         [EnableRateLimiting(DataQueryRateLimit.PolicyName)]
         public async Task<ActionResult<DataQueryResult>> Run([FromBody] DataQueryRequest request, CancellationToken cancellationToken)
@@ -58,7 +58,7 @@ namespace PropertyMaster.WebApi.API.V1
         }
 
         /// <summary>
-        /// The same query as a CSV file with every row, up to 10,000. When there are more, the X-Export-Limited header
+        /// The same query as a CSV file with every row, up to 10,000, or every group, up to 1,000. When there are more, the X-Export-Limited header
         /// says so. The file is sent only when it is complete. Counts for the same limit as a run.
         /// </summary>
         [HttpPost("export")]
@@ -72,7 +72,7 @@ namespace PropertyMaster.WebApi.API.V1
             var export = await _mediator.Send(new ExportDataQuery(query), cancellationToken);
             activity.Describe("exported", "export", export.Label, "",
                 string.Create(CultureInfo.InvariantCulture, $"{export.Label} from the Query Builder ({export.Rows:N0} {(export.Rows == 1 ? "row" : "rows")})"));
-            if (export.HasMore) Response.Headers[DataQueryExport.LimitedHeader] = DataQueryHandlers.MaxExportRows.ToString(CultureInfo.InvariantCulture);
+            if (export.HasMore) Response.Headers[DataQueryExport.LimitedHeader] = export.Limit.ToString(CultureInfo.InvariantCulture);
             return File(Csv.File(export.Csv), "text/csv; charset=utf-8", $"{export.DataSet}_{DateTime.UtcNow:yyyy-MM-dd}.csv");
         }
 

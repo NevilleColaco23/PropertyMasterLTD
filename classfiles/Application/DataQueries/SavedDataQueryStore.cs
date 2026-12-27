@@ -28,6 +28,22 @@ namespace PropertyMaster.Application.DataQueries
         [BsonElement("conditions")] public List<SavedQueryCondition> Conditions { get; set; } = new();
         [BsonElement("sortField")] public string? SortField { get; set; }
         [BsonElement("sortDirection")] public string SortDirection { get; set; } = "asc";
+
+        /// <summary>Null for a list, also in every query saved before there were groups.</summary>
+        [BsonElement("groupBy"), BsonIgnoreIfNull] public List<SavedQueryGroup>? GroupBy { get; set; }
+        [BsonElement("totals"), BsonIgnoreIfNull] public List<SavedQueryTotal>? Totals { get; set; }
+    }
+
+    public sealed class SavedQueryGroup
+    {
+        [BsonElement("field")] public string Field { get; set; } = "";
+        [BsonElement("by"), BsonIgnoreIfNull] public string? By { get; set; }
+    }
+
+    public sealed class SavedQueryTotal
+    {
+        [BsonElement("kind")] public string Kind { get; set; } = "";
+        [BsonElement("field"), BsonIgnoreIfNull] public string? Field { get; set; }
     }
 
     public sealed class SavedQueryCondition

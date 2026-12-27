@@ -135,6 +135,75 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
             Assert.Equal(new[] { "columns", "conditions", "dataSet", "match", "sortDirection", "sortField" }, document["query"].AsBsonDocument.Names.Order());
         }
 
+        // ----- Groups and totals -----
+
+        private static SavedQueryChoices Grouped(string field, string? by, params (string Kind, string? Field)[] totals) => new()
+        {
+            DataSet = "bookings", GroupBy = new() { new DataQueryGroup { Field = field, By = by } },
+            Totals = totals.Select(t => (DataQueryTotal?)new DataQueryTotal { Kind = t.Kind, Field = t.Field }).ToList(), SortField = totals[0].Kind + "_" + totals[0].Field, SortDirection = "desc"
+        };
+
+        [Fact]
+        public async Task GroupsAndTotals_AreSaved_AndOpenAsTheyWere()
+        {
+            await Create("Revenue", Grouped("checkIn", "month", ("sum", "totalPrice"), ("count", null)));
+
+            var stored = Assert.Single(_store.Queries).ToBsonDocument();
+            _store.Queries[0] = BsonSerializer.Deserialize<SavedDataQuery>(stored);
+            var opened = Assert.Single(await List());
+
+            Assert.Empty(opened.Removed);
+            Assert.Empty(opened.Query!.Columns);
+            Assert.Equal(new SuggestedGroup("checkIn", "month"), Assert.Single(opened.Query.GroupBy!));
+            Assert.Equal(new[] { new SuggestedTotal("sum", "totalPrice"), new SuggestedTotal("count") }, opened.Query.Totals);
+            Assert.Equal(("sum_totalPrice", "desc"), (opened.Query.SortField, opened.Query.SortDirection));
+            Assert.DoesNotContain("currency", stored.ToString());   // the split is not a choice
+        }
+
+        [Fact]
+        public async Task AQuerySavedBeforeThereWereGroups_StillOpensAsAList()
+        {
+            _store.Queries.Add(BsonSerializer.Deserialize<SavedDataQuery>(BsonDocument.Parse("""
+                { "_id": { "$oid": "64b000000000000000000001" }, "userId": 1, "name": "Old", "nameKey": "old",
+                  "query": { "dataSet": "bookings", "columns": ["room", "checkIn"], "match": "all", "conditions": [{ "field": "nights", "comparison": "gt", "values": ["2"] }], "sortField": "checkIn", "sortDirection": "desc" },
+                  "createdAt": { "$date": "2026-01-01T00:00:00Z" }, "updatedAt": { "$date": "2026-01-01T00:00:00Z" } }
+                """)));
+
+            var opened = Assert.Single(await List());
+            Assert.Empty(opened.Removed);
+            Assert.Null(opened.Query!.GroupBy);
+            Assert.Null(opened.Query.Totals);
+            Assert.Equal(new[] { "room", "checkIn" }, opened.Query.Columns);
+            Assert.Equal(("checkIn", "desc"), (opened.Query.SortField, opened.Query.SortDirection));
+            Assert.Equal("nights", Assert.Single(opened.Query.Conditions).Field);
+        }
+
+        [Fact]
+        public async Task ATotalThatIsNotOfferedAnyMore_IsNamed_AndWithoutAnyLeftItIsAList()
+        {
+            await Create("Revenue", Grouped("source", null, ("sum", "totalPrice"), ("sum", "tax")));
+            var query = _store.Queries[0].Query;
+
+            query.Totals![1].Field = "gone";
+            var opened = Assert.Single(await List());
+            Assert.Equal("totalPrice", Assert.Single(opened.Query!.Totals!).Field);
+            Assert.Equal("the total of a field that is no longer offered", Assert.Single(opened.Removed));
+
+            query.Totals.RemoveAt(0);
+            opened = Assert.Single(await List());
+            Assert.Null(opened.Query!.GroupBy);
+            Assert.NotEmpty(opened.Query.Columns);
+            Assert.Contains("the groups and totals: it opens as a list", opened.Removed);
+        }
+
+        [Fact]
+        public async Task GroupsTheUserCannotRun_AreNotSaved()
+        {
+            await Assert.ThrowsAsync<InputValidationException>(() => Create("a", Grouped("guestName", null, ("sum", "tax"))));
+            await Assert.ThrowsAsync<InputValidationException>(() => Create("a", Grouped("source", null, ("sum", "room"))));
+            Assert.Empty(_store.Queries);
+        }
+
         [Theory]
         [InlineData("""{"name":"x","userId":2}""")]
         [InlineData("""{"name":"x","query":{"dataSet":"rooms","columns":["code"],"propertyIds":[5]}}""")]

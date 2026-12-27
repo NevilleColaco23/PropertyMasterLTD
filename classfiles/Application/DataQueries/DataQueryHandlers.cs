@@ -14,12 +14,13 @@ namespace PropertyMaster.Application.DataQueries
         DataQueryRequest Request, IReadOnlyCollection<string> ViewablePages, IReadOnlyList<int> PermittedPropertyIds,
         IReadOnlyList<int> ScopePropertyIds) : IRequest<DataQueryResult>;
 
-    /// <summary>Every row of the query as CSV, up to <see cref="DataQueryHandlers.MaxExportRows"/>. Page and page size are ignored.</summary>
+    /// <summary>Every row of the query as CSV, up to <see cref="DataQueryHandlers.MaxExportRows"/>, or every group up to <see cref="DataGrouping.MaxGroups"/>. Page and page size are ignored.</summary>
     /// <param name="Query">The query as it would be run: the same rights and properties apply.</param>
     public sealed record ExportDataQuery(RunDataQuery Query) : IRequest<DataQueryExport>;
 
     /// <param name="HasMore">The file has only the first rows; there are more.</param>
-    public sealed record DataQueryExport(string DataSet, string Label, string Csv, int Rows, bool HasMore)
+    /// <param name="Limit">The most rows a file of this query can have.</param>
+    public sealed record DataQueryExport(string DataSet, string Label, string Csv, int Rows, bool HasMore, int Limit = DataQueryHandlers.MaxExportRows)
     {
         /// <summary>The response header that tells the page the file is not the whole answer. Its value is the row limit.</summary>
         public const string LimitedHeader = "X-Export-Limited";
@@ -91,6 +92,8 @@ namespace PropertyMaster.Application.DataQueries
 
         private async Task<DataQueryResult> Run(DataQueryPlan plan, List<int> scope, CancellationToken ct)
         {
+            if (plan.Grouping != null) return await RunGroups(plan, scope, ct);
+
             var answer = (await Read(plan, DataQueryPipeline.Build(plan, scope), ct)).Single();   // $facet always gives one document
 
             var documents = answer[DataQueryPipeline.RowsKey].AsBsonArray.Select(d => d.AsBsonDocument).ToList();
@@ -100,18 +103,30 @@ namespace PropertyMaster.Application.DataQueries
             return Result(plan, documents.Select(d => DataQueryRows.Row(plan, d, names)).ToList(), total);
         }
 
+        /// <summary>All groups in one answer: the page's chart needs them all.</summary>
+        private async Task<DataQueryResult> RunGroups(DataQueryPlan plan, List<int> scope, CancellationToken ct)
+        {
+            var documents = await Read(plan, DataQueryPipeline.BuildRows(plan, scope, DataGrouping.MaxGroups + 1), ct);
+            var rows = documents.Take(DataGrouping.MaxGroups).Select(d => DataQueryRows.Row(plan, d, new Dictionary<long, string>())).ToList();
+            return new(DataQueryRows.Columns(plan), rows, rows.Count, 1, DataGrouping.MaxGroups, documents.Count > DataGrouping.MaxGroups);
+        }
+
+        /// <summary>The most rows of a file.</summary>
+        private static int ExportLimit(DataQueryPlan plan) => plan.Grouping == null ? MaxExportRows : DataGrouping.MaxGroups;
+
         /// <summary>Reads every row before anything is sent, so an error on the way can never leave a file that is only a part.</summary>
         private async Task<DataQueryExport> Export(DataQueryPlan plan, List<int> scope, CancellationToken ct)
         {
             // One more than fits tells whether there are more
-            var documents = await Read(plan, DataQueryPipeline.BuildRows(plan, scope, MaxExportRows + 1), ct);
+            var documents = await Read(plan, DataQueryPipeline.BuildRows(plan, scope, ExportLimit(plan) + 1), ct);
             return Export(plan, documents, await GuestNames(plan, documents, scope, ct));
         }
 
         private static DataQueryExport Export(DataQueryPlan plan, List<BsonDocument> documents, IReadOnlyDictionary<long, string> guestNames)
         {
-            var rows = documents.Take(MaxExportRows).ToList();
-            return new(plan.DataSet.Key, plan.DataSet.Label, DataQueryCsv.Build(plan, rows, guestNames), rows.Count, documents.Count > MaxExportRows);
+            var limit = ExportLimit(plan);
+            var rows = documents.Take(limit).ToList();
+            return new(plan.DataSet.Key, plan.DataSet.Label, DataQueryCsv.Build(plan, rows, guestNames), rows.Count, documents.Count > limit, limit);
         }
 
         private async Task<List<BsonDocument>> Read(DataQueryPlan plan, List<BsonDocument> pipeline, CancellationToken ct)

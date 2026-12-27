@@ -12,9 +12,11 @@ namespace PropertyMaster.AssistantEvaluation;
 /// <param name="NotUnderstood">Whether the sentence asks for something the catalog does not have, so a note is expected.</param>
 public sealed record QuerySentence(string Id, string Language, string Text, List<ExpectedQuery> Accepted, bool NotUnderstood = false);
 
+/// <param name="GroupBy">With Totals: the groups that are expected. None: the answer must be a list.</param>
 /// <summary>Columns and sort are compared only when they are given here: then the sentence asks for them.</summary>
 public sealed record ExpectedQuery(string DataSet, List<SuggestedCondition> Conditions, string Match = "all",
-    List<string>? Columns = null, string? SortField = null, string SortDirection = "asc");
+    List<string>? Columns = null, string? SortField = null, string SortDirection = "asc",
+    List<SuggestedGroup>? GroupBy = null, List<SuggestedTotal>? Totals = null);
 
 public sealed record SentenceOutcome(QuerySentence Sentence, bool Matches, string Got, int? OutputTokens, bool CutOff, double Seconds, string? Error = null);
 
@@ -46,7 +48,9 @@ public static class QuerySentences
                 {
                     DataQueryValidator.Validate(new DataQueryRequest
                     {
-                        Columns = (e.Columns ?? new List<string> { dataSet.Fields[0].Key }).ToList<string?>(), Match = e.Match, SortField = e.SortField, SortDirection = e.SortDirection,
+                        GroupBy = e.GroupBy?.Select(g => (DataQueryGroup?)new DataQueryGroup { Field = g.Field, By = g.By }).ToList(),
+                        Totals = e.Totals?.Select(t => (DataQueryTotal?)new DataQueryTotal { Kind = t.Kind, Field = t.Field }).ToList(),
+                        Columns = e.GroupBy != null ? null : (e.Columns ?? new List<string> { dataSet.Fields[0].Key }).ToList<string?>(), Match = e.Match, SortField = e.SortField, SortDirection = e.SortDirection,
                         Conditions = e.Conditions.Select(c => (DataQueryCondition?)new DataQueryCondition
                         {
                             Field = c.Field, Comparison = c.Comparison, Values = c.Values.Select(v => JsonSerializer.SerializeToElement(v)).ToList()
@@ -96,6 +100,8 @@ public static class QuerySentences
             e.DataSet == q.DataSet
             && (q.Conditions.Count < 2 || e.Match == q.Match)
             && e.Conditions.Select(Key).Order(StringComparer.Ordinal).SequenceEqual(q.Conditions.Select(Key).Order(StringComparer.Ordinal))
+            && (e.GroupBy ?? new()).ToHashSet().SetEquals(q.GroupBy ?? Array.Empty<SuggestedGroup>())
+            && (e.Totals ?? new()).ToHashSet().SetEquals(q.Totals ?? Array.Empty<SuggestedTotal>())
             && (e.Columns == null || e.Columns.SequenceEqual(q.Columns))
             && (e.SortField == null || (e.SortField == q.SortField && e.SortDirection == q.SortDirection)));
     }
@@ -110,7 +116,9 @@ public static class QuerySentences
     }
 
     private static string Describe(QuerySuggestionReading r) => r.Query is not { } q ? "no query: " + r.Problem
-        : $"{q.DataSet} [{string.Join(q.Match == "any" ? " or " : " and ", q.Conditions.Select(Key))}] sort {q.SortField} {q.SortDirection}"
+        : $"{q.DataSet} [{string.Join(q.Match == "any" ? " or " : " and ", q.Conditions.Select(Key))}]"
+          + (q.GroupBy == null ? "" : $" by {string.Join(", ", q.GroupBy.Select(g => $"{g.Field} {g.By}".Trim()))} with {string.Join(", ", q.Totals!.Select(t => $"{t.Kind} {t.Field}".Trim()))}")
+          + $" sort {q.SortField} {q.SortDirection}"
           + (r.NotUnderstood.Count == 0 ? "" : " notes: " + string.Join("; ", r.NotUnderstood));
 
     public static string Summary(IReadOnlyList<SentenceOutcome> outcomes)
