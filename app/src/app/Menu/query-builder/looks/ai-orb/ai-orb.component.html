@@ -1,0 +1,9 @@
+<div class="view" (pointerdown)="onDown($event)" (pointermove)="onMove($event)" (pointerup)="onUp($event)" (pointercancel)="onCancel()">
+  @if (ring(); as r) {
+    <div class="top">
+      @if (r.title) { <span class="title">{{ r.title }}</span> }
+      @if (r.note) { <span class="more">{{ r.note }}</span> }
+    </div>
+  }
+  <div class="middle"><b class="number"></b><span class="text"></span></div>
+</div>

@@ -15,6 +15,17 @@ export interface PicturePage { columns: QueryColumn[]; rows: QueryRow[]; }
 /** Groups of one field, as the chart gets them. */
 export interface PictureGroups { rows: QueryRow[]; group: QueryColumn; totals: QueryColumn[]; split: QueryColumn | null; currencyKey: string | null; }
 
+/** A grouped result as it is: any number of group fields, and what each total is. */
+export interface PictureGrouping {
+  rows: QueryRow[];
+  by: QueryColumn[];
+  totals: { column: QueryColumn; kind: string }[];
+  /** Amounts with another value in this column cannot be compared. It can be one of the group fields. */
+  split: QueryColumn | null;
+  /** There are more groups than these. */
+  hasMore: boolean;
+}
+
 /** Everything a picture gets from the page. */
 export interface PictureInput {
   state: PictureState;
@@ -28,6 +39,7 @@ export interface PictureInput {
   /** The result is grouped. groups is null when its groups cannot be drawn as one row of bars. */
   grouped: boolean;
   groups: PictureGroups | null;
+  grouping: PictureGrouping | null;
   /** The hotels of the result, or the selected ones before there is a result. */
   hotels: { id: number; name: string }[];
   canSeeRooms: boolean;
@@ -35,6 +47,8 @@ export interface PictureInput {
   roomColumn: string;
   /** The column with the currency of a row's amounts; null when they have none. It is not always among the columns of the page. */
   currencyKey: string | null;
+  /** The column with the check-in of a booking. It is not always among the columns of the page. */
+  dayColumn: string;
   /** Positions of the selected rows on the page. */
   selected: number[];
   /** The table row at a position, to let something travel to it. */
@@ -55,11 +69,11 @@ export abstract class LookPicture implements OnDestroy {
   readonly rowsSelected = output<number[]>();
   /** Why this picture cannot show the current result, as a sentence for the user; null when it can. */
   readonly cannotShow = output<string | null>();
-  /** It broke. The page goes on without it. */
-  readonly failed = output<void>();
+  /** It broke, or this device cannot draw it: with a sentence for the user when there is something to say. The page goes on without it. */
+  readonly failed = output<string | null>();
 
   private view = inject(ChangeDetectorRef);
-  protected readonly motion = new Motion(() => this.failed.emit());
+  protected readonly motion = new Motion(() => this.failed.emit(null));
 
   abstract show(input: PictureInput): void;
 
@@ -67,7 +81,7 @@ export abstract class LookPicture implements OnDestroy {
 
   /** For code that runs later, where the page cannot catch the error. */
   protected guard(work: () => void): void {
-    try { work(); } catch { this.failed.emit(); }
+    try { work(); } catch { this.failed.emit(null); }
   }
 
   ngOnDestroy(): void { this.motion.destroy(); }

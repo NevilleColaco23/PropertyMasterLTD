@@ -1,17 +1,14 @@
 import { Component, ElementRef, inject, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { HotelRoomsService } from '../hotel-rooms.service';
-import { floorsOf, MAX_ROOMS, roomKey } from '../hotel-windows/hotel-windows.logic';
+import { fitsHotel } from '../hotel-fit';
+import { floorsOf, roomKey } from '../hotel-windows/hotel-windows.logic';
 import { LookPicture, PictureGroups, PictureInput, PicturePage } from '../look-picture';
 import { wantsNoMovement } from '../motion';
-import { Pace, Towers, buildingOf, selectedLabel, towersOf } from './hotel-3d.logic';
+import { Pace, REST_AFTER, TAP, sharpness } from '../webgl';
+import { Towers, buildingOf, selectedLabel, towersOf } from './hotel-3d.logic';
 import { HOTEL_RENDERER, HotelRenderer } from './hotel-renderer';
 import { HotelScene, Label } from './hotel-scene';
-
-/** Snow and sway end this long after the last pointer, question or result. */
-export const REST_AFTER = 20_000;
-/** A pointer that moved less than this many pixels is a tap, not a drag. */
-const TAP = 8;
 
 /** Look D: the hotel at night in 3D. The rooms of the rows on screen glow and slide out; groups are towers in front of it. */
 @Component({
@@ -31,12 +28,11 @@ export class Hotel3dComponent extends LookPicture {
 
   private now!: PictureInput;
   private hotelId: number | null = null;
-  /** undefined: still loading, null: could not be loaded. */
-  private codes: string[] | null | undefined;
+  /** The rooms, once they are loaded and can be drawn. */
+  private codes: string[] | null = null;
   private loading?: Subscription;
-  /** Why this device cannot show it. That does not change any more. */
-  private unable: string | null = null;
-  private reason: string | null = null;
+  /** This device cannot show it, and the page has been told. */
+  private gone = false;
   private searching = false;
   /** What is drawn now, and the last result that was drawn at all. */
   private drawn: PicturePage | PictureGroups | null = null;
@@ -57,8 +53,9 @@ export class Hotel3dComponent extends LookPicture {
   private pace = new Pace();
   /** Steps taken because the device was too slow: 1 without effects, 2 and 3 with fewer pixels, then no picture. */
   private saving = 0;
+  /** How far the user has turned the hotel, in radians. */
   private turn = 0;
-  private drag: { id: number; x: number; turn: number; moved: number } | null = null;
+  private drag: { id: number; from: number; x: number; moved: number } | null = null;
 
   private resized = new ResizeObserver(() => this.guard(() => this.resize()));
   private seenOnScreen = new IntersectionObserver(entries => {
@@ -78,7 +75,7 @@ export class Hotel3dComponent extends LookPicture {
 
   show(input: PictureInput): void {
     this.now = input;
-    if (!this.whyNot()) this.loadRooms();
+    this.loadRooms();
     this.draw(input.play === 'sequence');
   }
 
@@ -87,30 +84,17 @@ export class Hotel3dComponent extends LookPicture {
     if (id === this.hotelId) return;
     this.hotelId = id;
     this.hotel.set(name);
-    this.codes = undefined;
+    this.codes = null;
     this.scene?.dispose();
     this.scene = null;
     this.drawn = null;
     this.loading?.unsubscribe();
     let late = false;
     this.loading = this.rooms.codes(id).subscribe(codes => {
-      this.codes = codes;
+      this.codes = fitsHotel(codes) ? codes : null;
       if (late) this.guard(() => this.draw(false));
     });
     late = true;
-  }
-
-  private whyNot(): string | null {
-    const { hotels, canSeeRooms, state, grouped, groups, page } = this.now;
-    if (this.unable) return this.unable;
-    if (!canSeeRooms) return '3D hotel needs access to Rooms Master, so there is only the table.';
-    if (hotels.length !== 1) return '3D hotel can show only one hotel. Select one hotel to see it.';
-    if (state === 'result' && grouped && !groups && page?.rows.length) return '3D hotel cannot draw these groups, so there is only the table.';
-    if (hotels[0].id !== this.hotelId || this.codes === undefined) return null;
-    if (this.codes === null) return 'The rooms could not be loaded, so there is only the table.';
-    const count = new Set(this.codes.map(roomKey).filter(Boolean)).size;
-    if (!count) return 'This hotel has no rooms yet, so there is only the table.';
-    return count > MAX_ROOMS ? `3D hotel can show at most ${MAX_ROOMS} rooms, and this hotel has ${count}.` : null;
   }
 
   /** The renderer and the building, when there is something to build. */
@@ -119,11 +103,11 @@ export class Hotel3dComponent extends LookPicture {
       this.render();
       const canvas = document.createElement('canvas');
       this.renderer = this.createRenderer(canvas);
-      if (!this.renderer) { this.unable = 'This device cannot show the 3D picture, so there is only the table.'; return; }
+      if (!this.renderer) return this.giveUp('This device cannot show the 3D picture, so there is only the table.');
       this.canvas = canvas;
       canvas.addEventListener('webglcontextlost', this.onLost);
       this.host.querySelector('.view')!.prepend(canvas);
-      this.pixelRatio = Math.min(window.devicePixelRatio || 1, window.matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 500px)').matches ? 1.5 : 2);
+      this.pixelRatio = sharpness();
       this.renderer.setPixelRatio(this.pixelRatio);
       this.resized.observe(this.host);
       this.seenOnScreen.observe(this.host);
@@ -135,14 +119,8 @@ export class Hotel3dComponent extends LookPicture {
   }
 
   private draw(sequence: boolean): void {
-    let reason = this.whyNot();
-    this.say(reason);
-    if (!reason && this.codes && !this.scene) {
-      this.build();
-      reason = this.unable;
-      if (reason) this.say(reason);
-    }
-    if (reason) { this.motion.stop(); this.stop(); this.drawn = null; this.searching = false; return; }
+    if (this.codes && !this.scene && !this.gone) this.build();
+    if (this.gone) return;
 
     const { state, page, groups } = this.now, scene = this.scene;
     if (state === 'result' && page) {
@@ -168,11 +146,6 @@ export class Hotel3dComponent extends LookPicture {
     this.number('');
     if (this.searching) scene!.search(); else scene?.rest();
     if (changed) this.wake(); else this.start();
-  }
-
-  private say(reason: string | null): void {
-    this.reason = reason;
-    this.cannotShow.emit(reason);
   }
 
   private number(text: string): void { this.host.querySelector('.number')!.textContent = text; }
@@ -217,7 +190,7 @@ export class Hotel3dComponent extends LookPicture {
   }
 
   private start(): void {
-    if (this.frame || !this.scene || !this.renderer || this.reason || !this.onScreen || document.hidden) return;
+    if (this.frame || !this.scene || !this.renderer || !this.onScreen || document.hidden) return;
     this.last = performance.now();
     this.pace.reset();
     this.frame = requestAnimationFrame(this.next);
@@ -236,7 +209,7 @@ export class Hotel3dComponent extends LookPicture {
       const goesOn = this.drawFrame(seconds, now);
       if (this.pace.tooSlow(now)) this.save();
       // A new size has started the loop already
-      if (goesOn && !this.reason && !this.frame) this.frame = requestAnimationFrame(this.next);
+      if (goesOn && !this.gone && !this.frame) this.frame = requestAnimationFrame(this.next);
     });
   };
 
@@ -244,7 +217,7 @@ export class Hotel3dComponent extends LookPicture {
   private drawFrame(seconds: number, now: number): boolean {
     const still = wantsNoMovement();
     const calm = still || this.saving >= 3 || (!this.searching && now - this.active >= REST_AFTER);
-    const moving = this.scene!.step(seconds, { turn: this.turn / 190, dragging: !!this.drag, still, calm });
+    const moving = this.scene!.step(seconds, { turn: this.turn, dragging: !!this.drag, still, calm });
     this.renderer!.render(this.scene!.scene, this.scene!.camera);
     this.place(this.scene!.labels());
     return moving || !calm;
@@ -262,10 +235,10 @@ export class Hotel3dComponent extends LookPicture {
   }
 
   private giveUp(reason: string): void {
-    this.unable = reason;
+    this.gone = true;
     this.motion.stop();
     this.release();
-    this.say(reason);
+    this.failed.emit(reason);
   }
 
   private resize(drawNow = true): void {
@@ -274,7 +247,7 @@ export class Hotel3dComponent extends LookPicture {
     this.renderer.setSize(width, height, false);
     this.scene.resize(width, height);
     // A canvas with a new size is empty until it is drawn
-    if (drawNow && !this.reason) { this.drawFrame(0, performance.now()); this.start(); }
+    if (drawNow) { this.drawFrame(0, performance.now()); this.start(); }
   }
 
   private place(labels: Label[]): void {
@@ -311,16 +284,16 @@ export class Hotel3dComponent extends LookPicture {
 
   onDown(event: PointerEvent): void {
     if (!event.isPrimary || event.button) return;
-    this.drag = { id: event.pointerId, x: event.clientX, turn: this.turn, moved: 0 };
+    this.drag = { id: event.pointerId, from: event.clientX, x: event.clientX, moved: 0 };
     try { (event.currentTarget as Element).setPointerCapture(event.pointerId); } catch { /* the pointer is gone already */ }
     this.wake();
   }
 
   onMove(event: PointerEvent): void {
     if (this.drag?.id === event.pointerId) {
-      const way = event.clientX - this.drag.x;
-      this.drag.moved = Math.max(this.drag.moved, Math.abs(way));
-      this.turn = this.drag.turn + way;
+      this.drag.moved = Math.max(this.drag.moved, Math.abs(event.clientX - this.drag.from));
+      if (this.scene) this.turn = this.scene.turned(this.turn, (event.clientX - this.drag.x) / 190);
+      this.drag.x = event.clientX;
     }
     this.wake();
   }

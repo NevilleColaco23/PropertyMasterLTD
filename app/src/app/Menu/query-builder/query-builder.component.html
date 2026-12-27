@@ -51,8 +51,9 @@
         }
 
         @if (look().picture) {
-          <app-look-stage [look]="look()" [input]="pictureInput()" (rowsSelected)="selected.set($event)" (note)="pictureNote.set($event)" />
-          @if (pictureNote()) { <p class="note picture-note">{{ pictureNote() }}</p> }
+          <app-look-stage [look]="look()" [input]="pictureInput()" (rowsSelected)="selected.set($event)" (stateChange)="stage.set($event)" />
+          <!-- Not a status: screen readers would read it out again and again, and the table has everything -->
+          @if (stage().note; as note) { <p class="note picture-note" [class.replaced]="stage().replaced">{{ note }}</p> }
         }
 
         <div class="understood">

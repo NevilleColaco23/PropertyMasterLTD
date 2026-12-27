@@ -86,6 +86,8 @@
 .ask-status p { margin: 0; }
 /* The line keeps its place, so the picture does not jump when a question starts */
 :host(.has-look) .ask-status { display: block; position: static; min-height: 20px; font-size: 13px; color: var(--qb-dim); }
+/* Without the sentence box nothing is asked, so the empty line would only be a gap */
+:host(.has-look) .unavailable + .ask-status:not(:has(p)) { position: absolute; }
 /* Only for screen readers: no room for it between the panels */
 .ask-status:not(:has(.reading)) { position: absolute; }
 .for-screen-readers { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -109,6 +111,7 @@ button.by-hand { margin-left: auto; border-radius: 8px; }
 .results-head p { margin: 0; }
 .sentence { font-size: 15px; font-weight: 500; color: var(--qb-ink); overflow-wrap: anywhere; }
 .note, .problem { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--qb-dim); }
+.note.replaced { color: var(--qb-text); }
 .note.changed { color: var(--qb-warn); }
 .problem { color: var(--qb-error); }
 .note mat-icon, .problem mat-icon { flex: none; width: 18px; height: 18px; font-size: 18px; }

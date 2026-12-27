@@ -3,7 +3,7 @@ import {
   InstancedMesh, Material, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PerspectiveCamera, PlaneGeometry, PointLight, Points, PointsMaterial, Quaternion,
   Raycaster, Scene, Texture, Vector2, Vector3
 } from 'three';
-import { Building, MAX_LABELS, Place, ROOM_HEIGHT, Tower } from './hotel-3d.logic';
+import { Building, MAX_LABELS, Place, ROOM_HEIGHT, Tower, turnSoftly } from './hotel-3d.logic';
 
 // The colours are shown as they are written. This must be set before the first Color is made
 ColorManagement.enabled = false;
@@ -14,6 +14,12 @@ const TOWER_COLORS = [0xffc864, 0x7fd0ff, 0xff8f7a, 0x9be0a8, 0xc9a8ff, 0xffe28f
 const TOWER_HEIGHT = 4.4;
 /** Seconds between two rooms that light up. With 12 of them, the last one is out within a second. */
 const STEP = 0.04, ANIMATED = 12;
+/** The hotel sways this much to both sides, in radians. */
+const SWAY = 0.12;
+/** The camera stays between these angles: 0 is in front of the hotel, a quarter turn is the side with rooms. */
+const LEFT_END = -1.05, RIGHT_END = 1.35;
+/** Snowflakes: their size in the scene, and the largest one on the screen in pixels. */
+const FLAKE = 0.09, LARGEST_FLAKE = 5;
 
 interface Room { place: Place; group: Group; wall: Mesh<BoxGeometry, MeshLambertMaterial>; window: Mesh<PlaneGeometry, MeshBasicMaterial>; home: Vector3; out: Vector3; slid: number; }
 interface LitRoom { index: number; delay: number; }
@@ -29,6 +35,8 @@ export interface StepOptions {
   calm: boolean;
 }
 export interface Label { key: string; text: string; x: number; y: number; strong: boolean; /** Of its tower. */ color?: string; }
+
+interface View { yaw: number; pitch: number; distance: number; target: Vector3; }
 
 /** The hotel at night with three.js: what is in it, how it moves and what is where on the screen. It does not draw itself. */
 export class HotelScene {
@@ -173,11 +181,29 @@ export class HotelScene {
     for (let i = 0; i < at.length; i += 3) at.set([(Math.random() - 0.5) * wide, Math.random() * this.skyHeight, Math.random() * deep - deep * 0.6], i);
     const shape = new BufferGeometry();
     shape.setAttribute('position', new BufferAttribute(at, 3));
-    const snow = new Points(shape, new PointsMaterial({ color: 0xe6f0ff, size: 0.055, transparent: true, opacity: 0.85 }));
+    const snow = new Points(shape, new PointsMaterial({ color: 0xe6f0ff, size: FLAKE, map: this.flake(), transparent: true, opacity: 0.9, depthWrite: false }));
+    // Close to the camera a flake would be as large as a window
+    snow.material.onBeforeCompile = shader => {
+      shader.vertexShader = shader.vertexShader.replace('#include <logdepthbuf_vertex>', `gl_PointSize = min(gl_PointSize, size * ${(LARGEST_FLAKE / FLAKE).toFixed(1)});
+	#include <logdepthbuf_vertex>`);
+    };
     snow.frustumCulled = false;
     this.scene.add(snow);
     return snow;
   }
+  /** Round, and soft at the edge. */
+  private flake(): Texture {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 32;
+    const pen = canvas.getContext('2d')!, light = pen.createRadialGradient(16, 16, 0, 16, 16, 16);
+    light.addColorStop(0, '#ffffff');
+    light.addColorStop(0.4, '#ffffffd0');
+    light.addColorStop(1, '#ffffff00');
+    pen.fillStyle = light;
+    pen.fillRect(0, 0, 32, 32);
+    return new CanvasTexture(canvas);
+  }
+
   private get skyHeight(): number { return Math.max(12, this.building.height + 6); }
 
   // ---------- what it shows ----------
@@ -243,6 +269,57 @@ export class HotelScene {
 
   // ---------- how it moves ----------
 
+  /** Where the camera wants to be, before the user turns the hotel. */
+  private view(still: boolean): View {
+    const narrow = Math.max(1, 1.08 / (this.size.width / this.size.height));
+    const target = new Vector3(0.1, this.building.height * 0.52, 0);
+    let yaw = 0.52, pitch = 0.17, distance = this.away * narrow;
+    const chosen = this.selected && this.rooms.get(this.selected.room);
+    if (this.thinking && !still) { yaw += 0.45; pitch = 0.36; distance *= 0.94; }
+    if (this.towers.length) {
+      const wide = this.towers[this.towers.length - 1].mesh.position.x * 2 + 2;
+      yaw = 0.16;
+      pitch = 0.2;
+      target.set(0, 3.6, this.building.depth / 2 - 0.5);   // above the towers: their labels need room below the title
+      distance = Math.max(Math.max(this.reach * 3.25, wide * 1.9) * narrow, this.towersFit(target, pitch));
+    }
+    if (chosen) {
+      target.lerp(chosen.home, 0.75);
+      yaw = chosen.place.side ? 0.95 : 0.22;
+      distance *= 0.72;
+    }
+    return { yaw, pitch, distance, target };
+  }
+
+  /** How far away the camera sees every tower from its foot to its top, however the hotel is turned. */
+  private towersFit(target: Vector3, pitch: number): number {
+    const high = Math.tan(this.camera.fov / 2 * Math.PI / 180) * 0.92, wide = high * this.camera.aspect;
+    const { x, z } = this.towers[this.towers.length - 1].mesh.position;
+    let distance = 0;
+    for (const yaw of [LEFT_END, -0.5, 0, 0.5, 1, RIGHT_END]) {
+      const back = new Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+      const right = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), up = back.clone().cross(right);
+      for (const cx of [-x - 0.55, x + 0.55]) for (const cy of [0, TOWER_HEIGHT]) for (const cz of [z - 0.55, z + 0.55]) {
+        const corner = new Vector3(cx, cy, cz).sub(target);
+        distance = Math.max(distance, corner.dot(back) + Math.max(Math.abs(corner.dot(up)) / high, Math.abs(corner.dot(right)) / wide));
+      }
+    }
+    return distance;
+  }
+
+  /** The angles that the user can turn to: rooms are always in sight, and the name is never seen from behind. */
+  private ends({ yaw, pitch, distance, target }: View): [number, number] {
+    const beforeSign = Math.acos(Math.min(1, Math.max(0, (this.building.depth / 2 + 0.5 - target.z) / (Math.cos(pitch) * distance))));
+    const right = this.building.places.some(p => p.side) ? Math.min(RIGHT_END, beforeSign) : Math.min(-LEFT_END, beforeSign);
+    return [LEFT_END + SWAY, Math.max(yaw, right - SWAY)];
+  }
+
+  /** The turn after the user has dragged a bit further, with a soft stop at both ends. */
+  turned(turn: number, by: number): number {
+    const view = this.view(false), [from, to] = this.ends(view);
+    return view.yaw - turnSoftly(view.yaw - turn, -by, from, to);
+  }
+
   /** Moves everything on by some seconds. False when nothing will change any more. */
   step(seconds: number, { turn, dragging, still, calm }: StepOptions): boolean {
     const atOnce = still || this.snap;
@@ -260,24 +337,8 @@ export class HotelScene {
     this.age += seconds;
 
     // The camera
-    const narrow = Math.max(1, 1.08 / (this.size.width / this.size.height));
-    const target = new Vector3(0.1, this.building.height * 0.52, 0);
-    let yaw = 0.52, pitch = 0.17, distance = this.away * narrow;
-    const chosen = this.selected && this.rooms.get(this.selected.room);
-    if (this.thinking && !still) { yaw += 0.45; pitch = 0.36; distance *= 0.94; }
-    if (this.towers.length) {
-      const wide = this.towers[this.towers.length - 1].mesh.position.x * 2 + 2;
-      yaw = 0.16;
-      pitch = 0.2;
-      distance = Math.max(this.reach * 3.25, wide * 1.9) * narrow;
-      target.set(0, 3.6, this.building.depth / 2 - 0.5);   // above the towers: their labels need room below the title
-    }
-    if (chosen) {
-      target.lerp(chosen.home, 0.75);
-      yaw = chosen.place.side ? 0.95 : 0.22;
-      distance *= 0.72;
-    }
-    yaw += Math.sin(this.clock / 5.2) * 0.12 - turn;
+    const view = this.view(still), { pitch, distance, target } = view, [from, to] = this.ends(view);
+    const yaw = Math.min(to, Math.max(from, view.yaw - turn)) + Math.sin(this.clock / 5.2) * SWAY;
     this.yaw = toward(this.yaw, yaw, dragging ? 14 : 2.4);
     this.pitch = toward(this.pitch, pitch, 2);
     this.distance = toward(this.distance, distance, 2.2);

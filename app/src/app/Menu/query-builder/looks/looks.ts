@@ -18,12 +18,29 @@ export interface Look {
   picture: (() => Promise<Type<LookPicture>>) | null;
   /** The picture's height, for one that takes a moment to load: its place is there from the start. */
   height?: string;
+  /** It draws the rooms of one hotel. Results that do not fit in there get the replacement. */
+  needsHotel?: boolean;
+  /** Its groups can be selected. */
+  picksGroups?: boolean;
 }
+
+const HEIGHT = 'clamp(320px, 46vh, 520px)';
+
+/** Shows every result, so it is also the replacement for the pictures of a hotel. */
+export const ORB: Look = {
+  key: 'ai-orb', name: 'AI orb', height: HEIGHT, picksGroups: true,
+  colors: {
+    page: '#03050f', panel: '#0c1128', field: '#121936', head: '#10162f', line: '#29335f', rule: '#29335f', 'rule-soft': '#1d2547', border: '#7482bd', 'border-soft': '#414e85',
+    ink: '#f5f7ff', text: '#dde3f8', dim: '#aab4da', faint: '#95a0cb', accent: '#ff7ba6', 'accent-soft': '#251a42', 'on-accent': '#2c0212',
+    error: '#ff9d94', warn: '#ffd58a', 'warn-mark': '#ffc65c', hover: '#151c3b'
+  },
+  picture: () => import('./ai-orb/ai-orb.component').then(m => m.AiOrbComponent)
+};
 
 /** The looks in the "Look" menu. The first one is the start look. */
 export const LOOKS: Look[] = [
   {
-    key: 'hotel-3d', name: '3D hotel', height: 'clamp(320px, 46vh, 520px)',
+    key: 'hotel-3d', name: '3D hotel', height: HEIGHT, needsHotel: true,
     colors: {
       page: '#060c1c', panel: '#0d1730', field: '#14203f', head: '#101b38', line: '#233560', rule: '#233560', 'rule-soft': '#1c2a4e', border: '#6d83b8', 'border-soft': '#3d5288',
       ink: '#f1f6ff', text: '#dbe5f7', dim: '#a8b8d8', faint: '#93a5cb', accent: '#ffc864', 'accent-soft': '#1d2b52', 'on-accent': '#2a1a00',
@@ -32,7 +49,7 @@ export const LOOKS: Look[] = [
     picture: () => import('./hotel-3d/hotel-3d.component').then(m => m.Hotel3dComponent)
   },
   {
-    key: 'hotel-windows', name: 'Hotel windows',
+    key: 'hotel-windows', name: 'Hotel windows', needsHotel: true,
     colors: {
       page: '#050b1d', panel: '#0b1633', field: '#101f45', head: '#0f1c40', line: '#1f3160', rule: '#1f3160', 'rule-soft': '#1a2a55', border: '#6680b8', 'border-soft': '#3a5190',
       ink: '#eaf2ff', text: '#d5e0f5', dim: '#a3b4d6', faint: '#8fa3cc', accent: '#3ee0ff', 'accent-soft': '#0e2f52', 'on-accent': '#04101f',
@@ -40,6 +57,7 @@ export const LOOKS: Look[] = [
     },
     picture: () => import('./hotel-windows/hotel-windows.component').then(m => m.HotelWindowsComponent)
   },
+  ORB,
   { key: 'none', name: 'No picture', colors: null, picture: null }
 ];
 

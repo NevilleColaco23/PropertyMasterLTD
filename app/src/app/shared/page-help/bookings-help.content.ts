@@ -225,7 +225,8 @@ export const QUERY_BUILDER_HELP: HelpGuideData = {
         'Look, at the top right, changes the colours and the picture above the results. Your question and the results stay. The choice is remembered on this device.',
         'Hotel windows shows your hotel with a window for each room. The rooms on the current page of the results are lit. Click a lit window to see its rows, or a row to see its window.',
         '3D hotel is the hotel at night. The rooms of the results glow and slide out, and groups become towers. Drag sideways to turn it, tap a glowing room to see its rows, or click a row to fly to its room.',
-        'These pictures need one selected hotel with at most 80 rooms, access to Rooms Master and the Room column. Without them you see the table, which always has everything.',
+        'AI orb shows results of any number of hotels as a ring: up to 24 rows, by day when their check-ins cover 14 days or fewer. Groups with a count or a sum are shares of the ring. Tap a mark or a share to see it in the middle and in the table, or click a row.',
+        'The two hotel pictures need one selected hotel with at most 80 rooms, access to Rooms Master and the Room column. For other results the AI orb is shown instead. The table always has everything.',
         'If your device is set to show less movement, nothing moves.'
       ]
     },

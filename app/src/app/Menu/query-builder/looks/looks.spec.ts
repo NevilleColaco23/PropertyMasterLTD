@@ -11,7 +11,8 @@ import { QueryBuilderComponent } from '../query-builder.component';
 import { QueryRow, SavedQuery } from '../query-builder.service';
 import { testCatalog, testResult, testSuggestion } from '../query-builder.testing';
 import { ANIMATED_ROWS, LookPicture, PictureInput, ROW_TIMES } from './look-picture';
-import { LOOKS, LookColors, lookKey, rememberLook, rememberedLook } from './looks';
+import { ORB_RENDERER } from './ai-orb/orb-renderer';
+import { LOOKS, LookColors, ORB, lookKey, rememberLook, rememberedLook } from './looks';
 
 const signIn = (id: number) => setAccessToken(`x.${btoa(JSON.stringify({ sub: String(id) }))}.x`);
 const WINDOWS = LOOKS.find(l => l.key === 'hotel-windows')!, NONE = LOOKS.find(l => l.key === 'none')!;
@@ -46,6 +47,7 @@ describe('Query Builder looks', () => {
     assistant = service;
     TestBed.configureTestingModule({
       providers: [{ provide: AssistantService, useValue: service }, { provide: AuthService, useValue: { isGuestUser: () => false } },
+        { provide: ORB_RENDERER, useValue: () => null },   // the replacement has its own specs
         provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: APP_CONFIG, useValue: { apiUrl: '/api' } }]
     });
     backend = TestBed.inject(HttpTestingController);
@@ -59,7 +61,7 @@ describe('Query Builder looks', () => {
     if (realStorage === null) localStorage.removeItem('selectedPropertyIds'); else localStorage.setItem('selectedPropertyIds', realStorage);
   });
 
-  async function settle(): Promise<void> { await WINDOWS.picture?.().catch(() => null); await wait(0); detect(); }
+  async function settle(): Promise<void> { await Promise.all([WINDOWS, ORB].map(l => l.picture!().catch(() => null))); await wait(0); detect(); }
   /** The page with the picture loaded, and the hotel's rooms when it asks for them. */
   async function open(rooms: string[] | null = ['101', '102', '201', '202'], catalog = testCatalog()): Promise<void> {
     fixture = TestBed.createComponent(QueryBuilderComponent);
@@ -67,7 +69,7 @@ describe('Query Builder looks', () => {
     backend.expectOne('/api/DataQueries/catalog').flush(catalog);
     detect();
     await settle();
-    if (rooms) { backend.expectOne(r => r.url === '/api/RoomsMaster' && r.params.get('propertyId') === '5').flush({ rooms: rooms.map(roomCode => ({ roomCode })) }); detect(); }
+    if (rooms) { backend.expectOne(r => r.url === '/api/RoomsMaster' && r.params.get('propertyId') === '5').flush({ rooms: rooms.map(roomCode => ({ roomCode })) }); detect(); await settle(); }
   }
   const reduce = () => {
     const real = window.matchMedia.bind(window);
@@ -141,8 +143,8 @@ describe('Query Builder looks', () => {
     get('.look-btn').click();
     detect();
     const items = Array.from(document.querySelectorAll<HTMLElement>('[role=menuitemradio]'));
-    expect(items.map(i => i.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
-    items[2].click();
+    expect(items.map(i => i.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false', 'false']);
+    items[3].click();
     detect();
     expect(get('app-look-stage')).toBeNull();
     expect(page().style.getPropertyValue('--qb-page')).toBe('');
@@ -356,14 +358,14 @@ describe('Query Builder looks', () => {
     expect(picked()).toEqual([]);
   });
 
-  it('shows only the rows when the result has no room', async () => {
+  it('without a room in the result there is another picture or only the table', async () => {
     await open();
     ask().flush(testSuggestion());
     detect();
     run().flush({ ...testResult(), columns: testResult().columns.slice(1) });
     detect();
-    expect(lit()).toEqual([]);
-    expect(get('.picture-note')).toBeNull();
+    await settle();
+    noPicture('results with rooms');
     expect(all('.results tbody tr').length).toBe(2);
   });
 
@@ -393,7 +395,9 @@ describe('Query Builder looks', () => {
 
   const noPicture = (reason: string) => {
     expect(get('app-look-stage').hidden).toBeTrue();
+    expect(all('.picture-note').length).toBe(1);
     expect(get('.picture-note').textContent).toContain(reason);
+    expect(get('.picture-note').textContent).toMatch(/only the table\.$|Only the table is shown\.$/);
   };
 
   it('needs one hotel', async () => {
@@ -427,13 +431,14 @@ describe('Query Builder looks', () => {
     expect(all('.results tbody tr').length).toBe(1);
     calls('/api/RoomsMaster')[0].flush({}, { status: 500, statusText: 'no' });
     detect();
+    await settle();
     noPicture('could not be loaded');
     expect(all('.results tbody tr').length).toBe(1);
   });
 
   it('goes on without a picture when its file cannot be loaded', async () => {
     spyOn(WINDOWS, 'picture' as never).and.returnValue(Promise.reject(new Error('offline')) as never);
-    await open(null);
+    await open();
     noPicture('Hotel windows could not be loaded');
     found('101');
     expect(all('.results tbody tr').length).toBe(1);
@@ -442,7 +447,7 @@ describe('Query Builder looks', () => {
   it('goes on without a picture when it breaks', async () => {
     const type = await WINDOWS.picture!();
     const show = spyOn(type.prototype as LookPicture, 'show').and.callFake((input: PictureInput) => { if (input.state === 'result') throw new Error('broken'); });
-    await open(null);
+    await open();
     found('101');
     detect();
     noPicture('Hotel windows could not be loaded');

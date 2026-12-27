@@ -30,6 +30,18 @@ export function buildingOf(floors: Floor[]): Building {
   return { width, depth, height: GROUND_HEIGHT + rows.length * ROOM_HEIGHT, places };
 }
 
+/** The last part of a turn, in radians, gets slower and slower. */
+const SOFT = 0.35;
+
+/** Turns an angle on, with a soft stop at both ends. Back from an end it follows at once. */
+export function turnSoftly(angle: number, by: number, from: number, to: number): number {
+  if (by < 0) return -turnSoftly(-angle, -by, -to, -from);
+  const left = to - angle;
+  if (left <= 0) return to;
+  const free = Math.max(0, left - SOFT);
+  return by <= free ? angle + by : to - Math.min(left, SOFT) * Math.exp((free - by) / SOFT);
+}
+
 const noCurrency = 'no currency';
 /** Longer names of groups are cut in the picture; the table has them whole. */
 const short = (name: string) => name.length > 18 ? `${name.slice(0, 17).trimEnd()}…` : name;
@@ -73,25 +85,4 @@ export function selectedLabel(input: Pick<PictureInput, 'page' | 'selected' | 'r
   if (!money || value === null || value === undefined) return room;
   const currency = currencyKey ? String(row[currencyKey] ?? '') || null : null;
   return `${room}  ${formatValue(value, 'currency', currency)}${currency ? '' : ` (${noCurrency})`}`;
-}
-
-/** Tells when the picture has been slower than about 30 frames per second for 2 seconds. */
-export class Pace {
-  private from = 0;
-  private last = 0;
-  private frames = 0;
-
-  reset(): void { this.from = 0; }
-
-  tooSlow(now: number): boolean {
-    // A new start, or a long break: the computer slept, or the browser had something else to do
-    if (!this.from || now - this.last > 1000) { this.from = this.last = now; this.frames = 0; return false; }
-    this.last = now;
-    this.frames++;
-    if (now - this.from < 2000) return false;
-    const perSecond = this.frames * 1000 / (now - this.from);
-    this.from = now;
-    this.frames = 0;
-    return perSecond < 28;   // a browser that saves power draws exactly 30
-  }
 }

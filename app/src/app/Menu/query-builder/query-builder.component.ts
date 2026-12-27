@@ -20,9 +20,9 @@ import {
 } from './query-builder.logic';
 import { GroupChartComponent } from './group-chart/group-chart.component';
 import { HotelRoomsService } from './looks/hotel-rooms.service';
-import { PictureInput, PicturePage } from './looks/look-picture';
+import { PictureGrouping, PictureInput, PicturePage } from './looks/look-picture';
 import { LookPickerComponent } from './looks/look-picker.component';
-import { LookStageComponent } from './looks/look-stage.component';
+import { LookStageComponent, NO_NOTE, StageState } from './looks/look-stage.component';
 import { Look, lookStyle, rememberLook, rememberedLook } from './looks/looks';
 import { wantsNoMovement } from './looks/motion';
 import { QueryChoicesComponent } from './query-choices/query-choices.component';
@@ -31,6 +31,8 @@ import { RefusedChoices, SavedQueriesComponent } from './saved-queries/saved-que
 
 /** How long a question may take before the page says that it is still working on it. */
 const SLOW_AFTER = 10_000;
+/** The check-in in the API's catalog. */
+const DAY_COLUMN = 'checkIn';
 
 /** A query that was sent, with the choices it was made from. The sequence is for a question or a saved query, not for a change by hand. */
 interface SentQuery { request: QueryRequest; choices: QueryChoices; play: 'sequence' | 'fade'; }
@@ -196,15 +198,15 @@ export class QueryBuilderComponent implements OnInit {
   // ---------- the look ----------
   readonly look = signal<Look>(rememberedLook());
   readonly lookColors = computed(() => lookStyle(this.look()));
-  /** Why there is no picture now. */
-  readonly pictureNote = signal<string | null>(null);
+  /** The picture that is there now, or why there is none. */
+  readonly stage = signal<StageState>(NO_NOTE);
   /** From a question or a saved query until its results, an error or the daily limit. */
   readonly searching = computed(() => this.asking() || this.pending()?.play === 'sequence');
   readonly slow = signal(false);
   /** The selected rows of the table on screen. Other rows start without any. */
   readonly selected = linkedSignal<PicturePage | null, number[]>({ source: this.table, computation: () => [] });
-  /** Rows and windows belong together only in a list with the picture on screen. */
-  readonly canPick = computed(() => !!this.look().picture && !this.pictureNote() && !this.shownGroups());
+  /** Rows belong to parts of the picture only when it is on screen; groups only in some pictures. */
+  readonly canPick = computed(() => !!this.look().picture && this.stage().visible && (!this.shownGroups() || this.stage().picksGroups));
 
   private readonly noun = computed(() => {
     const catalog = this.catalog(), shown = this.shown();
@@ -220,6 +222,16 @@ export class QueryBuilderComponent implements OnInit {
     return !shown || this.pending() ? '' : `${shown.result.hasMore ? 'More than ' : ''}${shown.result.total.toLocaleString()} ${this.noun()} found`;
   });
 
+  private readonly grouping = computed((): PictureGrouping | null => {
+    const catalog = this.catalog(), shown = this.shown(), groups = this.shownGroups();
+    if (!catalog || !shown || !groups) return null;
+    const { columns, rows, hasMore } = shown.result, column = (key: string | undefined) => columns.find(c => c.key === key);
+    return {
+      rows, by: groups.by.flatMap(g => column(g.field) ?? []), totals: groups.totals.flatMap(t => { const c = column(totalKey(t)); return c ? [{ column: c, kind: t.kind }] : []; }),
+      split: column(splitOf(catalog, shown.request.dataSet, groups.totals)?.key) ?? null, hasMore: !!hasMore
+    };
+  });
+
   /** Everything the picture of the look gets. */
   readonly pictureInput = computed((): PictureInput => {
     const catalog = this.catalog(), shown = this.shown();
@@ -228,11 +240,12 @@ export class QueryBuilderComponent implements OnInit {
     const hotels = state === 'result' ? shown!.request.propertyIds : this.propertyIds();
     return {
       state, play: shown?.play ?? 'fade', page: this.table(), total: shown?.result.total ?? 0, noun: this.noun(),
-      grouped: !!this.shownGroups(), groups: this.chart(),
+      grouped: !!this.shownGroups(), groups: this.chart(), grouping: this.grouping(),
       hotels: hotels.map(id => ({ id, name: names.find(n => n.key === String(id))?.label ?? '' })),
       canSeeRooms: !!catalog?.dataSets.some(s => s.key === 'rooms'),
       roomColumn: shown?.request.dataSet === 'rooms' ? 'code' : 'room',
       currencyKey: catalog && shown ? findDataSet(catalog, shown.request.dataSet)?.currencyField ?? null : null,
+      dayColumn: DAY_COLUMN,
       selected: this.selected(), rowAt: this.rowAt
     };
   });
@@ -531,7 +544,7 @@ export class QueryBuilderComponent implements OnInit {
 
   /** Other colours and another picture. The question and the result stay, and nothing is asked again. */
   onLook(look: Look): void {
-    this.pictureNote.set(null);
+    this.stage.set(NO_NOTE);
     this.look.set(look);
     rememberLook(look);
   }

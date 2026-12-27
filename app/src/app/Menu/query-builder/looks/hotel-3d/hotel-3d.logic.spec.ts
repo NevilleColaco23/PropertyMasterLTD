@@ -1,6 +1,7 @@
 import { PictureGroups } from '../look-picture';
 import { floorsOf } from '../hotel-windows/hotel-windows.logic';
-import { MAX_TOWERS, Pace, buildingOf, selectedLabel, towersOf } from './hotel-3d.logic';
+import { Pace } from '../webgl';
+import { MAX_TOWERS, buildingOf, selectedLabel, towersOf, turnSoftly } from './hotel-3d.logic';
 
 describe('3D hotel: the building', () => {
   const hotel = (floors: number, rooms: number) => buildingOf(floorsOf(Array.from({ length: floors * rooms }, (_, i) => String((Math.floor(i / rooms) + 1) * 100 + i % rooms + 1))));
@@ -72,6 +73,30 @@ describe('3D hotel: the label of the selected room', () => {
     expect(label(2)).toBe('Room 101');
     expect(label(0, 1)).toBe('Room 204  2 bookings');
     expect(label()).toBe('');
+  });
+});
+
+describe('3D hotel: turning', () => {
+  const turn = (angle: number, ...by: number[]) => by.reduce((a, b) => turnSoftly(a, b, -1, 1), angle);
+
+  it('is free in the middle and gets slower towards both ends, without passing them', () => {
+    expect(turn(0, 0.3)).toBeCloseTo(0.3);
+    expect(turn(0, -0.3)).toBeCloseTo(-0.3);
+    const steps = [0.5, 0.2, 0.2, 0.2, 0.2].reduce((all, by) => [...all, turn(all[all.length - 1], by)], [0]).map((a, i, all) => i ? a - all[i - 1] : 0).slice(1);
+    for (let i = 2; i < steps.length; i++) expect(steps[i]).toBeLessThan(steps[i - 1]);
+    expect(steps.every(s => s > 0)).toBeTrue();
+    expect([turn(0, 50), turn(0, -50)]).toEqual([jasmine.any(Number), jasmine.any(Number)]);
+    expect(turn(0, 50)).toBeCloseTo(1);
+    expect(turn(0, 50)).toBeLessThanOrEqual(1);
+    expect(turn(0, -50)).toBeCloseTo(-1);
+    expect(turn(0, -50)).toBeGreaterThanOrEqual(-1);
+  });
+  it('does not depend on how many moves the browser reports', () => {
+    expect(turn(0, ...Array(100).fill(0.012))).toBeCloseTo(turn(0, 1.2), 6);
+  });
+  it('follows at once on the way back from an end', () => {
+    expect(turn(0, 50, -0.2)).toBeCloseTo(0.8);
+    expect(turn(0, -50, 0.2)).toBeCloseTo(-0.8);
   });
 });
 

@@ -1,0 +1,26 @@
+:host { display: block; height: 100%; }
+
+.view {
+  position: relative;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--qb-line);
+  border-radius: 16px;
+  background: #03050f;
+  cursor: grab;
+  touch-action: pan-y; /* sideways turns the ring, up and down scrolls the page */
+  user-select: none;
+  -webkit-user-select: none;
+}
+.view:active { cursor: grabbing; }
+.view ::ng-deep canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+
+.top { position: absolute; inset: 0 0 auto; z-index: 2; display: grid; padding: 10px 14px; font-size: 13px; color: #aab4da; text-shadow: 0 0 6px #03050f, 0 0 6px #03050f; pointer-events: none; }
+.title { color: #dde3f8; }
+
+.middle { position: absolute; left: 50%; z-index: 2; display: grid; justify-items: center; translate: -50% -50%; text-align: center; text-shadow: 0 1px 10px #03050f, 0 0 3px #03050f; pointer-events: none; }
+.number { max-width: 100%; overflow: hidden; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; color: #f5f7ff; font-variant-numeric: tabular-nums; }
+.text { display: -webkit-box; max-width: 100%; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; color: #f5f7ff; }
+/* The liquid can be bright behind the text, most of all at its edge */
+.middle > :not(:empty) { border-radius: 8px; background: #03050f59; box-shadow: 0 0 8px 5px #03050f59; }

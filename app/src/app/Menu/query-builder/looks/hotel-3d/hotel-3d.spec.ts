@@ -3,14 +3,17 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { BufferGeometry, Material, Mesh, Scene, Texture } from 'three';
+import { Box3, BufferGeometry, Material, Mesh, Scene, Texture, Vector3 } from 'three';
 import { APP_CONFIG } from '../../../../configuration/app.config.token';
 import { AssistantService } from '../../../../core/assistant/assistant.service';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { QueryBuilderComponent } from '../../query-builder.component';
 import { testCatalog, testResult, testSuggestion } from '../../query-builder.testing';
-import { LOOKS, lookKey } from '../looks';
-import { REST_AFTER } from './hotel-3d.component';
+import { floorsOf } from '../hotel-windows/hotel-windows.logic';
+import { ORB_RENDERER } from '../ai-orb/orb-renderer';
+import { LOOKS, ORB, lookKey } from '../looks';
+import { REST_AFTER } from '../webgl';
+import { buildingOf } from './hotel-3d.logic';
 import { HOTEL_RENDERER, createHotelRenderer } from './hotel-renderer';
 import { HotelScene, StepOptions } from './hotel-scene';
 
@@ -71,6 +74,7 @@ describe('Query Builder look: 3D hotel', () => {
       providers: [
         { provide: AssistantService, useValue: { available: signal(true), checked: signal(true), whyNot: signal<string | null>(null), remainingToday: signal<number | null>(5), refreshStatus: () => undefined } },
         { provide: AuthService, useValue: { isGuestUser: () => false } }, { provide: HOTEL_RENDERER, useValue: () => canDraw ? renderer : null },
+        { provide: ORB_RENDERER, useValue: () => null },   // the replacement has its own specs
         provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: APP_CONFIG, useValue: { apiUrl: '/api' } }
       ]
     });
@@ -85,14 +89,14 @@ describe('Query Builder look: 3D hotel', () => {
   });
 
   const HOUSE = [1, 2, 3].flatMap(f => Array.from({ length: 6 }, (_, i) => String(f * 100 + i + 1)));
-  async function settle(): Promise<void> { await LOOKS[0].picture!().catch(() => null); await new Promise(r => setTimeout(r)); detect(); }
+  async function settle(): Promise<void> { await Promise.all([LOOKS[0], ORB].map(l => l.picture!().catch(() => null))); await new Promise(r => setTimeout(r)); detect(); }
   async function open(rooms: string[] | null = HOUSE, catalog = testCatalog()): Promise<void> {
     fixture = TestBed.createComponent(QueryBuilderComponent);
     detect();
     backend.expectOne('/api/DataQueries/catalog').flush(catalog);
     detect();
     await settle();
-    if (rooms) giveRooms(rooms);
+    if (rooms) { giveRooms(rooms); await settle(); }
   }
   function giveRooms(rooms: string[]): void { backend.expectOne(r => r.url === '/api/RoomsMaster').flush({ rooms: rooms.map(roomCode => ({ roomCode })) }); detect(); }
   function ask(): void {
@@ -190,6 +194,72 @@ describe('Query Builder look: 3D hotel', () => {
     expect(getComputedStyle(get('.view')).touchAction).withContext('up and down scrolls the page').toBe('pan-y');
   });
 
+  /** Drags far further than the hotel can turn, and lets it come to rest. */
+  function dragFar(way: 1 | -1): void {
+    pointer('pointerdown', 200, 100);
+    for (let i = 1; i <= 40; i++) pointer('pointermove', 200 + way * i * 50, 100);
+    pass(3000);
+  }
+  /** The angle of the camera: 0 is in front of the hotel. */
+  const angle = () => { const way = scene!.camera.getWorldDirection(new Vector3()); return Math.atan2(-way.x, -way.z); };
+
+  it('cannot be turned to the empty back, whatever it shows', async () => {
+    const eighty = Array.from({ length: 80 }, (_, i) => String(100 * (1 + Math.floor(i / 40)) + i % 40 + 1));
+    for (const rooms of [['101', '102'], HOUSE, eighty]) {
+      await open(rooms);
+      found('101', '102');
+      const front = buildingOf(floorsOf(rooms)).depth / 2;
+      for (const selected of [false, true]) {
+        if (selected) { rows()[1].click(); detect(); }
+        pass(2000);
+        for (const way of [1, -1] as const) {
+          dragFar(way);
+          // Also while it sways at the end
+          for (let i = 0; i < 12; i++) {
+            pointer('pointermove', 200 + way * (2000 + i), 100);
+            pass(1500, 50);
+            expect(scene!.camera.position.z).withContext(`${rooms.length} rooms, selected ${selected}, ${way}: in front of the name`).toBeGreaterThan(front);
+            expect(angle()).toBeGreaterThan(-1.1);
+            expect(angle()).toBeLessThan(rooms.length > 2 ? 1.4 : 1.1);
+          }
+          pointer('pointerup', 200 + way * 2011, 100);
+        }
+      }
+      fixture.destroy();
+    }
+  });
+
+  it('turns back at once after it was dragged past an end', async () => {
+    await open();
+    found('102');
+    pass(2000);
+    dragFar(-1);
+    const end = angle();
+    expect(end).withContext('the side with rooms').toBeGreaterThan(0.9);
+    pointer('pointermove', 200 - 2000 + 60, 100);
+    pass(1000);
+    expect(angle()).toBeLessThan(end - 0.15);
+    pointer('pointerup', 200 - 2000 + 60, 100);
+  });
+
+  it('shows towers from foot to top, also in front of a small hotel', () => {
+    for (const rooms of [['1', '2', '3'], HOUSE]) for (const count of [1, 3, 8]) for (const [width, height] of [[1800, 420], [334, 505]]) {
+      const small = new HotelScene(buildingOf(floorsOf(rooms)), 'Sea View', 'sans-serif');
+      small.resize(width, height);
+      small.raise(Array.from({ length: count }, (_, i) => ({ label: String(i), part: 1 })), false);
+      for (const by of [0, 20, -40]) {
+        small.step(0, { turn: small.turned(0, by), dragging: false, still: true, calm: true });
+        const box = new Box3();
+        small.scene.traverse(o => { if (o instanceof Mesh && o.material.opacity === 0.92) box.expandByObject(o); });
+        for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+          const at = new Vector3(x, y, z).project(small.camera);
+          expect(Math.max(Math.abs(at.x), Math.abs(at.y))).withContext(`${rooms.length} rooms, ${count} towers, ${width} wide, turned ${by}`).toBeLessThan(0.95);
+        }
+      }
+      small.dispose();
+    }
+  });
+
   it('groups become towers with their amounts, and the next question takes them away', async () => {
     await open();
     ask();
@@ -285,6 +355,7 @@ describe('Query Builder look: 3D hotel', () => {
     loaded();
     await settle();
     giveRooms(HOUSE);
+    await settle();
     expect(light.calls.allArgs()).toEqual([[['101', '204'], false]]);
     expect(get('.number').textContent).toBe('2');
     pass(16);
@@ -318,7 +389,7 @@ describe('Query Builder look: 3D hotel', () => {
     const [first, second] = renderer.setPixelRatio.calls.allArgs().flat() as number[];
     expect(first).toBeLessThanOrEqual(1);
     expect(second).toBeLessThanOrEqual(0.75);
-    for (let i = 0; i < 4 && !fixture.componentInstance.pictureNote(); i++) { rows()[0].click(); detect(); pass(2500, 100); }
+    for (let i = 0; i < 4 && !fixture.componentInstance.stage().note; i++) { rows()[0].click(); detect(); pass(2500, 100); }
     detect();
     noPicture('too slow');
     expect(rows().length).toBe(1);

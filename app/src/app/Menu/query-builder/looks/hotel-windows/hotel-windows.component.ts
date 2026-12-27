@@ -1,8 +1,9 @@
 import { Component, ElementRef, inject, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
+import { fitsHotel } from '../hotel-fit';
 import { HotelRoomsService } from '../hotel-rooms.service';
 import { ANIMATED_ROWS, LookPicture, PictureGroups, PictureInput, PicturePage, ROW_TIMES } from '../look-picture';
-import { Bars, Floor, MAX_ROOMS, barsOf, floorsOf, roomKey } from './hotel-windows.logic';
+import { Bars, Floor, barsOf, floorsOf, roomKey } from './hotel-windows.logic';
 
 const DARK = '#0f1e43', EDGE = '#223767', SCANNED = '#1d4f7d', BEAM_WIDTH = 90, BEAM_TIME = 1600;
 
@@ -26,8 +27,6 @@ export class HotelWindowsComponent extends LookPicture {
 
   private now!: PictureInput;
   private hotelId: number | null = null;
-  /** undefined: still loading, null: could not be loaded. */
-  private codes: string[] | null | undefined;
   private loading?: Subscription;
   private searching = false;
   /** What is drawn now, and the last result that was drawn at all. */
@@ -38,8 +37,7 @@ export class HotelWindowsComponent extends LookPicture {
 
   show(input: PictureInput): void {
     this.now = input;
-    const reason = this.whyNot();   // without a reason to load them, the rooms are not asked for
-    if (!reason) this.loadRooms();
+    this.loadRooms();
     this.draw(input.play === 'sequence');
   }
 
@@ -48,14 +46,12 @@ export class HotelWindowsComponent extends LookPicture {
     this.hotel.set(name);
     if (id === this.hotelId) return;
     this.hotelId = id;
-    this.codes = undefined;
     this.floors.set([]);
     this.drawn = null;
     this.loading?.unsubscribe();
     let late = false;
     this.loading = this.rooms.codes(id).subscribe(codes => {
-      this.codes = codes;
-      this.floors.set(codes ? floorsOf(codes) : []);
+      this.floors.set(fitsHotel(codes) ? floorsOf(codes) : []);
       this.widest.set(Math.max(1, ...this.floors().map(f => f.rooms.length)));
       this.drawn = null;
       this.searching = false;   // the beam starts again, now with windows
@@ -64,24 +60,10 @@ export class HotelWindowsComponent extends LookPicture {
     late = true;
   }
 
-  private whyNot(): string | null {
-    const { hotels, canSeeRooms, state, grouped, groups, page } = this.now;
-    if (!canSeeRooms) return 'Hotel windows needs access to Rooms Master, so there is only the table.';
-    if (hotels.length !== 1) return 'Hotel windows can show only one hotel. Select one hotel to see it.';
-    if (state === 'result' && grouped && !groups && page?.rows.length) return 'Hotel windows cannot draw these groups, so there is only the table.';
-    if (hotels[0].id !== this.hotelId || this.codes === undefined) return null;
-    if (this.codes === null) return 'The rooms could not be loaded, so there is only the table.';
-    const count = this.floors().reduce((sum, f) => sum + f.rooms.length, 0);
-    if (!count) return 'This hotel has no rooms yet, so there is only the table.';
-    return count > MAX_ROOMS ? `Hotel windows can show at most ${MAX_ROOMS} rooms, and this hotel has ${count}.` : null;
-  }
-
   private draw(sequence: boolean): void {
-    const reason = this.whyNot();
-    this.cannotShow.emit(reason);
     const { state, page, groups } = this.now;
 
-    if (!reason && state === 'result' && page) {
+    if (state === 'result' && page) {
       const result = groups ?? page;
       if (this.drawn !== result) this.drawResult(page, groups, sequence && this.seen !== result, this.seen !== result);
       this.drawn = this.seen = result;
@@ -89,9 +71,9 @@ export class HotelWindowsComponent extends LookPicture {
       return;
     }
 
-    if (!reason && state === 'thinking' && this.searching) return;
+    if (state === 'thinking' && this.searching) return;
     this.empty();
-    if (!reason && state === 'thinking') this.search();
+    if (state === 'thinking') this.search();
   }
 
   /** Nothing of an earlier result is left. */
