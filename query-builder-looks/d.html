@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Query Builder demo, option D</title>
+<meta name="claude:search" content="Animated demo of a hotel Query Builder screen as a 3D scene. A snowy hotel at night can be turned by dragging; plain English questions make matching rooms light up and slide out, or raise towers of light for revenue. Sample data.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#060c1c;--panel:#0d1730;--line:#233560;--ink:#f1f6ff;--dim:#a8b8d8;--ac:#ffc864;--on:#2a1a00;--val:#ffc864;--pick:#1d2b52;--rad:16px;--head:Outfit;--body:Outfit}
+.stage::after{content:'';position:absolute;inset:auto 0 0;height:110px;background:linear-gradient(transparent,var(--bg));pointer-events:none}
+.top{position:absolute;inset:0 0 auto;max-width:1000px;margin:auto;padding:18px 16px;pointer-events:none;display:flex;justify-content:space-between;gap:12px;align-items:start}
+h1{font-size:clamp(24px,5vw,42px);line-height:1.05;font-weight:800;max-width:8em}
+.sum{text-align:right;flex:none;color:var(--dim);font-size:14px}.num{display:block;color:var(--ink);font-size:clamp(38px,8vw,62px);line-height:1;font-weight:800;font-variant-numeric:tabular-nums;min-height:1em}
+.lab{background:#0a1226e0;color:#ffdc9a;border:1px solid #ffc86480}.lab.on{background:#ffc864;color:#2a1a00;font-size:16px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);overflow-x:clip;font:16px/1.5 var(--body),system-ui,sans-serif}
+h1,.num,.go{font-family:var(--head),var(--body),sans-serif}h1,p{margin:0}button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ac);outline-offset:3px}[hidden]{display:none!important}
+.stage{position:relative;height:clamp(400px,58vh,660px);overflow:hidden;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}.stage:active{cursor:grabbing}
+.stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+.lab{position:absolute;left:0;top:0;padding:2px 8px;border-radius:7px;font-size:13px;font-weight:700;white-space:nowrap;pointer-events:none;opacity:0;font-variant-numeric:tabular-nums}
+.wrap{position:relative;max-width:1000px;margin:auto;padding:0 16px 40px;display:grid;gap:14px}
+.ask{display:flex;gap:8px;padding:7px;border-radius:var(--rad);background:var(--panel);border:1px solid var(--line);transition:border-color .3s,box-shadow .3s}
+.ask:focus-within,.busy .ask{border-color:var(--ac);box-shadow:0 0 36px color-mix(in srgb,var(--ac) 35%,transparent)}
+.ask input{flex:1;height:50px;padding:0 12px;border:0;background:none;outline:0}
+.go{height:50px;padding:0 24px;border:0;border-radius:calc(var(--rad) - 7px);background:var(--ac);color:var(--on);font-weight:800;cursor:pointer;transition:transform .15s}.go:active{transform:scale(.94)}
+.ex{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:3px}
+.ex button{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:calc(var(--rad) - 6px);background:none;color:var(--dim);font-size:14px;cursor:pointer;transition:color .2s,border-color .2s}
+.ex button:hover,.ex .sel{color:var(--ink);border-color:var(--ac)}
+.und{min-height:50px;color:var(--dim)}.und b{color:var(--ink);font-weight:600}
+.res{min-height:250px}table{width:100%;border-collapse:collapse;font-size:15px}
+th{padding:6px 8px;text-align:left;font-size:13px;font-weight:400;color:var(--dim)}td{padding:2px 8px;height:46px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+td button{height:44px;padding:0;border:0;background:none;cursor:pointer}.r{text-align:right}td.r{font-weight:700;color:var(--val)}
+tbody tr{cursor:pointer;transition:background .25s}tbody tr:hover,tbody tr.pick{background:var(--pick)}
+.note{font-size:13px;color:var(--dim)}
+@media(max-width:560px){table{font-size:14px}th,td{padding-inline:5px}.go{padding:0 18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<section class="stage" id="stage" aria-label="Moving picture of the result; the table below has the same facts"><div class="top"><h1>Ask your hotel</h1><div class="sum" role="status"><span class="num" id="n"></span><span id="h">Ready</span></div></div><p id="nogl" hidden style="position:absolute;inset:auto 16px 16px;text-align:center">This device can't show the 3D picture. The table below works as usual.</p></section>
+<main class="wrap">
+<form class="ask" id="form"><input id="q" aria-label="Your question" autocomplete="off" placeholder="Ask in your own words"><button class="go">Show</button></form>
+<div class="ex" id="ex"></div>
+<p class="und" id="und" aria-live="polite"></p>
+<section class="res" id="res"></section>
+<p class="note">Demo with sample data. It understands only the three example questions. Drag to turn the hotel. Tap a lit room or a row to fly to it.</p>
+</main>
+</div>
+<script src="three.min.js"></script>
+<script>
+{
+function make(el){
+ const T3=THREE,rn=new T3.WebGLRenderer({antialias:true});rn.setPixelRatio(Math.min(devicePixelRatio||1,2));el.prepend(rn.domElement);
+ const sc=new T3.Scene();sc.background=new T3.Color(0x060c1c);sc.fog=new T3.FogExp2(0x060c1c,.022);
+ const cam=new T3.PerspectiveCamera(34,1,.1,200),box=new T3.BoxGeometry(1,1,1);
+ sc.add(new T3.HemisphereLight(0x6f8fd8,0x0a1020,.75));const moon=new T3.DirectionalLight(0xa9c4ff,.8);moon.position.set(-6,12,9);sc.add(moon);
+ const mesh=(w,h,d,x,y,z,c,o={})=>{const m=new T3.Mesh(box,new T3.MeshStandardMaterial({color:c,roughness:.8,...o}));m.scale.set(w,h,d);m.position.set(x,y,z);sc.add(m);return m};
+ // ground, hotel body, lobby, roof with snow
+ mesh(90,.1,90,0,-.05,0,0x101b38);mesh(7.3,5,3.3,0,2.5,0,0x18264d);mesh(8.3,.16,4.3,0,1.12,0,0x2c4078);mesh(8.3,.2,4.3,0,5.02,0,0x2c4078);mesh(8.1,.12,4.1,0,5.17,0,0xd9e6ff);
+ mesh(8,.1,4,0,.05,0,0x24366a);for(let i=0;i<5;i++)mesh(.12,1.1,.12,-3.8+i*1.9,.55,1.95,0x36508f);
+ const lobby=new T3.Mesh(new T3.PlaneGeometry(7,.8),new T3.MeshBasicMaterial({color:0xffb95a}));lobby.position.set(0,.55,1.67);sc.add(lobby);
+ const warm=new T3.PointLight(0xffb050,1.3,9);warm.position.set(0,.9,3.6);sc.add(warm);
+ const cv=document.createElement('canvas');cv.width=512;cv.height=96;const c2=cv.getContext('2d');c2.font='700 52px Outfit,sans-serif';c2.textAlign='center';c2.fillStyle='#ffd48a';c2.fillText('HOTEL SEEBLICK',256,70);
+ const sign=new T3.Mesh(new T3.PlaneGeometry(4.2,.79),new T3.MeshBasicMaterial({map:new T3.CanvasTexture(cv),transparent:true}));sign.position.set(0,5.65,1.6);sc.add(sign);
+ // skyline and trees
+ let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
+ for(let i=0;i<46;i++){const a=rnd()*6.28,r=19+rnd()*16,h=2+rnd()*8;mesh(1.5+rnd()*2.5,h,1.5+rnd()*2.5,Math.cos(a)*r,h/2,Math.sin(a)*r,0x14224a)}
+ [[-5.6,2.6],[-6.6,.6],[-5.2,4.4],[5.9,3.4],[6.8,-1.8],[-7.4,3.8]].forEach(([x,z],i)=>{for(let k=0;k<3;k++){const t=new T3.Mesh(new T3.ConeGeometry(.75-k*.18,.95,8),new T3.MeshStandardMaterial({color:k===2?0xdbe8ff:0x274b63,roughness:1}));t.position.set(x,.6+k*.5,z);sc.add(t)}});
+ // 48 rooms: 1-8 on the front, 9-12 round the corner
+ const rooms={},dark=new T3.Color(0x20315f),body=new T3.Color(0x2a3d74),glow=new T3.Color(0xe89a2c),ice=new T3.Color(0x9fd8ff),gold=new T3.Color(0xffc040),off=new T3.Color(0x101a36);
+ for(let f=1;f<=4;f++)for(let k=1;k<=12;k++){const g=new T3.Group(),front=k<=8,y=1.2+(f-.5)*.94;
+  const b=new T3.Mesh(box,new T3.MeshStandardMaterial({color:0x2a3d74,roughness:.7,emissive:0x000000}));b.scale.set(.93,.86,.9);b.position.z=-.45;
+  const w=new T3.Mesh(new T3.PlaneGeometry(.62,.56),new T3.MeshBasicMaterial({color:dark}));w.position.z=.012;const sill=new T3.Mesh(box,new T3.MeshStandardMaterial({color:0xd9e6ff}));sill.scale.set(.74,.05,.1);sill.position.set(0,-.33,.04);
+  g.add(b,w,sill);if(front)g.position.set(-4.5+k,y,2);else{g.position.set(4,y,1.5-(k-9));g.rotation.y=Math.PI/2}
+  sc.add(g);const n=f*100+k;b.userData.n=w.userData.n=n;rooms[n]={g,b,w,base:g.position.clone(),dir:front?new T3.Vector3(0,0,1):new T3.Vector3(1,0,0),out:0,lit:0,y}}
+ // three towers of light for revenue
+ const tow=S.map((r,i)=>{const m=new T3.Mesh(box,new T3.MeshBasicMaterial({color:[0xffc864,0x7fd0ff,0xff8f7a][i],transparent:true,opacity:.92}));m.position.set(-2.5+i*2.5,0,4.6);m.scale.set(1.1,.001,1.1);m.visible=false;m.userData.i=i;sc.add(m);return{m,h:0,to:r[2]/28940*4.4}});
+ const pts=new Float32Array(2100);for(let i=0;i<pts.length;i+=3){pts[i]=rnd()*30-15;pts[i+1]=rnd()*12;pts[i+2]=rnd()*20-14}
+ const sg=new T3.BufferGeometry();sg.setAttribute('position',new T3.BufferAttribute(pts,3));sc.add(new T3.Points(sg,new T3.PointsMaterial({color:0xe6f0ff,size:.055,transparent:true,opacity:.85})));
+ const sheet=new T3.Mesh(new T3.PlaneGeometry(9.6,5.6),new T3.MeshBasicMaterial({color:0x8fdcff,transparent:true,opacity:0,side:T3.DoubleSide,blending:T3.AdditiveBlending,depthWrite:false}));sheet.rotation.x=Math.PI/2;sc.add(sheet);
+ const labs=Array.from({length:9},()=>{const d=document.createElement('div');d.className='lab';el.append(d);return d});
+ let W=1,H=1,yaw=.5,pit=.2,dist=22,look=new T3.Vector3(0,2.6,0),t0=performance.now(),scan=0,first=true;
+ const size=()=>{W=el.clientWidth;H=el.clientHeight;rn.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix()};
+ const ro=new ResizeObserver(size);ro.observe(el);size();
+ const v=new T3.Vector3(),want=new T3.Vector3(),proj=(p,out)=>{v.copy(p).project(cam);out[0]=(v.x+1)/2*W;out[1]=(1-v.y)/2*H;return out};
+ function frame(now){
+  const dt=Math.min(.05,(now-t0)/1000);t0=now;const st=still.matches,k=r=>st||first?1:1-Math.exp(-dt*r),show=mode==='show',src=show&&cur.src,L=show&&cur.rows||[];
+  // camera
+  const fit=Math.max(1,1.08/(W/H)),sway=st?0:Math.sin(now/5200)*.12;let ty=.52+sway,tp=.17,td=17.5*fit;want.set(.1,2.75,0);
+  if(mode==='scan'){ty+=.45;tp=.36;td*=.94}
+  if(src){ty=.16+sway;tp=.2;want.set(0,2.5,1.5)}
+  if(show&&sel>=0){td*=.72;if(src)want.set(tow[sel].m.position.x*.8,2.2,3);else{const r=rooms[L[sel][1]];want.lerp(r.base,.75);ty=r.dir.x?.95:.22}}
+  ty-=turn/190;yaw+=(ty-yaw)*k(drag?14:2.4);pit+=(tp-pit)*k(2);dist+=(td-dist)*k(2.2);look.lerp(want,k(2.6));
+  cam.position.set(look.x+Math.sin(yaw)*Math.cos(pit)*dist,look.y+Math.sin(pit)*dist,look.z+Math.cos(yaw)*Math.cos(pit)*dist);cam.lookAt(look);
+  scan=mode==='scan'?(scan+dt*.95)%1.15:0;const sy=5.4-scan*5;sheet.position.y=sy;sheet.material.opacity=mode==='scan'&&!st?.28:0;
+  const age=(now-born)/1000;
+  for(const n in rooms){const r=rooms[n],i=L.findIndex(x=>x[1]==n),on=i>=0&&(st||age>i*.13),c=r.w.material.color;
+   r.out+=((on?(i===sel?1.15:.55):0)-r.out)*k(on?5:7);r.g.position.copy(r.base).addScaledVector(r.dir,r.out);
+   if(mode==='scan'&&!st&&Math.abs(sy-r.y)<.42)c.copy(ice);else c.lerp(on?gold:show?off:dark,k(on?7:4));
+   r.b.material.color.lerp(on?glow:body,k(5));r.b.material.emissive.lerp(on?glow:off,k(5));r.b.material.emissiveIntensity=on?.42:.05}
+  tow.forEach((t,i)=>{const to=src?t.to:0;t.h+=(to-t.h)*k(3.2-i*.5);t.m.visible=t.h>.02;t.m.scale.set(sel===i&&src?1.35:1.1,Math.max(.001,t.h),sel===i&&src?1.35:1.1);t.m.position.y=t.h/2});
+  if(!st){for(let i=1;i<pts.length;i+=3){pts[i]-=dt*(.5+(i%7)*.07);pts[i-1]+=Math.sin(now/1500+i)*dt*.12;if(pts[i]<0)pts[i]=12}sg.attributes.position.needsUpdate=true}
+  rn.render(sc,cam);
+  const xy=[0,0],put=[];labs.forEach((d,i)=>{let t='',p=null;if(src&&i<3){t=S[i][0]+' '+eur(S[i][2]);p=tow[i].m.position.clone();p.y=tow[i].h+.45}else if(L[i]&&(st||age>i*.13+.35)){const r=rooms[L[i][1]];t=sel===i?'Room '+L[i][1]+'  '+eur(L[i][3]):''+L[i][1];p=r.base.clone().addScaledVector(r.dir,r.out+.05);p.y+=.52;v.copy(cam.position).sub(r.base);if((sel>=0&&sel!==i)||v.normalize().dot(r.dir)<.12)p=null}
+   if(!p){d.style.opacity=0;return}if(d.textContent!==t)d.textContent=t;d.classList.toggle('on',sel===i);proj(p,xy);let[x,y]=xy;const hw=d.offsetWidth/2+4;x=Math.max(hw,Math.min(W-hw,x));if(src)put.forEach(q=>{if(Math.abs(q[0]-x)<q[2]+hw&&Math.abs(q[1]-y)<28)y=q[1]-28});put.push([x,y,hw]);d.style.transform=`translate(${x}px,${y}px) translate(-50%,-50%)`;d.style.zIndex=sel===i?2:1;d.style.opacity=1});
+  first=false;requestAnimationFrame(frame)}
+ requestAnimationFrame(frame);
+ const ray=new T3.Raycaster();
+ return{show(){turn=0},hit(x,y){ray.setFromCamera({x:x/W*2-1,y:1-y/H*2},cam);if(cur.src){const h=ray.intersectObjects(tow.map(t=>t.m))[0];return h?h.object.userData.i:-1}
+  const h=ray.intersectObjects(cur.rows.flatMap(r=>[rooms[r[1]].b,rooms[r[1]].w]))[0];return h?cur.rows.findIndex(r=>r[1]===h.object.userData.n):-1}}
+}
+const $=i=>document.getElementById(i),still=matchMedia('(prefers-reduced-motion: reduce)');
+// booking, room, arrival day in December, unpaid
+const B=[['BK-10482',204,29,890],['BK-10467',301,30,645],['BK-10491',112,27,560],['BK-10455',209,31,420],['BK-10478',108,28,310],['BK-10470',410,30,240],['BK-10452',207,26,180],['BK-10488',105,27,145],['BK-10463',402,26,95]];
+const T=[['BK-10440',103,26,0],['BK-10452',207,26,180],['BK-10461',306,26,0],['BK-10463',402,26,95]];
+const S=[['OTA',64,28940],['Phone',37,15210],['Walk-in',21,6480]];
+const Q=[
+ {t:'Unpaid bookings arriving in the next 7 days, biggest balance first',k:/unpaid|owe|balance/i,u:'<b>Bookings</b> that are <b>booked</b>, unpaid balance <b>more than 0</b>, check-in <b>in the next 7 days</b>, <b>biggest balance first</b>.',rows:B,h:'bookings found'},
+ {t:'Who is arriving today?',k:/today|arriv/i,u:'<b>Bookings</b> that are <b>booked</b>, check-in <b>today</b>, sorted <b>by room</b>.',rows:T,h:'arrivals today'},
+ {t:'Revenue by source this month',k:/revenue|source/i,u:'<b>Bookings</b> that are <b>not cancelled</b>, check-in <b>this month</b>, grouped <b>by source</b>.',src:S,h:'total revenue'}];
+const eur=n=>'€'+Math.round(n).toLocaleString('en-GB'),day=d=>d===26?'Today':d+' Dec';
+const wait=ms=>new Promise(r=>setTimeout(r,still.matches?0:ms));
+const anim=(e,k,o)=>still.matches||e.animate(k,{easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards',...o});
+let run=0,cur=null,mode='idle',born=0,sel=-1;
+function count(to,f,id){const el=$('n');if(still.matches){el.textContent=f(to);return}const s=performance.now(),st=t=>{if(id!==run||sel>=0)return;const p=Math.min(1,Math.max(0,(t-s)/1000));el.textContent=f(to*(1-(1-p)**3));if(p<1)requestAnimationFrame(st)};requestAnimationFrame(st)}
+function pick(i){sel=i===sel?-1:i;document.querySelectorAll('tbody tr').forEach((r,k)=>r.classList.toggle('pick',k===sel));
+ const L=cur.rows||cur.src,r=L[sel];$('n').textContent=r?(cur.rows?eur(r[3]):eur(r[2])):(cur.rows?L.length:eur(50630));$('h').textContent=r?(cur.rows?`unpaid, room ${r[1]}`:`${r[0]}, ${r[1]} bookings`):cur.h}
+async function ask(text){
+ text=text.trim();if(!text)return $('q').focus();
+ const id=++run,q=Q.find(x=>x.t===text)||Q.find(x=>x.k.test(text)),app=$('app');
+ sel=-1;$('res').innerHTML='';$('und').textContent='';$('n').textContent='';
+ document.querySelectorAll('.ex button').forEach((b,i)=>{const on=Q[i]===q;b.classList.toggle('sel',on);if(on)$('ex').scrollTo({left:b.offsetLeft-$('ex').offsetLeft-16,behavior:still.matches?'auto':'smooth'})});
+ if(!q){mode='idle';app.classList.remove('busy');$('h').textContent='Not understood';$('und').textContent='This demo knows only the three questions above. Nothing was searched.';anim($('form'),[{transform:'translateX(-7px)'},{transform:'translateX(7px)'},{transform:'none'}],{duration:260});return}
+ app.classList.add('busy');mode='scan';$('h').textContent='Thinking';
+ await wait(1900);if(id!==run)return;
+ $('und').innerHTML='Understood as: '+q.u;[...$('und').children].forEach((b,i)=>anim(b,[{opacity:0},{opacity:1}],{duration:400,delay:i*110}));
+ cur=q;born=performance.now();mode='show';viz.show(q);app.classList.remove('busy');$('h').textContent=q.h;
+ const L=q.rows||q.src;count(q.rows?L.length:50630,q.rows?n=>Math.round(n):eur,id);
+ $('res').innerHTML='<table><thead><tr>'+(q.rows?['Booking','Room','Arrives','Unpaid']:['Source','Bookings','Revenue']).map((h,i,a)=>`<th scope="col"${i===a.length-1?' class="r"':''}>${h}</th>`).join('')+'</tr></thead><tbody>'+L.map(r=>'<tr>'+(q.rows?[r[0],r[1],day(r[2]),eur(r[3])]:[r[0],r[1],eur(r[2])]).map((v,i,a)=>`<td${i===a.length-1?' class="r"':''}>${i?v:`<button type="button">${v}</button>`}</td>`).join('')+'</tr>').join('')+'</tbody></table>';
+ $('res').querySelectorAll('tbody tr').forEach((r,i)=>anim(r,[{opacity:0,transform:'translateY(18px)'},{opacity:1,transform:'none'}],{duration:400,delay:400+i*60}));
+}
+let typing=0;
+async function type(t){const id=++typing;run++;if(!still.matches)for(let i=1;i<=t.length;i+=2){$('q').value=t.slice(0,i);await wait(14);if(id!==typing)return}$('q').value=t;ask(t)}
+$('ex').innerHTML=Q.map((q,i)=>`<button type="button" data-i="${i}">${q.t}</button>`).join('');
+$('ex').addEventListener('click',e=>{const b=e.target.closest('button');if(b)type(Q[b.dataset.i].t)});
+$('form').addEventListener('submit',e=>{e.preventDefault();typing++;ask($('q').value)});
+$('q').addEventListener('input',()=>typing++);
+$('res').addEventListener('click',e=>{const r=e.target.closest('tbody tr');if(r)pick(r.sectionRowIndex)});
+// a drag turns, a tap picks
+const stage=$('stage');let drag=null,turn=0;
+stage.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;drag={x:e.clientX,t:turn,m:0};stage.setPointerCapture(e.pointerId)});
+stage.addEventListener('pointermove',e=>{if(!drag)return;const d=e.clientX-drag.x;drag.m=Math.max(drag.m,Math.abs(d));turn=drag.t+d});
+stage.addEventListener('pointerup',e=>{const m=drag?.m;drag=null;if(m<8&&mode==='show'){const b=stage.getBoundingClientRect(),i=viz.hit(e.clientX-b.left,e.clientY-b.top);if(i>=0)pick(i)}});
+stage.addEventListener('pointercancel',()=>drag=null);
+let viz={show(){},hit:()=>-1};
+try{viz=make(stage)}catch(e){console.error(e);$('nogl').hidden=false}
+const start=d=>type(d?.q||Q[0].t);const hot=window.claude?.hot;hot?.snapshot?.(()=>({q:$('q').value}));hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>

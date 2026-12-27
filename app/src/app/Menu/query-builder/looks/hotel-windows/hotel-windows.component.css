@@ -1,0 +1,79 @@
+:host { display: block; }
+
+.building {
+  position: relative;
+  min-height: 90px;
+  padding: 12px 14px 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--qb-line);
+  border-bottom: 4px solid #2b437f;
+  border-radius: 16px 16px 0 0;
+  background: var(--qb-panel);
+  overflow: hidden;
+}
+
+.sign { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 40px; font-size: 14px; color: var(--qb-dim); }
+.hotel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.found { flex: none; }
+.number { font-size: 30px; line-height: 1.2; color: var(--qb-ink); font-variant-numeric: tabular-nums; }
+
+/* ---------- Windows ---------- */
+.floors { display: grid; gap: 8px; }
+.floor { display: flex; align-items: center; gap: 8px; }
+.floor-label { flex: none; width: 18px; font-size: 12px; text-align: right; color: var(--qb-dim); }
+.floor-label:empty { width: 0; margin-right: -8px; }
+/* Next to floors with a number, the extra row lines up with them */
+.floors:has(.floor-label:not(:empty)) .floor-label:empty { width: 18px; margin-right: 0; }
+.rooms { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(var(--wide), minmax(0, 110px)); gap: clamp(4px, 1vw, 10px); }
+.win {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: clamp(30px, 4vw, 46px);
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid #223767;
+  border-radius: 4px 4px 2px 2px;
+  background: #0f1e43;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: transparent;
+}
+.win.on { border-color: #ffe3a8; background: #ffc65c; box-shadow: 0 0 16px #ffc65c80; color: #2a1a00; cursor: pointer; }
+.win.pick { outline: 3px solid #ffffff; outline-offset: 1px; box-shadow: 0 0 28px #ffc65c; }
+
+/* Its bright edge is on the right. It waits outside on the left */
+.beam {
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, #3ee0ff00, #3ee0ff55 85%, #dffaff) right / 90px 100% no-repeat;
+  pointer-events: none;
+}
+.dots { position: static; }
+.dots ::ng-deep .dot {
+  position: fixed;
+  z-index: 9;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffc65c;
+  box-shadow: 0 0 18px #ffc65c;
+  pointer-events: none;
+}
+
+/* ---------- Groups ---------- */
+.bars { display: grid; gap: 6px; font-size: 13px; color: var(--qb-text); }
+.bars p { margin: 0; color: var(--qb-dim); }
+.bar { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.name { overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.track { min-width: 0; }
+.bar i { display: block; height: 18px; border-radius: 0 4px 4px 0; background: var(--qb-accent); transform-origin: left; }
+.bar b { min-width: 84px; font-weight: 600; text-align: right; color: var(--qb-ink); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 700px) {
+  .building { padding: 10px 10px 12px; }
+  .rooms { grid-template-columns: repeat(var(--narrow), minmax(0, 1fr)); }
+  .bar { grid-template-columns: minmax(0, 90px) minmax(0, 1fr) auto; }
+}

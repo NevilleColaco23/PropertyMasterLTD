@@ -2,14 +2,14 @@
 
 /* .panel is the class the Transparent theme makes see-through */
 .panel {
-  background: #ffffff;
-  border: 1px solid #e4e7ec;
+  background: var(--qb-panel);
+  border: 1px solid var(--qb-line);
   border-radius: 12px;
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
 }
 
 .sentence-box { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
-.question { font-size: 16px; font-weight: 600; color: #101828; }
+.question { font-size: 16px; font-weight: 600; color: var(--qb-ink); }
 .ask-row { display: flex; align-items: stretch; gap: 12px; }
 
 textarea {
@@ -17,31 +17,31 @@ textarea {
   min-width: 0;
   box-sizing: border-box;
   padding: 10px 12px;
-  border: 1px solid #98a2b3;
+  border: 1px solid var(--qb-border);
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--qb-field);
   font: inherit;
   font-size: 16px;
-  color: #101828;
+  color: var(--qb-ink);
   resize: vertical;
 }
 button.show-btn { height: auto; min-width: 96px; border-radius: 8px; }
 
-.examples { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: #475467; }
+.examples { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--qb-dim); }
 .example {
   padding: 6px 12px;
-  border: 1px solid #d0d5dd;
+  border: 1px solid var(--qb-border-soft);
   border-radius: 16px;
-  background: #ffffff;
+  background: var(--qb-field);
   font: inherit;
-  color: #344054;
+  color: var(--qb-text);
   text-align: left;
   cursor: pointer;
 }
-.example:hover { border-color: #1d4ed8; }
-:is(textarea, .example):focus-visible { outline: 2px solid #1d4ed8; outline-offset: 1px; }
+.example:hover { border-color: var(--qb-accent); }
+:is(textarea, .example):focus-visible { outline: 2px solid var(--qb-accent); outline-offset: 1px; }
 
-.small { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 0; font-size: 13px; color: #475467; }
+.small { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 0; font-size: 13px; color: var(--qb-dim); }
 
 @media (max-width: 700px) {
   .ask-row { flex-direction: column; }

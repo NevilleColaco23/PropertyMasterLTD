@@ -11,6 +11,7 @@ import { NotificationService } from '../../services/notification.service';
 import { PROPERTY_LANDING_ROUTES } from '../../property/property-landing/property-landing.routes';
 import { QueryBuilderComponent } from './query-builder.component';
 import { Catalog, QueryRequest, SavedQuery } from './query-builder.service';
+import { lookKey } from './looks/looks';
 import { testCatalog, testResult, testSuggestion } from './query-builder.testing';
 
 describe('QueryBuilderComponent', () => {
@@ -41,6 +42,7 @@ describe('QueryBuilderComponent', () => {
   beforeEach(() => {
     stored = localStorage.getItem('selectedPropertyIds');
     localStorage.setItem('selectedPropertyIds', '[5]');
+    localStorage.setItem(lookKey(), 'none');   // the looks have their own specs
     assistant = fakeAssistant();
     TestBed.configureTestingModule({
       providers: [{ provide: AssistantService, useValue: assistant }, { provide: AuthService, useValue: { isGuestUser: () => guest } },
@@ -53,6 +55,7 @@ describe('QueryBuilderComponent', () => {
 
   afterEach(() => {
     backend.verify();
+    localStorage.removeItem(lookKey());
     if (stored === null) localStorage.removeItem('selectedPropertyIds'); else localStorage.setItem('selectedPropertyIds', stored);
   });
 
@@ -595,7 +598,7 @@ describe('QueryBuilderComponent', () => {
       start();
       const question = ask('  long stays ');
       expect(question.request.body).toEqual({ text: 'long stays', localDate: jasmine.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
-      expect(text()).toContain('Reading your question...');
+      expect(text()).toContain('Searching');
       expect(get<HTMLButtonElement>('.show-btn').disabled).toBeTrue();
       suggest(question);
 
@@ -675,7 +678,7 @@ describe('QueryBuilderComponent', () => {
 
       expect(question.cancelled).toBeTrue();
       expect(get<HTMLSelectElement>('.field-select').value).toBe('room');
-      expect(text()).not.toContain('Reading your question...');
+      expect(text()).not.toContain('Searching');
       expect(get('.ask-problem').textContent).toContain('by hand');
     });
 

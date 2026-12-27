@@ -5,9 +5,8 @@ import { BaseChartDirective } from 'ng2-charts';
 import '../../../configuration/chart.config';
 import { formatGroup, formatValue } from '../query-builder.logic';
 import { QueryColumn, QueryRow } from '../query-builder.service';
+import type { LookColors } from '../looks/looks';
 import { MAX_BARS, barPoints, linePoints } from './group-chart.logic';
-
-const BLUE = '#1d4ed8', INK = '#475467', GRID = '#e4e7ec';
 
 /**
  * One total of the groups as a chart: a line for dates, bars for everything else. Amounts of different currencies (or
@@ -32,6 +31,9 @@ export class GroupChartComponent {
   readonly period = input<string | null>(null);
   /** The API gave only the first groups. */
   readonly hasMore = input(false);
+
+  /** The look's colours; null for the app's own. */
+  readonly colors = input<LookColors | null>(null);
 
   readonly maxBars = MAX_BARS;
 
@@ -76,7 +78,8 @@ export class GroupChartComponent {
   onTotal(key: string): void { this.total.set(this.totals().find(t => t.key === key)!); }
 
   readonly config = computed((): ChartConfiguration<'line' | 'bar'> => {
-    const points = this.chart().points, line = this.isLine();
+    const points = this.chart().points, line = this.isLine(), colors = this.colors();
+    const BLUE = colors?.accent ?? '#1d4ed8', INK = colors?.dim ?? '#475467', GRID = colors?.line ?? '#e4e7ec';
     const values = {
       title: { display: true, text: this.title(), color: INK }, beginAtZero: true, grid: { color: GRID }, border: { display: false },
       ticks: { color: INK, maxTicksLimit: 7, ...(this.total().key === 'count' ? { precision: 0 } : {}) }

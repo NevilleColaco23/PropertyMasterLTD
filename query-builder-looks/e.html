@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Query Builder demo, option E</title>
+<meta name="claude:search" content="Animated demo of a hotel Query Builder screen with a glowing liquid AI orb. A plain English question makes the orb swirl, then results grow around it as a ring of days, rooms or revenue shares. Blue and rose on black. Sample data.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Unbounded:wght@600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#03050f;--panel:#0c1128;--line:#29335f;--ink:#f5f7ff;--dim:#aab4da;--ac:#ff6d9c;--on:#2c0212;--val:#ff9dbd;--pick:#251a42;--rad:28px;--head:Unbounded;--body:Outfit}
+.top{position:absolute;inset:0 0 auto;padding:18px 16px;pointer-events:none;text-align:center}
+h1{font-size:clamp(20px,3.6vw,32px);line-height:1.15;font-weight:600}
+.sum{position:absolute;left:50%;top:var(--cy,54%);translate:-50% -50%;text-align:center;pointer-events:none;font-size:14px;width:270px;line-height:1.25;text-shadow:0 1px 12px #03050f,0 0 3px #03050f}.num{display:block;font-size:clamp(26px,5vw,40px);line-height:1.1;font-weight:700}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);overflow-x:clip;font:16px/1.5 var(--body),system-ui,sans-serif}
+h1,.num,.go{font-family:var(--head),var(--body),sans-serif}h1,p{margin:0}button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ac);outline-offset:3px}[hidden]{display:none!important}
+.stage{position:relative;height:clamp(400px,58vh,660px);overflow:hidden;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}.stage:active{cursor:grabbing}
+.stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+.lab{position:absolute;left:0;top:0;padding:2px 8px;border-radius:7px;font-size:13px;font-weight:700;white-space:nowrap;pointer-events:none;opacity:0;font-variant-numeric:tabular-nums}
+.wrap{position:relative;max-width:1000px;margin:auto;padding:0 16px 40px;display:grid;gap:14px}
+.ask{display:flex;gap:8px;padding:7px;border-radius:var(--rad);background:var(--panel);border:1px solid var(--line);transition:border-color .3s,box-shadow .3s}
+.ask:focus-within,.busy .ask{border-color:var(--ac);box-shadow:0 0 36px color-mix(in srgb,var(--ac) 35%,transparent)}
+.ask input{flex:1;height:50px;padding:0 12px;border:0;background:none;outline:0}
+.go{height:50px;padding:0 24px;border:0;border-radius:calc(var(--rad) - 7px);background:var(--ac);color:var(--on);font-weight:800;cursor:pointer;transition:transform .15s}.go:active{transform:scale(.94)}
+.ex{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:3px}
+.ex button{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:calc(var(--rad) - 6px);background:none;color:var(--dim);font-size:14px;cursor:pointer;transition:color .2s,border-color .2s}
+.ex button:hover,.ex .sel{color:var(--ink);border-color:var(--ac)}
+.und{min-height:50px;color:var(--dim)}.und b{color:var(--ink);font-weight:600}
+.res{min-height:250px}table{width:100%;border-collapse:collapse;font-size:15px}
+th{padding:6px 8px;text-align:left;font-size:13px;font-weight:400;color:var(--dim)}td{padding:2px 8px;height:46px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+td button{height:44px;padding:0;border:0;background:none;cursor:pointer}.r{text-align:right}td.r{font-weight:700;color:var(--val)}
+tbody tr{cursor:pointer;transition:background .25s}tbody tr:hover,tbody tr.pick{background:var(--pick)}
+.note{font-size:13px;color:var(--dim)}
+@media(max-width:560px){table{font-size:14px}th,td{padding-inline:5px}.go{padding:0 18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<section class="stage" id="stage" aria-label="Moving picture of the result; the table below has the same facts"><div class="top"><h1>What would you like to know?</h1></div><div class="sum" role="status"><span class="num" id="n"></span><span id="h">Ready</span></div><p id="nogl" hidden style="position:absolute;inset:auto 16px 16px;text-align:center">This device can't show the 3D picture. The table below works as usual.</p></section>
+<main class="wrap">
+<form class="ask" id="form"><input id="q" aria-label="Your question" autocomplete="off" placeholder="Ask in your own words"><button class="go">Show</button></form>
+<div class="ex" id="ex"></div>
+<p class="und" id="und" aria-live="polite"></p>
+<section class="res" id="res"></section>
+<p class="note">Demo with sample data. It understands only the three example questions. Drag to turn the ring. Tap a point or a row to see its amount in the middle.</p>
+</main>
+</div>
+<script>
+{
+function make(el){
+ const cg=document.createElement('canvas'),cv=document.createElement('canvas');el.prepend(cg,cv);
+ const gl=cg.getContext('webgl'),g=cv.getContext('2d');
+ const FS=`precision highp float;uniform vec2 r,c;uniform float t,e,R,d;
+ float h(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+ float n(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+ float f(vec3 p){return n(p)*.55+n(p*2.1+3.)*.28+n(p*4.3+7.)*.17;}
+ void main(){vec2 p=(gl_FragCoord.xy-c)/R;float a=length(p);vec2 q=p/max(a,.001);
+  float w=1.+(f(vec3(q*1.6,t*.7))-.5)*(.16+e*.5);float x=a/w;vec3 col=vec3(.012,.02,.06);
+  col+=vec3(.16,.32,1.)*exp(-max(x-1.,0.)*3.4)*.30*(1.+e)+vec3(1.,.25,.5)*exp(-max(x-1.,0.)*7.)*.22*(1.+e);
+  if(x<1.){float z=sqrt(1.-x*x);vec3 N=vec3(p/w,z);vec3 m=N*1.5+vec3(0,t*.35,t*.25);float k=f(m+f(m*1.3+t*.3)*(1.6+e));float s=smoothstep(.34,.72,k);
+   vec3 o=mix(vec3(.03,.10,.62),vec3(.20,.52,1.),smoothstep(.25,.55,k));o=mix(o,vec3(1.,.25,.52),s);o=mix(o,vec3(1.,.86,.78),smoothstep(.62,.85,k));
+   o*=.42+.75*z;o+=vec3(.55,.75,1.)*pow(1.-z,3.)*.75;o+=pow(max(dot(N,normalize(vec3(-.45,.6,.66))),0.),40.)*.55;
+   o*=mix(1.,.38+.62*smoothstep(.25,.85,x),d);col=mix(col,o,smoothstep(1.,.985,x));}
+  gl_FragColor=vec4(col,1.);}`;
+ const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));return o};
+ const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}'));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);gl.useProgram(pr);
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.bindAttribLocation(pr,0,'p');const at=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,2,gl.FLOAT,false,0,0);
+ const U=Object.fromEntries(['r','c','t','e','R','d'].map(k=>[k,gl.getUniformLocation(pr,k)]));
+ let W=1,H=1,D=1,GD=1,t=2,en=0,rot=0,open=0,dim=0,pop=0,last=performance.now(),first=true;
+ const size=()=>{W=el.clientWidth;H=el.clientHeight;D=Math.min(devicePixelRatio||1,2);GD=Math.min(D,1.25);cv.width=W*D;cv.height=H*D;cg.width=W*GD;cg.height=H*GD;gl.viewport(0,0,cg.width,cg.height)};const ro=new ResizeObserver(size);ro.observe(el);size();
+ let tips=[];const COL=['#ff6d9c','#6fa8ff','#ffe0a8'];
+ const angs=q=>{if(q.src){let a=0;return q.src.map(r=>{const s=a;a+=r[2]/50630;return[s,a]})}if(q.rows===T)return T.map((_,i)=>i/4);const by={};return B.map(r=>{const k=by[r[2]]=(by[r[2]]??-1)+1,n=B.filter(x=>x[2]===r[2]).length;return(r[2]-26+.5+(k-(n-1)/2)*.42)/7})};
+ function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;const st=still.matches,k=r=>st||first?1:1-Math.exp(-dt*r),show=mode==='show',scan=mode==='scan';
+  en+=((scan?1:0)-en)*k(3);pop*=Math.exp(-dt*3.2);if(!st)t+=dt*(.5+en*2.6+pop*2);open+=((show?1:0)-open)*k(show?3:7);dim+=((show?1:0)-dim)*k(3);
+  if(!st&&!drag)rot+=dt*(scan?1.4:.0);if(show)rot+=(0-Math.atan2(Math.sin(rot),Math.cos(rot)))*k(4);
+  const m=Math.min(W,(H-70)*1.02),cx=W/2,cy=H/2+26,R=m*(.31-.115*open)*(1+pop*.16),big=m*.40,tr=turn/160;
+  el.style.setProperty('--cy',cy+'px');
+  gl.uniform2f(U.r,cg.width,cg.height);gl.uniform2f(U.c,cx*GD,(H-cy)*GD);gl.uniform1f(U.t,t);gl.uniform1f(U.e,en*.8+pop*.6);gl.uniform1f(U.R,R*GD);gl.uniform1f(U.d,Math.max(dim,en*.7));gl.drawArrays(gl.TRIANGLES,0,3);
+  g.setTransform(D,0,0,D,0,0);g.clearRect(0,0,W,H);g.translate(cx,cy);g.textAlign='center';g.textBaseline='middle';
+  const A=f=>f*Math.PI*2-Math.PI/2+rot+tr,P=(a,r)=>[Math.cos(a)*r,Math.sin(a)*r];
+  // thinking: three orbits
+  if(en>.02&&!st)for(let i=0;i<3;i++){g.globalAlpha=en*.9;g.strokeStyle=COL[i];g.lineWidth=2.5;g.beginPath();g.ellipse(0,0,m*.4,m*(.14+i*.09),i*1.05+t*.12,t*(1.1+i*.3),t*(1.1+i*.3)+1.5);g.stroke()}
+  tips=[];
+  if(show&&cur){const an=angs(cur),age=(now-born)/1000;g.globalAlpha=open;
+   if(cur.src)an.forEach(([a,b],i)=>{const p=st?1:1-(1-Math.min(1,Math.max(0,(age-.15-i*.2)/.8)))**3,on=sel===i,r0=big*.86,w=big*(on?.42:.34);g.strokeStyle=COL[i];g.lineWidth=w;g.globalAlpha=sel<0||on?1:.35;const x=A(a)+.025,y=A(a+(b-a)*p)-.025;if(y>x){g.beginPath();g.arc(0,0,r0,x,y);g.stroke()}
+     const [lx,ly]=P(A((a+b)/2),r0);g.fillStyle='#14061a';g.globalAlpha=p;g.font='700 13px Outfit,sans-serif';g.fillText(S[i][0],lx,ly-8);g.fillText(Math.round((b-a)*100)+'%',lx,ly+8);tips.push([lx,ly])});
+   else{g.strokeStyle='#3a4680';g.lineWidth=1.2;g.beginPath();g.arc(0,0,big*.6,0,7);g.stroke();
+    if(cur.rows===B)for(let d=0;d<7;d++){const [x,y]=P(A((d+.5)/7),big*1.13);g.fillStyle='#aab4da';g.font='500 13px Outfit,sans-serif';g.fillText(d?d<6?26+d+' Dec':'1 Jan':'Today',x,y);const e=A(d/7),[a1,b1]=P(e,big*.57),[a2,b2]=P(e,big*.63);g.beginPath();g.moveTo(a1,b1);g.lineTo(a2,b2);g.stroke()}
+    cur.rows.forEach((r,i)=>{const q=st?1:Math.max(0,(age-.1-i*.11)/.7),p=q>=1?1:q<=0?0:1+2.2*(q-1)**3+1.2*(q-1)**2,a=A(an[i]),on=sel===i,r1=big*.6,r2=r1+big*(cur.rows===T?.2:.06+.3*r[3]/890)*p,[x1,y1]=P(a,r1),[x2,y2]=P(a,r2);
+     g.globalAlpha=(sel<0||on?1:.4)*Math.min(1,q*2)*open;g.lineCap='round';g.strokeStyle='#ff6d9c';g.lineWidth=on?9:6;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.lineCap='butt';g.fillStyle=on?'#fff':'#ffd3e1';g.beginPath();g.arc(x2,y2,on?9:6.5,0,7);g.fill();
+     if(cur.rows===T){let[x,y]=P(a,big*1.02);if(Math.abs(y)<60){x=x2;y=y2-22}g.font='700 14px Outfit,sans-serif';g.fillText('Room '+r[1],x,y)}tips.push([x2,y2])})}}
+  if(pop>.02&&!st){g.globalAlpha=pop*.8;g.strokeStyle='#fff';g.lineWidth=3*pop;g.beginPath();g.arc(0,0,m*(.2+.42*(1-pop)),0,7);g.stroke()}
+  g.globalAlpha=1;first=false;requestAnimationFrame(frame)}
+ requestAnimationFrame(frame);
+ return{show(){turn=0;pop=still.matches?0:1},hit(x,y){const a=tips.map((p,i)=>[Math.hypot(p[0]+W/2-x,p[1]+H/2+26-y),i]).sort((a,b)=>a[0]-b[0])[0];return a&&a[0]<(cur.src?60:36)?a[1]:-1}}
+}
+const $=i=>document.getElementById(i),still=matchMedia('(prefers-reduced-motion: reduce)');
+// booking, room, arrival day in December, unpaid
+const B=[['BK-10482',204,29,890],['BK-10467',301,30,645],['BK-10491',112,27,560],['BK-10455',209,31,420],['BK-10478',108,28,310],['BK-10470',410,30,240],['BK-10452',207,26,180],['BK-10488',105,27,145],['BK-10463',402,26,95]];
+const T=[['BK-10440',103,26,0],['BK-10452',207,26,180],['BK-10461',306,26,0],['BK-10463',402,26,95]];
+const S=[['OTA',64,28940],['Phone',37,15210],['Walk-in',21,6480]];
+const Q=[
+ {t:'Unpaid bookings arriving in the next 7 days, biggest balance first',k:/unpaid|owe|balance/i,u:'<b>Bookings</b> that are <b>booked</b>, unpaid balance <b>more than 0</b>, check-in <b>in the next 7 days</b>, <b>biggest balance first</b>.',rows:B,h:'bookings found'},
+ {t:'Who is arriving today?',k:/today|arriv/i,u:'<b>Bookings</b> that are <b>booked</b>, check-in <b>today</b>, sorted <b>by room</b>.',rows:T,h:'arrivals today'},
+ {t:'Revenue by source this month',k:/revenue|source/i,u:'<b>Bookings</b> that are <b>not cancelled</b>, check-in <b>this month</b>, grouped <b>by source</b>.',src:S,h:'total revenue'}];
+const eur=n=>'€'+Math.round(n).toLocaleString('en-GB'),day=d=>d===26?'Today':d+' Dec';
+const wait=ms=>new Promise(r=>setTimeout(r,still.matches?0:ms));
+const anim=(e,k,o)=>still.matches||e.animate(k,{easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards',...o});
+let run=0,cur=null,mode='idle',born=0,sel=-1;
+function count(to,f,id){const el=$('n');if(still.matches){el.textContent=f(to);return}const s=performance.now(),st=t=>{if(id!==run||sel>=0)return;const p=Math.min(1,Math.max(0,(t-s)/1000));el.textContent=f(to*(1-(1-p)**3));if(p<1)requestAnimationFrame(st)};requestAnimationFrame(st)}
+function pick(i){sel=i===sel?-1:i;document.querySelectorAll('tbody tr').forEach((r,k)=>r.classList.toggle('pick',k===sel));
+ const L=cur.rows||cur.src,r=L[sel];$('n').textContent=r?(cur.rows?eur(r[3]):eur(r[2])):(cur.rows?L.length:eur(50630));$('h').textContent=r?(cur.rows?`unpaid, room ${r[1]}`:`${r[0]}, ${r[1]} bookings`):cur.h}
+async function ask(text){
+ text=text.trim();if(!text)return $('q').focus();
+ const id=++run,q=Q.find(x=>x.t===text)||Q.find(x=>x.k.test(text)),app=$('app');
+ sel=-1;$('res').innerHTML='';$('und').textContent='';$('n').textContent='';
+ document.querySelectorAll('.ex button').forEach((b,i)=>{const on=Q[i]===q;b.classList.toggle('sel',on);if(on)$('ex').scrollTo({left:b.offsetLeft-$('ex').offsetLeft-16,behavior:still.matches?'auto':'smooth'})});
+ if(!q){mode='idle';app.classList.remove('busy');$('h').textContent='Not understood';$('und').textContent='This demo knows only the three questions above. Nothing was searched.';anim($('form'),[{transform:'translateX(-7px)'},{transform:'translateX(7px)'},{transform:'none'}],{duration:260});return}
+ app.classList.add('busy');mode='scan';$('h').textContent='Thinking';
+ await wait(1900);if(id!==run)return;
+ $('und').innerHTML='Understood as: '+q.u;[...$('und').children].forEach((b,i)=>anim(b,[{opacity:0},{opacity:1}],{duration:400,delay:i*110}));
+ cur=q;born=performance.now();mode='show';viz.show(q);app.classList.remove('busy');$('h').textContent=q.h;
+ const L=q.rows||q.src;count(q.rows?L.length:50630,q.rows?n=>Math.round(n):eur,id);
+ $('res').innerHTML='<table><thead><tr>'+(q.rows?['Booking','Room','Arrives','Unpaid']:['Source','Bookings','Revenue']).map((h,i,a)=>`<th scope="col"${i===a.length-1?' class="r"':''}>${h}</th>`).join('')+'</tr></thead><tbody>'+L.map(r=>'<tr>'+(q.rows?[r[0],r[1],day(r[2]),eur(r[3])]:[r[0],r[1],eur(r[2])]).map((v,i,a)=>`<td${i===a.length-1?' class="r"':''}>${i?v:`<button type="button">${v}</button>`}</td>`).join('')+'</tr>').join('')+'</tbody></table>';
+ $('res').querySelectorAll('tbody tr').forEach((r,i)=>anim(r,[{opacity:0,transform:'translateY(18px)'},{opacity:1,transform:'none'}],{duration:400,delay:400+i*60}));
+}
+let typing=0;
+async function type(t){const id=++typing;run++;if(!still.matches)for(let i=1;i<=t.length;i+=2){$('q').value=t.slice(0,i);await wait(14);if(id!==typing)return}$('q').value=t;ask(t)}
+$('ex').innerHTML=Q.map((q,i)=>`<button type="button" data-i="${i}">${q.t}</button>`).join('');
+$('ex').addEventListener('click',e=>{const b=e.target.closest('button');if(b)type(Q[b.dataset.i].t)});
+$('form').addEventListener('submit',e=>{e.preventDefault();typing++;ask($('q').value)});
+$('q').addEventListener('input',()=>typing++);
+$('res').addEventListener('click',e=>{const r=e.target.closest('tbody tr');if(r)pick(r.sectionRowIndex)});
+// a drag turns, a tap picks
+const stage=$('stage');let drag=null,turn=0;
+stage.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;drag={x:e.clientX,t:turn,m:0};stage.setPointerCapture(e.pointerId)});
+stage.addEventListener('pointermove',e=>{if(!drag)return;const d=e.clientX-drag.x;drag.m=Math.max(drag.m,Math.abs(d));turn=drag.t+d});
+stage.addEventListener('pointerup',e=>{const m=drag?.m;drag=null;if(m<8&&mode==='show'){const b=stage.getBoundingClientRect(),i=viz.hit(e.clientX-b.left,e.clientY-b.top);if(i>=0)pick(i)}});
+stage.addEventListener('pointercancel',()=>drag=null);
+let viz={show(){},hit:()=>-1};
+try{viz=make(stage)}catch(e){console.error(e);$('nogl').hidden=false}
+const start=d=>type(d?.q||Q[0].t);const hot=window.claude?.hot;hot?.snapshot?.(()=>({q:$('q').value}));hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>

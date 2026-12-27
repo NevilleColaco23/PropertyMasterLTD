@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Query Builder demo, option C</title>
+<meta name="claude:search" content="Animated demo of a hotel Query Builder screen, third dark style. A 3D ring of shimmering hotel key cards spins while a plain English question is read, then the matching cards fly forward, flip over and can be swiped. Black with holographic foil. Sample data.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Oxanium:wght@600;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#07090f;--panel:#12161f;--line:#2b3342;--ink:#f4f8ff;--dim:#a9b4c6;--ac:#b8fff0;--foil:linear-gradient(115deg,#8ff5e4,#b9c8ff 22%,#ffc4e6 42%,#fff2b8 58%,#9ff3d6 76%,#a9c5ff)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,.num,.go{font-family:Oxanium,Figtree,sans-serif}
+h1,p{margin:0}button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ac);outline-offset:3px}
+.wrap{max-width:1000px;margin:auto;padding:20px 16px 0;display:grid;gap:14px}
+h1{font-size:clamp(28px,6vw,46px);line-height:1.05;font-weight:800}
+.ask{position:relative;display:flex;gap:8px;padding:2px;border-radius:14px;background:var(--line)}
+.ask::before{content:"";position:absolute;inset:0;border-radius:14px;background:var(--foil);background-size:300% 100%;opacity:0;transition:opacity .4s}
+.busy .ask::before,.ask:focus-within::before{opacity:1}
+.busy .ask::before{animation:run 1.2s linear infinite}
+@keyframes run{to{background-position:-300% 0}}
+.in{position:relative;flex:1;display:flex;gap:8px;padding:6px;border-radius:12px;background:var(--panel)}
+.in input{flex:1;height:50px;padding:0 10px;border:0;background:none;outline:0}
+.go{height:50px;padding:0 22px;border:0;border-radius:9px;background:var(--ac);color:#04211c;font-weight:800;font-size:17px;cursor:pointer;transition:transform .15s}.go:active{transform:scale(.94)}
+.ex{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:3px}
+.ex button{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:9px;background:none;color:var(--dim);font-size:14px;cursor:pointer;transition:color .2s,border-color .2s}
+.ex button:hover,.ex .sel{color:var(--ink);border-color:var(--ac)}
+.und{min-height:50px;color:var(--dim)}.und b{color:var(--ink);font-weight:600}
+.stage{position:relative;height:400px;overflow:hidden;perspective:1100px;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+.stage:active{cursor:grabbing}
+.floor{position:absolute;left:50%;bottom:6px;width:min(90%,760px);height:70px;translate:-50% 0;border-radius:50%;background:radial-gradient(closest-side,#24485280,transparent)}
+.track{position:absolute;left:50%;top:48%;transform-style:preserve-3d}
+.card{position:absolute;width:196px;height:286px;margin:-143px 0 0 -98px;transform-style:preserve-3d;will-change:transform}
+.card>div{position:absolute;inset:0;border-radius:16px;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.bk{background:var(--foil);background-size:260% 100%;display:grid;place-items:center;color:#1b2440}
+.bk::after{content:"";position:absolute;inset:9px;border:1.5px solid #1b244066;border-radius:9px}
+.fr{transform:rotateY(180deg);padding:2px;background:var(--foil);background-size:260% 100%}
+.fr section{height:100%;border-radius:14px;background:#0e131d;padding:16px;display:flex;flex-direction:column;justify-content:space-between}
+.fr small{display:block;font-size:14px;color:var(--dim)}
+.num{font-size:54px;line-height:1;font-weight:800}.word{font-size:32px}
+.pay{font-size:27px;font-weight:800;color:var(--ac);line-height:1.2;font-variant-numeric:tabular-nums}
+.lvl{height:8px;border-radius:4px;background:#263043;overflow:hidden;margin-top:8px}.lvl i{display:block;height:100%;border-radius:4px;background:var(--foil)}
+.ctl{display:flex;justify-content:center;align-items:center;gap:16px;min-height:48px;font-variant-numeric:tabular-nums}
+.ctl button{width:48px;height:48px;border:1px solid var(--line);border-radius:12px;background:var(--panel);cursor:pointer;display:grid;place-items:center}
+.ctl button:disabled{opacity:.35;cursor:default}
+.res{min-height:250px;padding-bottom:16px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{padding:6px 8px;text-align:left;font-size:13px;font-weight:400;color:var(--dim)}
+td{padding:11px 8px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.r{text-align:right}td.r{font-weight:800}
+tbody tr{cursor:pointer;transition:background .25s}tbody tr.pick{background:#1b3a3d}
+.note{font-size:13px;color:var(--dim);padding-bottom:40px}
+[hidden]{display:none!important}
+@media(max-width:560px){.stage{height:350px}.card{scale:.9}table{font-size:14px}th,td{padding-inline:5px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<div class="wrap">
+<h1>Ask, and pick a card</h1>
+<form class="ask" id="form"><div class="in"><input id="q" aria-label="Your question" autocomplete="off" placeholder="Ask in your own words"><button class="go">Show</button></div></form>
+<div class="ex" id="ex"></div>
+<p class="und" id="und" aria-live="polite"></p>
+</div>
+<div class="stage" id="stage" aria-hidden="true"><div class="floor"></div><div class="track" id="track"></div></div>
+<div class="wrap" style="padding-top:0">
+<div class="ctl"><button id="prev" type="button" aria-label="Previous card" hidden><svg aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l-6 6 6 6"/></svg></button><span id="state" role="status">Ready</span><button id="next" type="button" aria-label="Next card" hidden><svg aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4l6 6-6 6"/></svg></button></div>
+<section class="res" id="res"></section>
+<p class="note">Demo with sample data. It understands only the three example questions. Swipe the cards, or tap a row to bring its card to the front.</p>
+</div>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i),still=matchMedia('(prefers-reduced-motion: reduce)');
+const B=[['BK-10482',204,29,890],['BK-10467',301,30,645],['BK-10491',112,27,560],['BK-10455',209,31,420],['BK-10478',108,28,310],['BK-10470',410,30,240],['BK-10452',207,26,180],['BK-10488',105,27,145],['BK-10463',402,26,95]];
+const T=[['BK-10440',103,26,0],['BK-10452',207,26,180],['BK-10461',306,26,0],['BK-10463',402,26,95]];
+const S=[['OTA',64,28940],['Phone',37,15210],['Walk-in',21,6480]];
+const Q=[
+ {t:'Unpaid bookings arriving in the next 7 days, biggest balance first',k:/unpaid|owe|balance/i,u:'Understood as: <b>Bookings</b> that are <b>booked</b>, unpaid balance <b>more than 0</b>, check-in <b>in the next 7 days</b>, <b>biggest balance first</b>.',rows:B,h:n=>n+' bookings found'},
+ {t:'Who is arriving today?',k:/today|arriv/i,u:'Understood as: <b>Bookings</b> that are <b>booked</b>, check-in <b>today</b>, sorted <b>by room</b>.',rows:T,h:n=>n+' arrivals today'},
+ {t:'Revenue by source this month',k:/revenue|source/i,u:'Understood as: <b>Bookings</b> that are <b>not cancelled</b>, check-in <b>this month</b>, grouped <b>by source</b>.',src:S,h:()=>'Total €50,630'}];
+const N=24,eur=n=>'€'+n.toLocaleString('en-GB'),day=d=>d===26?'Today':d+' Dec';
+$('track').innerHTML=Array.from({length:N},()=>`<div class="card"><div class="bk"><svg width="54" height="54" viewBox="0 0 54 54" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="18" cy="27" r="10"/><path d="M28 27h20M41 27v8M48 27v6"/></svg></div><div class="fr"><section></section></div></div>`).join('');
+const C=[...document.querySelectorAll('.card')].map((el,i)=>({el,bk:el.children[0],fr:el.children[1],x:0,y:0,z:-300,ry:i*15,o:1}));
+let W=0,mode='idle',n=0,f=0,spin=0,last=performance.now(),run=0,px=0,first=true,born=0,cur=null;
+const target=(c,i,now)=>{
+ const R=Math.min(W*.62,400),a=i/N*Math.PI*2+spin;
+ if(mode==='show'&&i<n){const d=i-f,s=Math.sign(d),q=Math.min(1,Math.abs(d)),gap=Math.min(W*.3,170);
+  if(!still.matches&&now-born<i*90)return ring(a,R,i);
+  return[d*gap*.62+s*q*gap*.45,-8*(1-q),90-q*150-Math.abs(d)*40,180-s*q*42+px*8*(1-q),Math.abs(d)>5?0:1]}
+ const r=ring(a,R,i);return mode==='show'?[r[0]*1.5,r[1]-30,r[2]-700,r[3],.22]:r};
+const ring=(a,R,i)=>[Math.sin(a)*R,mode==='scan'?Math.sin(a*3)*34:Math.sin(spin*2+i)*7,Math.cos(a)*R-R-90,a*180/Math.PI,1];
+function draw(now){
+ const dt=Math.min(.04,(now-last)/1000);last=now;const fix=still.matches||first;
+ if(!still.matches)spin+=dt*(mode==='scan'?4.2:mode==='show'?.1:.28);
+ const e=fix?1:1-Math.exp(-dt*(mode==='scan'?14:7));
+ C.forEach((c,i)=>{const t=target(c,i,now);const ry=t[3]+360*Math.round((c.ry-t[3])/360);
+  c.x+=(t[0]-c.x)*e;c.y+=(t[1]-c.y)*e;c.z+=(t[2]-c.z)*e;c.ry+=(ry-c.ry)*e;c.o+=(t[4]-c.o)*e;
+  c.el.style.transform=`translate3d(${c.x.toFixed(1)}px,${c.y.toFixed(1)}px,${c.z.toFixed(1)}px) rotateY(${c.ry.toFixed(2)}deg)`;
+  c.bk.style.opacity=c.fr.style.opacity=c.o.toFixed(2);
+  c.bk.style.backgroundPosition=c.fr.style.backgroundPosition=((c.ry*1.4+px*30+(still.matches?0:now/60))%260).toFixed(1)+'% 0'});
+ first=false;requestAnimationFrame(draw)}
+const wait=ms=>new Promise(r=>setTimeout(r,still.matches?0:ms));
+const anim=(e,k,o)=>still.matches||e.animate(k,{easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards',...o});
+function focus(i){f=Math.max(0,Math.min(n-1,i));$('prev').disabled=f===0;$('next').disabled=f===n-1;document.querySelectorAll('tbody tr').forEach((r,k)=>r.classList.toggle('pick',k===f))}
+async function ask(text){
+ text=text.trim();if(!text)return $('q').focus();
+ const id=++run,q=Q.find(x=>x.t===text)||Q.find(x=>x.k.test(text)),app=$('app');
+ $('res').innerHTML='';$('und').textContent='';$('prev').hidden=$('next').hidden=true;
+ document.querySelectorAll('.ex button').forEach((b,i)=>b.classList.toggle('sel',Q[i]===q));
+ if(!q){mode='idle';app.classList.remove('busy');$('state').textContent='Not understood';$('und').textContent='This demo knows only the three questions above. Nothing was searched.';anim($('form'),[{transform:'translateX(-7px)'},{transform:'translateX(7px)'},{transform:'none'}],{duration:260});return}
+ app.classList.add('busy');mode='scan';$('state').textContent='Thinking';
+ await wait(1400);if(id!==run)return;
+ $('und').innerHTML=q.u;[...$('und').children].forEach((b,i)=>anim(b,[{opacity:0},{opacity:1}],{duration:400,delay:i*110}));
+ const L=q.rows||q.src;cur=q;n=L.length;
+ L.forEach((r,i)=>C[i].fr.firstChild.innerHTML=q.rows?`<div><small>Room</small><div class="num">${r[1]}</div></div><div><small>${r[0]}</small><small>${r[2]===26?'Arrives today':'Arrives '+day(r[2])}</small></div><div><small>Unpaid</small><div class="pay">${eur(r[3])}</div><div class="lvl"><i style="width:${r[3]/890*100}%"></i></div></div>`:`<div><small>Source</small><div class="num word">${r[0]}</div></div><div><small>${r[1]} bookings</small></div><div><small>Revenue</small><div class="pay">${eur(r[2])}</div><div class="lvl"><i style="width:${r[2]/50630*100}%"></i></div><small style="margin-top:6px">${Math.round(r[2]/506.3)}% of the total</small></div>`);
+ born=performance.now();mode='show';app.classList.remove('busy');$('state').textContent=q.h(n);$('prev').hidden=$('next').hidden=false;
+ $('res').innerHTML='<table><thead><tr>'+(q.rows?['Booking','Room','Arrives','Unpaid']:['Source','Bookings','Revenue']).map((h,i,a)=>`<th scope="col"${i===a.length-1?' class="r"':''}>${h}</th>`).join('')+'</tr></thead><tbody>'+L.map(r=>'<tr>'+(q.rows?[r[0],r[1],day(r[2]),eur(r[3])]:[r[0],r[1],eur(r[2])]).map((v,i,a)=>`<td${i===a.length-1?' class="r"':''}>${v}</td>`).join('')+'</tr>').join('')+'</tbody></table>';
+ $('res').querySelectorAll('tbody tr').forEach((r,i)=>anim(r,[{opacity:0,transform:'translateY(18px)'},{opacity:1,transform:'none'}],{duration:400,delay:300+i*60}));
+ focus(q.src?1:0);
+}
+let typing=0;
+async function type(t){const id=++typing;run++;if(!still.matches)for(let i=1;i<=t.length;i+=2){$('q').value=t.slice(0,i);await wait(14);if(id!==typing)return}$('q').value=t;ask(t)}
+$('ex').innerHTML=Q.map((q,i)=>`<button type="button" data-i="${i}">${q.t}</button>`).join('');
+$('ex').addEventListener('click',e=>{const b=e.target.closest('button');if(b)type(Q[b.dataset.i].t)});
+$('form').addEventListener('submit',e=>{e.preventDefault();typing++;ask($('q').value)});
+$('q').addEventListener('input',()=>typing++);
+$('prev').addEventListener('click',()=>focus(f-1));$('next').addEventListener('click',()=>focus(f+1));
+$('res').addEventListener('click',e=>{const r=e.target.closest('tbody tr');if(r)focus(r.sectionRowIndex)});
+const st=$('stage');let down=null;
+st.addEventListener('pointerdown',e=>{if(mode==='show'){down={x:e.clientX,f,m:0};st.setPointerCapture(e.pointerId)}});
+st.addEventListener('pointermove',e=>{const b=st.getBoundingClientRect();if(e.pointerType==='mouse')px=(e.clientX-b.left)/b.width*2-1;if(down&&mode==='show'){const d=e.clientX-down.x;down.m=Math.max(down.m,Math.abs(d));f=Math.max(-.3,Math.min(n-.7,down.f-d/110))}});
+const up=e=>{if(!down)return;const m=down.m;down=null;if(mode!=='show')return;if(m<8){const b=st.getBoundingClientRect(),d=e.clientX-b.left-b.width/2;focus(Math.round(f)+(Math.abs(d)<95?0:Math.sign(d)))}else focus(Math.round(f))};
+st.addEventListener('pointerup',up);st.addEventListener('pointercancel',up);
+const ro=new ResizeObserver(()=>W=st.clientWidth);ro.observe(st);W=st.clientWidth;requestAnimationFrame(draw);
+const start=d=>type(d?.q||Q[0].t);const hot=window.claude?.hot;hot?.snapshot?.(()=>({q:$('q').value}));hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>

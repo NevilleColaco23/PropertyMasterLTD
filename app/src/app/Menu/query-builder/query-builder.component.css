@@ -1,4 +1,54 @@
-:host { display: block; }
+/* The page's colours, also for the parts inside it. A look replaces them on this element (looks/looks.ts) */
+:host {
+  display: block;
+  --qb-panel: #ffffff;
+  --qb-field: #ffffff;
+  --qb-head: #f9fafb;
+  --qb-line: #e4e7ec;
+  --qb-rule: #eaecf0;
+  --qb-rule-soft: #f2f4f7;
+  --qb-border: #98a2b3;
+  --qb-border-soft: #d0d5dd;
+  --qb-ink: #101828;
+  --qb-text: #344054;
+  --qb-dim: #475467;
+  --qb-faint: #667085;
+  --qb-accent: #1d4ed8;
+  --qb-accent-soft: #e8f0fe;
+  --qb-error: #b42318;
+  --qb-warn: #7a4a00;
+  --qb-warn-mark: #b54708;
+  --qb-hover: rgba(16, 24, 40, 0.03);
+}
+
+/* Angular Material's own colours follow a look. Menus and dialogs open outside this page and keep the app's colours */
+:host(.has-look) {
+  min-height: calc(100vh - 120px); /* the app's header */
+  background: var(--qb-page);
+  color: var(--qb-text);
+  color-scheme: dark;
+  --mat-button-outlined-label-text-color: var(--qb-accent);
+  --mat-button-outlined-outline-color: var(--qb-border);
+  --mat-button-outlined-state-layer-color: var(--qb-accent);
+  --mat-button-outlined-disabled-label-text-color: var(--qb-border);
+  --mat-button-outlined-disabled-outline-color: var(--qb-border-soft);
+  --mat-button-filled-container-color: var(--qb-accent);
+  --mat-button-filled-label-text-color: var(--qb-on-accent);
+  --mat-button-filled-state-layer-color: var(--qb-on-accent);
+  --mat-button-filled-disabled-container-color: var(--qb-line);
+  --mat-button-filled-disabled-label-text-color: var(--qb-dim);
+  --mat-icon-button-icon-color: var(--qb-text);
+  --mat-icon-button-state-layer-color: var(--qb-accent);
+  --mat-icon-button-disabled-icon-color: var(--qb-border-soft);
+  --mat-progress-bar-active-indicator-color: var(--qb-accent);
+  --mat-progress-bar-track-color: var(--qb-line);
+  --mat-select-enabled-trigger-text-color: var(--qb-ink);
+  --mat-select-enabled-arrow-color: var(--qb-dim);
+  --mat-select-focused-arrow-color: var(--qb-accent);
+  --mat-select-placeholder-text-color: var(--qb-dim);
+}
+/* The Transparent theme has its own grey for every subtitle */
+:host(.has-look) .query-page .page-header .page-title .page-subtitle { color: var(--qb-dim); }
 
 .query-page {
   display: flex;
@@ -12,35 +62,41 @@
 }
 
 .page-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.page-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .page-title { display: flex; align-items: center; gap: 12px; }
-.page-title h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.2px; color: #101828; }
-.page-subtitle { margin: 2px 0 0; font-size: 14px; color: #475467; }
+.page-title h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.2px; color: var(--qb-ink); }
+.page-subtitle { margin: 2px 0 0; font-size: 14px; color: var(--qb-dim); }
 
 /* .panel is the class the Transparent theme makes see-through */
 .panel {
-  background: #ffffff;
-  border: 1px solid #e4e7ec;
+  background: var(--qb-panel);
+  border: 1px solid var(--qb-line);
   border-radius: 12px;
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
 }
 
-.state { padding: 32px 16px; text-align: center; color: #344054; }
-.state h2 { margin: 8px 0; font-size: 18px; color: #101828; }
-.state-icon { width: 40px; height: 40px; font-size: 40px; color: #475467; }
+.state { padding: 32px 16px; text-align: center; color: var(--qb-text); }
+.state h2 { margin: 8px 0; font-size: 18px; color: var(--qb-ink); }
+.state-icon { width: 40px; height: 40px; font-size: 40px; color: var(--qb-dim); }
 
 /* ---------- Sentence ---------- */
 .query-page > p { margin: 0; }
-.unavailable { display: flex; align-items: center; gap: 8px; padding: 12px 16px; font-size: 14px; color: #344054; }
+.unavailable { display: flex; align-items: center; gap: 8px; padding: 12px 16px; font-size: 14px; color: var(--qb-text); }
 .ask-status:empty { display: none; }
 .ask-status p { margin: 0; }
+/* The line keeps its place, so the picture does not jump when a question starts */
+:host(.has-look) .ask-status { display: block; position: static; min-height: 20px; font-size: 13px; color: var(--qb-dim); }
+/* Only for screen readers: no room for it between the panels */
+.ask-status:not(:has(.reading)) { position: absolute; }
+.for-screen-readers { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .understood { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
 .understood .sentence { flex: 1 1 300px; margin: 0; }
-.understood-label { color: #475467; font-weight: 400; }
+.understood-label { color: var(--qb-dim); font-weight: 400; }
 button.by-hand { margin-left: auto; border-radius: 8px; }
 
-.decision { padding: 14px 16px; border-left: 4px solid #b54708; font-size: 14px; color: #344054; }
-.decision h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 600; color: #101828; }
-.decision h2 mat-icon { flex: none; color: #b54708; }
+.decision { padding: 14px 16px; border-left: 4px solid var(--qb-warn-mark); font-size: 14px; color: var(--qb-text); }
+.decision h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 600; color: var(--qb-ink); }
+.decision h2 mat-icon { flex: none; color: var(--qb-warn-mark); }
 .decision ul { margin: 8px 0; padding-left: 24px; overflow-wrap: anywhere; }
 .decision p { margin: 8px 0; }
 .decision-actions { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -49,15 +105,15 @@ button.by-hand { margin-left: auto; border-radius: 8px; }
 /* ---------- Results ---------- */
 .results-head.quiet { display: none; }
 .results { overflow: hidden; }
-.results-head { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-bottom: 1px solid #eaecf0; }
+.results-head { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-bottom: 1px solid var(--qb-rule); }
 .results-head p { margin: 0; }
-.sentence { font-size: 15px; font-weight: 500; color: #101828; overflow-wrap: anywhere; }
-.note, .problem { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #475467; }
-.note.changed { color: #7a4a00; }
-.problem { color: #b42318; }
+.sentence { font-size: 15px; font-weight: 500; color: var(--qb-ink); overflow-wrap: anywhere; }
+.note, .problem { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--qb-dim); }
+.note.changed { color: var(--qb-warn); }
+.problem { color: var(--qb-error); }
 .note mat-icon, .problem mat-icon { flex: none; width: 18px; height: 18px; font-size: 18px; }
 
-.link-btn { padding: 2px 4px; border: 0; background: none; font: inherit; font-weight: 600; color: #1d4ed8; text-decoration: underline; cursor: pointer; }
+.link-btn { padding: 2px 4px; border: 0; background: none; font: inherit; font-weight: 600; color: var(--qb-accent); text-decoration: underline; cursor: pointer; }
 
 .view-switch { display: flex; gap: 8px; padding: 10px 16px 0; }
 .view-switch button {
@@ -66,37 +122,39 @@ button.by-hand { margin-left: auto; border-radius: 8px; }
   gap: 6px;
   height: 34px;
   padding: 0 12px;
-  border: 1px solid #98a2b3;
+  border: 1px solid var(--qb-border);
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--qb-field);
   font: inherit;
   font-size: 13px;
-  color: #344054;
+  color: var(--qb-text);
   cursor: pointer;
 }
-.view-switch button[aria-pressed='true'] { border-color: #1d4ed8; background: #e8f0fe; color: #1d4ed8; font-weight: 600; }
+.view-switch button[aria-pressed='true'] { border-color: var(--qb-accent); background: var(--qb-accent-soft); color: var(--qb-accent); font-weight: 600; }
 .view-switch mat-icon { width: 18px; height: 18px; font-size: 18px; }
 .view-switch + .table-container { margin-top: 10px; }
 
 .table-container { overflow-x: auto; }
-:is(.link-btn, .view-switch button):focus-visible { outline: 2px solid #1d4ed8; outline-offset: 1px; }
-.table-container:focus-visible, .sort-btn:focus-visible, .pager select:focus-visible { outline: 2px solid #1d4ed8; outline-offset: -2px; }
+:is(.link-btn, .view-switch button):focus-visible { outline: 2px solid var(--qb-accent); outline-offset: 1px; }
+.table-container:focus-visible, .sort-btn:focus-visible, .pager select:focus-visible { outline: 2px solid var(--qb-accent); outline-offset: -2px; }
 
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th {
   padding: 12px 16px;
-  background: #f9fafb;
-  border-bottom: 1px solid #eaecf0;
+  background: var(--qb-head);
+  border-bottom: 1px solid var(--qb-rule);
   text-align: left;
   font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.4px;
-  color: #475467;
+  color: var(--qb-dim);
   white-space: nowrap;
 }
-td { padding: 12px 16px; border-bottom: 1px solid #f2f4f7; color: #344054; white-space: nowrap; }
-tbody tr:hover { background: rgba(16, 24, 40, 0.03); }
+td { padding: 12px 16px; border-bottom: 1px solid var(--qb-rule-soft); color: var(--qb-text); white-space: nowrap; }
+tbody tr:hover { background: var(--qb-hover); }
+tbody.picks tr { cursor: pointer; }
+tbody tr.pick { background: var(--qb-accent-soft); }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 
 .sort-btn {
@@ -113,10 +171,10 @@ tbody tr:hover { background: rgba(16, 24, 40, 0.03); }
   cursor: pointer;
 }
 th.num .sort-btn { flex-direction: row-reverse; }
-.sort-icon { width: 16px; height: 16px; font-size: 16px; color: #667085; }
-.sort-icon.active { color: #1d4ed8; }
+.sort-icon { width: 16px; height: 16px; font-size: 16px; color: var(--qb-faint); }
+.sort-icon.active { color: var(--qb-accent); }
 
-.empty-state { padding: 40px 16px; text-align: center; color: #475467; white-space: normal; }
+.empty-state { padding: 40px 16px; text-align: center; color: var(--qb-dim); white-space: normal; }
 .empty-state mat-icon { width: 40px; height: 40px; font-size: 40px; }
 
 .pager {
@@ -127,11 +185,14 @@ th.num .sort-btn { flex-direction: row-reverse; }
   gap: 12px;
   padding: 6px 16px;
   font-size: 13px;
-  color: #475467;
+  color: var(--qb-dim);
 }
 .pager label { display: flex; align-items: center; gap: 6px; }
-.pager select { height: 32px; border: 1px solid #98a2b3; border-radius: 6px; background: #ffffff; font: inherit; color: #101828; }
+.pager select { height: 32px; border: 1px solid var(--qb-border); border-radius: 6px; background: var(--qb-field); font: inherit; color: var(--qb-ink); }
 
+@media (max-width: 1024px) {
+  :host(.has-look) { min-height: calc(100vh - 108px); }
+}
 @media (max-width: 700px) {
   .query-page { padding: 16px 12px; }
 }

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, computed, effect, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
@@ -19,12 +19,21 @@ import {
   leaveOutCancelled, localToday, readAskProblem, readFileError, readProblem, sameQuery, sameShape, sortOf, splitOf, startingChoices, suggestedChoices, totalKey, withSort
 } from './query-builder.logic';
 import { GroupChartComponent } from './group-chart/group-chart.component';
+import { HotelRoomsService } from './looks/hotel-rooms.service';
+import { PictureInput, PicturePage } from './looks/look-picture';
+import { LookPickerComponent } from './looks/look-picker.component';
+import { LookStageComponent } from './looks/look-stage.component';
+import { Look, lookStyle, rememberLook, rememberedLook } from './looks/looks';
+import { wantsNoMovement } from './looks/motion';
 import { QueryChoicesComponent } from './query-choices/query-choices.component';
 import { QuerySentenceComponent } from './query-sentence/query-sentence.component';
 import { RefusedChoices, SavedQueriesComponent } from './saved-queries/saved-queries.component';
 
-/** A query that was sent, with the choices it was made from. */
-interface SentQuery { request: QueryRequest; choices: QueryChoices; }
+/** How long a question may take before the page says that it is still working on it. */
+const SLOW_AFTER = 10_000;
+
+/** A query that was sent, with the choices it was made from. The sequence is for a question or a saved query, not for a change by hand. */
+interface SentQuery { request: QueryRequest; choices: QueryChoices; play: 'sequence' | 'fade'; }
 interface ShownQuery extends SentQuery { result: QueryResult; }
 
 /**
@@ -35,10 +44,11 @@ interface ShownQuery extends SentQuery { result: QueryResult; }
 @Component({
   selector: 'app-query-builder',
   standalone: true,
-  imports: [GroupChartComponent, HelpButtonComponent, QueryChoicesComponent, QuerySentenceComponent, SavedQueriesComponent, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
+  imports: [GroupChartComponent, HelpButtonComponent, LookPickerComponent, LookStageComponent, QueryChoicesComponent, QuerySentenceComponent, SavedQueriesComponent, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
   templateUrl: './query-builder.component.html',
   styleUrl: './query-builder.component.css',
-  host: { '(window:focus)': 'readSelection()', '(window:storage)': 'readSelection()' }
+  providers: [HotelRoomsService],
+  host: { '(window:focus)': 'readSelection()', '(window:storage)': 'readSelection()', '[class.has-look]': '!!look().colors', '[style]': 'lookColors()' }
 })
 export class QueryBuilderComponent implements OnInit {
   readonly help = QUERY_BUILDER_HELP;
@@ -183,7 +193,58 @@ export class QueryBuilderComponent implements OnInit {
     return `${first.toLocaleString()}–${(first + r.rows.length - 1).toLocaleString()} of ${r.total.toLocaleString()}`;
   });
 
+  // ---------- the look ----------
+  readonly look = signal<Look>(rememberedLook());
+  readonly lookColors = computed(() => lookStyle(this.look()));
+  /** Why there is no picture now. */
+  readonly pictureNote = signal<string | null>(null);
+  /** From a question or a saved query until its results, an error or the daily limit. */
+  readonly searching = computed(() => this.asking() || this.pending()?.play === 'sequence');
+  readonly slow = signal(false);
+  /** The selected rows of the table on screen. Other rows start without any. */
+  readonly selected = linkedSignal<PicturePage | null, number[]>({ source: this.table, computation: () => [] });
+  /** Rows and windows belong together only in a list with the picture on screen. */
+  readonly canPick = computed(() => !!this.look().picture && !this.pictureNote() && !this.shownGroups());
+
+  private readonly noun = computed(() => {
+    const catalog = this.catalog(), shown = this.shown();
+    if (!catalog || !shown) return '';
+    const one = shown.result.total === 1;
+    if (this.shownGroups()) return one ? 'group' : 'groups';
+    const label = (findDataSet(catalog, shown.request.dataSet)?.label ?? 'rows').toLowerCase();
+    return one ? label.replace(/s$/, '') : label;
+  });
+  /** "9 bookings found", for screen readers. */
+  readonly found = computed(() => {
+    const shown = this.shown();
+    return !shown || this.pending() ? '' : `${shown.result.hasMore ? 'More than ' : ''}${shown.result.total.toLocaleString()} ${this.noun()} found`;
+  });
+
+  /** Everything the picture of the look gets. */
+  readonly pictureInput = computed((): PictureInput => {
+    const catalog = this.catalog(), shown = this.shown();
+    const state = this.searching() ? 'thinking' : this.notUnderstood().length ? 'notUnderstood' : shown ? 'result' : 'idle';
+    const names = catalog?.dataSets.flatMap(s => s.fields).find(f => f.isProperty)?.choices ?? [];
+    const hotels = state === 'result' ? shown!.request.propertyIds : this.propertyIds();
+    return {
+      state, play: shown?.play ?? 'fade', page: this.table(), total: shown?.result.total ?? 0, noun: this.noun(),
+      grouped: !!this.shownGroups(), groups: this.chart(),
+      hotels: hotels.map(id => ({ id, name: names.find(n => n.key === String(id))?.label ?? '' })),
+      canSeeRooms: !!catalog?.dataSets.some(s => s.key === 'rooms'),
+      roomColumn: shown?.request.dataSet === 'rooms' ? 'code' : 'room',
+      selected: this.selected(), rowAt: this.rowAt
+    };
+  });
+  private readonly rowAt = (index: number) => this.element.nativeElement.querySelectorAll<HTMLElement>('.results tbody tr')[index] ?? null;
+
   constructor() {
+    effect(onCleanup => {
+      this.slow.set(false);
+      if (!this.searching() && !this.pending()) return;
+      const timer = setTimeout(() => this.slow.set(true), SLOW_AFTER);
+      onCleanup(() => clearTimeout(timer));
+    });
+
     // Without the assistant the page still works by hand
     effect(() => { if (this.assistant.checked() && !this.assistant.available()) this.choicesOpen.set(true); });
   }
@@ -263,6 +324,9 @@ export class QueryBuilderComponent implements OnInit {
     this.started.set(true);
     this.notUnderstood.set(suggestion.notUnderstood);
     if (!suggestion.notUnderstood.length) this.runUnlessHotelsMissing();
+    else if (this.look().picture && !wantsNoMovement())
+      this.element.nativeElement.querySelector('app-query-sentence')?.animate(
+        [{ transform: 'none' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(7px)' }, { transform: 'none' }], { duration: 260 });
   }
 
   showAnyway(): void {
@@ -274,7 +338,7 @@ export class QueryBuilderComponent implements OnInit {
   private runUnlessHotelsMissing(): void {
     this.readSelection();
     this.hotelsPending.set(true);
-    if (!this.missingHotels().length) this.run();
+    if (!this.missingHotels().length) this.run('sequence');
   }
 
   /** Adds the hotels to the selection of the whole app, as Change Properties does, and runs. */
@@ -282,7 +346,7 @@ export class QueryBuilderComponent implements OnInit {
     this.readSelection();
     const ids = [...this.propertyIds(), ...this.missingHotels().map(h => Number(h.key))];
     localStorage.setItem('selectedPropertyIds', JSON.stringify(ids));
-    this.run();
+    this.run('sequence');
   }
 
   /** The user takes over: an answer that is still on its way must not overwrite their choices. */
@@ -366,7 +430,7 @@ export class QueryBuilderComponent implements OnInit {
   }
 
   /** Runs the choices as they are now. */
-  private run(): void {
+  private run(play: SentQuery['play'] = 'fade'): void {
     const catalog = this.catalog(), choices = this.choices();
     if (!catalog || !choices) return;
     this.started.set(true);
@@ -374,7 +438,7 @@ export class QueryBuilderComponent implements OnInit {
     this.removed.set([]);
     this.hotelsPending.set(false);
     this.readSelection();
-    this.send({ request: buildRequest(catalog, choices, this.propertyIds(), localToday(), this.pageSize()), choices });
+    this.send({ request: buildRequest(catalog, choices, this.propertyIds(), localToday(), this.pageSize()), choices, play });
   }
 
   /** Adds the condition that leaves out cancelled rows, where the user can see and remove it, and runs again. */
@@ -404,21 +468,21 @@ export class QueryBuilderComponent implements OnInit {
     // Other groups or totals were not run yet, and their order means nothing for these
     if (!!groups !== !!groupsOf(last.choices) || (groups && !sameShape(choices, last.choices))) return;
     const { sortField, sortDirection } = groups ?? choices;
-    this.send({ request: { ...last.request, sortField, sortDirection, page: 1 }, choices: withSort(last.choices, sortField, sortDirection) });
+    this.send({ request: { ...last.request, sortField, sortDirection, page: 1 }, choices: withSort(last.choices, sortField, sortDirection), play: 'fade' });
   }
 
   goToPage(page: number): void {
     const shown = this.shown();
     if (!shown || this.pending() || page < 1 || page > this.pageCount()) return;
     if (this.shownGroups()) return this.groupPage.set(page);
-    this.send({ request: { ...shown.request, page }, choices: shown.choices });
+    this.send({ request: { ...shown.request, page }, choices: shown.choices, play: 'fade' });
   }
 
   setPageSize(value: string): void {
     this.pageSize.set(Number(value));
     this.groupPage.set(1);
     const last = this.pending() ?? this.shown();
-    if (last && !groupsOf(last.choices)) this.send({ request: { ...last.request, page: 1, pageSize: this.pageSize() }, choices: last.choices });
+    if (last && !groupsOf(last.choices)) this.send({ request: { ...last.request, page: 1, pageSize: this.pageSize() }, choices: last.choices, play: 'fade' });
   }
 
   /** Downloads every row of what the results show, not only this page. */
@@ -460,6 +524,21 @@ export class QueryBuilderComponent implements OnInit {
     this.conditionErrors.set(errors);
     if (Object.keys(errors).length) this.choicesOpen.set(true);
     else if (Object.keys(problem.conditions).length) this.problem.set(Object.values(problem.conditions).join(' '));
+  }
+
+  // ---------- the look ----------
+
+  /** Other colours and another picture. The question and the result stay, and nothing is asked again. */
+  onLook(look: Look): void {
+    this.pictureNote.set(null);
+    this.look.set(look);
+    rememberLook(look);
+  }
+
+  /** Shows which window belongs to a row; the same row again takes that away. Marking text to copy it is not a click. */
+  onRow(index: number): void {
+    if (!this.canPick() || window.getSelection()?.toString()) return;
+    this.selected.update(rows => rows.length === 1 && rows[0] === index ? [] : [index]);
   }
 
   // ---------- table ----------

@@ -1,0 +1,28 @@
+<div class="building" [style.--wide]="widest() > 12 ? 12 : widest()" [style.--narrow]="widest() > 6 ? 6 : widest()" (click)="onClick($event)">
+  <div class="sign">
+    <span class="hotel">{{ hotel() }}</span>
+    <span class="found"><b class="number"></b> {{ noun() }}</span>
+  </div>
+  @if (bars(); as b) {
+    <div class="bars">
+      <p class="title">{{ b.title }}</p>
+      @for (bar of b.bars; track $index) {
+        <div class="bar"><span class="name">{{ bar.label }}</span><span class="track"><i [style.width.%]="bar.part * 100"></i></span><b>{{ bar.amount }}</b></div>
+      }
+      @if (b.note) { <p class="more">{{ b.note }}</p> }
+    </div>
+  } @else {
+    <div class="floors">
+      @for (floor of floors(); track $index) {
+        <div class="floor">
+          <span class="floor-label">{{ floor.label }}</span>
+          <div class="rooms">
+            @for (room of floor.rooms; track room) { <span class="win" [attr.data-room]="room">{{ room }}</span> }
+          </div>
+        </div>
+      }
+    </div>
+  }
+  <div class="beam"></div>
+</div>
+<div class="dots"></div>

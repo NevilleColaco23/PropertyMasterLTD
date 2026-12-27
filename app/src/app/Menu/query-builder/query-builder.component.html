@@ -9,7 +9,10 @@
         <p class="page-subtitle">Say what you want to see from the properties you have selected.</p>
       </div>
     </div>
-    <app-help-button [help]="help" />
+    <div class="page-actions">
+      @if (state() === 'ready' && choices()) { <app-look-picker [look]="look()" (lookChange)="onLook($event)" /> }
+      <app-help-button [help]="help" />
+    </div>
   </header>
 
   @switch (state()) {
@@ -39,10 +42,17 @@
         }
 
         <div class="ask-status" role="status">
-          @if (asking()) { <p class="note reading">Reading your question...</p> }
+          @if (searching()) { <p class="note reading">{{ slow() ? 'Still working on it' : 'Searching' }}</p> }
+          @else if (pending()) { <p class="for-screen-readers">Searching</p> }
+          @else if (found()) { <p [class.for-screen-readers]="!look().colors">{{ found() }}</p> }
         </div>
         @if (askProblem() && assistant.available()) {
           <p class="problem ask-problem" role="alert"><mat-icon>error_outline</mat-icon> {{ askProblem() }}</p>
+        }
+
+        @if (look().picture) {
+          <app-look-stage [look]="look()" [input]="pictureInput()" (rowsSelected)="selected.set($event)" (note)="pictureNote.set($event)" />
+          @if (pictureNote()) { <p class="note picture-note">{{ pictureNote() }}</p> }
         }
 
         <div class="understood">
@@ -105,10 +115,9 @@
           @if (pending()) { <mat-progress-bar mode="indeterminate" aria-label="Running the query" /> }
 
           <div class="results-head" [class.quiet]="!pending() && !changed() && !problem() && !exportNote() && !groupNotes().length && !cancelledIncluded()">
+            @if (pending()) { <p class="note">{{ slow() ? 'Still working on it' : 'Running the query…' }}</p> }
             <div role="status">
-              @if (pending()) {
-                <p class="note">Running the query…</p>
-              } @else if (changed()) {
+              @if (!pending() && changed()) {
                 <p class="note changed"><mat-icon>sync_problem</mat-icon> Your choices have changed since these results. Press Run to update them.</p>
               }
             </div>
@@ -138,7 +147,7 @@
                   <button type="button" class="as-chart" [attr.aria-pressed]="view() === 'chart'" (click)="view.set('chart')"><mat-icon>bar_chart</mat-icon> Chart</button>
                 </div>
                 @if (showsChart()) {
-                  <app-group-chart [rows]="c.rows" [group]="c.group" [totals]="c.totals" [split]="c.split" [currencyKey]="c.currencyKey" [period]="c.period" [hasMore]="c.hasMore" />
+                  <app-group-chart [rows]="c.rows" [group]="c.group" [totals]="c.totals" [split]="c.split" [currencyKey]="c.currencyKey" [colors]="look().colors" [period]="c.period" [hasMore]="c.hasMore" />
                 }
               }
               @if (!showsChart()) {
@@ -160,9 +169,9 @@
                       }
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody [class.picks]="canPick()">
                     @for (row of table()!.rows; track $index) {
-                      <tr>
+                      <tr [class.pick]="selected().includes($index)" (click)="onRow($index)">
                         @for (c of s.result.columns; track c.key) { <td [class.num]="isNumeric(c)">{{ formatCell(row, c) }}</td> }
                       </tr>
                     } @empty {
