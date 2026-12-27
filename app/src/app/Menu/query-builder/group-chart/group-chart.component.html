@@ -25,13 +25,15 @@
     <div class="canvas" [style.height.px]="height()">
       <canvas baseChart role="img" [attr.aria-label]="summary()" [type]="config().type" [data]="config().data" [options]="config().options"></canvas>
     </div>
-    <table class="for-screen-readers">
-      <caption>{{ title() }}</caption>
-      <thead><tr><th scope="col">{{ group().label }}</th><th scope="col">{{ title() }}</th></tr></thead>
-      <tbody>
-        @for (p of c.points; track $index) { <tr><th scope="row">{{ label(p.group) }}</th><td>{{ amount(p.value) || 'No data' }}</td></tr> }
-      </tbody>
-    </table>
+    <div class="for-screen-readers">
+      <table>
+        <caption>{{ title() }}</caption>
+        <thead><tr><th scope="col">{{ group().label }}</th><th scope="col">{{ title() }}</th></tr></thead>
+        <tbody>
+          @for (p of c.points; track $index) { <tr><th scope="row">{{ label(p.group) }}</th><td>{{ amount(p.value) || 'No data' }}</td></tr> }
+        </tbody>
+      </table>
+    </div>
   } @else {
     <p class="chart-note">There is nothing to draw here. The table has the results.</p>
   }

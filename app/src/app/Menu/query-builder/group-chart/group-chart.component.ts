@@ -39,13 +39,14 @@ export class GroupChartComponent {
   readonly total = linkedSignal<QueryColumn[], QueryColumn>({
     source: this.totals, computation: (totals, before) => totals.find(t => t.key === before?.value.key) ?? totals[0]
   });
-  /** The currencies or hotels in the results, blank as ''. */
+  /** The currencies or hotels in the results. Blank is '' and comes last, so the chart starts with a real one. */
   readonly splits = computed(() => {
     const split = this.split();
-    return split ? [...new Set(this.rows().map(r => String(r[split.key] ?? '')))] : [];
+    const all = split ? [...new Set(this.rows().map(r => String(r[split.key] ?? '')))] : [];
+    return [...all.filter(s => s), ...all.filter(s => !s)];
   });
   readonly chosenSplit = linkedSignal<string[], string>({
-    source: this.splits, computation: (splits, before) => splits.includes(before?.value ?? '') ? before!.value : splits[0] ?? ''
+    source: this.splits, computation: (splits, before) => before && splits.includes(before.value) ? before.value : splits[0] ?? ''
   });
 
   readonly isLine = computed(() => !!this.period());
@@ -55,8 +56,12 @@ export class GroupChartComponent {
     return this.period() ? linePoints(rows, all, this.group(), this.total(), this.period()!, this.hasMore()) : barPoints(rows, this.group(), this.total());
   });
 
-  /** "Sum of total price (EUR)" */
-  readonly title = computed(() => this.total().label + (this.split() ? ` (${this.splitLabel(this.chosenSplit())})` : ''));
+  /** "Sum of total price (EUR)", or "Sum of total price (blank)": that name has its own brackets. */
+  readonly title = computed(() => {
+    if (!this.split()) return this.total().label;
+    const chosen = this.chosenSplit();
+    return `${this.total().label} ${chosen ? `(${chosen})` : this.splitLabel(chosen)}`;
+  });
   readonly summary = computed(() => `${this.isLine() ? 'Line' : 'Bar'} chart: ${this.title()} by ${this.group().label}. The same values are in the table after it.`);
   /** Bars need room for their names; a line keeps its height. */
   readonly height = computed(() => this.isLine() ? 320 : Math.max(140, this.chart().points.length * 30 + 50));

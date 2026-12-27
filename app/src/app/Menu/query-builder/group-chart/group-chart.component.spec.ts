@@ -88,6 +88,34 @@ describe('GroupChartComponent', () => {
     expect(chart.config().data.datasets[0].data).toEqual([1]);
   });
 
+  it('opens with a blank currency in the results, starting with the first real one', () => {
+    const chart = show({ rows: [{ kind: 'Suite', money: null, count: 1, sum_owed: 7 }, ...rows], group: kind, totals: [sum], split: money, currencyKey: 'money' });
+    expect(page().querySelector('canvas')).not.toBeNull();
+    expect(chart.title()).toBe('Sum of unpaid balance (EUR)');
+    expect(chart.config().data.datasets[0].data).toEqual([700.5, 500]);
+    expect(Array.from(page().querySelectorAll('.chart-split option')).map(o => o.textContent)).toEqual(['EUR', 'INR', '(blank)']);
+
+    choose('.chart-split', '');
+    expect(chart.title()).toBe('Sum of unpaid balance (blank)');
+    expect(chart.config().data.datasets[0].data).toEqual([7]);
+  });
+
+  it('opens when the only currency is blank', () => {
+    const chart = show({ rows: [{ kind: 'Suite', money: null, count: 1, sum_owed: 7 }], group: kind, totals: [sum], split: money, currencyKey: 'money' });
+    expect(chart.title()).toBe('Sum of unpaid balance (blank)');
+    expect(page().querySelector('canvas')).not.toBeNull();
+  });
+
+  it('the hidden table is inside the hiding div and takes no room on the page', () => {
+    const many = Array.from({ length: 200 }, (_, i) => ({ arrival: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10), count: i }));
+    show({ rows: many, group: { ...month, format: 'date' }, totals: [count], period: 'day' });
+    const hidden = page().querySelector<HTMLElement>('.for-screen-readers')!;
+    expect(hidden.tagName).toBe('DIV');
+    expect(hidden.querySelectorAll('table tbody tr').length).toBe(200);
+    expect(getComputedStyle(hidden).position).toBe('absolute');
+    expect(hidden.offsetHeight).toBe(1);
+  });
+
   it('has no currency picker for one currency, and none without money', () => {
     show({ rows: rows.slice(0, 2), group: kind, totals: [sum], split: money, currencyKey: 'money' });
     expect(page().querySelector('.chart-split')).toBeNull();
