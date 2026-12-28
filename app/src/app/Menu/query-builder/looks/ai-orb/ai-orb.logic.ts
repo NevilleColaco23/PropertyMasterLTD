@@ -123,7 +123,6 @@ function groupRing(input: PictureInput, grouping: PictureGrouping): Ring | null 
   const divided = !!split && (!own || total.column.format === 'currency'), chosen = splits.find(s => s) ?? '';
   const currency = (row: QueryRow) => split && split.key === currencyKey ? splitValue(row) || null : null;
   const name = (row: QueryRow) => by.map(c => formatGroup(row[c.key], c.format)).join(', ');
-  const title = `${total.column.label} by ${by.map(c => lower(c.label)).join(' and ')}`;
   const about = (row: QueryRow): Middle => {
     const shown = amount(row[total.column.key], total.column, currency(row));
     return { number: shown.value || '–', text: name(row) + shown.missing };
@@ -140,8 +139,9 @@ function groupRing(input: PictureInput, grouping: PictureGrouping): Ring | null 
   }
 
   const one = values[0]?.row ?? null;
+  const unknown = !!one && total.column.format === 'currency' && !currency(one) ? ' (no currency)' : '';
   const base = {
-    title, about, days: [],
+    title: `${total.column.label}${unknown} by ${by.map(c => lower(c.label)).join(' and ')}`, about, days: [],
     note: sentence(
       rest > 0 && (shares ? `The ${top.length} largest of ${values.length.toLocaleString()}, and the others together.` : `The ${top.length} largest of ${hasMore ? 'the first ' : ''}${values.length.toLocaleString()}.`),
       divided && splits.length > 1 && `${split!.label}: only ${formatGroup(chosen, 'text')} here.`)

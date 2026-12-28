@@ -58,6 +58,15 @@ export const LOOKS: Look[] = [
     picture: () => import('./hotel-windows/hotel-windows.component').then(m => m.HotelWindowsComponent)
   },
   ORB,
+  {
+    key: 'points-of-light', name: 'Points of light', height: HEIGHT, picksGroups: true,
+    colors: {
+      page: '#0e0914', panel: '#1b1226', field: '#241932', head: '#21162f', line: '#3b2a50', rule: '#3b2a50', 'rule-soft': '#2c1f3d', border: '#8d74a8', 'border-soft': '#5a4474',
+      ink: '#fff3ec', text: '#eee0ea', dim: '#bfb0cc', faint: '#a898b8', accent: '#ff7a59', 'accent-soft': '#3a1c2c', 'on-accent': '#2b0d04',
+      error: '#ff9db0', warn: '#ffd58a', 'warn-mark': '#ffd166', hover: '#2a1c3a'
+    },
+    picture: () => import('./points-of-light/points-of-light.component').then(m => m.PointsOfLightComponent)
+  },
   { key: 'none', name: 'No picture', colors: null, picture: null }
 ];
 

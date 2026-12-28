@@ -36,6 +36,8 @@ export interface PictureInput {
   total: number;
   /** What the total counts: "bookings". */
   noun: string;
+  /** What a count in a group counts: "bookings", also when the noun is "groups". */
+  counted: string;
   /** The result is grouped. groups is null when its groups cannot be drawn as one row of bars. */
   grouped: boolean;
   groups: PictureGroups | null;

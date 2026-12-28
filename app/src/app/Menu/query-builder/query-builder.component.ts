@@ -208,12 +208,17 @@ export class QueryBuilderComponent implements OnInit {
   /** Rows belong to parts of the picture only when it is on screen; groups only in some pictures. */
   readonly canPick = computed(() => !!this.look().picture && this.stage().visible && (!this.shownGroups() || this.stage().picksGroups));
 
+  /** What the rows of the data are: "bookings". */
+  private readonly counted = computed(() => {
+    const catalog = this.catalog(), shown = this.shown();
+    return ((catalog && shown && findDataSet(catalog, shown.request.dataSet)?.label) || 'rows').toLowerCase();
+  });
   private readonly noun = computed(() => {
     const catalog = this.catalog(), shown = this.shown();
     if (!catalog || !shown) return '';
     const one = shown.result.total === 1;
     if (this.shownGroups()) return one ? 'group' : 'groups';
-    const label = (findDataSet(catalog, shown.request.dataSet)?.label ?? 'rows').toLowerCase();
+    const label = this.counted();
     return one ? label.replace(/s$/, '') : label;
   });
   /** "9 bookings found", for screen readers. */
@@ -239,7 +244,7 @@ export class QueryBuilderComponent implements OnInit {
     const names = catalog?.dataSets.flatMap(s => s.fields).find(f => f.isProperty)?.choices ?? [];
     const hotels = state === 'result' ? shown!.request.propertyIds : this.propertyIds();
     return {
-      state, play: shown?.play ?? 'fade', page: this.table(), total: shown?.result.total ?? 0, noun: this.noun(),
+      state, play: shown?.play ?? 'fade', page: this.table(), total: shown?.result.total ?? 0, noun: this.noun(), counted: this.counted(),
       grouped: !!this.shownGroups(), groups: this.chart(), grouping: this.grouping(),
       hotels: hotels.map(id => ({ id, name: names.find(n => n.key === String(id))?.label ?? '' })),
       canSeeRooms: !!catalog?.dataSets.some(s => s.key === 'rooms'),

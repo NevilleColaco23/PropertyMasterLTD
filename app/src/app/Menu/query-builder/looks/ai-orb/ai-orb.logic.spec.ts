@@ -7,7 +7,7 @@ const ROOM = col('room', 'Room'), WHO = col('who', 'Guest name'), DAY = col('che
 
 function input(over: Partial<PictureInput>): PictureInput {
   return {
-    state: 'result', play: 'sequence', page: null, total: 0, noun: 'bookings', grouped: false, groups: null, grouping: null, hotels: [{ id: 5, name: 'Sea View' }], canSeeRooms: true,
+    state: 'result', play: 'sequence', page: null, total: 0, noun: 'bookings', counted: 'bookings', grouped: false, groups: null, grouping: null, hotels: [{ id: 5, name: 'Sea View' }], canSeeRooms: true,
     roomColumn: 'room', currencyKey: 'money', dayColumn: 'checkIn', selected: [], rowAt: () => null, ...over
   };
 }
@@ -135,6 +135,13 @@ describe('AI orb: groups', () => {
     const ring = groups(rows, { by: [MONEY], totals: [{ column: SUM, kind: 'sum' }, { column: COUNT, kind: 'count' }] })!;
     expect(ring.marks.map(m => [m.label, m.value])).toEqual([['INR', '75%'], ['EUR', '25%']]);
     expect(groups(rows.slice(0, 1), { by: [MONEY] })!.middle.number).toBe('€5.00');
+  });
+
+  it('say in the title when the amounts have no currency', () => {
+    expect(groups([eur('A', 5, null)])!.title).toBe('Sum of price (no currency) by status');
+    expect(groups([eur('A', 5, null)], { totals: [{ column: SUM, kind: 'average' }] })!.title).toBe('Sum of price (no currency) by status');
+    expect(groups([eur('A', 5)])!.title).toBe('Sum of price by status');
+    expect(groups([{ state: 'A', count: 3 }], { totals: [{ column: COUNT, kind: 'count' }], split: null })!.title).withContext('not money').toBe('Count by status');
   });
 
   it('can have two fields', () => {
