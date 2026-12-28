@@ -143,8 +143,8 @@ describe('Query Builder looks', () => {
     get('.look-btn').click();
     detect();
     const items = Array.from(document.querySelectorAll<HTMLElement>('[role=menuitemradio]'));
-    expect(items.map(i => i.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false', 'false', 'false']);
-    items[4].click();
+    expect(items.map(i => i.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false', 'false', 'false', 'false']);
+    items[5].click();
     detect();
     expect(get('app-look-stage')).toBeNull();
     expect(page().style.getPropertyValue('--qb-page')).toBe('');

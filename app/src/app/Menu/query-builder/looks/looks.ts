@@ -67,6 +67,15 @@ export const LOOKS: Look[] = [
     },
     picture: () => import('./points-of-light/points-of-light.component').then(m => m.PointsOfLightComponent)
   },
+  {
+    key: 'key-cards', name: 'Key cards', height: HEIGHT, picksGroups: true,
+    colors: {
+      page: '#07090f', panel: '#12161f', field: '#181e2a', head: '#161b26', line: '#2b3342', rule: '#2b3342', 'rule-soft': '#212835', border: '#74829b', 'border-soft': '#465268',
+      ink: '#f4f8ff', text: '#dde5f0', dim: '#a9b4c6', faint: '#95a1b5', accent: '#b8fff0', 'accent-soft': '#1b3a3d', 'on-accent': '#04211c',
+      error: '#ff9d94', warn: '#ffd58a', 'warn-mark': '#ffc65c', hover: '#1b2230'
+    },
+    picture: () => import('./key-cards/key-cards.component').then(m => m.KeyCardsComponent)
+  },
   { key: 'none', name: 'No picture', colors: null, picture: null }
 ];
 

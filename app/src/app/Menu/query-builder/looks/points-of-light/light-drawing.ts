@@ -103,11 +103,11 @@ export class LightDrawing {
   private place(): void {
     const { chart } = this;
     if (!chart?.slots.length) return;
-    const { slots, marks, stacked, kind } = chart, inner = Math.min(this.width - 40, 900);
+    const { slots, marks, stacked, kind, dates } = chart, inner = Math.min(this.width - 40, 900);
     this.left = (this.width - inner) / 2;
     this.slotWidth = inner / slots.length;
     this.setFont(false);
-    this.lanes = kind !== 'days' && slots.length > 1 && slots.some(s => this.pen.measureText(s.label).width > this.slotWidth - 6) ? 2 : 1;
+    this.lanes = !dates && slots.length > 1 && slots.some(s => this.pen.measureText(s.label).width > this.slotWidth - 6) ? 2 : 1;
     this.base = this.height - 12 - 16 * this.lanes - (kind === 'blocks' ? 18 : 0);
     const middle = (slot: number) => this.left + (slot + 0.5) * this.slotWidth;
 
@@ -155,17 +155,29 @@ export class LightDrawing {
     };
     if (this.zeroAt !== null && chart.marks.some(m => m.amount! < 0)) add(chart.zero, 0, this.zeroAt - 10, false, SOFT);
 
-    const { slots, kind } = chart, first = selected?.slot ?? -1;
+    const { slots, kind, dates } = chart, first = selected?.slot ?? -1, named = dates ? this.evenly(slots.map(s => s.label), first) : null;
     const order = slots.map((_, i) => i).sort((a, b) => Number(b === first) - Number(a === first));
     for (const i of order) {
       const x = this.left + (i + 0.5) * this.slotWidth, on = i === first, count = kind === 'blocks';
       if (count) add(slots[i].count, x, this.base + 14, true, LIGHT);
-      const label = kind === 'days' ? slots[i].label : this.cut(slots[i].label, this.slotWidth * this.lanes - 6);
+      if (named && !named.has(i)) continue;
+      const label = dates ? slots[i].label : this.cut(slots[i].label, this.slotWidth * this.lanes - 6);
       add(label, x, this.base + (count ? 32 : 16) + 16 * (this.lanes === 2 ? i % 2 : 0), on, on ? LIGHT : SOFT);
     }
     if (chart.stacked) return;
     const byAmount = [...this.bright].sort((a, b) => Number(b.mark === selected) - Number(a.mark === selected) || Math.abs(b.mark.amount!) - Math.abs(a.mark.amount!));
     for (const p of byAmount) add(p.mark.value, p.toX, p.toY + (p.mark.amount! < 0 ? 1 : -1) * (p.size + 11), p.mark === selected, LIGHT);
+  }
+
+  /** The places whose date is written: every one, every second one and so on, counted from the selected one. */
+  private evenly(labels: string[], selected: number): Set<number> {
+    this.setFont(true);   // the selected one is the widest
+    const widths = labels.map(l => this.pen.measureText(l).width), middle = (i: number) => this.left + (i + 0.5) * this.slotWidth;
+    /** How far a date has to move to stay in the picture. */
+    const moved = (i: number) => Math.max(0, widths[i] / 2 + 4 - Math.min(middle(i), this.width - middle(i)));
+    const every = Math.max(1, Math.ceil((Math.max(...widths) + 6 + (selected < 0 ? 0 : moved(selected))) / this.slotWidth));
+    const from = selected < 0 ? Math.max(0, labels.findIndex((_, i) => !moved(i))) : selected;
+    return new Set(labels.flatMap((_, i) => (i - from) % every === 0 && (i === from || !moved(i)) ? [i] : []));
   }
 
   private setFont(bold: boolean): void { this.pen.font = `${bold ? 700 : 500} 13px ${this.font}`; }

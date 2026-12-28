@@ -1,0 +1,40 @@
+<div class="view" (pointerdown)="onDown($event)" (pointermove)="onMove($event)" (pointerup)="onUp($event)" (pointercancel)="onCancel()">
+  <div class="scene">
+    <div class="floor"></div>
+    <div class="track">
+      @for (i of ring; track i) {
+        <div class="card">
+          <div class="back">
+            <svg width="54" height="54" viewBox="0 0 54 54" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="18" cy="27" r="10" /><path d="M28 27h20M41 27v8M48 27v6" /></svg>
+          </div>
+          <div class="front">
+            <div class="face">
+              @if (deck()?.faces?.[i]; as face) {
+                <div>
+                  <span class="line">{{ face.label }}</span>
+                  <b class="name" [style.--letters]="face.name.length">{{ face.name }}</b>
+                </div>
+                <div>
+                  @for (line of face.lines; track $index) { <span class="line pair">@if (line.value.length <= LONG) { <span>{{ line.label }}</span> }<b>{{ line.value }}</b></span> }
+                </div>
+                @if (face.main; as main) {
+                  <div>
+                    <span class="line">{{ main.label }}</span>
+                    <b class="amount" [style.--letters]="main.value.length">{{ main.value }}</b>
+                    @if (face.note) { <span class="line">{{ face.note }}</span> }
+                    @if (face.part !== null) { <span class="bar"><i [style.width.%]="face.part * 100"></i></span> }
+                  </div>
+                }
+              }
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+  <div class="top">
+    <div class="headline"><b class="number"></b>&ngsp;<span class="text"></span></div>
+    @if (deck()?.note; as note) { <span class="more">{{ note }}</span> }
+  </div>
+  <div class="which"></div>
+</div>

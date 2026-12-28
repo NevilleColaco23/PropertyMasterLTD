@@ -227,6 +227,7 @@ export const QUERY_BUILDER_HELP: HelpGuideData = {
         '3D hotel is the hotel at night. The rooms of the results glow and slide out, and groups become towers. Drag sideways to turn it, tap a glowing room to see its rows, or click a row to fly to its room.',
         'AI orb shows results of any number of hotels as a ring: up to 24 rows, by day when their check-ins cover 14 days or fewer. Groups with a count or a sum are shares of the ring. Tap a mark or a share to see it in the middle and in the table, or click a row.',
         'Points of light shows results of any number of hotels as points that fly into a chart. The rows of the page are placed by check-in and by their first amount. Groups with a count are blocks of points, other groups are one point each. Tap a point to see it at the top and in the table, or click a row.',
+        'Key cards shows results of any number of hotels as hotel key cards: the first 12 rows or groups of the page. Swipe sideways or tap a card to bring it to the front, or click a row. The row of the card in front is marked.',
         'The two hotel pictures need one selected hotel with at most 80 rooms, access to Rooms Master and the Room column. For other results the AI orb is shown instead. The table always has everything.',
         'If your device is set to show less movement, nothing moves.'
       ]

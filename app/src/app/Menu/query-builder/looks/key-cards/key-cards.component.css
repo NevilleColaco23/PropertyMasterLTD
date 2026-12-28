@@ -1,0 +1,63 @@
+:host { display: block; height: 100%; }
+
+.view {
+  --foil: linear-gradient(115deg, #8ff5e4, #b9c8ff 22%, #ffc4e6 42%, #fff2b8 58%, #9ff3d6 76%, #a9c5ff);
+  position: relative;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--qb-line);
+  border-radius: 16px;
+  background: #07090f;
+  touch-action: pan-y; /* up and down scrolls the page */
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.view:active { cursor: grabbing; }
+
+.scene { position: absolute; inset: 0; }
+.floor { position: absolute; left: 50%; bottom: 6px; width: min(90%, 760px); height: 70px; translate: -50% 0; border-radius: 50%; background: radial-gradient(closest-side, #24485280, transparent); }
+.track { position: absolute; left: 50%; top: var(--middle); transform-style: preserve-3d; }
+
+.card { position: absolute; width: var(--width); height: var(--height); margin: calc(var(--height) / -2) 0 0 calc(var(--width) / -2); transform-style: preserve-3d; will-change: transform; }
+.card[hidden] { display: none; }
+.back, .front { position: absolute; inset: 0; border-radius: 16px; background: var(--foil); background-size: 260% 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+/* Darker and not see-through: they lie on top of each other */
+.back, .front { transition: filter 0.3s; }
+.stepped-back :is(.back, .front) { filter: brightness(0.45); }
+@media (prefers-reduced-motion: reduce) { .back, .front { transition: none; } }
+.back { display: grid; place-items: center; color: #1b2440; }
+.back::after { content: ''; position: absolute; inset: 9px; border: 1.5px solid #1b244066; border-radius: 9px; }
+.front { padding: 2px; box-sizing: border-box; transform: rotateY(180deg); }
+
+/* Nothing on a card is wider than the card: numbers get smaller, and names end with … */
+.face {
+  --room: calc(var(--width) - 28px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  padding: 12px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #0e131d;
+  color: #f4f8ff;
+  line-height: 1.3;
+}
+.face > div { min-width: 0; }
+.line, .name, .amount { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.line { font-size: 13px; color: #a9b4c6; }
+.pair { display: flex; gap: 6px; }
+.pair > * { overflow: hidden; text-overflow: ellipsis; }
+.pair b { flex: 0 0 auto; max-width: 100%; font-weight: 600; color: #f4f8ff; }
+.name { font-size: clamp(18px, calc(var(--room) / var(--letters) * 1.6), calc(var(--height) * 0.18)); font-weight: 800; line-height: 1.15; }
+.amount { font-size: clamp(11px, calc(var(--room) / var(--letters) * 1.6), 27px); font-weight: 800; font-variant-numeric: tabular-nums; color: #b8fff0; }
+.bar { display: block; height: 7px; margin-top: 5px; overflow: hidden; border-radius: 4px; background: #263043; }
+.bar i { display: block; height: 100%; border-radius: 4px; background: var(--foil); }
+
+.top { position: absolute; inset: 0 0 auto; display: grid; padding: 10px 14px 0; font-size: 13px; line-height: 1.35; color: #a9b4c6; pointer-events: none; }
+.headline { min-height: 32px; overflow: hidden; line-height: 32px; text-overflow: ellipsis; white-space: nowrap; color: #f4f8ff; }
+.number { font-size: 24px; font-variant-numeric: tabular-nums; }
+.which { position: absolute; inset: auto 0 0; min-height: 18px; padding: 0 14px 8px; font-size: 13px; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; color: #f4f8ff; text-shadow: 0 0 6px #07090f, 0 0 6px #07090f; pointer-events: none; }

@@ -1,6 +1,6 @@
 <div class="view" (pointerdown)="onDown($event)" (pointermove)="onMove($event)" (pointerup)="onUp($event)" (pointercancel)="onCancel()">
   <div class="top">
-    <div class="headline"><b class="number"></b> <span class="text"></span></div>
+    <div class="headline"><b class="number"></b>&ngsp;<span class="text"></span></div>
     @if (chart(); as c) {
       @if (c.title) { <span class="title">{{ c.title }}</span> }
       @if (c.note) { <span class="more">{{ c.note }}</span> }

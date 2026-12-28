@@ -143,7 +143,7 @@ describe('Query Builder look: AI orb', () => {
   // ----- the look -----
 
   it('is in the menu, and 3D hotel stays the start look', () => {
-    expect(LOOKS.map(l => l.key)).toEqual(['hotel-3d', 'hotel-windows', 'ai-orb', 'points-of-light', 'none']);
+    expect(LOOKS.map(l => l.key)).toEqual(['hotel-3d', 'hotel-windows', 'ai-orb', 'points-of-light', 'key-cards', 'none']);
   });
 
   it('gets the rows of the page, 24 at most, and never asks for rooms', async () => {

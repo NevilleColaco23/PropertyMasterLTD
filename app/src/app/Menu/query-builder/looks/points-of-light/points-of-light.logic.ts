@@ -30,6 +30,8 @@ export interface Slot { label: string; count: string; }
 
 export interface Chart {
   kind: 'rows' | 'days' | 'blocks' | 'values';
+  /** The places are days, or groups by date. */
+  dates: boolean;
   /** The points only lie on each other: their height is no amount. */
   stacked: boolean;
   title: string;
@@ -91,7 +93,7 @@ function listChart(input: PictureInput, page: PicturePage): Chart {
   const byDay = days ? `by ${lower(columns.find(c => c.key === dayColumn)!.label)}` : '';
 
   return {
-    kind: days ? 'days' : 'rows', stacked: !comparable, about,
+    kind: days ? 'days' : 'rows', dates: !!days, stacked: !comparable, about,
     title: comparable ? sentence(money!.label, lacksCurrency(money!, one) && '(no currency)', byDay) : upper(byDay),
     note: sentence(
       total > shown.length && `${shown.length.toLocaleString()} of ${total.toLocaleString()} shown.`,
@@ -157,7 +159,7 @@ function groupChart(input: PictureInput, grouping: PictureGrouping): Chart | nul
   const points = blocks ? pointsFor(top.map(v => v.value)) : top.map(() => 1), sum = (all: number[]) => all.reduce((a, b) => a + b, 0);
 
   return {
-    kind: blocks ? 'blocks' : 'values', stacked: blocks, about,
+    kind: blocks ? 'blocks' : 'values', dates: by.length === 1 && by[0].format === 'date', stacked: blocks, about,
     title: sentence(blocks ? upper(counted) : column.label, top.length > 0 && lacksCurrency(column, one) && '(no currency)', `by ${by.map(c => lower(c.label)).join(' and ')}`),
     note: sentence(
       values.length > top.length && `The ${top.length} largest of ${hasMore ? 'the first ' : ''}${here.length.toLocaleString()}.`,
@@ -175,7 +177,7 @@ function groupChart(input: PictureInput, grouping: PictureGrouping): Chart | nul
 export function chartOf(input: PictureInput, page: PicturePage): Chart | null {
   const { grouped, grouping, total, noun } = input;
   if (!page.rows.length && !grouping?.rows.length)
-    return { kind: 'rows', stacked: true, title: '', note: '', headline: { number: total.toLocaleString(), text: noun }, slots: [], marks: [], zero: '', about: () => ({ number: '', text: '' }) };
+    return { kind: 'rows', dates: false, stacked: true, title: '', note: '', headline: { number: total.toLocaleString(), text: noun }, slots: [], marks: [], zero: '', about: () => ({ number: '', text: '' }) };
   if (!grouped) return listChart(input, page);
   return grouping?.by.length ? groupChart(input, grouping) : null;
 }

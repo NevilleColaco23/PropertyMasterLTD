@@ -154,6 +154,53 @@ describe('Query Builder look: Points of light', () => {
     expect(drawing.bright.every(p => p.x === p.toX && p.y === p.toY)).toBeTrue();
   });
 
+  it('has a space between the number and the word', async () => {
+    await open();
+    found(...upTo(25));
+    pass(1300);
+    expect(get('.headline').textContent).toBe('25 bookings');
+  });
+
+  /** The places with a name below the chart, from left to right. */
+  const named = () => {
+    const { labels, base } = drawing as unknown as { labels: { text: string; x: number; y: number }[]; base: number };
+    const slots = chart().slots.map(s => s.label);
+    return labels.filter(l => l.y > base && slots.includes(l.text)).sort((a, b) => a.x - b.x).map(l => slots.indexOf(l.text));
+  };
+  const even = (places: number[]) => new Set(places.slice(1).map((p, i) => p - places[i])).size === 1;
+
+  it('writes the days at even distances when not all of them fit, and always the selected one', async () => {
+    await open();
+    ask();
+    const days = Array.from({ length: 60 }, (_, i) => new Date(Date.UTC(2030, 2, 1 + i)).toISOString().slice(0, 10));
+    answer({ ...bookings(upTo(60)), rows: days.map((checkIn, i) => ({ room: String(101 + i), checkIn, owed: 50, money: 'EUR' })) });
+    pass(1300);
+    expect(named().length).toBeGreaterThan(2);
+    expect(named().length).toBeLessThan(60);
+    expect(even(named())).toBeTrue();
+    for (const row of [0, 1, 17, 30, 58, 59]) {
+      rows()[row].click();
+      detect();
+      expect(named()).withContext(String(row)).toContain(row);
+      expect(even(named())).withContext(String(row)).toBeTrue();
+    }
+  });
+
+  it('writes every day when all of them fit, and groups by day at even distances too', async () => {
+    await open();
+    found(...upTo(5));
+    pass(1300);
+    expect(named()).toEqual([0, 1, 2, 3, 4]);
+    ask();
+    answer({
+      columns: [{ key: 'arrival', label: 'Check-in', format: 'date' }, { key: 'count', label: 'Count', format: 'number' }],
+      rows: Array.from({ length: 24 }, (_, i) => ({ arrival: `2030-03-${String(i + 1).padStart(2, '0')}`, count: 2 })), total: 24, page: 1, pageSize: 1000
+    }, { columns: [], groupBy: [{ field: 'arrival', by: 'day' }], totals: [{ kind: 'count', field: null }] });
+    pass(1300);
+    expect(named().length).toBeLessThan(24);
+    expect(even(named())).toBeTrue();
+  });
+
   it('negative amounts are below the zero line, and a missing one is not there', async () => {
     await open();
     found(100, -40, null, 0);
