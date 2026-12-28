@@ -190,6 +190,7 @@ th.num .sort-btn { flex-direction: row-reverse; }
   font-size: 13px;
   color: var(--qb-dim);
 }
+.limited-count { color: var(--qb-ink); font-weight: 600; }
 .pager label { display: flex; align-items: center; gap: 6px; }
 .pager select { height: 32px; border: 1px solid var(--qb-border); border-radius: 6px; background: var(--qb-field); font: inherit; color: var(--qb-ink); }
 

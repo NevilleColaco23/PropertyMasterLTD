@@ -16,6 +16,16 @@ namespace PropertyMaster.Application.DataQueries
         /// <summary>Set in the "Group and total" mode. The columns are then the groups and totals, and Sort is one of them.</summary>
         public DataGrouping? Grouping { get; init; }
 
+        /// <summary>Only the first rows or groups. Null: all of them.</summary>
+        public int? Limit { get; init; }
+
+        /// <summary>
+        /// The field the limit counts for each value of, because amounts of different currencies are never ranked against
+        /// each other: when the order is by an amount, or when money totals put a group in one row for each currency.
+        /// Null: the limit counts for all together.
+        /// </summary>
+        public DataField? LimitSplit { get; init; }
+
         /// <summary>
         /// The currency of the rows, when a money column was asked for. Read along with the columns and put in every
         /// row, but not a column: it does not count for the limit and is not in the result's columns.
@@ -37,6 +47,7 @@ namespace PropertyMaster.Application.DataQueries
         public const int MaxPageSize = 100;
         public const int MaxPage = 1_000_000;
         public const int MaxDays = 3660;
+        public const int MaxLimit = 1000;
 
         /// <param name="dataSet">From <see cref="DataQueryCatalog.ForUser"/>: a field the user may not see is not in it, so it is unknown here.</param>
         /// <param name="utcNow">Used for "today" only when the browser sent no date.</param>
@@ -73,8 +84,24 @@ namespace PropertyMaster.Application.DataQueries
             if (request.Page is < 1 or > MaxPage) throw Refuse("page", $"Page must be between 1 and {MaxPage}.");
             if (request.PageSize is < 1 or > MaxPageSize) throw Refuse("pageSize", $"Page size must be between 1 and {MaxPageSize}.");
 
+            var limit = Limit(request.Limit);
             return new DataQueryPlan(dataSet, columns, matchAny, conditions, sort, descending, request.Page, request.PageSize, Today(request.LocalDate, utcNow))
-                { Grouping = grouping };
+                { Grouping = grouping, Limit = limit, LimitSplit = limit == null ? null : LimitSplit(dataSet, grouping, sort) };
+        }
+
+        private static int? Limit(JsonElement? sent)
+        {
+            if (sent is not { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) } value) return null;
+            return value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var limit) && limit is >= 1 and <= MaxLimit
+                ? limit : throw Refuse("limit", $"Show only the first: enter a whole number from 1 to {MaxLimit}.");
+        }
+
+        private static DataField? LimitSplit(DataSetDefinition dataSet, DataGrouping? grouping, DataField? sort)
+        {
+            if (grouping != null)
+                return grouping.Split is { } split && ((sort ?? grouping.DefaultSort.Column).Type == DataFieldType.Currency || grouping.By.All(f => f.Key != split.Key)) ? split : null;
+            if (sort?.Type != DataFieldType.Currency) return null;
+            return Field(dataSet, dataSet.SplitField) ?? throw Refuse("limit", "The first rows by an amount are not available here.");
         }
 
         /// <summary>The browser's date, or the UTC day when it sent none.</summary>

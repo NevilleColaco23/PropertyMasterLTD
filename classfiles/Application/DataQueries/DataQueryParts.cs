@@ -7,9 +7,13 @@ namespace PropertyMaster.Application.DataQueries
     /// <summary>What is left of a query that was not made on the page just now, and what had to be left out.</summary>
     /// <param name="Query">SortField is null when there was none or it was left out.</param>
     /// <param name="GroupingLost">It asked for groups, but no group or no total is left: it is a list now.</param>
+    /// <param name="DroppedLimit">Null when there was none or it was kept.</param>
     public sealed record KeptQueryParts(
         SuggestedDataQuery Query, IReadOnlyList<string> DroppedColumns, IReadOnlyList<DataQueryCondition> DroppedConditions, string? DroppedSort,
-        IReadOnlyList<SuggestedGroup> DroppedGroups, IReadOnlyList<SuggestedTotal> DroppedTotals, bool GroupingLost);
+        IReadOnlyList<SuggestedGroup> DroppedGroups, IReadOnlyList<SuggestedTotal> DroppedTotals, bool GroupingLost, DroppedLimit? DroppedLimit);
+
+    /// <param name="IsValid">The number is fine, but the order or the groups it counts are gone: the first of another order are other rows.</param>
+    public sealed record DroppedLimit(string Value, bool IsValid);
 
     /// <summary>
     /// Checks a query part by part with the validator of the run endpoint: the AI's answer, and a saved query whose
@@ -20,7 +24,8 @@ namespace PropertyMaster.Application.DataQueries
         /// <param name="dataSet">From <see cref="DataQueryCatalog.ForUser"/>.</param>
         public static KeptQueryParts Keep(DataSetDefinition dataSet, IEnumerable<string> columns, string match,
             IEnumerable<DataQueryCondition> conditions, string? sortField, string sortDirection,
-            IReadOnlyCollection<SuggestedGroup>? groupBy = null, IReadOnlyCollection<SuggestedTotal>? totals = null)
+            IReadOnlyCollection<SuggestedGroup>? groupBy = null, IReadOnlyCollection<SuggestedTotal>? totals = null,
+            JsonElement? limit = null)
         {
             var anyColumn = new List<string?> { dataSet.Fields[0].Key };
             bool Passes(DataQueryRequest request)
@@ -58,11 +63,18 @@ namespace PropertyMaster.Application.DataQueries
             var sortPasses = sorted && Passes(grouped
                 ? new() { GroupBy = groups.Select(Sent).ToList(), Totals = keptTotals.Select(Sent).ToList(), SortField = sortField, SortDirection = sortDirection }
                 : new() { Columns = anyColumn, SortField = sortField, SortDirection = sortDirection });
+            var limitPasses = Passes(new() { Columns = anyColumn, Limit = limit });
+            var limitKept = limitPasses && (!sorted || sortPasses) && !groupingLost && droppedGroups.Count == 0
+                // Without a chosen order the first total decides
+                && (sorted || totals?.FirstOrDefault() is not { } first || !droppedTotals.Contains(first));
+            var hasLimit = limit is { ValueKind: not JsonValueKind.Null };
             return new KeptQueryParts(
                 new SuggestedDataQuery(dataSet.Key, keptColumns, match, keptConditions, sortPasses ? sortField : null, sortPasses && sortDirection == "desc" ? "desc" : "asc",
-                    GroupBy: grouped ? groups : null, Totals: grouped ? keptTotals : null),
+                    GroupBy: grouped ? groups : null, Totals: grouped ? keptTotals : null,
+                    Limit: hasLimit && limitKept ? limit!.Value.GetInt32() : null),
                 // The order of groups that are gone needs no word of its own
-                droppedColumns, droppedConditions, sorted && !sortPasses && !groupingLost ? sortField : null, droppedGroups, droppedTotals, groupingLost);
+                droppedColumns, droppedConditions, sorted && !sortPasses && !groupingLost ? sortField : null, droppedGroups, droppedTotals, groupingLost,
+                hasLimit && !limitKept ? new DroppedLimit(Text(limit!.Value), limitPasses) : null);
         }
 
         private static DataQueryGroup? Sent(SuggestedGroup g) => new() { Field = g.Field, By = g.By };

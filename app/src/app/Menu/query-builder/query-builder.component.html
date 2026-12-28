@@ -78,7 +78,7 @@
             <ul>
               @for (part of notUnderstood(); track $index) { <li>{{ part }}</li> }
             </ul>
-            <p>Without it, the list can show more than you asked for.</p>
+            <p>Without it, the list can show more, or other rows, than you asked for.</p>
             <div class="decision-actions">
               <button type="button" mat-flat-button class="show-anyway" (click)="showAnyway()">Show anyway</button>
               @if (!choicesOpen()) { <button type="button" mat-stroked-button (click)="onOpen(true)">Change by hand</button> }
@@ -90,7 +90,7 @@
             <ul>
               @for (part of removed(); track $index) { <li>{{ part }}</li> }
             </ul>
-            <p>Without them, the list can show more than before. The saved query stays as it is until you press Save.</p>
+            <p>Without them, the list can show more, or other rows, than before. The saved query stays as it is until you press Save.</p>
             <div class="decision-actions">
               <button type="button" mat-flat-button class="show-anyway" (click)="showAnyway()">Show anyway</button>
               @if (!choicesOpen()) { <button type="button" mat-stroked-button (click)="onOpen(true)">Change by hand</button> }
@@ -187,6 +187,7 @@
                 <button type="button" mat-stroked-button class="export-btn" (click)="exportCsv()" [disabled]="exporting() || !!pending() || changed()">
                   <mat-icon>download</mat-icon> {{ exporting() ? 'Exporting…' : 'Export CSV' }}
                 </button>
+                @if (limitedCount(); as count) { <span class="limited-count">{{ count }}</span> }
                 @if (!showsChart()) {
                 <label>Rows per page
                   <select (change)="setPageSize($any($event.target).value)">

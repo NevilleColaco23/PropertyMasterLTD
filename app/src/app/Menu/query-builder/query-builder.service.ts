@@ -61,7 +61,7 @@ export interface Catalog {
   totals: CatalogChoice[];
   /** What a date can be grouped by: day, week, month. */
   periods: CatalogChoice[];
-  limits: { maxGroupFields: number; maxTotals: number; maxGroups: number; maxColumns: number; maxConditions: number; maxListValues: number; maxTextLength: number; maxPageSize: number };
+  limits: { maxGroupFields: number; maxTotals: number; maxGroups: number; maxColumns: number; maxConditions: number; maxListValues: number; maxTextLength: number; maxPageSize: number; maxLimit: number };
 }
 
 /** A field to put rows together by. A date has a period. */
@@ -80,6 +80,8 @@ export interface QueryRequest {
   conditions: { field: string; comparison: string; values: (string | number)[] }[];
   sortField: string | null;
   sortDirection: SortDirection;
+  /** Only the first rows or groups; not there for all of them. What is not a number goes as it was typed, and the API says what is wrong. */
+  limit?: number | string;
   page: number;
   pageSize: number;
   propertyIds: number[];
@@ -98,6 +100,8 @@ export interface Suggestion {
     conditions: { field: string; comparison: string; values: string[] }[];
     sortField: string | null;
     sortDirection: SortDirection;
+    /** Only the first rows or groups. Null: all of them. */
+    limit?: number | string | null;
   };
   /** Parts of the sentence that are not in the query. */
   notUnderstood: string[];
@@ -124,6 +128,10 @@ export type QueryRow = Record<string, string | number | null | undefined>;
 export interface QueryResult { columns: QueryColumn[]; rows: QueryRow[]; total: number; page: number; pageSize: number;
   /** There are more groups than the API gives. */
   hasMore?: boolean;
+  /** Only with a limit: how many there are without it. */
+  matching?: number | null;
+  /** The field the limit counts for each value of, when the result has more than one of them. */
+  limitedPer?: string | null;
 }
 
 /** The Query Builder's API. The page shows its own progress, so the full-screen loader stays away. */

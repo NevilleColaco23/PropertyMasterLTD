@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import {
-  ConditionChoice, GroupChoices, QueryChoices, buildRequest, describeQuery, groupColumns, includesCancelled, leaveOutCancelled, localToday, readProblem, sameChoices, savedChoices,
+  ConditionChoice, GroupChoices, QueryChoices, buildRequest, describeQuery, groupColumns, includesCancelled, leaveOutCancelled, limitSplitOf, localToday, readProblem, sameChoices, savedChoices,
   sortOf, startingChoices, suggestedChoices, withComparison, withMode
 } from './query-builder.logic';
 import { testCatalog } from './query-builder.testing';
@@ -125,6 +125,71 @@ describe('Query Builder logic', () => {
       expect(without.conditions.map(c => [c.field, c.comparison, ...c.values])).toEqual([['nights', 'gt', '2'], ['state', 'not', 'c']]);
       expect(includesCancelled(catalog, without)).toBeFalse();
       expect(leaveOutCancelled(catalog, grouped({}, { match: 'any', conditions: [cond('nights', 'gt', '2'), cond('room', 'none')] }))).toBeNull();
+    });
+  });
+
+  describe('only the first N', () => {
+    const say = (over: Partial<QueryChoices>, per?: string | null) => describeQuery(catalog, choose(over), per);
+    const booked = [cond('state', 'any', 'a')];
+    const top = (over: Partial<GroupChoices> = {}, limit = '3'): QueryChoices => ({
+      ...choose({ conditions: [], limit }), grouped: true,
+      groups: { by: [{ field: 'state', by: null }], totals: [{ kind: 'sum', field: 'owed' }], sortField: null, sortDirection: 'asc', ...over }
+    });
+
+    it('a list says how many, and the order that decides which', () => {
+      expect(say({ limit: '2', conditions: booked })).toBe('The first 2 bookings where status is Booked, sorted by check-in');
+      expect(say({ limit: '10', conditions: [], sortField: null })).toBe('The first 10 bookings, newest first');
+      expect(say({ limit: '1000', conditions: [] })).toContain(`The first ${(1000).toLocaleString()} bookings`);
+      expect(say({ limit: ' ', conditions: booked })).toBe('Bookings where status is Booked, sorted by check-in');
+      expect(say({ limit: 'x', conditions: booked })).toContain('The first … bookings where');
+    });
+
+    it('one reads naturally', () => {
+      expect(say({ limit: '1', conditions: booked })).toBe('The first booking where status is Booked, sorted by check-in');
+      expect(say({ limit: '1', conditions: [], sortField: 'owed', sortDirection: 'desc' })).toBe('The first booking for each currency, sorted by unpaid balance (descending)');
+      expect(describeQuery(catalog, top({}, '1'), null)).toBe('The first group: bookings by status, with sum of unpaid balance, sorted by sum of unpaid balance (descending)');
+    });
+
+    it('amounts say "for each currency" or "for each hotel", unless the result has only one', () => {
+      const byAmount = { limit: '5', conditions: [], sortField: 'owed', sortDirection: 'desc' as const };
+      expect(say(byAmount)).toBe('The first 5 bookings for each currency, sorted by unpaid balance (descending)');
+      expect(say(byAmount, 'money')).toContain('for each currency');
+      expect(say(byAmount, null)).toBe('The first 5 bookings, sorted by unpaid balance (descending)');
+
+      const rooms: QueryChoices = { ...startingChoices(catalog.dataSets[1]), limit: '3', sortField: 'rate' };
+      expect(describeQuery(catalog, rooms, 'hotel')).toBe('The first 3 rooms for each hotel, sorted by nightly rate');
+      expect(describeQuery(catalog, rooms, null)).toBe('The first 3 rooms, sorted by nightly rate');
+    });
+
+    it('groups say it once, with their usual order', () => {
+      expect(describeQuery(catalog, top())).toBe('The first 3 groups for each currency: bookings by status, with sum of unpaid balance, sorted by sum of unpaid balance (descending)');
+      expect(describeQuery(catalog, top(), null)).not.toContain('each');
+      expect(describeQuery(catalog, top({ totals: [{ kind: 'count', field: null }] }))).toBe('The first 3 groups: bookings by status, with count, sorted by count (descending)');
+    });
+
+    it('knows when the API counts it for each currency', () => {
+      const count = { kind: 'count', field: null }, sum = { kind: 'sum', field: 'owed' }, money = { field: 'money', by: null };
+      const per = (choices: QueryChoices) => limitSplitOf(catalog, choices)?.key;
+      expect(per(top())).toBe('money');
+      expect(per(top({ totals: [count, sum] }))).withContext('by count, but one row for each currency').toBe('money');
+      expect(per(top({ by: [money], totals: [count, sum] }))).withContext('counts can rank currencies').toBeUndefined();
+      expect(per(top({ by: [money], totals: [sum] }))).toBe('money');
+      expect(per(top({}, ''))).toBeUndefined();
+      expect(per(choose({ limit: '2' }))).toBeUndefined();
+    });
+
+    it('is sent and saved as a number, and not at all when empty; the API gets to see what is wrong', () => {
+      const limitOf = (limit?: string) => buildRequest(catalog, choose({ limit }), [5], '2026-03-15', 25).limit;
+      expect([limitOf('2'), limitOf(' 30 '), limitOf('2.5'), limitOf('1e2'), limitOf('-1')]).toEqual([2, 30, '2.5', '1e2', '-1']);
+      expect('limit' in buildRequest(catalog, choose({ limit: '' }), [5], '2026-03-15', 25)).toBeFalse();
+      expect(savedChoices(catalog, choose({ limit: '2' })).limit).toBe(2);
+
+      const opened = suggestedChoices({ ...savedChoices(catalog, top()), conditions: [] });
+      expect(opened.limit).toBe('3');
+      expect(sameChoices(catalog, opened, top())).toBeTrue();
+      expect(sameChoices(catalog, opened, top({}, '4'))).toBeFalse();
+      expect(sameChoices(catalog, opened, top({}, ''))).toBeFalse();
+      expect(suggestedChoices({ ...savedChoices(catalog, choose()), conditions: [], limit: null }).limit).withContext('saved before there was a limit').toBeUndefined();
     });
   });
 

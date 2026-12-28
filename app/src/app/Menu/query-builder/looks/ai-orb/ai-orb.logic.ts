@@ -111,7 +111,7 @@ function inDays(rows: QueryRow[], days: string[], dayColumn: string): { days: Da
 // ---------- groups ----------
 
 function groupRing(input: PictureInput, grouping: PictureGrouping): Ring | null {
-  const { rows, by, totals, split, hasMore } = grouping, { currencyKey } = input;
+  const { rows, by, totals, split, hasMore, limited } = grouping, { currencyKey } = input;
   const splitValue = (row: QueryRow) => split ? String(row[split.key] ?? '') : '';
   const own = !!split && by.some(c => c.key === split.key);
   const splits = split ? [...new Set(rows.map(splitValue))] : [];
@@ -131,7 +131,7 @@ function groupRing(input: PictureInput, grouping: PictureGrouping): Ring | null 
   const values = rows.filter(r => !divided || splitValue(r) === chosen)
     .flatMap(row => typeof row[total.column.key] === 'number' ? [{ row, value: row[total.column.key] as number }] : []).sort((a, b) => b.value - a.value);
   const whole = values.reduce((sum, v) => sum + v.value, 0);
-  const shares = (total.kind === 'count' || total.kind === 'sum') && !hasMore && whole > 0 && values.every(v => v.value >= 0);
+  const shares = (total.kind === 'count' || total.kind === 'sum') && !hasMore && !limited && whole > 0 && values.every(v => v.value >= 0);
   const top = values.slice(0, shares && values.length > MAX_MARKS ? MAX_MARKS - 1 : MAX_MARKS), rest = values.length - top.length;
   if (by[0].format !== 'text') {
     const order = ({ row }: { row: QueryRow }) => by.map(c => String(row[c.key] ?? '')).join('\n');

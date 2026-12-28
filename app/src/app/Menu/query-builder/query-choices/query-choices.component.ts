@@ -147,6 +147,7 @@ export class QueryChoicesComponent {
 
   onSortField(key: string): void { this.choices.update(c => withSort(c, key || null, this.sort().sortDirection)); }
   onSortDirection(value: string): void { this.choices.update(c => withSort(c, this.sort().sortField, value as SortDirection)); }
+  onLimit(value: string): void { this.change({ limit: value }); }
   onMatch(value: string): void { this.change({ match: value === 'any' ? 'any' : 'all' }); }
 
   // ---------- groups and totals ----------

@@ -17,6 +17,8 @@ export interface QueryChoices {
   conditions: ConditionChoice[];
   sortField: string | null;
   sortDirection: SortDirection;
+  /** "Show only the first", as typed. Empty or not there: everything. */
+  limit?: string;
   grouped?: boolean;
   groups?: GroupChoices;
 }
@@ -63,6 +65,7 @@ export function suggestedChoices(query: Suggestion['query']): QueryChoices {
     conditions: query.conditions.map(c => ({ id: ++lastId, field: c.field, comparison: c.comparison, values: [...c.values] })),
     sortField: query.sortField,
     sortDirection: query.sortDirection,
+    ...(query.limit ? { limit: String(query.limit) } : {}),
   };
 }
 
@@ -129,6 +132,32 @@ export function withSort(choices: QueryChoices, sortField: string | null, sortDi
   return groups ? { ...choices, groups: { ...groups, sortField, sortDirection } } : { ...choices, sortField, sortDirection };
 }
 
+// ---------- only the first N ----------
+
+/**
+ * The field the API counts the limit for each value of: amounts of different currencies are never ranked against each
+ * other. The same rule as the API's LimitSplit; the result then says whether there is more than one of them.
+ */
+export function limitSplitOf(catalog: Catalog, choices: QueryChoices): CatalogField | undefined {
+  if (!choices.limit?.trim()) return undefined;
+  const groups = groupsOf(choices), by = sortOf(catalog, choices).field;
+  if (!groups) return findField(catalog, choices.dataSet, by)?.type === 'currency'
+    ? findField(catalog, choices.dataSet, findDataSet(catalog, choices.dataSet)?.splitField ?? null) : undefined;
+  const split = splitOf(catalog, choices.dataSet, groups.totals);
+  const byAmount = findField(catalog, choices.dataSet, groups.totals.find(t => totalKey(t) === by)?.field ?? null)?.type === 'currency';
+  return split && (byAmount || groups.by.every(g => g.field !== split.key)) ? split : undefined;
+}
+
+/** "first", "first 3" or, for each currency (or hotel), "first 3 for each currency". */
+export function describeLimit(limit: string, noun: string, per?: CatalogField): string {
+  const typed = limit.trim(), number = /^\d+$/.test(typed) ? Number(typed) : null;
+  const first = number === 1 ? 'first' : `first ${number === null ? '…' : number.toLocaleString()}`;
+  return first + (noun ? ` ${noun}` : '') + (per ? ` for each ${per.isProperty ? 'hotel' : inSentence(per.label)}` : '');
+}
+
+/** "booking" for one, "bookings" for any other number. */
+export const countedAs = (plural: string, count: number): string => count === 1 ? plural.replace(/s$/, '') : plural;
+
 /** Whether both show the same columns of groups, or are both lists: then one can take over the order of the other. */
 export function sameShape(a: QueryChoices, b: QueryChoices): boolean {
   const key = (c: QueryChoices) => JSON.stringify([c.dataSet, groupsOf(c)?.by.map(g => [g.field, g.by]), groupsOf(c)?.totals.map(totalKey)]);
@@ -171,7 +200,7 @@ export function withComparison(catalog: Catalog, dataSet: string, condition: Con
 }
 
 export function buildRequest(catalog: Catalog, choices: QueryChoices, propertyIds: number[], localDate: string, pageSize: number): QueryRequest {
-  const groups = groupsOf(choices);
+  const groups = groupsOf(choices), limit = choices.limit?.trim();
   return {
     dataSet: choices.dataSet,
     columns: groups ? [] : [...choices.columns],
@@ -186,6 +215,7 @@ export function buildRequest(catalog: Catalog, choices: QueryChoices, propertyId
     }),
     sortField: (groups ?? choices).sortField,
     sortDirection: (groups ?? choices).sortDirection,
+    ...(limit ? { limit: /^\d+$/.test(limit) ? Number(limit) : limit } : {}),
     page: 1,
     pageSize,
     propertyIds,
@@ -222,7 +252,7 @@ export function sameChoices(catalog: Catalog, a: QueryChoices, b: QueryChoices):
 function inSentence(label: string): string { return label.charAt(0).toLowerCase() + label.slice(1); }
 
 /** "by source and month of check-in, with count and sum of total price, separately for each currency". */
-function describeGroups(catalog: Catalog, dataSet: string, groups: GroupChoices): string {
+function describeGroups(catalog: Catalog, dataSet: string, groups: GroupChoices, saysApart: boolean): string {
   const and = (parts: string[]) => parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
   const by = groups.by.map(g => {
     const field = inSentence(findField(catalog, dataSet, g.field)?.label ?? '…');
@@ -231,7 +261,7 @@ function describeGroups(catalog: Catalog, dataSet: string, groups: GroupChoices)
   });
   const split = splitOf(catalog, dataSet, groups.totals);
   return ` by ${and(by)}, with ${and(groups.totals.map(t => inSentence(describeTotal(catalog, dataSet, t))))}`
-    + (split && groups.by.every(g => g.field !== split.key) ? `, separately for each ${inSentence(split.label)}` : '');
+    + (saysApart && split && groups.by.every(g => g.field !== split.key) ? `, separately for each ${inSentence(split.label)}` : '');
 }
 
 function describeCondition(catalog: Catalog, dataSet: string, condition: ConditionChoice): string {
@@ -256,20 +286,33 @@ function describeCondition(catalog: Catalog, dataSet: string, condition: Conditi
   return `${inSentence(field.label)} ${text}`;
 }
 
-/** The query in plain words: "Bookings where status is Booked and nights is more than 2, sorted by check-in". */
-export function describeQuery(catalog: Catalog, choices: QueryChoices): string {
+/**
+ * The query in plain words: "Bookings where status is Booked and nights is more than 2, sorted by check-in". With a
+ * limit: "The first 2 bookings where ...", or "The first 3 groups for each currency: bookings by source, ...".
+ * @param limitedPer What the result says about that, once there is one: null when it has only one currency or hotel.
+ */
+export function describeQuery(catalog: Catalog, choices: QueryChoices, limitedPer?: string | null): string {
   const dataSet = findDataSet(catalog, choices.dataSet);
   if (!dataSet) return '';
 
   const conditions = choices.conditions.map(c => describeCondition(catalog, choices.dataSet, c)).filter(Boolean);
   const groups = groupsOf(choices);
-  let text = dataSet.label + (groups ? describeGroups(catalog, choices.dataSet, groups) : '');
+  const limit = choices.limit?.trim() ?? '', per = limitedPer === null ? undefined : limitSplitOf(catalog, choices);
+  const describedGroups = groups ? describeGroups(catalog, choices.dataSet, groups, !limit) : '';
+  let text = dataSet.label + describedGroups;
+  if (limit) {
+    const noun = groups ? 'groups' : dataSet.label.toLowerCase(), one = Number(limit) === 1;
+    text = `The ${describeLimit(limit, countedAs(noun, one ? 1 : 2), per)}` + (groups ? `: ${dataSet.label.toLowerCase()}${describedGroups}` : '');
+  }
   if (groups && conditions.length) text += ',';
   if (conditions.length > 1 && choices.match === 'any') text += ` where any of these is true: ${conditions.join('; ')}`;
   else if (conditions.length) text += ` where ${conditions.join(' and ')}`;
 
-  const sort = groups ? groupColumns(catalog, choices).find(c => c.key === groups.sortField) : findField(catalog, choices.dataSet, choices.sortField);
-  if (sort) text += `, sorted by ${inSentence(sort.label)}${(groups ?? choices).sortDirection === 'desc' ? ' (descending)' : ''}`;
+  // The first ones mean nothing without their order, so with a limit the usual order is said too
+  const { field, direction } = limit ? sortOf(catalog, choices) : { field: (groups ?? choices).sortField, direction: (groups ?? choices).sortDirection };
+  const sort = groups ? groupColumns(catalog, choices).find(c => c.key === field) : findField(catalog, choices.dataSet, field);
+  if (sort) text += `, sorted by ${inSentence(sort.label)}${direction === 'desc' ? ' (descending)' : ''}`;
+  else if (limit && !groups) text += ', newest first';
   return text;
 }
 

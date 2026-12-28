@@ -257,7 +257,8 @@ namespace PropertyMaster.Application.DataQueries
             Enum.GetValues<DataTotalKind>().Select(k => new DataChoiceDto(DataGrouping.Key(k), DataGrouping.Label(k))).ToList(),
             Enum.GetValues<DataPeriod>().Select(p => new DataChoiceDto(DataGrouping.Key(p), p.ToString())).ToList(),
             new DataQueryLimitsDto(DataQueryValidator.MaxColumns, DataQueryValidator.MaxConditions, DataQueryValidator.MaxListValues,
-                DataQueryValidator.MaxTextLength, DataQueryValidator.MaxPageSize, DataGrouping.MaxFields, DataGrouping.MaxTotals, DataGrouping.MaxGroups));
+                DataQueryValidator.MaxTextLength, DataQueryValidator.MaxPageSize, DataGrouping.MaxFields, DataGrouping.MaxTotals, DataGrouping.MaxGroups,
+                DataQueryValidator.MaxLimit));
 
         /// <summary>The defaults that are left of a data set from <see cref="ForUser"/>: a field the user may not see is not in it.</summary>
         private static DataSetDefaultsDto Defaults(DataSetDefinition dataSet) => new(

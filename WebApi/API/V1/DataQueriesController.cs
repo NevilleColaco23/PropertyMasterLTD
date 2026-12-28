@@ -48,7 +48,7 @@ namespace PropertyMaster.WebApi.API.V1
             return Ok(await _mediator.Send(new GetDataCatalogQuery(viewable, permitted), cancellationToken));
         }
 
-        /// <summary>Runs a query and returns one page of rows, or all groups (up to 1,000) when it groups. The property ids sent can narrow the user's own, never widen them.</summary>
+        /// <summary>Runs a query and returns one page of rows, or all groups (up to 1,000) when it groups. A limit keeps only the first ones of the order, and the answer says how many match without it. The property ids sent can narrow the user's own, never widen them.</summary>
         [HttpPost("run")]
         [EnableRateLimiting(DataQueryRateLimit.PolicyName)]
         public async Task<ActionResult<DataQueryResult>> Run([FromBody] DataQueryRequest request, CancellationToken cancellationToken)

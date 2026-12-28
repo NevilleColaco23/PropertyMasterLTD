@@ -71,6 +71,43 @@ describe('Query Builder looks', () => {
     await settle();
     if (rooms) { backend.expectOne(r => r.url === '/api/RoomsMaster' && r.params.get('propertyId') === '5').flush({ rooms: rooms.map(roomCode => ({ roomCode })) }); detect(); await settle(); }
   }
+  it('every look shows the limited result, and none calls a part of it a share of the total', async () => {
+    for (const look of LOOKS) {
+      localStorage.setItem(lookKey(), look.key);
+      fixture = TestBed.createComponent(QueryBuilderComponent);
+      detect();
+      backend.expectOne('/api/DataQueries/catalog').flush(testCatalog());
+      detect();
+      await look.picture?.().catch(() => null);
+      await settle();
+      backend.match(r => r.url === '/api/RoomsMaster').forEach(r => r.flush({ rooms: [{ roomCode: '101' }, { roomCode: '102' }] }));
+      detect();
+      const show = async (query: object, result: object) => {
+        fixture.componentInstance.text.set('the first ones');
+        fixture.componentInstance.ask();
+        backend.expectOne('/api/DataQueries/suggest').flush(testSuggestion(query));
+        backend.expectOne('/api/DataQueries/run').flush(testResult(result));
+        detect();
+        await settle();
+        backend.match(r => r.url === '/api/RoomsMaster').forEach(r => r.flush({ rooms: [{ roomCode: '101' }, { roomCode: '102' }] }));
+        await settle();
+      };
+
+      await show({ limit: 2 }, { total: 2, matching: 57 });
+      expect(fixture.componentInstance.pictureInput().total).withContext(look.key).toBe(2);
+      expect(get('.limited-count').textContent).withContext(look.key).toBe('2 of 57 bookings');
+      expect(all('.results tbody tr').length).withContext(look.key).toBe(2);
+
+      await show({ columns: [], groupBy: [{ field: 'state', by: null }], totals: [{ kind: 'count', field: null }], limit: 2 }, {
+        columns: [{ key: 'state', label: 'Status', format: 'text' }, { key: 'count', label: 'Count', format: 'number' }],
+        rows: [{ state: 'Booked', count: 3 }, { state: 'Checked in', count: 1 }], total: 2, matching: 3
+      });
+      expect(get('.limited-count').textContent).withContext(look.key).toBe('2 of 3 groups');
+      expect(page().textContent).withContext(look.key).not.toMatch(/\d%|of the total|More than/);
+      fixture.destroy();
+    }
+  });
+
   const reduce = () => {
     const real = window.matchMedia.bind(window);
     spyOn(window, 'matchMedia').and.callFake(q => q.includes('reduced-motion') ? { matches: true } as MediaQueryList : real(q));

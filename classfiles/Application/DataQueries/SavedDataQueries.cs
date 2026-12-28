@@ -27,6 +27,7 @@ namespace PropertyMaster.Application.DataQueries
         public List<DataQueryCondition?>? Conditions { get; init; }
         public string? SortField { get; init; }
         public string? SortDirection { get; init; }
+        public JsonElement? Limit { get; init; }
     }
 
     /// <param name="Query">What this user can open today. Null when they no longer have access to its data.</param>
@@ -72,7 +73,7 @@ namespace PropertyMaster.Application.DataQueries
             {
                 DataSet = sent.DataSet, Columns = sent.Columns, Match = sent.Match, Conditions = sent.Conditions,
                 GroupBy = sent.GroupBy, Totals = sent.Totals,
-                SortField = sent.SortField, SortDirection = sent.SortDirection
+                SortField = sent.SortField, SortDirection = sent.SortDirection, Limit = sent.Limit
             }, DataQueryCatalog.ForUser(dataSet, viewablePages, hotels), DateTime.UtcNow);
 
             return new SavedQueryDocument
@@ -87,7 +88,8 @@ namespace PropertyMaster.Application.DataQueries
                     Field = c!.Field!, Comparison = c.Comparison!, Values = (c.Values ?? new()).Select(v => Value(v, i + 1)).ToList()
                 }).ToList(),
                 SortField = plan.Sort?.Key,
-                SortDirection = plan.Descending ? "desc" : "asc"
+                SortDirection = plan.Descending ? "desc" : "asc",
+                Limit = plan.Limit
             };
         }
 
@@ -113,7 +115,8 @@ namespace PropertyMaster.Application.DataQueries
                 {
                     Field = c.Field, Comparison = c.Comparison, Values = c.Values.Select(v => JsonSerializer.SerializeToElement(v)).ToList()
                 }), saved.Query.SortField, saved.Query.SortDirection,
-                saved.Query.GroupBy?.Select(g => new SuggestedGroup(g.Field, g.By)).ToList(), saved.Query.Totals?.Select(t => new SuggestedTotal(t.Kind, t.Field)).ToList());
+                saved.Query.GroupBy?.Select(g => new SuggestedGroup(g.Field, g.By)).ToList(), saved.Query.Totals?.Select(t => new SuggestedTotal(t.Kind, t.Field)).ToList(),
+                saved.Query.Limit is { } limit ? JsonSerializer.SerializeToElement(limit) : null);
 
             string Named(string what, string? key) => full.Fields.FirstOrDefault(f => f.Key == key) is { } field
                 ? $"{what} “{field.Label}”" : $"{what} a field that is no longer offered";
@@ -125,6 +128,7 @@ namespace PropertyMaster.Application.DataQueries
                 // The condition of a hotel holds only its id, and even that is not repeated
                 .Concat(parts.DroppedConditions.Select(c => full.Fields.Any(f => f.IsProperty && f.Key == c.Field) ? HiddenHotel : Named("the condition on", c.Field)))
                 .Concat(parts.DroppedSort is { } sort ? new[] { Named("the sorting by", sort) } : Array.Empty<string>())
+                .Concat(parts.DroppedLimit is { } first ? new[] { $"the limit to the first {first.Value}" } : Array.Empty<string>())
                 .Distinct().ToArray());
         }
     }

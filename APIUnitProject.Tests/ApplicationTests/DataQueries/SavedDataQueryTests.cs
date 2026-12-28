@@ -135,6 +135,40 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
             Assert.Equal(new[] { "columns", "conditions", "dataSet", "match", "sortDirection", "sortField" }, document["query"].AsBsonDocument.Names.Order());
         }
 
+        // ----- Only the first N -----
+
+        private static SavedQueryChoices First(object limit, string sortField = "balance") => new()
+        {
+            DataSet = "bookings", Columns = new() { "room" }, SortField = sortField, SortDirection = "desc", Limit = JsonSerializer.SerializeToElement(limit)
+        };
+
+        [Fact]
+        public async Task TheLimit_IsSaved_AndOpensAgain()
+        {
+            Assert.Equal(5, (await Create("Highest", First(5))).Saved!.Query!.Limit);
+            var stored = Assert.Single(_store.Queries).ToBsonDocument();
+            Assert.Equal(5, stored["query"]["limit"].AsInt32);
+
+            _store.Queries[0] = BsonSerializer.Deserialize<SavedDataQuery>(stored);
+            var opened = Assert.Single(await List());
+            Assert.Equal((5, "balance"), (opened.Query!.Limit, opened.Query.SortField));
+            Assert.Empty(opened.Removed);
+
+            await Assert.ThrowsAsync<InputValidationException>(() => Create("Wrong", First(1001)));
+            Assert.Null((await Update(opened.Id, query: Bookings())).Saved!.Query!.Limit);   // cleared by hand
+        }
+
+        [Fact]
+        public async Task TheLimit_IsLeftOut_WhenItsOrderIsGone()
+        {
+            await Create("Highest", First(5));
+            _store.Queries[0].Query.SortField = "gone";
+
+            var opened = Assert.Single(await List());
+            Assert.Null(opened.Query!.Limit);
+            Assert.Equal(new[] { "the sorting by a field that is no longer offered", "the limit to the first 5" }, opened.Removed);
+        }
+
         // ----- Groups and totals -----
 
         private static SavedQueryChoices Grouped(string field, string? by, params (string Kind, string? Field)[] totals) => new()
@@ -173,6 +207,7 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
             Assert.Empty(opened.Removed);
             Assert.Null(opened.Query!.GroupBy);
             Assert.Null(opened.Query.Totals);
+            Assert.Null(opened.Query.Limit);
             Assert.Equal(new[] { "room", "checkIn" }, opened.Query.Columns);
             Assert.Equal(("checkIn", "desc"), (opened.Query.SortField, opened.Query.SortDirection));
             Assert.Equal("nights", Assert.Single(opened.Query.Conditions).Field);

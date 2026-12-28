@@ -55,6 +55,8 @@ describe('Key cards: what is on them', () => {
     const apart = groups([rows[0], { state: 'Booked', money: 'USD', sum: 25 }]);
     expect(apart.faces.map(f => [f.main!.value, f.note, f.part])).toEqual([['€75.00', '', null], ['$25.00', '', null]]);
     expect(groups(rows, { totals: [{ column: SUM, kind: 'average' }] }).faces[1].note).toBe('');
+    const first = groups(rows, { limited: true });
+    expect([first.faces[0].main!.value, first.faces[0].note, first.note]).withContext('the first ones are not the whole').toEqual(['€75.00', '', '']);
     const more = groups(rows, { hasMore: true }, { total: 1000 });
     expect([more.faces[0].note, more.note]).toEqual(['', '2 of more than 1,000 shown']);
   });

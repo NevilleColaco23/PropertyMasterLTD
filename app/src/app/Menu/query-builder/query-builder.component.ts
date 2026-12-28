@@ -15,7 +15,7 @@ import { HelpButtonComponent } from '../../shared/help-button/help-button.compon
 import { QUERY_BUILDER_HELP } from '../../shared/page-help/bookings-help.content';
 import { Catalog, QueryBuilderService, QueryColumn, QueryRequest, QueryResult, QueryRow, SavedQuery, SortDirection, Suggestion } from './query-builder.service';
 import {
-  AskProblem, QueryChoices, QueryProblem, buildRequest, describeQuery, findDataSet, findField, formatGroup, formatValue, groupsOf, hotelsNotSelected, includesCancelled,
+  AskProblem, QueryChoices, QueryProblem, buildRequest, countedAs, describeLimit, describeQuery, findDataSet, findField, formatGroup, formatValue, groupsOf, hotelsNotSelected, includesCancelled,
   leaveOutCancelled, localToday, readAskProblem, readFileError, readProblem, sameQuery, sameShape, sortOf, splitOf, startingChoices, suggestedChoices, totalKey, withSort
 } from './query-builder.logic';
 import { GroupChartComponent } from './group-chart/group-chart.component';
@@ -121,9 +121,9 @@ export class QueryBuilderComponent implements OnInit {
    */
   readonly understood = computed(() => {
     const catalog = this.catalog();
-    const sent = this.shown() ?? this.pending();
+    const shown = this.shown(), sent = shown ?? this.pending();
     const choices = sent?.choices ?? (this.started() || this.choicesOpen() ? this.choices() : null);
-    return catalog && choices ? describeQuery(catalog, choices) : '';
+    return catalog && choices ? describeQuery(catalog, choices, shown ? shown.result.limitedPer ?? null : undefined) : '';
   });
 
   /** The choices or the selected hotels are no longer those of the results. */
@@ -143,7 +143,7 @@ export class QueryBuilderComponent implements OnInit {
   readonly chart = computed(() => {
     const catalog = this.catalog(), shown = this.shown(), groups = this.shownGroups();
     if (!catalog || !shown || !groups || groups.by.length !== 1 || !shown.result.rows.length) return null;
-    const { columns, rows, hasMore } = shown.result;
+    const { columns, rows } = shown.result, hasMore = shown.result.hasMore || this.limited();
     const split = splitOf(catalog, shown.request.dataSet, groups.totals);
     const group = columns.find(c => c.key === groups.by[0].field);
     if (!group || split?.key === group.key) return null;
@@ -154,14 +154,29 @@ export class QueryBuilderComponent implements OnInit {
   });
   readonly showsChart = computed(() => this.view() === 'chart' && !!this.chart());
 
-  /** Notes above the groups. */
+  /** The limit left something out. */
+  private readonly limited = computed(() => { const r = this.shown()?.result; return !!r && (r.matching ?? 0) > r.total; });
+  /** "2 of 57 bookings", or "6 of 57 groups (the first 3 for each currency)". Empty when the limit left nothing out. */
+  readonly limitedCount = computed(() => {
+    const catalog = this.catalog(), shown = this.shown();
+    if (!catalog || !shown || !this.limited()) return '';
+    const { total, matching, limitedPer } = shown.result, per = findField(catalog, shown.request.dataSet, limitedPer ?? null);
+    return `${total.toLocaleString()} of ${matching!.toLocaleString()} ${this.shownGroups() ? 'groups' : this.counted()}`
+      + (per ? ` (the ${describeLimit(shown.choices.limit ?? '', '', per)})` : '');
+  });
+
+  /** Notes above the results. */
   readonly groupNotes = computed(() => {
     const catalog = this.catalog(), shown = this.shown(), groups = this.shownGroups();
-    if (!catalog || !shown || !groups || !shown.result.rows.length) return [];
+    if (!catalog || !shown || !shown.result.rows.length) return [];
     const dataSet = findDataSet(catalog, shown.request.dataSet);
+    if (!groups) return dataSet?.splitNote && shown.result.limitedPer ? [dataSet.splitNote] : [];
     const notes: string[] = [];
     if (shown.result.hasMore) notes.push(`Only the first ${shown.result.rows.length.toLocaleString()} groups are shown. There are more: add conditions or make bigger groups to see them all.`);
-    if (dataSet?.splitNote && splitOf(catalog, dataSet.key, groups.totals)) notes.push(dataSet.splitNote);
+    const split = splitOf(catalog, shown.request.dataSet, groups.totals);
+    // The first ones of a single hotel are kept apart from nothing
+    const apart = !shown.request.limit || new Set(shown.result.rows.map(r => split && r[split.key])).size > 1;
+    if (dataSet?.splitNote && split && apart) notes.push(dataSet.splitNote);
     return notes;
   });
   /** Cancelled rows count in these totals and nobody asked for them. */
@@ -216,15 +231,13 @@ export class QueryBuilderComponent implements OnInit {
   private readonly noun = computed(() => {
     const catalog = this.catalog(), shown = this.shown();
     if (!catalog || !shown) return '';
-    const one = shown.result.total === 1;
-    if (this.shownGroups()) return one ? 'group' : 'groups';
-    const label = this.counted();
-    return one ? label.replace(/s$/, '') : label;
+    return countedAs(this.shownGroups() ? 'groups' : this.counted(), shown.result.total);
   });
   /** "9 bookings found", for screen readers. */
   readonly found = computed(() => {
     const shown = this.shown();
-    return !shown || this.pending() ? '' : `${shown.result.hasMore ? 'More than ' : ''}${shown.result.total.toLocaleString()} ${this.noun()} found`;
+    if (!shown || this.pending()) return '';
+    return this.limitedCount() || `${shown.result.hasMore ? 'More than ' : ''}${shown.result.total.toLocaleString()} ${this.noun()} found`;
   });
 
   private readonly grouping = computed((): PictureGrouping | null => {
@@ -233,6 +246,7 @@ export class QueryBuilderComponent implements OnInit {
     const { columns, rows, hasMore } = shown.result, column = (key: string | undefined) => columns.find(c => c.key === key);
     return {
       rows, by: groups.by.flatMap(g => column(g.field) ?? []), totals: groups.totals.flatMap(t => { const c = column(totalKey(t)); return c ? [{ column: c, kind: t.kind }] : []; }),
+      limited: this.limited(),
       split: column(splitOf(catalog, shown.request.dataSet, groups.totals)?.key) ?? null, hasMore: !!hasMore
     };
   });

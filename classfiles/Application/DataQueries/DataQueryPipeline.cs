@@ -13,6 +13,8 @@ namespace PropertyMaster.Application.DataQueries
         public const string TotalKey = "total";
         private const string SortKey = "_sort";
         private const string SplitKey = "_split";
+        private const string PartKey = "_part";
+        private const string BlankKey = "_blank";
 
         /// <summary>One page of rows and the total, in one document.</summary>
         /// <param name="propertyIds">The permitted properties. Must not be empty: with none, the database is not asked at all.</param>
@@ -42,6 +44,57 @@ namespace PropertyMaster.Application.DataQueries
             return stages;
         }
 
+        /// <summary>A part of the rows or groups that the plan's limit allows, and how many there are without it, in one document.</summary>
+        public static List<BsonDocument> BuildFirst(DataQueryPlan plan, IReadOnlyCollection<int> propertyIds, long skip, int take)
+        {
+            var (stages, sort) = Matching(plan, propertyIds);
+            stages.Add(new BsonDocument("$facet", new BsonDocument
+            {
+                { RowsKey, new BsonArray
+                    {
+                        new BsonDocument("$sort", sort),
+                        new BsonDocument("$limit", plan.Limit!.Value),
+                        new BsonDocument("$skip", skip),
+                        new BsonDocument("$limit", take)
+                    }
+                },
+                { TotalKey, new BsonArray { new BsonDocument("$count", "n") } }
+            }));
+            return stages;
+        }
+
+        /// <summary>
+        /// How many rows or groups there are for each value of the plan's LimitSplit: "_id" and "n". The first ones of
+        /// each are read one after another, because $setWindowFields needs MongoDB 5.
+        /// </summary>
+        public static List<BsonDocument> BuildPartCounts(DataQueryPlan plan, IReadOnlyCollection<int> propertyIds)
+        {
+            var (stages, _) = Matching(plan, propertyIds);
+            stages.Add(Part(plan));
+            stages.Add(new BsonDocument("$group", new BsonDocument { { "_id", "$" + PartKey }, { "n", new BsonDocument("$sum", 1) } }));
+            return stages;
+        }
+
+        /// <summary>Some rows or groups of one value of LimitSplit, in the plan's order.</summary>
+        public static List<BsonDocument> BuildPart(DataQueryPlan plan, IReadOnlyCollection<int> propertyIds, BsonValue part, long skip, int take)
+        {
+            var (stages, sort) = Matching(plan, propertyIds);
+            stages.Add(Part(plan));
+            stages.Add(new BsonDocument("$match", new BsonDocument(PartKey, new BsonDocument("$in", new BsonArray { part }))));
+            stages.Add(new BsonDocument("$sort", sort));
+            stages.Add(new BsonDocument("$skip", skip));
+            stages.Add(new BsonDocument("$limit", take));
+            return stages;
+        }
+
+        /// <summary>As in groups: spaces around a currency make no difference, and an empty one is blank.</summary>
+        private static BsonDocument Part(DataQueryPlan plan)
+        {
+            var split = plan.LimitSplit!;
+            BsonValue value = "$" + split.Key;
+            return new BsonDocument("$addFields", new BsonDocument(PartKey, split.Type == DataFieldType.Text ? DataExpressions.Trimmed(value) : value));
+        }
+
         /// <summary>The stages that find the rows, and the order to put them in.</summary>
         private static (List<BsonDocument> Stages, BsonDocument Sort) Matching(DataQueryPlan plan, IReadOnlyCollection<int> propertyIds)
         {
@@ -69,6 +122,7 @@ namespace PropertyMaster.Application.DataQueries
                     stages.Add(new BsonDocument("$addFields", new BsonDocument(SortKey, LabelOf(by))));
                     key = SortKey;
                 }
+                BlanksLast(stages, plan, sort, key, plan.Descending);
                 sort.Add(key, plan.Descending ? -1 : 1);
                 sort.Add("_id", 1);
             }
@@ -113,7 +167,9 @@ namespace PropertyMaster.Application.DataQueries
             var sort = new BsonDocument();
             // 10,000 INR is not more than 500 EUR: amounts are only compared within one currency (or hotel)
             if (by.Type == DataFieldType.Currency) sort.Add(SortKeyOf(grouping.Split!, SplitKey), 1);
-            sort.Add(SortKeyOf(by, SortKey), descending ? -1 : 1);
+            var sortKey = SortKeyOf(by, SortKey);
+            BlanksLast(stages, plan, sort, sortKey, descending);
+            sort.Add(sortKey, descending ? -1 : 1);
             sort.Add("_id", 1);
             return sort;
 
@@ -123,6 +179,17 @@ namespace PropertyMaster.Application.DataQueries
                 stages.Add(new BsonDocument("$addFields", new BsonDocument(labelKey, LabelOf(field))));
                 return labelKey;
             }
+        }
+
+        /// <summary>"The 3 lowest" are not three without a value, which the database puts first. Only with a limit: a full list keeps its order.</summary>
+        private static void BlanksLast(List<BsonDocument> stages, DataQueryPlan plan, BsonDocument sort, string key, bool descending)
+        {
+            if (plan.Limit == null || descending) return;
+            stages.Add(new BsonDocument("$addFields", new BsonDocument(BlankKey, new BsonDocument("$in", new BsonArray
+            {
+                new BsonDocument("$ifNull", new BsonArray { "$" + key, BsonNull.Value }), new BsonArray { BsonNull.Value, "" }
+            }))));
+            sort.Add(BlankKey, 1);
         }
 
         /// <summary>Only the fields the query uses, under their catalog keys.</summary>
@@ -137,6 +204,7 @@ namespace PropertyMaster.Application.DataQueries
                 used = plan.Columns.Concat(used);
                 if (plan.Sort != null) used = used.Append(plan.Sort);
                 if (plan.RowCurrency != null) used = used.Append(plan.RowCurrency);
+                if (plan.LimitSplit != null) used = used.Append(plan.LimitSplit);
             }
             foreach (var field in used.DistinctBy(f => f.Key)) project.Add(field.Key, field.Expression);
             return project;

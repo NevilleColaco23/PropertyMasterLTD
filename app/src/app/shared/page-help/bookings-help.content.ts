@@ -164,7 +164,8 @@ export const QUERY_BUILDER_HELP: HelpGuideData = {
       ],
       bullets: [
         'Cancelled bookings are left out unless you mention them or ask for a status. "Understood as" then says "status is not Cancelled". To see them too, write "including cancelled", or remove that condition by hand.',
-        'If a part could not be used, the page names it and waits. Show anyway leaves that part out, so the list can be longer than you expect.',
+        'You can ask for only the first ones: "only show me 2 bookings of this month", "the 5 highest unpaid balances", "the last 10 bookings" or "top 3 sources by revenue". Without an order you get the newest records first.',
+        'If a part could not be used, the page names it and waits. Show anyway leaves that part out, so the list can be longer than you expect, or have other rows.',
         'If you name a hotel that is not in your selection, you can add it with one button. This changes the selection for the whole app.',
         'Each sentence counts as one of your assistant messages for today, together with the chat. Sorting, changing the page and choices by hand do not count.',
         'If the assistant is not available or your messages are used up, you can still make all choices by hand.'
@@ -178,6 +179,7 @@ export const QUERY_BUILDER_HELP: HelpGuideData = {
         'Under Show, choose what you want a list of. You see only what you have access to.',
         'Add the conditions the rows must meet, or remove them all to see everything.',
         'Choose the columns and the order. For figures in place of a list, see "Group and total" below.',
+        'To see only the first rows or groups of that order, enter a number from 1 to 1,000 in Show only the first. Clear the box and press Run to see all of them again.',
         'Press Run, or Enter in a value box.'
       ],
       note: 'The line "Understood as" says in plain words what the results show.'
@@ -195,6 +197,7 @@ export const QUERY_BUILDER_HELP: HelpGuideData = {
         'Different currencies are never added up: amounts have one row for each currency, and are sorted within it. Room rates have no currency, so they are shown for each hotel separately.',
         'When cancelled bookings are in the totals, a note says so. Leave them out adds the condition for you.',
         'The chart shows one total and one currency at a time, and at most the 20 highest bars. The table has all groups.',
+        'With Show only the first, amounts are never ranked across currencies: "the first 3" are the first 3 for each currency, and for room rates the first 3 for each hotel. Shares of the total are not shown then, because the other groups are missing.',
         'You see at most 1,000 groups. If there are more, a note tells you.',
         '"(blank)" is the group of rows without a value.'
       ]
@@ -216,6 +219,8 @@ export const QUERY_BUILDER_HELP: HelpGuideData = {
         'Click a column heading to sort by it, and click it again to turn the order around.',
         'Changing the page or the order repeats the last query. Other changes wait until you press Run, and a note tells you so.',
         'Amounts in a list show the currency of their own booking.',
+        'With Show only the first, the page says for example "2 of 57 bookings", and Export CSV has the same rows. Another order can bring other rows, because the first ones are taken after sorting. Rows without a value come last.',
+        'When you sort such a list by an amount, you get the first ones for each currency, one currency after the other.',
         'Clear empties the text box, puts back the choices the page starts with and removes the results.'
       ]
     },

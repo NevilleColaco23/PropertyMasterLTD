@@ -69,6 +69,7 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
 
         private object[] _groups = Array.Empty<object>();
         private object[] _totals = Array.Empty<object>();
+        private object? _limit;
 
         /// <summary>True here, so that only the tests about cancelled bookings get their condition.</summary>
         private bool _mentionsCancelledOrStatus = true;
@@ -80,7 +81,7 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
             _ai.Answer = () => new QuerySuggesterAnswer(JsonSerializer.Serialize(new
             {
                 language, mentionsCancelledOrStatus = _mentionsCancelledOrStatus, dataSet, columns = columns ?? Array.Empty<string>(), match, conditions = conditions ?? Array.Empty<object>(),
-                groupBy = _groups, totals = _totals, sortField, sortDirection, notUnderstood
+                groupBy = _groups, totals = _totals, sortField, sortDirection, limit = _limit, notUnderstood
             }));
 
         private async Task<DataQuerySuggestion> Suggested()
@@ -91,6 +92,76 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
         }
 
         private int Counted => _usage.Count(AssistantUsageKey.ForUser(7), Today);
+
+        // ----- Only the first N -----
+
+        [Fact]
+        public async Task ALimit_BecomesPartOfTheQuery_AndWithoutAnOrderItMeansTheNewest()
+        {
+            _limit = 5;
+            AiSays("bookings", sortField: "balance", sortDirection: "desc");
+            var highest = await Suggested();
+            Assert.Empty(highest.NotUnderstood);
+            Assert.Equal((5, "balance", "desc"), (highest.Query.Limit, highest.Query.SortField, highest.Query.SortDirection));
+
+            AiSays("bookings");
+            var newest = (await Suggested()).Query;
+            Assert.Equal((5, (string?)null), (newest.Limit, newest.SortField));   // not the usual order by check-in
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-3)]
+        [InlineData(1001)]
+        [InlineData(2.5)]
+        [InlineData("5")]
+        [InlineData("a few")]
+        [InlineData(true)]
+        public async Task AWrongLimit_IsLeftOut_AndNamed_NeverGuessed(object limit)
+        {
+            _limit = limit;
+            AiSays("bookings", sortField: "balance", sortDirection: "desc");
+            var suggestion = await Suggested();
+
+            Assert.Null(suggestion.Query.Limit);
+            Assert.Equal("balance", suggestion.Query.SortField);
+            Assert.Contains("whole number from 1 to 1000", Assert.Single(suggestion.NotUnderstood));
+
+            AiSays("bookings", language: "de");
+            Assert.Contains("ganze Zahl von 1 bis 1000", Assert.Single((await Suggested()).NotUnderstood));
+        }
+
+        [Fact]
+        public async Task ALimit_GoesWithItsOrder_OrItsGroups()
+        {
+            _limit = 5;
+            AiSays("bookings", sortField: "phone", sortDirection: "desc");
+            var list = await Suggested();
+            Assert.Null(list.Query.Limit);
+            Assert.Equal(2, list.NotUnderstood.Count);
+            Assert.Contains("first 5", list.NotUnderstood[1]);
+
+            _groups = new object[] { new { field = "source", by = (string?)null } };
+            _totals = new object[] { new { kind = "sum", field = "totalPrice" } };
+            AiSays("bookings", sortField: "sum_totalPrice", sortDirection: "desc");
+            var top = await Suggested();
+            Assert.Equal((5, 0), (top.Query.Limit, top.NotUnderstood.Count));
+
+            _totals = new object[] { new { kind = "sum", field = "profit" }, new { kind = "count", field = (string?)null } };
+            AiSays("bookings");
+            Assert.Null((await Suggested()).Query.Limit);   // the first total decides the order, and it is gone
+
+            _groups = new object[] { new { field = "agent", by = (string?)null } };
+            AiSays("bookings");
+            Assert.Null((await Suggested()).Query.Limit);
+        }
+
+        [Fact]
+        public async Task AnAnswerWithoutTheLimitProperty_IsUnusable()
+        {
+            _ai.Answer = () => new QuerySuggesterAnswer("""{"language":"en","mentionsCancelledOrStatus":true,"dataSet":"bookings","columns":[],"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""");
+            Assert.Equal(DataQuerySuggestOutcome.Unusable, (await Ask()).Outcome);
+        }
 
         // ----- A good answer -----
 
@@ -251,7 +322,7 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
 
         [Fact]
         public void AnAnswerThatDoesNotSay_IsUnusable() => Assert.Null(QuerySuggestionReader.Read(new QuerySuggesterAnswer(
-            """{"language":"en","dataSet":"bookings","columns":[],"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}"""),
+            """{"language":"en","dataSet":"bookings","columns":[],"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","limit":null,"notUnderstood":[]}"""),
             DataQueryCatalog.DataSets).Query);
 
         // ----- Groups and totals -----
@@ -335,7 +406,7 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
             Assert.DoesNotContain(typeof(SuggestedDataQuery).GetProperties(), p => p.Name.Contains("Property"));
 
             _ai.Answer = () => new QuerySuggesterAnswer("""
-                {"language":"en","mentionsCancelledOrStatus":true,"dataSet":"bookings","columns":[],"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[],"propertyIds":[1,2,3]}
+                {"language":"en","mentionsCancelledOrStatus":true,"dataSet":"bookings","columns":[],"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","limit":null,"notUnderstood":[],"propertyIds":[1,2,3]}
                 """);
             Assert.Equal(DataQuerySuggestOutcome.Unusable, (await Ask()).Outcome);
         }
@@ -355,10 +426,10 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
         [InlineData("null")]
         [InlineData("Here are your bookings!")]
         [InlineData("{\"dataSet\":\"bookings\"}")]
-        [InlineData("""{"language":"en","mentionsCancelledOrStatus":true,"dataSet":"bookings","columns":null,"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""")]
-        [InlineData("""{"language":"en","mentionsCancelledOrStatus":true,"dataSet":"bookings","columns":[],"match":"all","conditions":[null],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""")]
-        [InlineData("""{"language":"en","mentionsCancelledOrStatus":true,"dataSet":"bookings","columns":[],"match":"most","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""")]
-        [InlineData("""{"language":"en","mentionsCancelledOrStatus":true,"dataSet":"bookings","dataSet":"rooms","columns":[],"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","notUnderstood":[]}""")]
+        [InlineData("""{"language":"en","mentionsCancelledOrStatus":true,"dataSet":"bookings","columns":null,"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","limit":null,"notUnderstood":[]}""")]
+        [InlineData("""{"language":"en","mentionsCancelledOrStatus":true,"dataSet":"bookings","columns":[],"match":"all","conditions":[null],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","limit":null,"notUnderstood":[]}""")]
+        [InlineData("""{"language":"en","mentionsCancelledOrStatus":true,"dataSet":"bookings","columns":[],"match":"most","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","limit":null,"notUnderstood":[]}""")]
+        [InlineData("""{"language":"en","mentionsCancelledOrStatus":true,"dataSet":"bookings","dataSet":"rooms","columns":[],"match":"all","conditions":[],"groupBy":[],"totals":[],"sortField":null,"sortDirection":"asc","limit":null,"notUnderstood":[]}""")]
         public async Task UnreadableAnswer_GivesAClearMessage_AndIsCounted(string json)
         {
             _ai.Answer = () => new QuerySuggesterAnswer(json);

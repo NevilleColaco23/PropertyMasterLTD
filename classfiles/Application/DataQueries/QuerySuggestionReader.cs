@@ -38,6 +38,7 @@ namespace PropertyMaster.Application.DataQueries
             public required List<Total> Totals { get; init; }
             public required string? SortField { get; init; }
             public required string SortDirection { get; init; }
+            public required JsonElement? Limit { get; init; }
             public required List<string> NotUnderstood { get; init; }
         }
 
@@ -91,7 +92,7 @@ namespace PropertyMaster.Application.DataQueries
             var parts = DataQueryParts.Keep(dataSet, answer.Columns, answer.Match,
                 answer.Conditions.Select(c => new DataQueryCondition { Field = c.Field, Comparison = c.Comparison, Values = c.Values }),
                 answer.SortField, answer.SortDirection,
-                answer.GroupBy.Select(g => new SuggestedGroup(g.Field, g.By)).ToList(), answer.Totals.Select(t => new SuggestedTotal(t.Kind, t.Field)).ToList());
+                answer.GroupBy.Select(g => new SuggestedGroup(g.Field, g.By)).ToList(), answer.Totals.Select(t => new SuggestedTotal(t.Kind, t.Field)).ToList(), answer.Limit);
 
             var dropped = new List<string>();
             foreach (var key in parts.DroppedColumns)
@@ -114,9 +115,15 @@ namespace PropertyMaster.Application.DataQueries
             }
             if (parts.DroppedSort is { } by)
                 dropped.Add(Say($"The sorting by “{Name(by)}” could not be used.", $"Die Sortierung nach „{Name(by)}“ konnte nicht verwendet werden."));
+            if (parts.DroppedLimit is { } limit)
+                dropped.Add(limit.IsValid
+                    ? Say($"The limit to the first {limit.Value} could not be used without its order or groups.", $"Die Begrenzung auf die ersten {limit.Value} konnte ohne ihre Sortierung oder Gruppen nicht verwendet werden.")
+                    : Say($"The limit “{Cut(limit.Value)}” could not be used. It must be a whole number from 1 to {DataQueryValidator.MaxLimit}.",
+                        $"Die Begrenzung „{Cut(limit.Value)}“ konnte nicht verwendet werden. Sie muss eine ganze Zahl von 1 bis {DataQueryValidator.MaxLimit} sein."));
 
             var query = parts.Query;
-            if (query.SortField == null && query.GroupBy == null)
+            // The first ones without an order are the newest records
+            if (query.SortField == null && query.GroupBy == null && query.Limit == null)
                 query = query with { SortField = dataSet.Fields.FirstOrDefault(f => f.Key == dataSet.DefaultSort && f.CanSort)?.Key };
 
             // A normal condition that the user sees and can remove. With "any" it would add rows, and a condition on the

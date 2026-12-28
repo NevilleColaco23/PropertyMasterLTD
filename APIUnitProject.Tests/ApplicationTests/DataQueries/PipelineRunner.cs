@@ -23,10 +23,15 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
                         .Select(f => (f.Name, Value: f.Name == "_id" ? d.GetValue("_id", BsonNull.Value) : ExpressionEvaluator.Eval(f.Value, d)))
                         .Where(f => f.Value != null).Select(f => new BsonElement(f.Name, f.Value)))),
                     "$addFields" => documents.Select(d => new BsonDocument(d).AddRange(arg.AsBsonDocument.Select(f => new BsonElement(f.Name, ExpressionEvaluator.Eval(f.Value, d) ?? BsonNull.Value)))),
+                    "$group" when arg["_id"].IsString => documents.GroupBy(d => ExpressionEvaluator.Eval(arg["_id"], d) ?? BsonNull.Value)
+                        .Select(g => new BsonDocument { { "_id", g.Key }, { "n", Total(arg["n"].AsBsonDocument, g.ToList()) } }),
                     "$group" => documents.GroupBy(d => new BsonDocument(arg["_id"].AsBsonDocument.Select(f => new BsonElement(f.Name, ExpressionEvaluator.Eval(f.Value, d) ?? BsonNull.Value))))
                         .Select(g => new BsonDocument(arg.AsBsonDocument.Select(f => f.Name == "_id" ? new BsonElement("_id", g.Key) : new BsonElement(f.Name, Total(f.Value.AsBsonDocument, g.ToList()))))),
                     "$sort" => Sorted(documents, arg.AsBsonDocument),
                     "$limit" => documents.Take(arg.ToInt32()),
+                    "$skip" => documents.Skip(arg.ToInt32()),
+                    "$count" => documents.Any() ? new[] { new BsonDocument(arg.AsString, documents.Count()) } : Array.Empty<BsonDocument>(),
+                    "$facet" => new[] { new BsonDocument(arg.AsBsonDocument.Select(f => new BsonElement(f.Name, new BsonArray(Run(f.Value.AsBsonArray.Select(s => s.AsBsonDocument), documents))))) },
                     _ => throw new NotSupportedException(name)
                 }).ToList();
             }
@@ -34,14 +39,19 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
         }
 
         /// <summary>A database whose bookings and rooms are these documents, with hotels 5 and 7.</summary>
-        public static IMongoDatabase Database(params BsonDocument[] documents)
+        public static IMongoDatabase Database(params BsonDocument[] documents) => Database(null, documents);
+
+        /// <param name="asked">Gets the pipeline and the options of every read.</param>
+        public static IMongoDatabase Database(Action<List<BsonDocument>, AggregateOptions>? asked, params BsonDocument[] documents)
         {
             var data = new Mock<IMongoCollection<BsonDocument>>();
             data.Setup(c => c.AggregateAsync(It.IsAny<PipelineDefinition<BsonDocument, BsonDocument>>(), It.IsAny<AggregateOptions>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync((PipelineDefinition<BsonDocument, BsonDocument> p, AggregateOptions _, CancellationToken _) =>
+                .ReturnsAsync((PipelineDefinition<BsonDocument, BsonDocument> p, AggregateOptions options, CancellationToken _) =>
                 {
                     var registry = MongoDB.Bson.Serialization.BsonSerializer.SerializerRegistry;
-                    return Cursor(Run(p.Render(registry.GetSerializer<BsonDocument>(), registry).Documents, documents));
+                    var stages = p.Render(registry.GetSerializer<BsonDocument>(), registry).Documents.ToList();
+                    asked?.Invoke(stages, options);
+                    return Cursor(Run(stages, documents));
                 });
             var hotels = new Mock<IMongoCollection<BsonDocument>>();
             hotels.Setup(c => c.FindAsync(It.IsAny<FilterDefinition<BsonDocument>>(), It.IsAny<FindOptions<BsonDocument, BsonDocument>>(), It.IsAny<CancellationToken>()))

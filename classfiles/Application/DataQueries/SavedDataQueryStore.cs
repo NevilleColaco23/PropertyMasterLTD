@@ -32,6 +32,9 @@ namespace PropertyMaster.Application.DataQueries
         /// <summary>Null for a list, also in every query saved before there were groups.</summary>
         [BsonElement("groupBy"), BsonIgnoreIfNull] public List<SavedQueryGroup>? GroupBy { get; set; }
         [BsonElement("totals"), BsonIgnoreIfNull] public List<SavedQueryTotal>? Totals { get; set; }
+
+        /// <summary>Null for all rows, also in every query saved before there was a limit.</summary>
+        [BsonElement("limit"), BsonIgnoreIfNull] public int? Limit { get; set; }
     }
 
     public sealed class SavedQueryGroup

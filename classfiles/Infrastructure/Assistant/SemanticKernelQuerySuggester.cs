@@ -78,7 +78,7 @@ public class SemanticKernelQuerySuggester : IQuerySuggester
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["language", "mentionsCancelledOrStatus", "dataSet", "columns", "match", "conditions", "groupBy", "totals", "sortField", "sortDirection", "notUnderstood"],
+          "required": ["language", "mentionsCancelledOrStatus", "dataSet", "columns", "match", "conditions", "groupBy", "totals", "sortField", "sortDirection", "limit", "notUnderstood"],
           "properties": {
             "language": { "type": "string", "enum": ["en", "de"] },
             "mentionsCancelledOrStatus": { "type": "boolean" },
@@ -124,6 +124,7 @@ public class SemanticKernelQuerySuggester : IQuerySuggester
             },
             "sortField": { "type": ["string", "null"] },
             "sortDirection": { "type": "string", "enum": ["asc", "desc"] },
+            "limit": { "type": ["integer", "null"] },
             "notUnderstood": { "type": "array", "items": { "type": "string" } }
           }
         }
@@ -168,7 +169,13 @@ public class SemanticKernelQuerySuggester : IQuerySuggester
           totals has 1 to {request.Catalog.Limits.MaxTotals} entries. kind is one of the totals. "count" has field null; every other kind needs a field with canTotal true. Use only "count" when the sentence names no other figure.
           A figure the catalog does not have, a percentage, or a total of everything without any group cannot be expressed: add a note. Never use another figure in its place. Amounts are kept apart by currency (rooms: by hotel) automatically: do not add a group for that.
         - columns: only when the sentence names the columns to show, otherwise [].
-        - sortField: only when the sentence asks for an order, and only a field with canSort true, otherwise null with sortDirection "asc". With groupBy: the field of a group, "count", or kind and field of one of the totals as in "sum_totalPrice". "Newest", "latest", "highest" are "desc".
+        - sortField: only when the sentence asks for an order, and only a field with canSort true, otherwise null with sortDirection "asc". With groupBy: the field of a group, "count", or kind and field of one of the totals as in "sum_totalPrice". "Newest", "latest", "highest", "most", "top" are "desc"; "lowest", "cheapest", "fewest", "oldest" are "asc".
+        - limit: a whole number from 1 to {request.Catalog.Limits.MaxLimit}, only when the sentence says how many rows or groups to show ("only show me 2 bookings", "the 5 highest unpaid balances", "top 3 sources by revenue", "die letzten 10 Buchungen", "nur 2 Buchungen"), otherwise null.
+          "The highest ..." or "das günstigste ..." about a single record or group is limit 1. "Highest first" without a number is only an order: null.
+          "Highest", "lowest" and "top" also set sortField and sortDirection by the figure they name. With "top" and no figure in a list, add a note and leave the limit out.
+          "Last 10", "latest 10" or "newest 10" records without naming a date or another field: limit 10 with sortField null, which means the newest records first. This needs no note.
+          Numbers that belong to a condition are never a limit: "bookings in room 2", "2 nights", "sleeps 4", "next 7 days", "last 30 days". "The last 10 bookings of the next 7 days" has both.
+          A number outside that range, a share ("top 10 percent") or an unclear amount ("a few") is not understood: null and a note. With groupBy the limit counts groups; a limit of rows inside each group cannot be expressed: add a note.
         - language: the language of the sentence.
         - mentionsCancelledOrStatus: true when the sentence mentions cancellations in any way (also "including cancelled") or asks for a booking status (booked, checked in, checked out, cancelled), otherwise false.
         {(HasBookings(request.Catalog) ? BookingRules : "")}

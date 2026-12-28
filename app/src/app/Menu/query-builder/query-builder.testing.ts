@@ -44,7 +44,7 @@ export function testCatalog(): Catalog {
     },
     totals: [{ key: 'count', label: 'Count' }, { key: 'sum', label: 'Sum' }, { key: 'average', label: 'Average' }],
     periods: [{ key: 'day', label: 'Day' }, { key: 'week', label: 'Week' }, { key: 'month', label: 'Month' }],
-    limits: { maxGroupFields: 2, maxTotals: 5, maxGroups: 1000, maxColumns: 20, maxConditions: 10, maxListValues: 50, maxTextLength: 200, maxPageSize: 100 }
+    limits: { maxGroupFields: 2, maxTotals: 5, maxGroups: 1000, maxColumns: 20, maxConditions: 10, maxListValues: 50, maxTextLength: 200, maxPageSize: 100, maxLimit: 1000 }
   };
 }
 

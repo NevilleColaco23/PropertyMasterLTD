@@ -213,6 +213,12 @@
             </select>
           </label>
         }
+        <!-- Text, not number: a number box hides from us what is typed wrong, and that would run as "all rows" -->
+        <label class="control">
+          <span>Show only the first</span>
+          <input class="limit-input" type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="All" [value]="choices().limit ?? ''"
+                 (input)="onLimit($any($event.target).value)" />
+        </label>
       </div>
 
       <div class="actions">

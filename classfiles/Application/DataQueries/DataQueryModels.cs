@@ -35,6 +35,12 @@ namespace PropertyMaster.Application.DataQueries
         /// <summary>asc (default) or desc.</summary>
         public string? SortDirection { get; init; }
 
+        /// <summary>
+        /// Only the first rows or groups in this order: a whole number from 1 to 1000. Empty: all of them. Not an int, so
+        /// that anything else gets our own message. When amounts decide, it counts for each currency (rooms: hotel).
+        /// </summary>
+        public JsonElement? Limit { get; init; }
+
         /// <summary>Starts at 1.</summary>
         public int Page { get; init; } = 1;
 
@@ -80,8 +86,11 @@ namespace PropertyMaster.Application.DataQueries
     }
 
     /// <param name="HasMore">Only with groups: there are more than the `Total` groups in this answer, which are the first in the chosen order.</param>
+    /// <param name="Matching">Only with a limit: how many there are without it.</param>
+    /// <param name="LimitedPer">The field the limit counts for each value of, when the result has more than one of them. Null: it counts for all together.</param>
     public sealed record DataQueryResult(
-        IReadOnlyList<ReportColumn> Columns, IReadOnlyList<Dictionary<string, object?>> Rows, long Total, int Page, int PageSize, bool HasMore = false);
+        IReadOnlyList<ReportColumn> Columns, IReadOnlyList<Dictionary<string, object?>> Rows, long Total, int Page, int PageSize, bool HasMore = false,
+        long? Matching = null, string? LimitedPer = null);
 
     // ----- The catalog as the client sees it: no collection, field or stored id -----
 
@@ -115,5 +124,5 @@ namespace PropertyMaster.Application.DataQueries
     public sealed record DataComparisonDto(string Key, string Label, string Values, string Sentence, bool Excludes);
 
     public sealed record DataQueryLimitsDto(int MaxColumns, int MaxConditions, int MaxListValues, int MaxTextLength, int MaxPageSize,
-        int MaxGroupFields, int MaxTotals, int MaxGroups);
+        int MaxGroupFields, int MaxTotals, int MaxGroups, int MaxLimit);
 }

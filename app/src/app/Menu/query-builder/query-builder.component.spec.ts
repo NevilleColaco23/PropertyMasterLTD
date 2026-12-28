@@ -775,6 +775,132 @@ describe('QueryBuilderComponent', () => {
     return body(request);
   }
 
+  describe('only the first N', () => {
+    const count = () => get('.limited-count')?.textContent?.trim();
+    const notes = () => all('.group-note').map(n => n.textContent!);
+    const run = () => { click('.run-btn'); return sent(); };
+
+    it('is sent on Run, shows how many match, and clearing it shows all rows again', () => {
+      open();
+      type(get('.limit-input'), '2');
+      const first = run();
+      expect(body(first).limit).toBe(2);
+      answer(first, { total: 2, matching: 57 });
+      expect(understood()).toBe('Understood as: The first 2 bookings where check-in is this month, sorted by check-in');
+      expect(count()).toBe('2 of 57 bookings');
+      expect(get('.ask-status').textContent).toContain('2 of 57 bookings');
+      expect(get('.range').textContent).toBe('1–2 of 2');
+      expect(get<HTMLButtonElement>('[aria-label="Next page"]').disabled).toBeTrue();
+
+      type(get('.limit-input'), '');
+      expect(get('.changed')).withContext('waits for Run, like the conditions').not.toBeNull();
+      const everything = run();
+      expect('limit' in body(everything)).toBeFalse();
+      answer(everything);
+      expect(count()).toBeUndefined();
+      expect(understood()).toBe('Understood as: Bookings where check-in is this month, sorted by check-in');
+    });
+
+    it('with fewer matches than the limit, the count is the normal one', () => {
+      open();
+      type(get('.limit-input'), '5');
+      answer(run(), { total: 2, matching: 2 });
+      expect(count()).toBeUndefined();
+      expect(get('.ask-status').textContent!.trim()).toBe('2 bookings found');
+      expect(text()).not.toContain('2 of 2 bookings');
+    });
+
+    it('one of many reads naturally', () => {
+      open();
+      type(get('.limit-input'), '1');
+      answer(run(), { total: 1, matching: 57, rows: testResult().rows.slice(0, 1) });
+      expect(understood()).toContain('The first booking where');
+      expect(count()).toBe('1 of 57 bookings');
+    });
+
+    it('says "for each currency" only when the result has more than one', () => {
+      open();
+      type(get('.limit-input'), '1');
+      choose(get('.sort-field'), 'owed');
+      answer(run(), { total: 2, matching: 57, limitedPer: 'money' });
+      expect(understood()).toContain('The first booking for each currency where');
+      expect(count()).toBe('2 of 57 bookings (the first for each currency)');
+
+      answer(run(), { total: 1, matching: 57, limitedPer: null });
+      expect(understood()).toContain('The first booking where');
+      expect(text()).not.toContain('for each');
+    });
+
+    it('rooms say "for each hotel" only with more than one hotel', () => {
+      const columns = [{ key: 'code', label: 'Room code', format: 'text' }];
+      open();
+      choose(get('.data-set'), 'rooms');
+      choose(get('.sort-field'), 'rate');
+      type(get('.limit-input'), '3');
+      answer(run(), { columns, rows: [{ code: '1' }], total: 6, matching: 20, limitedPer: 'hotel' });
+      expect(count()).toBe('6 of 20 rooms (the first 3 for each hotel)');
+      expect(notes().join()).toContain('Room rates have no currency.');
+      answer(run(), { columns, rows: [{ code: '1' }], total: 3, matching: 20 });
+      expect(count()).toBe('3 of 20 rooms');
+      expect(understood()).toBe('Understood as: The first 3 rooms, sorted by nightly rate');
+      expect(notes()).toEqual([]);
+    });
+
+    it('groups show their count, and the chart says it is not all of them', () => {
+      open();
+      click('.mode input[value="groups"]');
+      type(get('.limit-input'), '2');
+      const r = run();
+      expect([body(r).limit, body(r).groupBy!.length]).toEqual([2, 1]);
+      answer(r, {
+        columns: [{ key: 'hotel', label: 'Property', format: 'text' }, { key: 'count', label: 'Count', format: 'number' }],
+        rows: [{ hotel: 'Sea View', count: 3 }, { hotel: 'Alpine Lodge', count: 2 }], total: 2, matching: 6
+      });
+      expect(count()).toBe('2 of 6 groups');
+      expect(notes()).toEqual([]);
+      click('.as-chart');
+      expect(get('.chart-note').textContent).toContain('first 2 groups only');
+      expect(count()).toBe('2 of 6 groups');
+    });
+
+    it('a wrong number is refused by the API, with its message', () => {
+      open();
+      type(get('.limit-input'), '2.5');
+      const r = run();
+      expect(body(r).limit).toBe('2.5');
+      refuse(r, 400, { errors: { limit: ['Show only the first: enter a whole number from 1 to 1000.'] } });
+      expect(get('.problem').textContent).toContain('whole number from 1 to 1000');
+      expect(get<HTMLInputElement>('.limit-input').value).toBe('2.5');
+    });
+
+    it('another order and another page keep it', () => {
+      open();
+      type(get('.limit-input'), '30');
+      answer(run(), { total: 30, matching: 57 });
+      click('[aria-label="Next page"]');
+      let next = sent();
+      expect([body(next).page, body(next).limit]).toEqual([2, 30]);
+      answer(next, { total: 30, matching: 57, page: 2 });
+      choose(get('.sort-field'), 'nights');
+      next = sent();
+      expect([body(next).sortField, body(next).limit]).toEqual(['nights', 30]);
+      answer(next, { total: 30, matching: 57 });
+    });
+
+    it('a sentence fills it in', () => {
+      start();
+      type(get('app-query-sentence textarea, app-query-sentence input'), 'the 5 highest unpaid balances');
+      fixture.componentInstance.ask();
+      backend.expectOne('/api/DataQueries/suggest').flush(testSuggestion({ conditions: [], sortField: 'owed', sortDirection: 'desc', limit: 5 }));
+      detect();
+      const r = sent();
+      expect([body(r).limit, body(r).sortField, body(r).sortDirection]).toEqual([5, 'owed', 'desc']);
+      answer(r, { total: 5, matching: 57 });
+      click('.by-hand');
+      expect(get<HTMLInputElement>('.limit-input').value).toBe('5');
+    });
+  });
+
   it('groups and totals are chosen in place of columns, and run', () => {
     const request = runGroups();
     expect(get('.column-picker')).toBeNull();

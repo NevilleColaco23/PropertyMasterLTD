@@ -64,7 +64,7 @@ namespace APIUnitProject.Tests.AssistantTests
             var format = body.GetProperty("response_format");
             Assert.Equal("json_schema", format.GetProperty("type").GetString());
             Assert.True(format.GetProperty("json_schema").GetProperty("strict").GetBoolean());
-            Assert.Equal(11, format.GetProperty("json_schema").GetProperty("schema").GetProperty("required").GetArrayLength());
+            Assert.Equal(12, format.GetProperty("json_schema").GetProperty("schema").GetProperty("required").GetArrayLength());
             foreach (var absent in new[] { "max_tokens", "tools", "tool_choice", "temperature" }) Assert.False(body.TryGetProperty(absent, out _), absent);
             Assert.Equal(321, answer.OutputTokens);
             Assert.False(answer.CutOff);

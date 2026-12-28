@@ -80,10 +80,10 @@ function listFaces(input: PictureInput, { columns }: PicturePage, rows: QueryRow
 }
 
 function groupFaces(input: PictureInput, rows: QueryRow[]): CardFace[] {
-  const { rows: all, by, totals, split, hasMore } = input.grouping!;
+  const { rows: all, by, totals, split, hasMore, limited } = input.grouping!;
   const main = totals.find(t => t.column.format === 'currency') ?? totals[0];
   // Shares need every group, and parts that make a whole
-  const values = main && !hasMore && (main.kind === 'count' || main.kind === 'sum') ? comparable(input, all, main.column) : null;
+  const values = main && !hasMore && !limited && (main.kind === 'count' || main.kind === 'sum') ? comparable(input, all, main.column) : null;
   const whole = values?.reduce((sum, v) => sum + v, 0) ?? 0, parts = partsOf(input, rows, main?.column);
   // Groups that are divided by hotel say which one
   const divider = split && split.key !== input.currencyKey && !by.some(c => c.key === split.key) ? split : null;
