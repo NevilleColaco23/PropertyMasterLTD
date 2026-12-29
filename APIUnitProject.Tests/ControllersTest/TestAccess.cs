@@ -38,6 +38,19 @@ namespace APIUnitProject.Tests.ControllersTest
             return staff.Object;
         }
 
+        /// <summary>The access of the Query Builder. "system-admins-only" among the pages makes every user a system admin.</summary>
+        public static PropertyMaster.Application.DataQueries.DataQueryAccess Queries(Func<string, bool> canView, Exception? adminCheckFails = null)
+        {
+            var menus = new Mock<IMenuPageAccess>();
+            menus.Setup(m => m.ForUser(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((int _, string page, CancellationToken _) => new PageAccess(canView(page), false));
+            var admins = new Mock<PropertyMaster.Application.UserAccounts.ISystemAdminStore>();
+            var check = admins.Setup(a => a.IsSystemAdminAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()));
+            if (adminCheckFails != null) check.ThrowsAsync(adminCheckFails);
+            else check.ReturnsAsync(() => canView(PropertyMaster.Application.DataQueries.DataQueryCatalog.SystemAdminsOnly));
+            return new(menus.Object, StaffPage(canView("staff-master")), admins.Object, Microsoft.Extensions.Logging.Abstractions.NullLogger<PropertyMaster.Application.DataQueries.DataQueryAccess>.Instance);
+        }
+
         /// <summary>A property scope that allows the given properties.</summary>
         public static Mock<IUserPropertyScope> Scope(params int[] allowed)
         {

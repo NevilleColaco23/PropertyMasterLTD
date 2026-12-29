@@ -21,7 +21,7 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
         private static readonly DateTime Now = new(2026, 3, 15, 13, 45, 0, DateTimeKind.Utc);
 
         private static DataSetDefinition Set(string key, params string[] pages) =>
-            DataQueryCatalog.ForUser(DataQueryCatalog.Find(key)!, pages.Length == 0 ? AllPages : pages, Hotels, Lists);
+            DataQueryCatalog.ForUser(DataQueryCatalog.Find(key)!, pages.Length == 0 ? AllPages : pages, Hotels, Lists, new AdminLists { Hotels = Hotels });
 
         private static DataQueryCondition Cond(string field, string comparison, params object[] values) => new()
         {
@@ -300,10 +300,7 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
         [Fact]
         public async Task Access_NeedsTheMenuPermission_ExceptForTheDemoGuest()
         {
-            var menus = new Mock<IMenuPageAccess>();
-            menus.Setup(m => m.ForUser(3, It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(PageAccess.None);
-            menus.Setup(m => m.ForUser(3, "rooms-master", It.IsAny<CancellationToken>())).ReturnsAsync(new PageAccess(true, false));
-            var access = new DataQueryAccess(menus.Object, TestAccess.StaffPage(false));
+            var access = TestAccess.Queries(page => page == "rooms-master");
 
             Assert.Equal(new[] { "rooms-master" }, await access.ViewablePages(3, false, AllPages));
             Assert.Equal(AllPages.Order(), (await access.ViewablePages(3, true, AllPages)).Order());
@@ -357,7 +354,7 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
         public void EveryComparisonInTheCatalog_CanBeBuilt()
         {
             foreach (var set in DataQueryCatalog.DataSets.Select(s => Set(s.Key)))
-                foreach (var field in set.Fields.Where(f => f.CanFilter))
+                foreach (var field in set.Fields.Where(f => f.CanFilter && f.Key != set.Period?.Field))   // a period is no condition of its own
                     foreach (var comparison in DataQueryCatalog.Comparisons[field.Type])
                     {
                         object value = field.Type switch

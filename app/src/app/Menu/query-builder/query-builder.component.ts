@@ -12,11 +12,11 @@ import { AssistantService } from '../../core/assistant/assistant.service';
 import { AuthService } from '../../core/auth/services/auth.service';
 import { PropertySelectionComponent } from '../../property/property-selection/property-selection.component';
 import { HelpButtonComponent } from '../../shared/help-button/help-button.component';
-import { QUERY_BUILDER_HELP } from '../../shared/page-help/bookings-help.content';
+import { QUERY_BUILDER_ADMIN_HELP, QUERY_BUILDER_HELP } from '../../shared/page-help/bookings-help.content';
 import { Catalog, QueryBuilderService, QueryColumn, QueryRequest, QueryResult, QueryRow, SavedQuery, SortDirection, Suggestion } from './query-builder.service';
 import {
   AskProblem, QueryChoices, QueryProblem, buildRequest, countedAs, describeLimit, describeQuery, findDataSet, findField, formatGroup, formatValue, groupsOf, hotelsNotSelected, includesCancelled,
-  leaveOutCancelled, localToday, readAskProblem, readFileError, readProblem, sameQuery, sameShape, sortOf, splitOf, startingChoices, suggestedChoices, totalKey, withSort
+  leaveOutCancelled, localToday, readAskProblem, readFileError, readProblem, rowsOf, sameQuery, sameShape, sortOf, splitOf, startingChoices, suggestedChoices, totalKey, withCondition, withSort
 } from './query-builder.logic';
 import { GroupChartComponent } from './group-chart/group-chart.component';
 import { HotelRoomsService } from './looks/hotel-rooms.service';
@@ -53,7 +53,9 @@ interface ShownQuery extends SentQuery { result: QueryResult; }
   host: { '(window:focus)': 'readSelection()', '(window:storage)': 'readSelection()', '[class.has-look]': '!!look().colors', '[style]': 'lookColors()' }
 })
 export class QueryBuilderComponent implements OnInit {
-  readonly help = QUERY_BUILDER_HELP;
+  /** The data for system admins is explained only to users who have it. */
+  readonly help = computed(() => this.catalog()?.dataSets.some(s => s.scopeNote)
+    ? { ...QUERY_BUILDER_HELP, sections: [...QUERY_BUILDER_HELP.sections, ...QUERY_BUILDER_ADMIN_HELP] } : QUERY_BUILDER_HELP);
 
   private service = inject(QueryBuilderService);
   private router = inject(Router);
@@ -165,6 +167,23 @@ export class QueryBuilderComponent implements OnInit {
       + (per ? ` (the ${describeLimit(shown.choices.limit ?? '', '', per)})` : '');
   });
 
+  /**
+   * That the selected hotels do not narrow this data. Also there before the first result and when nothing was found.
+   * Not a status: screen readers find it at the results, but do not hear it again with every question.
+   */
+  readonly scopeNote = computed(() => {
+    const catalog = this.catalog(), choices = (this.shown() ?? this.pending())?.choices ?? (this.started() || this.choicesOpen() ? this.choices() : null);
+    return (catalog && choices && findDataSet(catalog, choices.dataSet)?.scopeNote) || '';
+  });
+  /** The days the results are about, for data with a period: "today" there is the UTC day. */
+  readonly daysNote = computed(() => {
+    const days = this.shown()?.result.days;
+    if (!days) return '';
+    const [from, to] = [days.from, days.to].map(d => formatValue(d, 'date', null));
+    return days.to < days.from ? 'No day is left in this period. Days are UTC days, so today can begin later here than on your clock.'
+      : `Days shown: ${from === to ? from : `${from} to ${to}`} (UTC).`;
+  });
+
   /** Notes above the results. */
   readonly groupNotes = computed(() => {
     const catalog = this.catalog(), shown = this.shown(), groups = this.shownGroups();
@@ -240,7 +259,7 @@ export class QueryBuilderComponent implements OnInit {
   /** What the rows of the data are: "bookings". */
   private readonly counted = computed(() => {
     const catalog = this.catalog(), shown = this.shown();
-    return ((catalog && shown && findDataSet(catalog, shown.request.dataSet)?.label) || 'rows').toLowerCase();
+    return rowsOf(catalog && shown ? findDataSet(catalog, shown.request.dataSet) : undefined);
   });
   private readonly noun = computed(() => {
     const catalog = this.catalog(), shown = this.shown();
@@ -270,7 +289,9 @@ export class QueryBuilderComponent implements OnInit {
     const catalog = this.catalog(), shown = this.shown();
     const state = this.searching() ? 'thinking' : this.notUnderstood().length ? 'notUnderstood' : shown ? 'result' : 'idle';
     const names = catalog?.dataSets.flatMap(s => s.fields).find(f => f.isProperty)?.choices ?? [];
-    const hotels = state === 'result' ? shown!.request.propertyIds : this.propertyIds();
+    // Data about the whole system belongs to no hotel, so no hotel is drawn with it
+    const wholeSystem = !!catalog && !!shown && !!findDataSet(catalog, shown.request.dataSet)?.scopeNote;
+    const hotels = state !== 'result' ? this.propertyIds() : wholeSystem ? [] : shown!.request.propertyIds;
     return {
       state, play: shown?.play ?? 'fade', page: this.table(), total: shown?.result.total ?? 0, noun: this.noun(), counted: this.counted(),
       grouped: !!this.shownGroups(), groups: this.chart(), grouping: this.grouping(),
@@ -329,7 +350,7 @@ export class QueryBuilderComponent implements OnInit {
     ).subscribe(answer => {
       this.pending.set(null);
       this.groupPage.set(1);
-      if (answer?.result) this.shown.set({ ...answer.query, result: answer.result });
+      if (answer?.result) this.shown.set({ ...this.withAdded(answer.query, answer.result), result: answer.result });
       else if (answer?.problem) this.showProblem(answer.problem, answer.query.choices);
     });
 
@@ -516,6 +537,16 @@ export class QueryBuilderComponent implements OnInit {
     if (!!groups !== !!groupsOf(last.choices) || (groups && !sameShape(choices, last.choices))) return;
     const { sortField, sortDirection } = groups ?? choices;
     this.send({ request: { ...last.request, sortField, sortDirection, page: 1 }, choices: withSort(last.choices, sortField, sortDirection), play: 'fade' });
+  }
+
+  /** The query with the condition the API added, which is then one of the choices on screen too, to see and to change. */
+  private withAdded(query: SentQuery, result: QueryResult): SentQuery {
+    const added = result.addedCondition;
+    if (!added) return query;
+    const choices = withCondition(query.choices, added);
+    if (this.choices() === query.choices) this.choices.set(choices);
+    const { page, pageSize, propertyIds, localDate } = query.request;
+    return { ...query, choices, request: { ...buildRequest(this.catalog()!, choices, propertyIds, localDate, pageSize), page } };
   }
 
   goToPage(page: number): void {

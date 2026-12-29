@@ -8,6 +8,11 @@ namespace PropertyMaster.Application.DataQueries
     /// <summary>A condition whose field and comparison are in the catalog and whose values have been read.</summary>
     public sealed record PlannedCondition(DataField Field, string Comparison, IReadOnlyList<BsonValue> Values);
 
+    /// <summary>Whole UTC days. From and Before are the same when no day is left.</summary>
+    /// <param name="Before">The day after the last one.</param>
+    /// <param name="Added">The condition the server added, because there was none.</param>
+    public sealed record PlannedPeriod(DateTime From, DateTime Before, DataDefaultConditionDto? Added);
+
     /// <summary>A checked request: made only of catalog entries and typed values.</summary>
     public sealed record DataQueryPlan(
         DataSetDefinition DataSet, IReadOnlyList<DataField> Columns, bool MatchAny, IReadOnlyList<PlannedCondition> Conditions,
@@ -15,6 +20,9 @@ namespace PropertyMaster.Application.DataQueries
     {
         /// <summary>Set in the "Group and total" mode. The columns are then the groups and totals, and Sort is one of them.</summary>
         public DataGrouping? Grouping { get; init; }
+
+        /// <summary>The days that are read, for data with a <see cref="PeriodRule"/>. The conditions on that field are in here and not in Conditions.</summary>
+        public PlannedPeriod? Period { get; init; }
 
         /// <summary>Only the first rows or groups. Null: all of them.</summary>
         public int? Limit { get; init; }
@@ -64,8 +72,19 @@ namespace PropertyMaster.Application.DataQueries
             };
 
             var sent = request.Conditions ?? new List<DataQueryCondition?>();
-            if (sent.Count > MaxConditions) throw Refuse("conditions", $"Use at most {MaxConditions} conditions.");
+            // The period the server adds does not take the place of another condition
+            var most = MaxConditions + (dataSet.Period is { } rule && sent.Any(c => c?.Field == rule.Field) ? 1 : 0);
+            if (sent.Count > most) throw Refuse("conditions", $"Use at most {MaxConditions} conditions.");
             var conditions = sent.Select((c, i) => Condition(c, i + 1, dataSet)).ToList();
+            var today = Today(request.LocalDate, utcNow);
+            PlannedPeriod? period = null;
+            if (dataSet.Period != null)
+            {
+                // Its days are UTC days. Shortly after midnight in Germany the browser is a day ahead of the data
+                today = Today(null, utcNow);
+                period = Period(dataSet.Period, conditions, today);
+                conditions = conditions.Where(c => c.Field.Key != dataSet.Period.Field).ToList();
+            }
 
             DataField? sort = null;
             if (!string.IsNullOrEmpty(request.SortField))
@@ -85,8 +104,36 @@ namespace PropertyMaster.Application.DataQueries
             if (request.PageSize is < 1 or > MaxPageSize) throw Refuse("pageSize", $"Page size must be between 1 and {MaxPageSize}.");
 
             var limit = Limit(request.Limit);
-            return new DataQueryPlan(dataSet, columns, matchAny, conditions, sort, descending, request.Page, request.PageSize, Today(request.LocalDate, utcNow))
-                { Grouping = grouping, Limit = limit, LimitSplit = limit == null ? null : LimitSplit(dataSet, grouping, sort) };
+            return new DataQueryPlan(dataSet, columns, matchAny, conditions, sort, descending, request.Page, request.PageSize, today)
+                { Grouping = grouping, Period = period, Limit = limit, LimitSplit = limit == null ? null : LimitSplit(dataSet, grouping, sort) };
+        }
+
+        /// <summary>
+        /// The days all conditions on the period's field allow together. They always apply, also with "match any": the
+        /// rest of the conditions can never widen them. Too many days, or no first day, is refused.
+        /// </summary>
+        private static PlannedPeriod Period(PeriodRule rule, IReadOnlyList<PlannedCondition> conditions, DateTime today)
+        {
+            var own = conditions.Select((c, i) => (Condition: c, At: $"conditions[{i + 1}]", Name: $"Condition {i + 1} ({c.Field.Label})")).Where(c => c.Condition.Field.Key == rule.Field).ToList();
+            var tomorrow = today.AddDays(1);
+            if (own.Count == 0)
+                return new(tomorrow.AddDays(-rule.DefaultDays), tomorrow, new DataDefaultConditionDto(rule.Field, "lastDays", new[] { rule.DefaultDays.ToString(CultureInfo.InvariantCulture) }));
+
+            DateTime? from = null, before = null;
+            foreach (var (condition, at, name) in own)
+            {
+                if (condition.Comparison == "isEmpty") throw Refuse(at, $"{name}: choose a period. Every record has a time.");
+                var (first, end) = DataQueryPipeline.DaysOf(condition, today);
+                if (first != null && (from == null || first > from)) from = first;
+                if (end != null && (before == null || end < before)) before = end;
+            }
+            if (from is not { } start) throw Refuse(own[0].At, $"{own[0].Name}: also choose the first day. At most {rule.MaxDays} days can be read at a time.");
+
+            // Without a last day, up to today. A first day after that is no error: no day is left
+            var stop = before ?? tomorrow;
+            if (stop < start) stop = start;
+            if ((stop - start).TotalDays > rule.MaxDays) throw Refuse(own[0].At, $"{own[0].Name}: choose a period of at most {rule.MaxDays} days.");
+            return new(start, stop, null);
         }
 
         private static int? Limit(JsonElement? sent)
@@ -138,7 +185,7 @@ namespace PropertyMaster.Application.DataQueries
             if (!field.CanGroup) throw Refuse("groupBy", $"{field.Label} cannot be used to group by.");
             if (field.Type != DataFieldType.Date)
                 // A group has one hotel, so it can be sorted by it also where a row has a list of them
-                return string.IsNullOrEmpty(sent!.By) ? field with { CanSort = true } : throw Refuse("groupBy", $"{field.Label} is not a date, so it has no day, week or month.");
+                return string.IsNullOrEmpty(sent!.By) ? field with { CanSort = true, Label = field.GroupLabel ?? field.Label } : throw Refuse("groupBy", $"{field.Label} is not a date, so it has no day, week or month.");
             return DataGrouping.In(field, DataGrouping.FindPeriod(sent!.By) ?? throw Refuse("groupBy", $"{field.Label}: choose day, week or month."));
         }
 

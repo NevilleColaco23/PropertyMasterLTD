@@ -1,6 +1,7 @@
 using System.Globalization;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
+using PropertyMaster.Application.Common.MenuPermissions;
 using PropertyMaster.Application.Property.PropertyQueries;
 using PropertyMaster.Application.StaffMaster;
 using PropertyMaster.Domain.Bookings;
@@ -11,9 +12,10 @@ namespace PropertyMaster.Application.DataQueries
 
     /// <summary>
     /// Personal details that need more care than other fields: never for the demo guest, no grouping, and an export says
-    /// that it has them. Contact is an email, phone or address; Notes is free text that can hold anything.
+    /// that it has them. Contact is an email, phone or address; Notes is free text that can hold anything; Messages are
+    /// those of the activity log, which can name guests.
     /// </summary>
-    public enum PrivateData { None, Contact, Notes }
+    public enum PrivateData { None, Contact, Notes, Messages }
 
     /// <summary>What a comparison needs in a condition's values.</summary>
     public enum ComparisonInput { None, One, Two, Days, List }
@@ -72,7 +74,22 @@ namespace PropertyMaster.Application.DataQueries
 
         /// <summary>What to tell the user about groups by this field; null when it needs no explanation.</summary>
         public string? GroupNote { get; init; }
+
+        /// <summary>The label of a group where the field's own is a plural: a group has one hotel. Null: the same label.</summary>
+        public string? GroupLabel { get; init; }
+
+        /// <summary>A moment, shown with hours and minutes. Conditions and groups are still about whole days.</summary>
+        public bool HasTime { get; init; }
+
+        /// <summary>For data of system admins: gives the expression for the lists of the request. Expression is the one without any.</summary>
+        public Func<AdminLists, BsonValue>? FromAdminLists { get; init; }
     }
+
+    /// <summary>Data that is only ever read for a period, because there is so much of it.</summary>
+    /// <param name="Field">The date field of the catalog that the period is about.</param>
+    /// <param name="StoredField">The database field behind it: the period is the first stage, where an index on it can help.</param>
+    /// <param name="DefaultDays">Without a period, the server adds "is in the last N days".</param>
+    public sealed record PeriodRule(string Field, string StoredField, int MaxDays, int DefaultDays);
 
     /// <summary>The names of the shared staff lists, by id. Empty for a user who may not use the staff data.</summary>
     public sealed record StaffListNames(IReadOnlyDictionary<int, string> Departments, IReadOnlyDictionary<int, string> Positions)
@@ -109,8 +126,26 @@ namespace PropertyMaster.Application.DataQueries
         /// <summary>The scope stage's filter where the data has a rule of its own. Null: the property id is one of the permitted ones.</summary>
         public Func<IReadOnlyCollection<int>, BsonDocument>? OwnScope { get; init; }
 
+        /// <summary>
+        /// Not about the selected hotels: the data covers the whole system. Only for data that needs
+        /// <see cref="DataQueryCatalog.SystemAdminsOnly"/>. DataQueryAdminDataTests checks that no other data has it.
+        /// </summary>
+        public bool WholeSystem => ScopeNote != null;
+
+        /// <summary>What to tell the user about that. Null: the selected hotels decide.</summary>
+        public string? ScopeNote { get; init; }
+
+        /// <summary>The lists the fields need, besides the hotels for the choices.</summary>
+        public AdminNeeds Needs { get; init; }
+
+        /// <summary>The scope stage's filter that needs the lists of the request.</summary>
+        public Func<AdminLists, BsonDocument>? FromAdminLists { get; init; }
+
+        /// <summary>Null: the data can be read without a period.</summary>
+        public PeriodRule? Period { get; init; }
+
         public BsonDocument Scope(IReadOnlyCollection<int> propertyIds) =>
-            OwnScope?.Invoke(propertyIds) ?? new BsonDocument(PropertyIdField, new BsonDocument("$in", new BsonArray(propertyIds)));
+            WholeSystem ? OwnScope?.Invoke(propertyIds) ?? new BsonDocument() : OwnScope?.Invoke(propertyIds) ?? new BsonDocument(PropertyIdField, new BsonDocument("$in", new BsonArray(propertyIds)));
 
         /// <summary>A short description for the AI; null when the labels say enough.</summary>
         public string? About { get; init; }
@@ -119,6 +154,8 @@ namespace PropertyMaster.Application.DataQueries
         public IReadOnlyList<string> DefaultColumns { get; init; } = Array.Empty<string>();
         public IReadOnlyList<DataDefaultConditionDto> DefaultConditions { get; init; } = Array.Empty<DataDefaultConditionDto>();
         public string? DefaultSort { get; init; }
+        public bool DefaultDescending { get; init; }
+        public string DefaultDirection => DefaultDescending ? "desc" : "asc";
 
         /// <summary>Sentences the page offers as examples for its plain English box.</summary>
         public IReadOnlyList<string> Examples { get; init; } = Array.Empty<string>();
@@ -126,8 +163,8 @@ namespace PropertyMaster.Application.DataQueries
 
     /// <summary>
     /// The fixed list of what the Query Builder can read. Everything a client asks for is looked up here by key;
-    /// what is not in the list cannot be asked for. Never add birth details, ID numbers, passwords, keys, tokens, logs, files,
-    /// private posts or settings: DataQueryPrivacyTests fails then.
+    /// what is not in the list cannot be asked for. Never add birth details, ID numbers, passwords, keys, tokens, IP addresses, browser
+    /// or session details, metadata, stack traces, files, private posts or settings: DataQueryPrivacyTests fails then.
     /// </summary>
     public static class DataQueryCatalog
     {
@@ -140,6 +177,11 @@ namespace PropertyMaster.Application.DataQueries
 
         /// <summary>Not a page: a right that everyone but the demo guest has. Without it private fields do not exist.</summary>
         public const string NotTheDemoGuest = "not-the-demo-guest";
+
+        /// <summary>Not a page: the right of a system admin, checked as the admin pages do. Never given to the demo guest.</summary>
+        public const string SystemAdminsOnly = "system-admins-only";
+
+        private const string WholeSystemNote = "This data covers the whole system. The selected hotels do not narrow it.";
 
         /// <summary>The choice for a payment status or source id that is stored but not in the lists below.</summary>
         public const string UnknownKey = "unknown";
@@ -269,7 +311,7 @@ namespace PropertyMaster.Application.DataQueries
                 new DataField("active", "Active", DataFieldType.Boolean, DataExpressions.IsNotFalse("isActive")) { CanGroup = true },
                 Property("propertyIds") with
                 {
-                    Label = "Properties", IsManyProperties = true, CanSort = false,
+                    Label = "Properties", GroupLabel = "Property", IsManyProperties = true, CanSort = false,
                     GroupNote = "A person who works in more than one of these hotels is counted in each of them."
                 }
             })
@@ -315,6 +357,79 @@ namespace PropertyMaster.Application.DataQueries
                 DefaultSort = "property",
                 Examples = new[] { "Hotels with more than 20 rooms" },
                 About = "The hotels themselves. rooms is the number of active rooms."
+            },
+
+            // ----- For system admins only, about the whole system as their own pages -----
+
+            new DataSetDefinition("users", "Users", MongoCollections.UsersCollection, SystemAdminsOnly, "", new BsonDocument(), new[]
+            {
+                new DataField("userName", "User name", DataFieldType.Text, DataExpressions.Text("UserName")),
+                new DataField("alias", "Alias", DataFieldType.Text, DataExpressions.Text("Alias")),
+                Contact("email", "Email", "Email"),
+                new DataField("emailConfirmed", "Email confirmed", DataFieldType.Boolean, DataExpressions.IsTrue("EmailConfirmed")) { CanGroup = true },
+                FromLists("twoStepLogin", "Two-step login on", DataFieldType.Boolean, lists => AdminExpressions.IsAmong("_id", lists.TwoStepLogins)) with { CanGroup = true },
+                new DataField("createdOn", "Created on", DataFieldType.Date, DataExpressions.Date("CreatedOn")) { CanGroup = true },
+                new DataField("property", "Hotels", DataFieldType.Choice, AdminExpressions.ActiveHotels("PropertyAccessList"))
+                {
+                    GroupLabel = "Hotel", IsProperty = true, IsManyProperties = true, CanGroup = true, CanSort = false,
+                    GroupNote = "A user who may use more than one hotel is counted in each of them."
+                }
+            })
+            {
+                ScopeNote = WholeSystemNote,
+                Needs = AdminNeeds.TwoStepLogins,
+                DefaultColumns = new[] { "userName", "alias", "emailConfirmed", "twoStepLogin", "createdOn", "property" },
+                DefaultSort = "userName",
+                Examples = new[] { "Users without two-step login" },
+                About = "The accounts people log in with, not staff. property lists the hotels an account may use."
+            },
+            new DataSetDefinition("menuAccess", "Menu access", MongoCollections.MenuPermissionsCollection, SystemAdminsOnly, "", new BsonDocument(), new[]
+            {
+                FromLists("user", "User", DataFieldType.Text, AdminExpressions.PermissionUser) with { CanGroup = true },
+                FromLists("menu", "Menu", DataFieldType.Text, AdminExpressions.PermissionMenu) with { CanGroup = true },
+                new DataField("accessLevel", "Access level", DataFieldType.Choice, AdminExpressions.AccessLevel())
+                {
+                    CanGroup = true,
+                    Choices = new[]
+                    {
+                        Same(UserAccessReport.AccessLevels.Write, "Read & write"), Same(UserAccessReport.AccessLevels.Read, "Read only"), Same(UserAccessReport.AccessLevels.Hidden, "Hidden")
+                    }
+                },
+                new DataField("from", "From", DataFieldType.Date, MenuPermissionRule.DateExpression("From", "from")) { CanGroup = true },
+                new DataField("to", "To", DataFieldType.Date, MenuPermissionRule.DateExpression("To", "to")) { CanGroup = true },
+                FromLists("countsToday", "Counts today", DataFieldType.Boolean, AdminExpressions.CountsToday) with { CanGroup = true }
+            })
+            {
+                ScopeNote = WholeSystemNote,
+                Needs = AdminNeeds.Accounts | AdminNeeds.Menus | AdminNeeds.SystemAdmins,
+                FromAdminLists = AdminExpressions.KnownPermissions,
+                DefaultColumns = new[] { "user", "menu", "accessLevel", "from", "to", "countsToday" },
+                DefaultSort = "user",
+                Examples = new[] { "Menu access that does not count today" },
+                About = "The menus an account may open, one row for each permission. countsToday: it is switched on and today is within its dates."
+            },
+            new DataSetDefinition("activity", "Activity", MongoCollections.UserActivityLogsCollection, SystemAdminsOnly, "", new BsonDocument(), new[]
+            {
+                new DataField("time", "Time (UTC)", DataFieldType.Date, DataExpressions.Date("Timestamp")) { CanGroup = true, HasTime = true },
+                FromLists("user", "User", DataFieldType.Text, AdminExpressions.ActivityUser) with { CanGroup = true },
+                new DataField("action", "Action", DataFieldType.Choice, AdminExpressions.Action()) { Choices = AdminExpressions.Actions, CanGroup = true },
+                new DataField("module", "Module", DataFieldType.Text, DataExpressions.Text("Module")) { CanGroup = true },
+                FromLists("property", "Property", DataFieldType.Choice, AdminExpressions.Hotel) with { IsProperty = true, CanGroup = true },
+                // Older records without the value count as done, as in the Access Report
+                new DataField("success", "Success", DataFieldType.Boolean, DataExpressions.IsNotFalse("IsSuccess")) { CanGroup = true },
+                FromLists("message", "Message", DataFieldType.Text, AdminExpressions.ActivityMessage) with { Private = PrivateData.Messages }
+            })
+            {
+                ScopeNote = WholeSystemNote,
+                Needs = AdminNeeds.Accounts,
+                Period = new PeriodRule("time", "Timestamp", MaxDays: 90, DefaultDays: 7),
+                DefaultColumns = new[] { "time", "user", "action", "module", "property", "success" },
+                DefaultConditions = new[] { new DataDefaultConditionDto("time", "lastDays", new[] { "7" }) },
+                DefaultSort = "time",
+                DefaultDescending = true,
+                Examples = new[] { "Failed activity in the last 7 days" },
+                About = "What users did in the app. A period of at most 90 days; when the sentence has none, add no condition on time. "
+                    + "A sign-in is action create with module Account; the message of a failed one is \"" + AdminExpressions.FailedSignIn + "\"."
             }
         };
 
@@ -367,31 +482,36 @@ namespace PropertyMaster.Application.DataQueries
         /// </summary>
         /// <param name="hotels">Names of the user's permitted properties, by id.</param>
         /// <param name="staffLists">Needed for the departments and positions of the staff data.</param>
+        /// <param name="adminLists">Needed for the data of system admins. Its hotels are the choices there.</param>
         public static DataSetDefinition ForUser(DataSetDefinition dataSet, IReadOnlyCollection<string> viewablePages, IReadOnlyDictionary<int, string> hotels,
-            StaffListNames? staffLists = null)
+            StaffListNames? staffLists = null, AdminLists? adminLists = null)
         {
+            var admin = adminLists ?? AdminLists.None;
             static List<DataChoice> Named(IReadOnlyDictionary<int, string> names) => names.OrderBy(h => h.Value, StringComparer.OrdinalIgnoreCase).ThenBy(h => h.Key)
                 .Select(h => new DataChoice(h.Key.ToString(CultureInfo.InvariantCulture), h.Value, h.Key)).ToList();
-            var choices = Named(hotels);
+            var choices = Named(dataSet.WholeSystem ? admin.Hotels : hotels);
             DataField FromList(DataField field, IReadOnlyDictionary<int, string> names) =>
                 field with { Choices = Named(names), Expression = DataExpressions.Known(field.Expression, names.Keys) };
             return dataSet with
             {
+                OwnScope = dataSet.FromAdminLists is { } scope ? _ => scope(admin) : dataSet.OwnScope,
                 Fields = dataSet.Fields
                     .Where(f => f.RequiredPage == null || viewablePages.Contains(f.RequiredPage))
                     .Where(f => (f.Private == PrivateData.None && !f.HiddenFromDemoGuest) || viewablePages.Contains(NotTheDemoGuest))
+                    .Select(f => f.FromAdminLists is { } from ? f with { Expression = from(admin) } : f)
                     .Select(f => f.IsProperty ? f with { Choices = choices } : f.StaffList is { } list ? FromList(f, (staffLists ?? StaffListNames.None).Of(list)) : f)
                     .ToList()
             };
         }
 
         /// <summary>What the client may know: keys, labels and types, without anything about the database.</summary>
-        public static DataCatalogDto Describe(IReadOnlyCollection<string> viewablePages, IReadOnlyDictionary<int, string> hotels, StaffListNames? staffLists = null) => new(
-            DataSets.Where(s => viewablePages.Contains(s.Page)).Select(s => ForUser(s, viewablePages, hotels, staffLists))
+        public static DataCatalogDto Describe(IReadOnlyCollection<string> viewablePages, IReadOnlyDictionary<int, string> hotels, StaffListNames? staffLists = null,
+            AdminLists? adminLists = null) => new(
+            DataSets.Where(s => viewablePages.Contains(s.Page)).Select(s => ForUser(s, viewablePages, hotels, staffLists, adminLists))
                 .Select(s => new DataSetDto(s.Key, s.Label, s.Fields.Select(f => new DataFieldDto(
                     f.Key, f.Label, Name(f.Type), f.CanFilter, f.CanSort, f.CanGroup, f.CanTotal, f.IsProperty,
-                    f.Choices.Select(c => new DataChoiceDto(c.Key, c.Label)).ToList(), f.GroupNote)).ToList(), s.CurrencyField, s.SplitField, s.SplitNote,
-                    s.LeftOut?.Condition, Defaults(s), s.Examples, s.LeftOut?.Rows, s.About))
+                    f.Choices.Select(c => new DataChoiceDto(c.Key, c.Label)).ToList(), f.GroupNote, f.GroupLabel)).ToList(), s.CurrencyField, s.SplitField, s.SplitNote,
+                    s.LeftOut?.Condition, Defaults(s), s.Examples, s.LeftOut?.Rows, s.About, s.ScopeNote, s.Period?.Field))
                 .ToList(),
             Comparisons.ToDictionary(c => Name(c.Key), c => (IReadOnlyList<DataComparisonDto>)c.Value
                 .Select(x => new DataComparisonDto(x.Key, x.Label, x.Input.ToString().ToLowerInvariant(), x.Sentence, x.Excludes)).ToList()),
@@ -405,7 +525,7 @@ namespace PropertyMaster.Application.DataQueries
         private static DataSetDefaultsDto Defaults(DataSetDefinition dataSet) => new(
             dataSet.DefaultColumns.Where(key => dataSet.Fields.Any(f => f.Key == key)).ToList(),
             dataSet.DefaultConditions.Where(c => dataSet.Fields.Any(f => f.Key == c.Field && f.CanFilter)).ToList(),
-            dataSet.Fields.FirstOrDefault(f => f.Key == dataSet.DefaultSort && f.CanSort)?.Key, "asc");
+            dataSet.Fields.FirstOrDefault(f => f.Key == dataSet.DefaultSort && f.CanSort)?.Key, dataSet.DefaultDirection);
 
         private static string Name(DataFieldType type) => type.ToString().ToLowerInvariant();
 
@@ -415,6 +535,10 @@ namespace PropertyMaster.Application.DataQueries
 
         private static DataField Property(string databaseField) =>
             new("property", "Property", DataFieldType.Choice, "$" + databaseField) { IsProperty = true, CanGroup = true };
+
+        /// <summary>A field that is worked out with the lists of the request.</summary>
+        private static DataField FromLists(string key, string label, DataFieldType type, Func<AdminLists, BsonValue> expression) =>
+            new(key, label, type, expression(AdminLists.None)) { FromAdminLists = expression };
 
         private static DataField Contact(string key, string label, string databaseField) =>
             new(key, label, DataFieldType.Text, DataExpressions.Text(databaseField)) { Private = PrivateData.Contact };

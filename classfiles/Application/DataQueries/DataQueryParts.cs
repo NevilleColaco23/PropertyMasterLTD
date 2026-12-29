@@ -51,9 +51,14 @@ namespace PropertyMaster.Application.DataQueries
 
             var keptConditions = new List<SuggestedCondition>();
             var droppedConditions = new List<DataQueryCondition>();
-            foreach (var c in conditions)
+            var sent = conditions.ToList();
+            // "After the 1st" and "before the 9th" are a period only together
+            var period = dataSet.Period is { } rule ? sent.Where(c => c.Field == rule.Field).ToList() : new();
+            var periodPasses = period.Count is > 1 and <= DataQueryValidator.MaxConditions && Passes(new() { Columns = anyColumn, Conditions = period.ToList<DataQueryCondition?>() });
+            var most = DataQueryValidator.MaxConditions + (period.Count > 0 ? 1 : 0);
+            foreach (var c in sent)
             {
-                if (keptConditions.Count < DataQueryValidator.MaxConditions && Passes(new() { Columns = anyColumn, Conditions = new() { c } }))
+                if (keptConditions.Count < most && ((periodPasses && period.Contains(c)) || Passes(new() { Columns = anyColumn, Conditions = new() { c } })))
                     keptConditions.Add(new SuggestedCondition(c.Field!, c.Comparison!, (c.Values ?? new()).Select(Text).ToList()));
                 else
                     droppedConditions.Add(c);

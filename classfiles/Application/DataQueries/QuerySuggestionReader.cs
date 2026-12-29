@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -124,7 +125,11 @@ namespace PropertyMaster.Application.DataQueries
             var query = parts.Query;
             // The first ones without an order are the newest records
             if (query.SortField == null && query.GroupBy == null && query.Limit == null)
-                query = query with { SortField = dataSet.Fields.FirstOrDefault(f => f.Key == dataSet.DefaultSort && f.CanSort)?.Key };
+                query = query with { SortField = dataSet.Fields.FirstOrDefault(f => f.Key == dataSet.DefaultSort && f.CanSort)?.Key, SortDirection = dataSet.DefaultDirection };
+
+            // The server would add it anyway; here the user sees it before the query runs. It applies with "any" too
+            if (dataSet.Period is { } period && query.Conditions.All(c => c.Field != period.Field))
+                query = query with { Conditions = query.Conditions.Append(new SuggestedCondition(period.Field, "lastDays", new[] { period.DefaultDays.ToString(CultureInfo.InvariantCulture) })).ToList() };
 
             // A normal condition that the user sees and can remove. With "any" it would add rows, and a condition on the
             // status, also one that was dropped, means the sentence was about it after all.

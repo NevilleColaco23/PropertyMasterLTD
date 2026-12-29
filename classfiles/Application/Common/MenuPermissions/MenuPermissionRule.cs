@@ -40,6 +40,32 @@ namespace PropertyMaster.Application.Common.MenuPermissions
         }
 
         /// <summary>
+        /// The same rule as <see cref="Counts"/> as an expression that gives true or false for each document, for queries that show
+        /// or count it. DataQueryAdminDataTests compares the two.
+        /// </summary>
+        /// <param name="datesDontApply">An expression that is true for a permission of a system admin (see <see cref="AsOfAsync"/>).</param>
+        public static BsonValue CountsExpression(BsonValue datesDontApply, DateTime nowUtc)
+        {
+            static BsonDocument Op(string name, params BsonValue[] arguments) => new(name, new BsonArray(arguments));
+            static BsonDocument IsBool(string name) => Op("$eq", new BsonDocument("$type", "$" + name), "bool");
+
+            var active = Op("$cond", IsBool("isActive"), "$isActive", Op("$cond", IsBool("IsActive"), "$IsActive", false));
+            BsonValue from = DateExpression("From", "from"), to = DateExpression("To", "to");
+            // A blank date comes before every other one, so no start is not in the future. No end is a case of its own
+            var inTime = Op("$and", Op("$lte", from, nowUtc), Op("$or", Op("$eq", to, BsonNull.Value), Op("$gte", to, nowUtc)));
+            return Op("$cond", Op("$eq", active, true), Op("$or", datesDontApply, inTime), false);
+        }
+
+        /// <summary>The stored date, or blank when there is none: also for year 1, which is how an empty date is stored.</summary>
+        public static BsonValue DateExpression(params string[] names)
+        {
+            static BsonDocument Op(string name, params BsonValue[] arguments) => new(name, new BsonArray(arguments));
+            var stored = names.Reverse().Aggregate((BsonValue)BsonNull.Value,
+                (rest, name) => Op("$cond", Op("$eq", new BsonDocument("$type", "$" + name), "date"), "$" + name, rest));
+            return Op("$cond", Op("$gte", stored, FirstRealDate), stored, BsonNull.Value);
+        }
+
+        /// <summary>
         /// The time to check a user's permissions against: now, or null for a system admin, whose access doesn't end
         /// with a permission's dates (so an admin can't be locked out of the screens that extend them).
         /// </summary>

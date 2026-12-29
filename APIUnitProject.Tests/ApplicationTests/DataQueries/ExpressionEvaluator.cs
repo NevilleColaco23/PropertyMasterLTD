@@ -22,10 +22,21 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
                 case "$cond": return Truthy(Arg(0)) ? Arg(1) : Arg(2);
                 case "$ifNull": return Arg(0) is { IsBsonNull: false } first ? first : Arg(1);
                 case "$and": return arg.AsBsonArray.All(x => Truthy(Eval(x, doc)));
+                case "$or": return arg.AsBsonArray.Any(x => Truthy(Eval(x, doc)));
+                case "$not": return !Truthy(One());
+                // As in MongoDB, a missing or blank value comes before every other one
+                case "$gt": return Order(Arg(0), Arg(1)) > 0;
+                case "$gte": return Order(Arg(0), Arg(1)) >= 0;
+                case "$lte": return Order(Arg(0), Arg(1)) <= 0;
+                case "$indexOfArray": return ((BsonArray)Arg(0)!).ToList().FindIndex(x => Same(x, Arg(1)));
+                case "$arrayElemAt": return ((BsonArray)Arg(0)!)[Arg(1)!.ToInt32()];
+                // "$$entry" asks for a field named "$entry"
+                case "$filter": return new BsonArray(((BsonArray)Eval(arg["input"], doc)!).Where(x => Truthy(Eval(arg["cond"], new BsonDocument(doc).Set("$" + arg["as"].AsString, x)))));
+                case "$map": return new BsonArray(((BsonArray)Eval(arg["input"], doc)!).Select(x => Eval(arg["in"], new BsonDocument(doc).Set("$" + arg["as"].AsString, x)) ?? BsonNull.Value));
                 case "$eq": return Same(Arg(0), Arg(1));
                 case "$ne": return !Same(Arg(0), Arg(1));
                 case "$in": return ((BsonArray)Arg(1)!).Any(x => Same(Arg(0), x));
-                case "$type": return One() switch { null => "missing", { IsValidDateTime: true } => "date", { IsBsonNull: true } => "null", var v => v.BsonType.ToString() };
+                case "$type": return One() switch { null => "missing", { IsValidDateTime: true } => "date", { IsBsonNull: true } => "null", { IsBoolean: true } => "bool", var v => v.BsonType.ToString() };
                 case "$isNumber": return One() is { IsNumeric: true };
                 case "$toDouble": return One()!.ToDouble();
                 case "$toLower": return One() is { IsBsonNull: false } l ? l.AsString.ToLowerInvariant() : "";
@@ -75,6 +86,8 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
         }
 
         private static bool Truthy(BsonValue? v) => v is { IsBsonNull: false } && (!v.IsBoolean || v.AsBoolean);
+
+        private static int Order(BsonValue? a, BsonValue? b) => (a ?? BsonNull.Value).CompareTo(b ?? BsonNull.Value);
 
         // As in MongoDB, missing is not equal to null in an expression, and numbers compare across types
         private static bool Same(BsonValue? a, BsonValue? b) => a is null || b is null ? a is null && b is null : a.CompareTo(b) == 0;

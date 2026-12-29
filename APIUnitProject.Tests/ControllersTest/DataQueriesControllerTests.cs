@@ -38,11 +38,10 @@ namespace APIUnitProject.Tests.ControllersTest
 
         private DataQueriesController Controller(IUserPropertyScope scope, params string[] viewable)
         {
-            var menus = new Mock<IMenuPageAccess>();
-            menus.Setup(m => m.ForUser(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync((int _, string page, CancellationToken _) => new PageAccess(viewable.Contains(page), false));
-            return TestAccess.SignedIn(new DataQueriesController(_mediator.Object, new DataQueryAccess(menus.Object, TestAccess.StaffPage(viewable.Contains("staff-master"))), scope, _features.Object, new FakeCallerContext()));
+            return TestAccess.SignedIn(new DataQueriesController(_mediator.Object, TestAccess.Queries(viewable.Contains, _adminCheckFails), scope, _features.Object, new FakeCallerContext()));
         }
+
+        private Exception? _adminCheckFails;
 
         private static DataQueryRequest Ask(string dataSet, params int[] propertyIds) =>
             new() { DataSet = dataSet, Columns = new() { "property" }, PropertyIds = propertyIds.ToList() };
@@ -89,13 +88,13 @@ namespace APIUnitProject.Tests.ControllersTest
             Assert.Equal(400, Status((await Controller(TestAccess.Scope(5).Object, "query-builder").Run(Ask("Users"), default)).Result));
 
         [Fact]
-        public async Task DemoGuest_UsesAllDataSets_ForTheDemoPropertyOnly()
+        public async Task DemoGuest_UsesAllDataSetsAboutHotels_ForTheDemoPropertyOnly()
         {
             var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["GuestSettings:DemoPropertyId"] = "-1" }).Build();
             var controller = Controller(new MongoUserPropertyScope(Mock.Of<IMongoDatabase>(MockBehavior.Strict), settings));
             controller.ControllerContext.HttpContext.User = User("9", guest: true);
 
-            foreach (var dataSet in DataQueryCatalog.DataSets.Select(s => s.Key))
+            foreach (var dataSet in DataQueryCatalog.DataSets.Where(s => !s.WholeSystem).Select(s => s.Key))
             {
                 await controller.Run(Ask(dataSet), default);
                 Assert.Equal(new[] { -1 }, _ran!.ScopePropertyIds);
@@ -109,6 +108,72 @@ namespace APIUnitProject.Tests.ControllersTest
             await controller.GetCatalog(default);
             Assert.Equal(new[] { -1 }, _catalog!.PermittedPropertyIds);
             Assert.DoesNotContain(DataQueryCatalog.NotTheDemoGuest, _catalog.ViewablePages);
+        }
+
+        // ----- Data for system admins only -----
+
+        private async Task RefusesTheAdminData(DataQueriesController controller)
+        {
+            Exports(new DataQueryExport("users", "Users", "x", 1, false));
+            foreach (var dataSet in new[] { "users", "menuAccess", "activity" })
+            {
+                Assert.Equal(403, Status((await controller.Run(Ask(dataSet), default)).Result));
+                Assert.Equal(403, Status(await controller.Export(Ask(dataSet), new ActivityDetails(), default)));
+            }
+            Assert.Null(_ran);
+            Assert.Null(_exported);
+
+            // The catalog, the saved queries and the suggestions are made for exactly these rights
+            SuggestDataQuery? suggest = null;
+            ListSavedDataQueries? saved = null;
+            Assistant(on: true);
+            _mediator.Setup(m => m.Send(It.IsAny<SuggestDataQuery>(), It.IsAny<CancellationToken>()))
+                .Callback((IRequest<DataQuerySuggestResult> q, CancellationToken _) => suggest = (SuggestDataQuery)q).ReturnsAsync(new DataQuerySuggestResult(DataQuerySuggestOutcome.Unusable));
+            _mediator.Setup(m => m.Send(It.IsAny<ListSavedDataQueries>(), It.IsAny<CancellationToken>()))
+                .Callback((IRequest<IReadOnlyList<SavedDataQueryDto>> q, CancellationToken _) => saved = (ListSavedDataQueries)q).ReturnsAsync(Array.Empty<SavedDataQueryDto>());
+            await controller.GetCatalog(default);
+            await controller.Suggest(Sentence, default);
+            await controller.ListSaved(default);
+            Assert.All(new[] { _catalog!.ViewablePages, suggest!.ViewablePages, saved!.User.ViewablePages }, pages => Assert.DoesNotContain(DataQueryCatalog.SystemAdminsOnly, pages));
+        }
+
+        [Fact]
+        public Task AdminData_IsRefusedForANormalUser_WithEveryPage() => RefusesTheAdminData(Controller(TestAccess.Scope(5).Object,
+            DataQueryCatalog.DataSets.SelectMany(DataQueryCatalog.PagesOf).Append("query-builder").Where(p => p != DataQueryCatalog.SystemAdminsOnly).ToArray()));
+
+        [Fact]
+        public Task AdminData_IsRefusedForTheDemoGuest_EvenWhenItsAccountWereASystemAdmin()
+        {
+            var controller = Controller(TestAccess.Scope(-1).Object, DataQueryCatalog.SystemAdminsOnly);
+            controller.ControllerContext.HttpContext.User = User("9", guest: true);
+            return RefusesTheAdminData(controller);
+        }
+
+        [Fact]
+        public async Task AdminData_IsRefused_WhenTheCheckOfTheRightFails_AndOtherDataStillWorks()
+        {
+            _adminCheckFails = new TimeoutException("No database");
+            var controller = Controller(TestAccess.Scope(5).Object, "query-builder", "rooms-master", DataQueryCatalog.SystemAdminsOnly);
+            await RefusesTheAdminData(controller);
+
+            await controller.Run(Ask("rooms"), default);
+            Assert.NotNull(_ran);
+        }
+
+        [Fact]
+        public async Task AdminData_NeedsTheQueryBuilderPageToo_AndIsReadAgainOnEveryRequest()
+        {
+            Assert.Equal(403, Status((await Controller(TestAccess.Scope(5).Object, DataQueryCatalog.SystemAdminsOnly).Run(Ask("users"), default)).Result));
+
+            var isAdmin = true;
+            var controller = TestAccess.SignedIn(new DataQueriesController(_mediator.Object, TestAccess.Queries(p => p == "query-builder" || isAdmin),
+                TestAccess.Scope(5).Object, _features.Object, new FakeCallerContext()));
+            await controller.Run(Ask("users"), default);
+            Assert.NotNull(_ran);
+
+            _ran = null;
+            isAdmin = false;
+            await RefusesTheAdminData(controller);
         }
 
         // ----- Export -----
@@ -159,6 +224,7 @@ namespace APIUnitProject.Tests.ControllersTest
         [Theory]
         [InlineData(new PrivateData[0], "Staff from the Query Builder (2 rows)")]
         [InlineData(new[] { PrivateData.Contact }, "Staff from the Query Builder (2 rows, with contact details)")]
+        [InlineData(new[] { PrivateData.Messages }, "Staff from the Query Builder (2 rows, with activity messages)")]
         [InlineData(new[] { PrivateData.Contact, PrivateData.Notes }, "Staff from the Query Builder (2 rows, with contact details and guest notes)")]
         public async Task Export_SaysInTheActivityLog_ThatItHasPrivateData_WithoutTheData(PrivateData[] kinds, string expected)
         {

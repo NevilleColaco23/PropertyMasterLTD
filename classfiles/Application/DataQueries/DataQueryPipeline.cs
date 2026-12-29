@@ -98,11 +98,12 @@ namespace PropertyMaster.Application.DataQueries
         /// <summary>The stages that find the rows, and the order to put them in.</summary>
         private static (List<BsonDocument> Stages, BsonDocument Sort) Matching(DataQueryPlan plan, IReadOnlyCollection<int> propertyIds)
         {
-            if (propertyIds.Count == 0) throw new ArgumentException("A data query needs at least one permitted property.", nameof(propertyIds));
+            if (propertyIds.Count == 0 && !plan.DataSet.WholeSystem) throw new ArgumentException("A data query needs at least one permitted property.", nameof(propertyIds));
 
             var stages = new List<BsonDocument>
             {
-                new("$match", plan.DataSet.Scope(propertyIds)),
+                // First, and on the stored field: only here can the database use an index
+                new("$match", Period(plan) ?? plan.DataSet.Scope(propertyIds)),
                 new("$match", plan.DataSet.BaseMatch)
             };
             var fields = Used(plan);
@@ -135,6 +136,14 @@ namespace PropertyMaster.Application.DataQueries
             else sort.Add("_id", -1);   // newest first
 
             return (stages, sort);
+        }
+
+        /// <summary>The days to read, for data that is never read without them. All conditions on that field are in it.</summary>
+        private static BsonDocument? Period(DataQueryPlan plan)
+        {
+            if (plan.DataSet.Period is not { } rule) return null;
+            var days = plan.Period ?? throw new InvalidOperationException($"The data '{plan.DataSet.Key}' cannot be read without a period.");
+            return new BsonDocument(rule.StoredField, new BsonDocument { { "$gte", days.From }, { "$lt", days.Before } });
         }
 
         /// <summary>
@@ -251,9 +260,6 @@ namespace PropertyMaster.Application.DataQueries
             var values = condition.Values;
             BsonDocument Is(BsonValue test) => new(condition.Field.Key, test);
             BsonDocument Op(string name, BsonValue value) => Is(new BsonDocument(name, value));
-            BsonDocument Days(DateTime first, DateTime last) =>
-                Is(new BsonDocument { { "$gte", first }, { "$lt", last.AddDays(1) } });
-            DateTime Day(int index) => values[index].ToUniversalTime();
 
             switch (condition.Field.Type)
             {
@@ -279,22 +285,13 @@ namespace PropertyMaster.Application.DataQueries
                     };
 
                 case DataFieldType.Date:
-                    var month = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
-                    return condition.Comparison switch
-                    {
-                        "on" => Days(Day(0), Day(0)),
-                        "before" => Op("$lt", Day(0)),
-                        "after" => Op("$gte", Day(0).AddDays(1)),
-                        "between" => Days(Day(0), Day(1)),
-                        "today" => Days(today, today),
-                        "thisMonth" => Days(month, month.AddMonths(1).AddDays(-1)),
-                        // Both count today as one of the N days
-                        "lastDays" => Days(today.AddDays(1 - values[0].AsInt32), today),
-                        "nextDays" => Days(today, today.AddDays(values[0].AsInt32 - 1)),
-                        "isEmpty" => Op("$eq", BsonNull.Value),
-                        "isNotEmpty" => Op("$ne", BsonNull.Value),
-                        _ => throw Unsupported(condition)
-                    };
+                    if (condition.Comparison is "isEmpty") return Op("$eq", BsonNull.Value);
+                    if (condition.Comparison is "isNotEmpty") return Op("$ne", BsonNull.Value);
+                    var (first, before) = DaysOf(condition, today);
+                    var range = new BsonDocument();
+                    if (first != null) range.Add("$gte", first.Value);
+                    if (before != null) range.Add("$lt", before.Value);
+                    return Is(range);
 
                 case DataFieldType.Choice:
                     return condition.Comparison switch
@@ -312,6 +309,29 @@ namespace PropertyMaster.Application.DataQueries
                         _ => throw Unsupported(condition)
                     };
             }
+        }
+
+        /// <summary>The days of a comparison with a date: from the first one to the one after the last. Null: no limit on that side.</summary>
+        internal static (DateTime? From, DateTime? Before) DaysOf(PlannedCondition condition, DateTime today)
+        {
+            var values = condition.Values;
+            DateTime Day(int index) => values[index].ToUniversalTime();
+            (DateTime?, DateTime?) Days(DateTime first, DateTime last) => (first, last.AddDays(1));
+            var month = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+            return condition.Comparison switch
+            {
+                "on" => Days(Day(0), Day(0)),
+                "before" => (null, Day(0)),
+                "after" => (Day(0).AddDays(1), null),
+                "between" => Days(Day(0), Day(1)),
+                "today" => Days(today, today),
+                "thisMonth" => Days(month, month.AddMonths(1).AddDays(-1)),
+                // Both count today as one of the N days
+                "lastDays" => Days(today.AddDays(1 - values[0].AsInt32), today),
+                "nextDays" => Days(today, today.AddDays(values[0].AsInt32 - 1)),
+                "isNotEmpty" => (null, null),
+                _ => throw Unsupported(condition)
+            };
         }
 
         /// <summary>Typed text is searched for as it is, never as a pattern; upper and lower case are the same.</summary>

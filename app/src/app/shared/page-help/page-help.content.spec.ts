@@ -7,7 +7,8 @@ import * as auth from './auth-help.content';
 const REPORT_KEYS = ['revenue', 'occupancy', 'arrivals-departures', 'outstanding-payments', 'cancellations'];
 
 const guides = [
-  ...[bookings, master, admin, auth].flatMap(m => Object.values(m)).filter((v): v is HelpGuideData => typeof v === 'object'),
+  ...[bookings, master, admin, auth].flatMap(m => Object.values(m)).filter((v): v is HelpGuideData => typeof v === 'object' && 'sections' in v),
+  { ...bookings.QUERY_BUILDER_HELP, title: 'Query Builder help for system admins', sections: [...bookings.QUERY_BUILDER_HELP.sections, ...bookings.QUERY_BUILDER_ADMIN_HELP] },
   ...REPORT_KEYS.map(bookings.reportHelpFor)
 ];
 

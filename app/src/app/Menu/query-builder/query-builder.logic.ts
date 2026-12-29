@@ -79,6 +79,9 @@ export const groupsOf = (choices: QueryChoices): GroupChoices | null => choices.
 /** A field to group by; a date starts with its months. */
 export const groupOn = (field: CatalogField): QueryGroup => ({ field: field.key, by: field.type === 'date' ? 'month' : null });
 
+/** What a field is called in a group: "Property" where the field is "Properties". */
+export const groupLabel = (field: CatalogField | undefined): string => field?.groupLabel ?? field?.label ?? '';
+
 /** The key of a total's column, as the API names it. */
 export const totalKey = (t: QueryTotal): string => t.field ? `${t.kind}_${t.field}` : t.kind;
 
@@ -102,7 +105,7 @@ export function splitOf(catalog: Catalog, dataSet: string, totals: QueryTotal[])
 export function groupColumns(catalog: Catalog, choices: QueryChoices): GroupColumn[] {
   const groups = groupsOf(choices);
   if (!groups) return [];
-  const label = (key: string | null) => findField(catalog, choices.dataSet, key)?.label ?? '';
+  const label = (key: string | null) => groupLabel(findField(catalog, choices.dataSet, key));
   const split = splitOf(catalog, choices.dataSet, groups.totals);
   return [
     ...groups.by.map(g => ({ key: g.field, label: label(g.field) })),
@@ -158,6 +161,23 @@ export function describeLimit(limit: string, noun: string, per?: CatalogField): 
 /** "booking" for one, "bookings" for any other number; "property" and "properties". */
 export const countedAs = (plural: string, count: number): string => count === 1 ? plural.replace(/ies$/, 'y').replace(/s$/, '') : plural;
 
+/** What the rows of the data are: "bookings". Only labels that cannot be counted have a word of their own. */
+export const rowsOf = (dataSet: CatalogDataSet | undefined): string =>
+  ({ menuAccess: 'menu permissions', activity: 'activity records' } as Record<string, string>)[dataSet?.key ?? ''] ?? (dataSet?.label ?? 'rows').toLowerCase();
+
+// ---------- the period ----------
+
+/** The choices with one more condition at the end, for example the period the API added. */
+export const withCondition = (choices: QueryChoices, added: { field: string; comparison: string; values: string[] }): QueryChoices =>
+  ({ ...choices, conditions: [...choices.conditions, { ...added, id: ++lastId, values: [...added.values] }] });
+
+/** The choices with the period the API would add. Unchanged when they have one or the data needs none. */
+function withPeriod(catalog: Catalog, choices: QueryChoices): QueryChoices {
+  const dataSet = findDataSet(catalog, choices.dataSet), field = dataSet?.periodField;
+  const usual = dataSet?.defaults.conditions.find(c => c.field === field);
+  return !field || !usual || choices.conditions.some(c => c.field === field) ? choices : withCondition(choices, usual);
+}
+
 /** Whether both show the same columns of groups, or are both lists: then one can take over the order of the other. */
 export function sameShape(a: QueryChoices, b: QueryChoices): boolean {
   const key = (c: QueryChoices) => JSON.stringify([c.dataSet, groupsOf(c)?.by.map(g => [g.field, g.by]), groupsOf(c)?.totals.map(totalKey)]);
@@ -180,7 +200,7 @@ export function leaveOutCancelled(catalog: Catalog, choices: QueryChoices): Quer
 /** The hotels a condition asks for that are not selected in the app, where the query finds nothing. No selection means all hotels. */
 export function hotelsNotSelected(catalog: Catalog, dataSet: string, condition: ConditionChoice, selectedPropertyIds: number[]): CatalogChoice[] {
   const field = findField(catalog, dataSet, condition.field);
-  if (!field?.isProperty || selectedPropertyIds.length === 0) return [];
+  if (!field?.isProperty || selectedPropertyIds.length === 0 || findDataSet(catalog, dataSet)?.scopeNote) return [];
   if (comparisonsOf(catalog, field).find(c => c.key === condition.comparison)?.excludes) return [];
   return field.choices.filter(x => condition.values.includes(x.key) && !selectedPropertyIds.includes(Number(x.key)));
 }
@@ -231,7 +251,7 @@ export function sameQuery(a: QueryRequest, b: QueryRequest): boolean {
 
 /** What is saved of the choices. */
 export function savedChoices(catalog: Catalog, choices: QueryChoices): SavedChoices {
-  const { page, pageSize, propertyIds, localDate, ...saved } = buildRequest(catalog, choices, [], '', 1);
+  const { page, pageSize, propertyIds, localDate, ...saved } = buildRequest(catalog, withPeriod(catalog, choices), [], '', 1);
   return saved;
 }
 
@@ -255,7 +275,7 @@ function inSentence(label: string): string { return label.charAt(0).toLowerCase(
 function describeGroups(catalog: Catalog, dataSet: string, groups: GroupChoices, saysApart: boolean): string {
   const and = (parts: string[]) => parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
   const by = groups.by.map(g => {
-    const field = inSentence(findField(catalog, dataSet, g.field)?.label ?? '…');
+    const field = inSentence(groupLabel(findField(catalog, dataSet, g.field)) || '…');
     const period = catalog.periods.find(p => p.key === g.by)?.label;
     return period ? `${inSentence(period)} of ${field}` : field;
   });
@@ -295,17 +315,21 @@ export function describeQuery(catalog: Catalog, choices: QueryChoices, limitedPe
   const dataSet = findDataSet(catalog, choices.dataSet);
   if (!dataSet) return '';
 
-  const conditions = choices.conditions.map(c => describeCondition(catalog, choices.dataSet, c)).filter(Boolean);
+  const described = (of: ConditionChoice[]) => of.map(c => describeCondition(catalog, choices.dataSet, c)).filter(Boolean);
+  const conditions = described(choices.conditions);
+  // The period always applies, also with "any"
+  const isPeriod = (c: ConditionChoice) => c.field === dataSet.periodField;
+  const period = described(choices.conditions.filter(isPeriod)), others = described(choices.conditions.filter(c => !isPeriod(c)));
   const groups = groupsOf(choices);
   const limit = choices.limit?.trim() ?? '', per = limitedPer === null ? undefined : limitSplitOf(catalog, choices);
   const describedGroups = groups ? describeGroups(catalog, choices.dataSet, groups, !limit) : '';
   let text = dataSet.label + describedGroups;
   if (limit) {
-    const noun = groups ? 'groups' : dataSet.label.toLowerCase(), one = Number(limit) === 1;
+    const noun = groups ? 'groups' : rowsOf(dataSet), one = Number(limit) === 1;
     text = `The ${describeLimit(limit, countedAs(noun, one ? 1 : 2), per)}` + (groups ? `: ${dataSet.label.toLowerCase()}${describedGroups}` : '');
   }
   if (groups && conditions.length) text += ',';
-  if (conditions.length > 1 && choices.match === 'any') text += ` where any of these is true: ${conditions.join('; ')}`;
+  if (others.length > 1 && choices.match === 'any') text += ` where ${period.map(p => `${p} and `).join('')}any of these is true: ${others.join('; ')}`;
   else if (conditions.length) text += ` where ${conditions.join(' and ')}`;
 
   // The first ones mean nothing without their order, so with a limit the usual order is said too
@@ -338,6 +362,11 @@ export function formatValue(value: unknown, format: string, currency: string | n
     case 'date': {
       const [y, m, d] = String(value).split('-').map(Number);
       return y && m && d ? new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : String(value);
+    }
+    case 'datetime': {
+      // As the API says it, never moved to the browser's time zone
+      const [date, time] = String(value).split(' ');
+      return time ? `${formatValue(date, 'date', null)}, ${time}` : formatValue(date, 'date', null);
     }
     default: return String(value);
   }

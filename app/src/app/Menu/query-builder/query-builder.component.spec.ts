@@ -11,8 +11,9 @@ import { NotificationService } from '../../services/notification.service';
 import { PROPERTY_LANDING_ROUTES } from '../../property/property-landing/property-landing.routes';
 import { QueryBuilderComponent } from './query-builder.component';
 import { Catalog, QueryRequest, SavedQuery } from './query-builder.service';
+import { QUERY_BUILDER_HELP } from '../../shared/page-help/bookings-help.content';
 import { lookKey } from './looks/looks';
-import { testCatalog, testCatalogWithMore, testResult, testSuggestion } from './query-builder.testing';
+import { testCatalog, testCatalogForAdmins, testCatalogWithMore, testResult, testSuggestion } from './query-builder.testing';
 
 describe('QueryBuilderComponent', () => {
   let fixture: ComponentFixture<QueryBuilderComponent>;
@@ -1043,5 +1044,105 @@ describe('QueryBuilderComponent', () => {
     file.flush(new Blob(['x']), { headers: { 'X-Export-Limited': '1000' } });
     detect();
     expect(get('.export-note').textContent).toContain('groups');
+  });
+
+  // ---------- data about the whole system ----------
+
+  const scopeNote = () => get('.scope-note')?.textContent ?? '';
+  const activity = (over = {}) => ({
+    columns: [{ key: 'time', label: 'Time (UTC)', format: 'datetime' }, { key: 'user', label: 'User', format: 'text' }],
+    rows: [{ time: '2026-03-15 22:05', user: 'ann' }], total: 1, days: { from: '2026-03-09', to: '2026-03-15' }, ...over
+  });
+  function showActivity(over = {}): void {
+    start(testCatalogForAdmins());
+    click('.by-hand');
+    choose(get('.data-set'), 'activity');
+    click('.run-btn');
+    answer(sent(), activity(over));
+  }
+
+  it('says that the selected hotels do not narrow the data, also when nothing was found, and never as a status', () => {
+    showActivity();
+    const check = () => {
+      expect(scopeNote()).toContain('covers the whole system');
+      expect(get('.scope-note').closest('[role="status"], [role="alert"], [aria-live]')).toBeNull();
+      expect(get('.days-note').closest('[role="status"], [role="alert"], [aria-live]')).toBeNull();
+    };
+    check();
+    click('.run-btn');
+    answer(sent(), activity({ rows: [], total: 0 }));
+    expect(text()).toContain('No results');
+    check();
+
+    choose(get('.data-set'), 'rooms');
+    click('.run-btn');
+    answer(sent());
+    expect(get('.scope-note')).toBeNull();
+    expect(get('.days-note')).toBeNull();
+  });
+
+  it('shows the time as it is in UTC, and the days that were used', () => {
+    showActivity();
+    expect(get('tbody td').textContent).toContain('22:05');
+    expect(get('.days-note').textContent).toContain('(UTC)');
+    expect(get('.days-note').textContent).toContain(' to ');
+
+    click('.run-btn');
+    answer(sent(), activity({ days: { from: '2026-03-15', to: '2026-03-15' } }));
+    expect(get('.days-note').textContent).not.toContain(' to ');
+    click('.run-btn');
+    answer(sent(), activity({ rows: [], total: 0, days: { from: '2026-03-16', to: '2026-03-15' } }));
+    expect(get('.days-note').textContent).toContain('No day is left in this period');
+  });
+
+  it('the period the API added becomes a condition that can be seen, changed, sorted with and exported', () => {
+    start(testCatalogForAdmins());
+    click('.by-hand');
+    choose(get('.data-set'), 'activity');
+    click('.condition .remove');
+    expect(text()).toContain('a period of the last days is added');
+    click('.run-btn');
+    const request = sent();
+    expect(body(request).conditions).toEqual([]);
+    answer(request, activity({ addedCondition: { field: 'time', comparison: 'last', values: ['7'] } }));
+
+    expect(understood()).toContain('Activity where time (UTC) is in the last 7 days');
+    expect(all('.condition').length).toBe(1);
+    expect(text()).not.toContain('Your choices have changed');
+
+    click('.export-btn');
+    const file = backend.expectOne('/api/DataQueries/export');
+    expect(file.request.body.conditions).toEqual([{ field: 'time', comparison: 'last', values: [7] }]);
+    file.flush(new Blob(['x']));
+  });
+
+  it('an added period does not overwrite choices made in the meantime', () => {
+    start(testCatalogForAdmins());
+    click('.by-hand');
+    choose(get('.data-set'), 'activity');
+    click('.condition .remove');
+    click('.run-btn');
+    const request = sent();
+    choose(get('.data-set'), 'rooms');
+    answer(request, activity({ addedCondition: { field: 'time', comparison: 'last', values: ['7'] } }));
+    expect(get<HTMLSelectElement>('.data-set').value).toBe('rooms');
+    expect(all('.condition').length).toBe(0);
+  });
+
+  it('the help mentions the data of system admins only to them', () => {
+    start();
+    expect(fixture.componentInstance.help()).toBe(QUERY_BUILDER_HELP);
+    expect(JSON.stringify(QUERY_BUILDER_HELP)).not.toMatch(/system admin|whole system|counts today|sign-in|activity always/i);
+
+    fixture.componentInstance.load();
+    start(testCatalogForAdmins());
+    const help = fixture.componentInstance.help();
+    expect(JSON.stringify(help)).toContain('UTC');
+    expect(new Set(help.sections.map(s => s.id)).size).toBe(help.sections.length);
+  });
+
+  it('no hotel is drawn with data about the whole system', () => {
+    showActivity();
+    expect(fixture.componentInstance.pictureInput().hotels).toEqual([]);
   });
 });

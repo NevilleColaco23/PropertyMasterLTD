@@ -90,7 +90,17 @@ namespace PropertyMaster.Application.DataQueries
     /// <param name="LimitedPer">The field the limit counts for each value of, when the result has more than one of them. Null: it counts for all together.</param>
     public sealed record DataQueryResult(
         IReadOnlyList<ReportColumn> Columns, IReadOnlyList<Dictionary<string, object?>> Rows, long Total, int Page, int PageSize, bool HasMore = false,
-        long? Matching = null, string? LimitedPer = null);
+        long? Matching = null, string? LimitedPer = null)
+    {
+        /// <summary>The UTC days that were read, for data that needs a period. Null for other data.</summary>
+        public DataQueryDays? Days { get; init; }
+
+        /// <summary>The condition the server added because the question had no period. Null when it added none.</summary>
+        public DataDefaultConditionDto? AddedCondition { get; init; }
+    }
+
+    /// <summary>The first and the last day, as yyyy-MM-dd.</summary>
+    public sealed record DataQueryDays(string From, string To);
 
     // ----- The catalog as the client sees it: no collection, field or stored id -----
 
@@ -106,9 +116,11 @@ namespace PropertyMaster.Application.DataQueries
     /// <param name="Examples">Sentences to offer for the plain English box.</param>
     /// <param name="LeftOutRows">What WithoutCancelled leaves out: "Cancelled bookings", "Removed room blocks".</param>
     /// <param name="About">A short description, for the AI.</param>
+    /// <param name="ScopeNote">What to tell the user when the selected hotels do not narrow the data. Null: they do.</param>
+    /// <param name="PeriodField">The date that always has a condition: the server adds one when there is none. Null: not needed.</param>
     public sealed record DataSetDto(string Key, string Label, IReadOnlyList<DataFieldDto> Fields, string? CurrencyField, string? SplitField, string? SplitNote,
         DataDefaultConditionDto? WithoutCancelled, DataSetDefaultsDto Defaults, IReadOnlyList<string> Examples,
-        string? LeftOutRows = null, string? About = null);
+        string? LeftOutRows = null, string? About = null, string? ScopeNote = null, string? PeriodField = null);
 
     public sealed record DataSetDefaultsDto(
         IReadOnlyList<string> Columns, IReadOnlyList<DataDefaultConditionDto> Conditions, string? SortField, string SortDirection);
@@ -117,9 +129,10 @@ namespace PropertyMaster.Application.DataQueries
 
     /// <param name="IsProperty">The choices are the user's hotels, with the property id as key.</param>
     /// <param name="GroupNote">What to tell the user about groups by this field: a row counts in more than one of them. Null when each row is in one group.</param>
+    /// <param name="GroupLabel">How the field is called in a group, where that is not its label.</param>
     public sealed record DataFieldDto(
         string Key, string Label, string Type, bool CanFilter, bool CanSort, bool CanGroup, bool CanTotal, bool IsProperty, IReadOnlyList<DataChoiceDto> Choices,
-        string? GroupNote = null);
+        string? GroupNote = null, string? GroupLabel = null);
 
     public sealed record DataChoiceDto(string Key, string Label);
 

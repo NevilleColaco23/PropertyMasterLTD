@@ -30,13 +30,15 @@ public static class QuerySentences
     private static readonly string[] Pages =
     {
         DataQueryCatalog.QueryBuilderPage, DataQueryCatalog.BookingsPage, DataQueryCatalog.GuestsPage, DataQueryCatalog.RoomsPage,
-        DataQueryCatalog.StaffPage, DataQueryCatalog.PropertiesPage, DataQueryCatalog.NotTheDemoGuest
+        DataQueryCatalog.StaffPage, DataQueryCatalog.PropertiesPage, DataQueryCatalog.NotTheDemoGuest,
+        DataQueryCatalog.SystemAdminsOnly
     };
     private static readonly Dictionary<int, string> Hotels = new() { [1] = "Sea View", [2] = "Alpine Lodge" };
     private static readonly StaffListNames StaffLists = new(
         new Dictionary<int, string> { [1] = "Front Office", [2] = "Housekeeping", [3] = "Kitchen" },
         new Dictionary<int, string> { [1] = "Receptionist", [2] = "Cook", [3] = "Room Attendant" });
-    private static readonly List<DataSetDefinition> DataSets = DataQueryCatalog.DataSets.Select(s => DataQueryCatalog.ForUser(s, Pages, Hotels, StaffLists)).ToList();
+    private static readonly AdminLists AdminLists = new() { Hotels = Hotels };   // the AI gets no more than this
+    private static readonly List<DataSetDefinition> DataSets = DataQueryCatalog.DataSets.Select(s => DataQueryCatalog.ForUser(s, Pages, Hotels, StaffLists, AdminLists)).ToList();
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
 
@@ -77,7 +79,7 @@ public static class QuerySentences
 
     public static async Task<List<SentenceOutcome>> RunAsync(IEnumerable<QuerySentence> sentences, IQuerySuggester suggester, Action<string> log, CancellationToken ct = default)
     {
-        var catalog = DataQueryCatalog.Describe(Pages, Hotels, StaffLists);
+        var catalog = DataQueryCatalog.Describe(Pages, Hotels, StaffLists, AdminLists);
         var outcomes = new List<SentenceOutcome>();
         foreach (var s in sentences)
         {

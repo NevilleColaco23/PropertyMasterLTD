@@ -23,6 +23,8 @@ export interface CatalogField {
   choices: CatalogChoice[];
   /** What to tell the user about groups by this field: one row counts in more than one of them. */
   groupNote?: string | null;
+  /** How the field is called in a group, where that is not its label: a group of "Properties" has one property. */
+  groupLabel?: string | null;
 }
 export interface CatalogDataSet {
   key: string;
@@ -38,6 +40,10 @@ export interface CatalogDataSet {
   withoutCancelled: { field: string; comparison: string; values: string[] } | null;
   /** What that condition leaves out: "Cancelled bookings". */
   leftOutRows?: string | null;
+  /** What to tell the user when the data covers the whole system and the selected hotels do not narrow it. */
+  scopeNote?: string | null;
+  /** The date that always has a condition: the API adds one when there is none. Its days are UTC days. */
+  periodField?: string | null;
   defaults: {
     columns: string[];
     conditions: { field: string; comparison: string; values: string[] }[];
@@ -127,7 +133,7 @@ export interface SavedQuery {
 /** The rows of a query as a CSV file. With a limit, the file has only that many of them. */
 export interface ExportedFile { file: Blob; limit: number | null; }
 
-export interface QueryColumn { key: string; label: string; format: 'text' | 'number' | 'currency' | 'date' | 'month'; }
+export interface QueryColumn { key: string; label: string; format: 'text' | 'number' | 'currency' | 'date' | 'month' | 'datetime'; }
 export type QueryRow = Record<string, string | number | null | undefined>;
 export interface QueryResult { columns: QueryColumn[]; rows: QueryRow[]; total: number; page: number; pageSize: number;
   /** There are more groups than the API gives. */
@@ -136,6 +142,10 @@ export interface QueryResult { columns: QueryColumn[]; rows: QueryRow[]; total: 
   matching?: number | null;
   /** The field the limit counts for each value of, when the result has more than one of them. */
   limitedPer?: string | null;
+  /** The days that were read, for data with a period. The last one is before the first when no day is left. */
+  days?: { from: string; to: string } | null;
+  /** The condition the API added because the query had no period. */
+  addedCondition?: { field: string; comparison: string; values: string[] } | null;
 }
 
 /** The Query Builder's API. The page shows its own progress, so the full-screen loader stays away. */

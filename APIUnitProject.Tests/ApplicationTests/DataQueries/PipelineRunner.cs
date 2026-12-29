@@ -145,6 +145,7 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
                 "$in" => test.Value.AsBsonArray.Any(x => values.Any(v => x.CompareTo(v) == 0)),
                 "$nin" => test.Value.AsBsonArray.All(x => values.All(v => x.CompareTo(v) != 0)),
                 "$exists" => d.Contains(e.Name) == test.Value.AsBoolean,
+                "$eq" => values.Any(v => v.CompareTo(test.Value) == 0),
                 "$ne" => test.Value.CompareTo(value) != 0,
                 "$gte" => !value.IsBsonNull && value.CompareTo(test.Value) >= 0,
                 "$lt" => !value.IsBsonNull && value.CompareTo(test.Value) < 0,

@@ -4,7 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { Catalog, CatalogField, QueryGroup, QueryTotal, SortDirection } from '../query-builder.service';
 import {
-  ConditionChoice, GroupChoices, QueryChoices, comparisonsOf, conditionOn, findDataSet, findField, groupColumns, groupOn, groupsOf, hotelsNotSelected,
+  ConditionChoice, GroupChoices, QueryChoices, comparisonsOf, conditionOn, findDataSet, findField, groupColumns, groupLabel, groupOn, groupsOf, hotelsNotSelected,
   startingChoices, totalKey, withComparison, withMode, withSort
 } from '../query-builder.logic';
 
@@ -47,7 +47,14 @@ export class QueryChoicesComponent {
     return [...chosen.map(key => fields.find(f => f.key === key)).filter((f): f is CatalogField => !!f), ...fields.filter(f => !chosen.includes(f.key))];
   });
   readonly columnsFull = computed(() => this.choices().columns.length >= this.catalog().limits.maxColumns);
-  readonly conditionsFull = computed(() => this.choices().conditions.length >= this.catalog().limits.maxConditions);
+  /** The period does not take the place of another condition. */
+  readonly conditionsFull = computed(() => this.choices().conditions.filter(c => c.field !== this.dataSet()?.periodField).length >= this.catalog().limits.maxConditions);
+  readonly withoutConditions = computed(() => {
+    const dataSet = this.dataSet();
+    return dataSet?.periodField ? 'No conditions: a period of the last days is added when you run it.'
+      : `No conditions: the query shows everything${dataSet?.scopeNote ? '' : ' in your selected properties'}.`;
+  });
+  readonly groupLabel = groupLabel;
 
   private change(part: Partial<QueryChoices>): void { this.choices.update(c => ({ ...c, ...part })); }
 

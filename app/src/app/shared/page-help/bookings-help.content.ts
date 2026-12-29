@@ -1,3 +1,4 @@
+import { HelpSection } from '../../dashboard/dashboard-help/dashboard-help.content';
 import { HelpGuideData } from '../help-guide-dialog/help-guide-dialog.component';
 
 /**
@@ -149,6 +150,33 @@ export const EDIT_BOOKING_HELP: HelpGuideData = {
     }
   ]
 };
+
+/** More sections of the Query Builder help, only for system admins: nobody else is told about this data. */
+export const QUERY_BUILDER_ADMIN_HELP: HelpSection[] = [
+  {
+    id: 'admin-data', title: 'Users, menu access and activity', icon: 'admin_panel_settings',
+    summary: 'Only system admins have this data. Whoever loses that right can no longer run, open or export these queries, also not saved ones.',
+    bullets: [
+      'It covers the whole system. The hotels you have selected do not narrow it, and a note above the results says so. To see one hotel, add a condition on the hotel. You can choose every hotel there, also deleted ones.',
+      'Users: the accounts people log in with, not the staff. Hotels are those the account may use now. A user with two hotels is counted in both when you group by hotel.',
+      'Menu access: one row for each permission. Permissions of deleted users or menus are left out. Counts today means the same as in the User Access Report: the permission is switched on and today is within its dates. For system admins the dates do not matter.',
+      'Activity always has a period of at most 90 days. If you choose none, "in the last 7 days" is added as a condition, which you can change. The period applies to every row, also with Match any.',
+      'Activity has no hotel when somebody signed in, or worked with more than one hotel selected. A condition on the hotel leaves those rows out.',
+      'A sign-in is the action Create in the module Account. To find failed ones, use the condition: message is "Failed sign-in".',
+      'What was typed in a failed sign-in is never shown, because it can be a password in the wrong box. The user is there only when the account exists.',
+      'The Message column is not shown until you choose it. It can name guests, and it cannot be grouped.'
+    ],
+    note: 'Passwords, keys, codes, IP addresses, browsers and technical error texts are never available. The names of users and menus are not sent to the AI service, unless you type one in your sentence.'
+  },
+  {
+    id: 'admin-days', title: 'Times and days of activity', icon: 'schedule',
+    bullets: [
+      'The column Time (UTC) shows world time. In Germany that is one hour less than on your clock in winter, and two hours less in summer.',
+      'The days are UTC days too, in conditions and in groups. "Today" therefore begins at 1:00 in Germany in winter, and at 2:00 in summer. Just after midnight it still means the day before.',
+      'A note above the results says which days were used.'
+    ]
+  }
+];
 
 export const QUERY_BUILDER_HELP: HelpGuideData = {
   title: 'Query Builder help',

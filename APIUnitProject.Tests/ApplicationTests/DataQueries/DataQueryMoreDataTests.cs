@@ -8,7 +8,7 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
     /// <summary>Staff, room blocks, properties, contact details and guest notes, run from the request to the rows.</summary>
     public class DataQueryMoreDataTests
     {
-        private static readonly string[] AllPages = DataQueryCatalog.DataSets.SelectMany(DataQueryCatalog.PagesOf).Append(DataQueryCatalog.QueryBuilderPage).Distinct().ToArray();
+        private static readonly string[] AllPages = DataQueryCatalog.DataSets.Where(s => !s.WholeSystem).SelectMany(DataQueryCatalog.PagesOf).Append(DataQueryCatalog.QueryBuilderPage).Distinct().ToArray();
         private static readonly string[] DemoGuest = AllPages.Where(p => p != DataQueryCatalog.NotTheDemoGuest).ToArray();
 
         private static DateTime Day(string day) => DateTime.SpecifyKind(DateTime.Parse(day, System.Globalization.CultureInfo.InvariantCulture), DateTimeKind.Utc);
@@ -121,7 +121,7 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
         public async Task TheDemoGuest_SeesTheNewDataOfTheDemoPropertyOnly_WithoutContactDetailsNotesOrTheCode()
         {
             var catalog = DataQueryCatalog.Describe(DemoGuest, new Dictionary<int, string> { [5] = "Sea View" });
-            Assert.Equal(DataQueryCatalog.DataSets.Select(s => s.Key), catalog.DataSets.Select(s => s.Key));
+            Assert.Equal(DataQueryCatalog.DataSets.Where(s => !s.WholeSystem).Select(s => s.Key), catalog.DataSets.Select(s => s.Key));
             var offered = catalog.DataSets.SelectMany(s => s.Fields.Select(f => $"{s.Key}.{f.Key}")).ToList();
             var hidden = new[]
             {

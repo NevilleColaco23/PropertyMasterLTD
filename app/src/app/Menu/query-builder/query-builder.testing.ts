@@ -56,13 +56,25 @@ export function testCatalogWithMore(): Catalog {
   catalog.dataSets.push(
     { ...none, key: 'staff', label: 'Staff', defaults, fields: [
       field('name', 'First name', 'text'), field('team', 'Department', 'choice', { canGroup: true, choices: [{ key: '1', label: 'Kitchen' }] }),
-      { ...hotels, canSort: false, groupNote: 'A person of two hotels is counted in each of them.' }] },
+      { ...hotels, label: 'Properties', groupLabel: 'Property', canSort: false, groupNote: 'A person of two hotels is counted in each of them.' }] },
     { ...none, key: 'roomBlocks', label: 'Room blocks', defaults: { ...defaults, columns: ['room', 'start'] },
       withoutCancelled: { field: 'state', comparison: 'any', values: ['active'] }, leftOutRows: 'Removed room blocks', fields: [
       field('room', 'Room', 'text', { canGroup: true }), field('start', 'Start', 'date', { canGroup: true }), field('nights', 'Nights', 'number', { canTotal: true }), hotels,
       field('state', 'Status', 'choice', { canGroup: true, choices: [{ key: 'active', label: 'Active' }, { key: 'removed', label: 'Removed' }] })] },
     { ...none, key: 'properties', label: 'Properties', defaults: { ...defaults, columns: ['hotel'] }, fields: [{ ...hotels, label: 'Name' }, field('rooms', 'Rooms', 'number', { canTotal: true })] }
   );
+  return catalog;
+}
+
+/** The catalog of a system admin, with activity as it is there: about the whole system and always with a period. */
+export function testCatalogForAdmins(): Catalog {
+  const catalog = testCatalog(), hotels = catalog.dataSets[0].fields.find(f => f.isProperty)!;
+  catalog.dataSets.push({
+    key: 'activity', label: 'Activity', currencyField: null, splitField: null, splitNote: null, withoutCancelled: null, examples: [],
+    scopeNote: 'This data covers the whole system. The selected hotels do not narrow it.', periodField: 'time',
+    fields: [field('time', 'Time (UTC)', 'date', { canGroup: true }), field('user', 'User', 'text', { canGroup: true }), { ...hotels, label: 'Property' }, field('done', 'Success', 'boolean', { canGroup: true })],
+    defaults: { columns: ['time', 'user'], conditions: [{ field: 'time', comparison: 'last', values: ['7'] }], sortField: 'time', sortDirection: 'desc' }
+  });
   return catalog;
 }
 

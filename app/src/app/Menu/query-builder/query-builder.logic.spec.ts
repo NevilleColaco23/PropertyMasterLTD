@@ -1,9 +1,9 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import {
-  ConditionChoice, GroupChoices, QueryChoices, buildRequest, describeQuery, groupColumns, includesCancelled, leaveOutCancelled, limitSplitOf, localToday, readProblem, sameChoices, savedChoices,
+  ConditionChoice, GroupChoices, QueryChoices, buildRequest, countedAs, describeQuery, formatValue, groupColumns, hotelsNotSelected, includesCancelled, leaveOutCancelled, limitSplitOf, localToday, readProblem, rowsOf, sameChoices, savedChoices,
   sortOf, startingChoices, suggestedChoices, withComparison, withMode
 } from './query-builder.logic';
-import { testCatalog } from './query-builder.testing';
+import { testCatalog, testCatalogForAdmins, testCatalogWithMore } from './query-builder.testing';
 
 describe('Query Builder logic', () => {
   const catalog = testCatalog();
@@ -206,5 +206,47 @@ describe('Query Builder logic', () => {
     expect(failed(429).message).toContain('a minute');
     expect(failed(403, { message: 'You do not have access to Guests.' }).message).toBe('You do not have access to Guests.');
     expect(failed(500).message).toContain('try again');
+  });
+
+  describe('data about the whole system', () => {
+    const admin = testCatalogForAdmins(), data = admin.dataSets.find(s => s.key === 'activity')!;
+    const of = (over: Partial<QueryChoices> = {}): QueryChoices => ({ ...startingChoices(data), sortField: null, ...over });
+    const period = cond('time', 'last', '7');
+
+    it('the sentence says that the period applies, also with "any"', () => {
+      expect(describeQuery(admin, of({ match: 'any', conditions: [cond('user', 'is', 'ann'), period, cond('done', 'yes')] })))
+        .toBe('Activity where time (UTC) is in the last 7 days and any of these is true: user is “ann”; success is yes');
+      expect(describeQuery(admin, of({ match: 'any', conditions: [cond('user', 'is', 'ann'), period] })))
+        .toBe('Activity where user is “ann” and time (UTC) is in the last 7 days');
+    });
+
+    it('a query without a period is saved with the usual one, and is the same query', () => {
+      expect(savedChoices(admin, of({ conditions: [] })).conditions).toEqual([{ field: 'time', comparison: 'last', values: [7] }]);
+      expect(sameChoices(admin, of({ conditions: [] }), of({ conditions: [period] }))).toBeTrue();
+      expect(sameChoices(admin, of({ conditions: [] }), of({ conditions: [cond('time', 'last', '30')] }))).toBeFalse();
+      expect(savedChoices(catalog, choose({ conditions: [] })).conditions).toEqual([]);
+    });
+
+    it('a hotel that is not selected is no problem there', () => {
+      expect(hotelsNotSelected(admin, 'activity', cond('hotel', 'any', '7'), [5])).toEqual([]);
+      expect(hotelsNotSelected(admin, 'stays', cond('hotel', 'any', '7'), [5]).length).toBe(1);
+    });
+
+    it('counts records in words that can be counted', () => {
+      expect(rowsOf(data)).toBe('activity records');
+      expect(countedAs(rowsOf({ ...data, key: 'menuAccess' }), 1)).toBe('menu permission');
+      expect(describeQuery(admin, of({ limit: '5', conditions: [period] }))).toContain('The first 5 activity records where');
+    });
+
+    it('shows a time without moving it to another time zone', () => {
+      expect(formatValue('2026-03-15 23:59', 'datetime', null)).toBe(formatValue('2026-03-15', 'date', null) + ', 23:59');
+    });
+  });
+
+  it('staff are grouped by property, not by properties', () => {
+    const more = testCatalogWithMore(), staff = startingChoices(more.dataSets.find(s => s.key === 'staff')!);
+    const grouped: QueryChoices = { ...staff, grouped: true, groups: { by: [{ field: 'hotel', by: null }], totals: [{ kind: 'count', field: null }], sortField: null, sortDirection: 'asc' } };
+    expect(describeQuery(more, grouped)).toBe('Staff by property, with count');
+    expect(groupColumns(more, grouped)[0].label).toBe('Property');
   });
 });

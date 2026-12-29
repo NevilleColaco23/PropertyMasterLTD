@@ -11,7 +11,7 @@
     </div>
     <div class="page-actions">
       @if (state() === 'ready' && choices()) { <app-look-picker [look]="look()" (lookChange)="onLook($event)" /> }
-      <app-help-button [help]="help" />
+      <app-help-button [help]="help()" />
     </div>
   </header>
 
@@ -115,7 +115,10 @@
         <section class="panel results" aria-label="Results" [attr.aria-busy]="!!pending()">
           @if (pending()) { <mat-progress-bar mode="indeterminate" aria-label="Running the query" /> }
 
-          <div class="results-head" [class.quiet]="!pending() && !changed() && !problem() && !exportNote() && !groupNotes().length && !cancelledIncluded()">
+          <div class="results-head" [class.quiet]="!pending() && !changed() && !problem() && !exportNote() && !groupNotes().length && !cancelledIncluded() && !scopeNote() && !daysNote()">
+            <!-- Not a status: see scopeNote -->
+            @if (scopeNote(); as note) { <p class="note scope-note"><mat-icon>public</mat-icon> {{ note }}</p> }
+            @if (!pending() && daysNote()) { <p class="note days-note"><mat-icon>date_range</mat-icon> {{ daysNote() }}</p> }
             @if (pending()) { <p class="note">{{ slow() ? 'Still working on it' : 'Running the query…' }}</p> }
             <div role="status">
               @if (!pending() && changed()) {

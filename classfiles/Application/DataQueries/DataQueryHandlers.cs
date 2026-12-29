@@ -44,25 +44,39 @@ namespace PropertyMaster.Application.DataQueries
 
         private readonly TimeProvider _clock;
 
-        public DataQueryHandlers(IMongoDatabase database, TimeProvider? clock = null)
+        private readonly IAdminQueryData? _adminData;
+
+        public DataQueryHandlers(IMongoDatabase database, TimeProvider? clock = null, IAdminQueryData? adminData = null)
         {
             _database = database;
+            _adminData = adminData;
             _clock = clock ?? TimeProvider.System;
         }
 
         public async Task<DataCatalogDto> Handle(GetDataCatalogQuery request, CancellationToken ct) =>
-            DataQueryCatalog.Describe(request.ViewablePages, await HotelNames(_database, request.PermittedPropertyIds, ct), await StaffLists(_database, request.ViewablePages, ct));
+            DataQueryCatalog.Describe(request.ViewablePages, await HotelNames(_database, request.PermittedPropertyIds, ct), await StaffLists(_database, request.ViewablePages, ct),
+                await AdminLists(_adminData, request.ViewablePages, AdminNeeds.Hotels, ct));
 
         public async Task<DataQueryResult> Handle(RunDataQuery query, CancellationToken ct)
         {
             var (plan, scope) = await Check(query, ct);
-            return scope.Count == 0 ? Result(plan, new List<Dictionary<string, object?>>(), 0) : await Guarded(plan, () => Run(plan, scope, ct));
+            var result = HasNoHotel(plan, scope) ? Result(plan, new List<Dictionary<string, object?>>(), 0) : await Guarded(plan, () => Run(plan, scope, ct));
+            return plan.Period is not { } days ? result : result with
+            {
+                // When no day is left, the last one is before the first
+                Days = new(DayText(days.From), DayText(days.Before.AddDays(-1))), AddedCondition = days.Added
+            };
         }
+
+        private static string DayText(DateTime day) => day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>No permitted hotel means no data, except for data that is not about hotels.</summary>
+        private static bool HasNoHotel(DataQueryPlan plan, List<int> scope) => scope.Count == 0 && !plan.DataSet.WholeSystem;
 
         public async Task<DataQueryExport> Handle(ExportDataQuery export, CancellationToken ct)
         {
             var (plan, scope) = await Check(export.Query, ct);
-            return scope.Count == 0 ? Export(plan, new List<BsonDocument>(), new Dictionary<long, string>()) : await Guarded(plan, () => Export(plan, scope, ct));
+            return HasNoHotel(plan, scope) ? Export(plan, new List<BsonDocument>(), new Dictionary<long, string>()) : await Guarded(plan, () => Export(plan, scope, ct));
         }
 
         /// <summary>The checked query, and the properties it may read.</summary>
@@ -71,6 +85,13 @@ namespace PropertyMaster.Application.DataQueries
             var dataSet = DataQueryCatalog.Find(query.Request.DataSet) is { } found && query.ViewablePages.Contains(found.Page)
                 ? found : throw new InputValidationException(("dataSet", "The data set is not available."));
 
+            if (dataSet.WholeSystem)
+            {
+                var lists = await AdminLists(_adminData, query.ViewablePages, dataSet.Needs | AdminNeeds.Hotels, ct);
+                var own = DataQueryCatalog.ForUser(dataSet, query.ViewablePages, lists.Hotels, adminLists: lists);
+                return (DataQueryValidator.Validate(query.Request, own, Now()), lists.Hotels.Keys.ToList());
+            }
+
             // The controller already narrowed the scope; a property outside the permitted ones never gets through here either
             var scope = query.ScopePropertyIds.Where(query.PermittedPropertyIds.Contains).Distinct().ToList();
 
@@ -78,9 +99,11 @@ namespace PropertyMaster.Application.DataQueries
             var hotels = scope.Count == 0
                 ? query.PermittedPropertyIds.Distinct().ToDictionary(id => id, NameOf)
                 : await HotelNames(_database, query.PermittedPropertyIds, ct);
-            var lists = dataSet.Fields.Any(f => f.StaffList != null) ? await StaffLists(_database, query.ViewablePages, ct) : StaffListNames.None;
-            return (DataQueryValidator.Validate(query.Request, DataQueryCatalog.ForUser(dataSet, query.ViewablePages, hotels, lists), DateTime.UtcNow), scope);
+            var staff = dataSet.Fields.Any(f => f.StaffList != null) ? await StaffLists(_database, query.ViewablePages, ct) : StaffListNames.None;
+            return (DataQueryValidator.Validate(query.Request, DataQueryCatalog.ForUser(dataSet, query.ViewablePages, hotels, staff), Now()), scope);
         }
+
+        private DateTime Now() => _clock.GetUtcNow().UtcDateTime;
 
         /// <summary>Turns an error of the database into one that can be shown and logged.</summary>
         private static async Task<T> Guarded<T>(DataQueryPlan plan, Func<Task<T>> read)
@@ -264,6 +287,16 @@ namespace PropertyMaster.Application.DataQueries
                     .ToDictionary(d => d["_id"].ToInt32(), d => Text(d, "name"));
             }
             return new(await Names(StaffListKind.Departments), await Names(StaffListKind.Positions));
+        }
+
+        /// <summary>
+        /// The lists for the data of system admins. Read only for them; for everyone else there are none. An error is not
+        /// caught here: without the lists nothing can be shown.
+        /// </summary>
+        internal static async Task<AdminLists> AdminLists(IAdminQueryData? data, IReadOnlyCollection<string> viewablePages, AdminNeeds needs, CancellationToken ct)
+        {
+            if (!viewablePages.Contains(DataQueryCatalog.SystemAdminsOnly)) return DataQueries.AdminLists.None;
+            return await (data ?? throw new InvalidOperationException("The data of system admins cannot be read here.")).ReadAsync(needs, ct);
         }
 
         private static string NameOf(int propertyId) => $"Property {propertyId}";

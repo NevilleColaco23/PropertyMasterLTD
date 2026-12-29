@@ -120,5 +120,21 @@
   { "id": "q-de-23", "language": "de", "text": "Hotels nach Anzahl der Zimmer, die größten zuerst",
     "accepted": [ { "dataSet": "properties", "conditions": [], "sortField": "rooms", "sortDirection": "desc" } ] },
   { "id": "q-de-24", "language": "de", "text": "Buchungen mit dem Sonderwunsch Babybett",
-    "accepted": [ { "dataSet": "bookings", "conditions": [ { "field": "specialRequests", "comparison": "contains", "values": ["Babybett"] }, { "field": "status", "comparison": "isNoneOf", "values": ["cancelled"] } ] } ] }
+    "accepted": [ { "dataSet": "bookings", "conditions": [ { "field": "specialRequests", "comparison": "contains", "values": ["Babybett"] }, { "field": "status", "comparison": "isNoneOf", "values": ["cancelled"] } ] } ] },
+  { "id": "q-en-33", "language": "en", "text": "Users without two-step login",
+    "accepted": [ { "dataSet": "users", "conditions": [ { "field": "twoStepLogin", "comparison": "isNo", "values": [] } ] } ] },
+  { "id": "q-en-34", "language": "en", "text": "Menu access per user that counts today",
+    "accepted": [ { "dataSet": "menuAccess", "conditions": [ { "field": "countsToday", "comparison": "isYes", "values": [] } ], "groupBy": [ { "field": "user" } ], "totals": [ { "kind": "count" } ] } ] },
+  { "id": "q-en-35", "language": "en", "text": "What did people do yesterday?",
+    "accepted": [ { "dataSet": "activity", "conditions": [ { "field": "time", "comparison": "on", "values": ["2026-03-17"] } ] } ] },
+  { "id": "q-en-36", "language": "en", "text": "Failed sign-ins by user",
+    "accepted": [ { "dataSet": "activity", "conditions": [ { "field": "message", "comparison": "is", "values": ["Failed sign-in"] }, { "field": "time", "comparison": "lastDays", "values": ["7"] } ], "groupBy": [ { "field": "user" } ], "totals": [ { "kind": "count" } ] }, { "dataSet": "activity", "conditions": [ { "field": "message", "comparison": "contains", "values": ["Failed sign-in"] }, { "field": "time", "comparison": "lastDays", "values": ["7"] } ], "groupBy": [ { "field": "user" } ], "totals": [ { "kind": "count" } ] } ] },
+  { "id": "q-de-25", "language": "de", "text": "Benutzer, die ihre E-Mail nicht bestätigt haben",
+    "accepted": [ { "dataSet": "users", "conditions": [ { "field": "emailConfirmed", "comparison": "isNo", "values": [] } ] } ] },
+  { "id": "q-de-26", "language": "de", "text": "Welche Menüs darf wer bearbeiten?",
+    "accepted": [ { "dataSet": "menuAccess", "conditions": [ { "field": "accessLevel", "comparison": "isAnyOf", "values": ["write"] } ] }, { "dataSet": "menuAccess", "conditions": [ { "field": "accessLevel", "comparison": "isAnyOf", "values": ["write"] }, { "field": "countsToday", "comparison": "isYes", "values": [] } ] } ] },
+  { "id": "q-de-27", "language": "de", "text": "Alle Löschungen der letzten 30 Tage",
+    "accepted": [ { "dataSet": "activity", "conditions": [ { "field": "action", "comparison": "isAnyOf", "values": ["delete"] }, { "field": "time", "comparison": "lastDays", "values": ["30"] } ] }, { "dataSet": "activity", "conditions": [ { "field": "action", "comparison": "isAnyOf", "values": ["delete", "bulkDelete"] }, { "field": "time", "comparison": "lastDays", "values": ["30"] } ] } ] },
+  { "id": "q-de-28", "language": "de", "text": "Aktivitäten pro Tag",
+    "accepted": [ { "dataSet": "activity", "conditions": [ { "field": "time", "comparison": "lastDays", "values": ["7"] } ], "groupBy": [ { "field": "time", "by": "day" } ], "totals": [ { "kind": "count" } ] } ] }
 ]

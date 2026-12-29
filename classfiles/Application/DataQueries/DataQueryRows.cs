@@ -12,13 +12,16 @@ namespace PropertyMaster.Application.DataQueries
             {
                 DataFieldType.Number => "number",
                 DataFieldType.Currency => "currency",
-                DataFieldType.Date => f.Period == DataPeriod.Month ? "month" : "date",
+                DataFieldType.Date => f.Period == DataPeriod.Month ? "month" : HasTime(f) ? "datetime" : "date",
                 _ => "text"
             })).ToList();
 
         /// <summary>The chosen columns, and the currency when there is money in the row.</summary>
         public static Dictionary<string, object?> Row(DataQueryPlan plan, BsonDocument document, IReadOnlyDictionary<long, string> guestNames) =>
             (plan.RowCurrency is { } currency ? plan.Columns.Append(currency) : plan.Columns).DistinctBy(f => f.Key).ToDictionary(f => f.Key, f => Cell(f, document.GetValue(f.Key, BsonNull.Value), guestNames));
+
+        /// <summary>A group is a day, a week or a month, so it has no time.</summary>
+        private static bool HasTime(DataField field) => field.HasTime && field.Period == null;
 
         private static object? Cell(DataField field, BsonValue value, IReadOnlyDictionary<long, string> guestNames)
         {
@@ -33,7 +36,7 @@ namespace PropertyMaster.Application.DataQueries
             {
                 DataFieldType.Number => value.ToDouble(),
                 DataFieldType.Currency => Math.Round(value.ToDouble(), 2),
-                DataFieldType.Date => value.ToUniversalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                DataFieldType.Date => value.ToUniversalTime().ToString(HasTime(field) ? "yyyy-MM-dd HH:mm" : "yyyy-MM-dd", CultureInfo.InvariantCulture),
                 DataFieldType.Boolean => value.AsBoolean ? "Yes" : "No",
                 // A status that is not in the list shows as stored
                 DataFieldType.Choice => field.Choices.FirstOrDefault(c => c.Value == value)?.Label ?? value.ToString(),

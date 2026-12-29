@@ -95,7 +95,7 @@
             }
           </div>
         } @empty {
-          <p class="none">No conditions: the query shows everything in your selected properties.</p>
+          <p class="none">{{ withoutConditions() }}</p>
         }
 
         <button type="button" mat-stroked-button class="add-condition" (click)="addCondition()" [disabled]="conditionsFull()">
@@ -116,7 +116,7 @@
                   <span>{{ n === 0 ? 'Field' : 'And by' }}</span>
                   <select class="group-select" (change)="onGroup(n, $any($event.target).value)">
                     @if (n === 1) { <option value="" [selected]="!secondGroup()">Nothing else</option> }
-                    @for (f of groupFieldsFor(n); track f.key) { <option [value]="f.key" [selected]="f.key === g.by[n]?.field">{{ f.label }}</option> }
+                    @for (f of groupFieldsFor(n); track f.key) { <option [value]="f.key" [selected]="f.key === g.by[n]?.field">{{ groupLabel(f) }}</option> }
                   </select>
                 </label>
                 @if (g.by[n]; as group) {

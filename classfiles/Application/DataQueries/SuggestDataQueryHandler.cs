@@ -57,7 +57,9 @@ namespace PropertyMaster.Application.DataQueries
 
             var hotels = await DataQueryHandlers.HotelNames(_database, query.PermittedPropertyIds, ct);
             var lists = await DataQueryHandlers.StaffLists(_database, query.ViewablePages, ct);
-            var catalog = DataQueryCatalog.Describe(query.ViewablePages, hotels, lists);
+            // The AI gets no name of a user or a menu, and only the user's own hotels, also for the data of system admins
+            var forAi = new AdminLists { Hotels = hotels };
+            var catalog = DataQueryCatalog.Describe(query.ViewablePages, hotels, lists, forAi);
 
             var counted = await _counter.CallAsync(query.Caller, () => _suggester.SuggestAsync(new QuerySuggesterRequest(text, today, catalog), ct), ct);
 
@@ -67,7 +69,7 @@ namespace PropertyMaster.Application.DataQueries
             if (counted.Failure is { } failure)
                 return new(DataQuerySuggestOutcome.ProviderUnavailable, Message: failure.Message, Reason: failure.Reason, RemainingToday: counted.Remaining);
 
-            var reading = QuerySuggestionReader.Read(counted.Answer!, allowed.Select(s => DataQueryCatalog.ForUser(s, query.ViewablePages, hotels, lists)).ToList());
+            var reading = QuerySuggestionReader.Read(counted.Answer!, allowed.Select(s => DataQueryCatalog.ForUser(s, query.ViewablePages, hotels, lists, forAi)).ToList());
             return reading.Query is { } suggested
                 ? new(DataQuerySuggestOutcome.Suggested, new DataQuerySuggestion(suggested with { LocalDate = query.Request.LocalDate }, reading.NotUnderstood, counted.Remaining))
                 : new(DataQuerySuggestOutcome.Unusable, Message: reading.Problem, Reason: "unusable", RemainingToday: counted.Remaining);

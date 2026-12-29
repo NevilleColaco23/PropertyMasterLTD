@@ -79,7 +79,12 @@ namespace PropertyMaster.WebApi.API.V1
         /// <summary>Which kinds of private data the file has, never the data itself.</summary>
         private static string WithPrivateData(DataQueryExport export)
         {
-            var kinds = export.Private.Select(p => p == PrivateData.Contact ? "contact details" : "guest notes").ToList();
+            var kinds = export.Private.Select(p => p switch
+            {
+                PrivateData.Contact => "contact details",
+                PrivateData.Messages => "activity messages",
+                _ => "guest notes"
+            }).ToList();
             return kinds.Count == 0 ? "" : $", with {string.Join(" and ", kinds)}";
         }
 
