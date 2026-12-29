@@ -41,7 +41,7 @@ namespace APIUnitProject.Tests.ControllersTest
             var menus = new Mock<IMenuPageAccess>();
             menus.Setup(m => m.ForUser(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync((int _, string page, CancellationToken _) => new PageAccess(viewable.Contains(page), false));
-            return TestAccess.SignedIn(new DataQueriesController(_mediator.Object, new DataQueryAccess(menus.Object), scope, _features.Object, new FakeCallerContext()));
+            return TestAccess.SignedIn(new DataQueriesController(_mediator.Object, new DataQueryAccess(menus.Object, TestAccess.StaffPage(viewable.Contains("staff-master"))), scope, _features.Object, new FakeCallerContext()));
         }
 
         private static DataQueryRequest Ask(string dataSet, params int[] propertyIds) =>
@@ -68,6 +68,9 @@ namespace APIUnitProject.Tests.ControllersTest
         [InlineData("guests", new[] { "query-builder", "bookingsReport", "rooms-master" })]   // no Guest Master
         [InlineData("bookings", new[] { "query-builder", "guest-master" })]
         [InlineData("rooms", new[] { "rooms-master" })]   // no Query Builder
+        [InlineData("staff", new[] { "query-builder", "guest-master", "property-master" })]
+        [InlineData("roomBlocks", new[] { "query-builder", "rooms-master" })]   // the blocks belong to the Bookings page
+        [InlineData("properties", new[] { "query-builder", "rooms-master", "staff-master" })]
         public async Task WithoutBothPages_TheAnswerIs403(string dataSet, string[] viewable)
         {
             Assert.Equal(403, Status((await Controller(TestAccess.Scope(5).Object, viewable).Run(Ask(dataSet), default)).Result));
@@ -92,11 +95,12 @@ namespace APIUnitProject.Tests.ControllersTest
             var controller = Controller(new MongoUserPropertyScope(Mock.Of<IMongoDatabase>(MockBehavior.Strict), settings));
             controller.ControllerContext.HttpContext.User = User("9", guest: true);
 
-            foreach (var dataSet in new[] { "bookings", "guests", "rooms" })
+            foreach (var dataSet in DataQueryCatalog.DataSets.Select(s => s.Key))
             {
                 await controller.Run(Ask(dataSet), default);
                 Assert.Equal(new[] { -1 }, _ran!.ScopePropertyIds);
                 Assert.Equal(new[] { -1 }, _ran.PermittedPropertyIds);
+                Assert.DoesNotContain(DataQueryCatalog.NotTheDemoGuest, _ran.ViewablePages);
 
                 await controller.Run(Ask(dataSet, 5), default);
                 Assert.Empty(_ran!.ScopePropertyIds);
@@ -104,6 +108,7 @@ namespace APIUnitProject.Tests.ControllersTest
 
             await controller.GetCatalog(default);
             Assert.Equal(new[] { -1 }, _catalog!.PermittedPropertyIds);
+            Assert.DoesNotContain(DataQueryCatalog.NotTheDemoGuest, _catalog.ViewablePages);
         }
 
         // ----- Export -----
@@ -142,6 +147,28 @@ namespace APIUnitProject.Tests.ControllersTest
             Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, file.FileContents.Take(3));
             Assert.Matches(@"^rooms_\d{4}-\d{2}-\d{2}\.csv$", file.FileDownloadName);
             Assert.Equal(header, controller.Response.Headers[DataQueryExport.LimitedHeader].ToString());
+        }
+
+        [Fact]
+        public async Task StaffAccess_ComesFromStaffMastersOwnRule_AndNothingElse()
+        {
+            await Controller(TestAccess.Scope(5).Object, "query-builder", "staff-master").Run(Ask("staff"), default);
+            Assert.Equal(new[] { "query-builder", "staff-master", DataQueryCatalog.NotTheDemoGuest }.Order(), _ran!.ViewablePages.Order());
+        }
+
+        [Theory]
+        [InlineData(new PrivateData[0], "Staff from the Query Builder (2 rows)")]
+        [InlineData(new[] { PrivateData.Contact }, "Staff from the Query Builder (2 rows, with contact details)")]
+        [InlineData(new[] { PrivateData.Contact, PrivateData.Notes }, "Staff from the Query Builder (2 rows, with contact details and guest notes)")]
+        public async Task Export_SaysInTheActivityLog_ThatItHasPrivateData_WithoutTheData(PrivateData[] kinds, string expected)
+        {
+            Exports(new DataQueryExport("staff", "Staff", "Email\r\nann@example.com\r\n", 2, false) { Private = kinds });
+            var activity = new ActivityDetails();
+            await Controller(TestAccess.Scope(5).Object, "query-builder", "staff-master").Export(Ask("staff"), activity, default);
+
+            var said = activity.Target!;
+            Assert.Equal(expected, said);
+            Assert.DoesNotContain("example.com", said);
         }
 
         // ----- Saved queries -----

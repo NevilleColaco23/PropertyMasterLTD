@@ -137,7 +137,8 @@ namespace PropertyMaster.Application.DataQueries
             var field = Field(dataSet, sent?.Field) ?? throw Refuse("groupBy", "A field to group by is not available.");
             if (!field.CanGroup) throw Refuse("groupBy", $"{field.Label} cannot be used to group by.");
             if (field.Type != DataFieldType.Date)
-                return string.IsNullOrEmpty(sent!.By) ? field : throw Refuse("groupBy", $"{field.Label} is not a date, so it has no day, week or month.");
+                // A group has one hotel, so it can be sorted by it also where a row has a list of them
+                return string.IsNullOrEmpty(sent!.By) ? field with { CanSort = true } : throw Refuse("groupBy", $"{field.Label} is not a date, so it has no day, week or month.");
             return DataGrouping.In(field, DataGrouping.FindPeriod(sent!.By) ?? throw Refuse("groupBy", $"{field.Label}: choose day, week or month."));
         }
 

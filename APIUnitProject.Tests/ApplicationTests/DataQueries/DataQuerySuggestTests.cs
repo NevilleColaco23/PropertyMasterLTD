@@ -200,7 +200,7 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
             var asked = Assert.Single(_ai.Asked);
             Assert.Equal("arrivals", asked.Text);
             Assert.Equal(new DateTime(2026, 3, 15), asked.Today);
-            Assert.Equal("bookings", Assert.Single(asked.Catalog.DataSets).Key);
+            Assert.Equal(new[] { "bookings", "roomBlocks" }, asked.Catalog.DataSets.Select(s => s.Key));
             Assert.DoesNotContain(asked.Catalog.DataSets[0].Fields, f => f.Key == "guestName");
         }
 
@@ -259,7 +259,7 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
             Assert.Empty((await Suggested()).NotUnderstood);
 
             // It is one the API accepts
-            var added = DataQueryCatalog.Find("bookings")!.WithoutCancelled!;
+            var added = DataQueryCatalog.Find("bookings")!.LeftOut!.Condition;
             DataQueryValidator.Validate(new DataQueryRequest
             {
                 Columns = new() { "room" }, Conditions = new() { new DataQueryCondition { Field = added.Field, Comparison = added.Comparison, Values = added.Values.Select(v => JsonSerializer.SerializeToElement(v)).ToList() } }
@@ -288,6 +288,28 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
         {
             Assert.Equal(2, (await ConditionsOf("bookings", "any", Cond("nights", "gt", "2"), Cond("room", "is", "12"))).Length);
             Assert.Equal(new[] { "status isAnyOf checkedin" }, await ConditionsOf("bookings", "all", Cond("status", "isAnyOf", "checkedin")));
+        }
+
+        [Fact]
+        public async Task RemovedRoomBlocks_AreLeftOut_ByAConditionTheUserSees_UnlessTheSentenceMentionsThem()
+        {
+            Assert.Equal(new[] { "nights gt 2", "status isAnyOf active" }, await ConditionsOf("roomBlocks", "all", Cond("nights", "gt", "2")));
+            Assert.Empty((await Suggested()).NotUnderstood);
+            Assert.Equal(new[] { "status isAnyOf removed" }, await ConditionsOf("roomBlocks", "all", Cond("status", "isAnyOf", "removed")));
+
+            _mentionsCancelledOrStatus = true;
+            AiSays("roomBlocks", new[] { Cond("nights", "gt", "2") });
+            Assert.Equal("nights", Assert.Single((await Suggested()).Query.Conditions).Field);
+        }
+
+        [Theory]
+        [InlineData("en", "Removed room blocks are included")]
+        [InlineData("de", "Entfernte Zimmersperren sind enthalten")]
+        public async Task WithTheMostConditions_ANoteSaysRemovedBlocksAreIncluded(string language, string note)
+        {
+            _mentionsCancelledOrStatus = false;
+            AiSays("roomBlocks", Enumerable.Range(1, 10).Select(n => Cond("nights", "ne", n.ToString())).ToArray(), language: language);
+            Assert.StartsWith(note, Assert.Single((await Suggested()).NotUnderstood));
         }
 
         [Fact]

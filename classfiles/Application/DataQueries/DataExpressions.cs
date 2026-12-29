@@ -25,6 +25,32 @@ namespace PropertyMaster.Application.DataQueries
 
         public static BsonValue Text(params string[] names) => Convert(FirstOf(names), "string");
 
+        /// <summary>
+        /// One text or a list of texts, as one text: "a; b", as the Edit booking screen shows it. Anything else in the
+        /// list that has no text is left out.
+        /// </summary>
+        public static BsonValue TextOrList(string name)
+        {
+            var next = Op("$ifNull", Convert("$$this", "string"), "");
+            var joined = Op("$reduce", new BsonDocument
+            {
+                { "input", Path(name) },
+                { "initialValue", "" },
+                { "in", Cond(Op("$eq", next, ""), "$$value", Cond(Op("$eq", "$$value", ""), next, Op("$concat", "$$value", "; ", next))) }
+            });
+            return Cond(Op("$isArray", Path(name)), joined, Text(name));
+        }
+
+        /// <summary>The values of a list of ids that are among the given ones, each once. Not a list: none.</summary>
+        public static BsonValue Only(BsonValue list, IEnumerable<int> ids) =>
+            Op("$setIntersection", Cond(Op("$isArray", list), list, new BsonArray()), new BsonArray(ids));
+
+        /// <summary>The id when it is one of the known ones; otherwise blank.</summary>
+        public static BsonValue Known(BsonValue id, IEnumerable<int> known) => Cond(Op("$in", id, new BsonArray(known)), id, BsonNull.Value);
+
+        /// <summary>How many documents a lookup found.</summary>
+        public static BsonValue SizeOf(string name) => Op("$size", Path(name));
+
         /// <summary>A whole-number id as text: ids can be too large for JavaScript numbers.</summary>
         public static BsonValue IdText(string name) => Convert(Id(name), "string");
 
@@ -73,6 +99,12 @@ namespace PropertyMaster.Application.DataQueries
 
         /// <summary>True only when the stored value is true.</summary>
         public static BsonValue IsTrue(string name) => Op("$eq", Path(name), true);
+
+        /// <summary>False only when the stored value is false, as Staff Master reads "active".</summary>
+        public static BsonValue IsNotFalse(string name) => Op("$ne", Path(name), false);
+
+        /// <summary>One of two choices: the first when the stored text is that, anything else is the other.</summary>
+        public static BsonValue IsOrElse(string name, string value, string otherwise) => Cond(Op("$eq", Path(name), value), value, otherwise);
 
         // ----- Bookings -----
 
@@ -123,10 +155,10 @@ namespace PropertyMaster.Application.DataQueries
         }
 
         /// <summary>Whole nights between the two dates, never less than one. Blank when a date is missing.</summary>
-        public static BsonValue Nights()
+        public static BsonValue Nights() => Nights(CheckIn(), CheckOut());
+
+        public static BsonValue Nights(BsonValue checkIn, BsonValue checkOut)
         {
-            var checkIn = CheckIn();
-            var checkOut = CheckOut();
             BsonValue Day(BsonValue date) => Op("$floor", Op("$divide", Op("$subtract", date, Epoch), DayMs));
             return Cond(
                 Op("$and", Op("$ne", checkIn, BsonNull.Value), Op("$ne", checkOut, BsonNull.Value)),

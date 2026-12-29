@@ -8,6 +8,7 @@ using PropertyMaster.Application.Common.Exceptions;
 using PropertyMaster.Application.Common.MenuPermissions;
 using PropertyMaster.Application.DataQueries;
 using PropertyMaster.Application.Reports;
+using APIUnitProject.Tests.ControllersTest;
 
 namespace APIUnitProject.Tests.ApplicationTests.DataQueries
 {
@@ -16,10 +17,11 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
         private const long Paid = 50000000000000013;
         private static readonly string[] AllPages = { "query-builder", "bookingsReport", "guest-master", "rooms-master" };
         private static readonly Dictionary<int, string> Hotels = new() { [5] = "$ea View", [7] = "Alpine Lodge" };
+        private static readonly StaffListNames Lists = new(new Dictionary<int, string> { [1] = "Kitchen" }, new Dictionary<int, string> { [2] = "Cook" });
         private static readonly DateTime Now = new(2026, 3, 15, 13, 45, 0, DateTimeKind.Utc);
 
         private static DataSetDefinition Set(string key, params string[] pages) =>
-            DataQueryCatalog.ForUser(DataQueryCatalog.Find(key)!, pages.Length == 0 ? AllPages : pages, Hotels);
+            DataQueryCatalog.ForUser(DataQueryCatalog.Find(key)!, pages.Length == 0 ? AllPages : pages, Hotels, Lists);
 
         private static DataQueryCondition Cond(string field, string comparison, params object[] values) => new()
         {
@@ -219,7 +221,7 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
         public void Catalog_HasOnlyViewableDataSets_AndNothingAboutTheDatabase()
         {
             var catalog = DataQueryCatalog.Describe(new[] { "query-builder", "bookingsReport" }, Hotels);
-            Assert.Equal("bookings", Assert.Single(catalog.DataSets).Key);
+            Assert.Equal(new[] { "bookings", "roomBlocks" }, catalog.DataSets.Select(s => s.Key));
 
             var json = JsonSerializer.Serialize(DataQueryCatalog.Describe(AllPages, Hotels));
             foreach (var secret in new[] { "isConfirmed", "roomNumber", "numberOfGuests", "paymentStatusId", "5000000000000", "PropertyId", "\"$propertyId", "IsDeleted", "email", "phone\",\"type", "dateOfBirth" })
@@ -271,11 +273,8 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
         [Fact]
         public void Currency_DoesNotCountForTheLimit_WhenTwentyOtherFieldsAreChosen()
         {
-            // Bookings has 19 fields besides the currency today, so one more is added here to reach the limit
             var set = Set("bookings");
-            var extra = set.Fields[0] with { Key = "extra" };
-            set = set with { Fields = set.Fields.Append(extra).ToList() };
-            var keys = set.Fields.Select(f => f.Key).Where(k => k != "currency").ToList();
+            var keys = set.Fields.Select(f => f.Key).Where(k => k != "currency").Take(DataQueryValidator.MaxColumns).ToList();
             Assert.Equal(DataQueryValidator.MaxColumns, keys.Count);
 
             var plan = DataQueryValidator.Validate(new DataQueryRequest { DataSet = "bookings", Columns = keys.ToList()! }, set, Now);
@@ -304,7 +303,7 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
             var menus = new Mock<IMenuPageAccess>();
             menus.Setup(m => m.ForUser(3, It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(PageAccess.None);
             menus.Setup(m => m.ForUser(3, "rooms-master", It.IsAny<CancellationToken>())).ReturnsAsync(new PageAccess(true, false));
-            var access = new DataQueryAccess(menus.Object);
+            var access = new DataQueryAccess(menus.Object, TestAccess.StaffPage(false));
 
             Assert.Equal(new[] { "rooms-master" }, await access.ViewablePages(3, false, AllPages));
             Assert.Equal(AllPages.Order(), (await access.ViewablePages(3, true, AllPages)).Order());
@@ -370,7 +369,7 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
                             ComparisonInput.None => Array.Empty<object>(), ComparisonInput.Two => new[] { value, value },
                             ComparisonInput.Days => new object[] { 3 }, _ => new[] { value }
                         };
-                        Assert.NotEmpty(Pipeline(Ask(set.Key, field.Key, Cond(field.Key, comparison.Key, values)))[3]["$match"]["$and"].AsBsonArray);
+                        Assert.NotEmpty(Pipeline(Ask(set.Key, field.Key, Cond(field.Key, comparison.Key, values)))[^2]["$match"]["$and"].AsBsonArray);
                     }
         }
 

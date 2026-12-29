@@ -64,7 +64,8 @@ namespace PropertyMaster.Application.DataQueries
         public static string NameKey(string name) => name.ToLowerInvariant();
 
         /// <summary>The choices to store. They must be a query this user could run now.</summary>
-        public static SavedQueryDocument Query(SavedQueryChoices sent, IReadOnlyCollection<string> viewablePages, IReadOnlyDictionary<int, string> hotels)
+        public static SavedQueryDocument Query(SavedQueryChoices sent, IReadOnlyCollection<string> viewablePages, IReadOnlyDictionary<int, string> hotels,
+            StaffListNames? staffLists = null)
         {
             var dataSet = DataQueryCatalog.Find(sent.DataSet) is { } found && viewablePages.Contains(found.Page)
                 ? found : throw new InputValidationException(("dataSet", "The data set is not available."));
@@ -74,7 +75,7 @@ namespace PropertyMaster.Application.DataQueries
                 DataSet = sent.DataSet, Columns = sent.Columns, Match = sent.Match, Conditions = sent.Conditions,
                 GroupBy = sent.GroupBy, Totals = sent.Totals,
                 SortField = sent.SortField, SortDirection = sent.SortDirection, Limit = sent.Limit
-            }, DataQueryCatalog.ForUser(dataSet, viewablePages, hotels), DateTime.UtcNow);
+            }, DataQueryCatalog.ForUser(dataSet, viewablePages, hotels, staffLists), DateTime.UtcNow);
 
             return new SavedQueryDocument
             {
@@ -102,7 +103,8 @@ namespace PropertyMaster.Application.DataQueries
         }
 
         /// <summary>The saved query as this user can open it today.</summary>
-        public static SavedDataQueryDto Describe(SavedDataQuery saved, IReadOnlyCollection<string> viewablePages, IReadOnlyDictionary<int, string> hotels)
+        public static SavedDataQueryDto Describe(SavedDataQuery saved, IReadOnlyCollection<string> viewablePages, IReadOnlyDictionary<int, string> hotels,
+            StaffListNames? staffLists = null)
         {
             SavedDataQueryDto Dto(SuggestedDataQuery? query, params string[] removed) =>
                 new(saved.Id.ToString(), saved.Name, query, removed, saved.CreatedAt, saved.UpdatedAt);
@@ -110,7 +112,7 @@ namespace PropertyMaster.Application.DataQueries
             var full = DataQueryCatalog.Find(saved.Query.DataSet);
             if (full == null || !viewablePages.Contains(full.Page)) return Dto(null, full?.Label ?? "data that is no longer offered");
 
-            var parts = DataQueryParts.Keep(DataQueryCatalog.ForUser(full, viewablePages, hotels), saved.Query.Columns, saved.Query.Match,
+            var parts = DataQueryParts.Keep(DataQueryCatalog.ForUser(full, viewablePages, hotels, staffLists), saved.Query.Columns, saved.Query.Match,
                 saved.Query.Conditions.Select(c => new DataQueryCondition
                 {
                     Field = c.Field, Comparison = c.Comparison, Values = c.Values.Select(v => JsonSerializer.SerializeToElement(v)).ToList()
@@ -161,17 +163,17 @@ namespace PropertyMaster.Application.DataQueries
         {
             var saved = await _store.ListAsync(query.User.UserId, ct);
             if (saved.Count == 0) return Array.Empty<SavedDataQueryDto>();
-            var hotels = await Hotels(query.User, ct);
+            var (hotels, lists) = await Names(query.User, ct);
             return saved.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(s => SavedDataQueryRules.Describe(s, query.User.ViewablePages, hotels)).ToList();
+                .Select(s => SavedDataQueryRules.Describe(s, query.User.ViewablePages, hotels, lists)).ToList();
         }
 
         public async Task<SaveDataQueryResult> Handle(CreateSavedDataQuery command, CancellationToken ct)
         {
             var (user, request) = (command.User, command.Request);
             var name = SavedDataQueryRules.Name(request.Name);
-            var hotels = await Hotels(user, ct);
-            var query = SavedDataQueryRules.Query(request.Query ?? new SavedQueryChoices(), user.ViewablePages, hotels);
+            var (hotels, lists) = await Names(user, ct);
+            var query = SavedDataQueryRules.Query(request.Query ?? new SavedQueryChoices(), user.ViewablePages, hotels, lists);
 
             // The names are compared here too: the unique index may be missing
             var own = await _store.ListAsync(user.UserId, ct);
@@ -185,7 +187,7 @@ namespace PropertyMaster.Application.DataQueries
                 Query = query, CreatedAt = now, UpdatedAt = now
             };
             return await _store.InsertAsync(saved, ct)
-                ? new(SaveDataQueryOutcome.Saved, SavedDataQueryRules.Describe(saved, user.ViewablePages, hotels))
+                ? new(SaveDataQueryOutcome.Saved, SavedDataQueryRules.Describe(saved, user.ViewablePages, hotels, lists))
                 : new(SaveDataQueryOutcome.NameTaken);
         }
 
@@ -194,8 +196,8 @@ namespace PropertyMaster.Application.DataQueries
             var (user, request) = (command.User, command.Request);
             if (request.Name == null && request.Query == null) throw new InputValidationException(("name", "There is nothing to change."));
             var name = request.Name == null ? null : SavedDataQueryRules.Name(request.Name);
-            var hotels = await Hotels(user, ct);
-            var query = request.Query == null ? null : SavedDataQueryRules.Query(request.Query, user.ViewablePages, hotels);
+            var (hotels, lists) = await Names(user, ct);
+            var query = request.Query == null ? null : SavedDataQueryRules.Query(request.Query, user.ViewablePages, hotels, lists);
 
             var own = await _store.ListAsync(user.UserId, ct);
             if (own.FirstOrDefault(s => s.Id.ToString() == command.Id) is not { } saved) return new(SaveDataQueryOutcome.NotFound);
@@ -206,7 +208,7 @@ namespace PropertyMaster.Application.DataQueries
 
             var now = (await _store.ListAsync(user.UserId, ct)).FirstOrDefault(s => s.Id == saved.Id);
             return now == null ? new(SaveDataQueryOutcome.NotFound)
-                : new(SaveDataQueryOutcome.Saved, SavedDataQueryRules.Describe(now, user.ViewablePages, hotels));
+                : new(SaveDataQueryOutcome.Saved, SavedDataQueryRules.Describe(now, user.ViewablePages, hotels, lists));
         }
 
         public async Task<bool> Handle(DeleteSavedDataQuery command, CancellationToken ct) =>
@@ -214,7 +216,7 @@ namespace PropertyMaster.Application.DataQueries
 
         private DateTime Now() => _clock.GetUtcNow().UtcDateTime;
 
-        private Task<Dictionary<int, string>> Hotels(SavedQueryUser user, CancellationToken ct) =>
-            DataQueryHandlers.HotelNames(_database, user.PermittedPropertyIds, ct);
+        private async Task<(Dictionary<int, string> Hotels, StaffListNames Lists)> Names(SavedQueryUser user, CancellationToken ct) =>
+            (await DataQueryHandlers.HotelNames(_database, user.PermittedPropertyIds, ct), await DataQueryHandlers.StaffLists(_database, user.ViewablePages, ct));
     }
 }

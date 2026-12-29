@@ -98,7 +98,7 @@ describe('AI orb: groups', () => {
     const rows = [eur('A', 25), eur('B', 75)];
     for (const kind of ['average', 'min', 'max', 'minimum', 'maximum']) expect(groups(rows, { totals: [{ column: SUM, kind }] })!.kind).withContext(kind).toBe('values');
     expect(groups(rows, { hasMore: true })!.kind).toBe('values');
-    const first = groups(rows, { limited: true })!;
+    const first = groups(rows, { noShares: true })!;
     expect(first.kind).withContext('the first ones are not the whole').toBe('values');
     expect(first.marks.map(m => `${m.value} ${m.middle.text}`).join()).not.toContain('%');
     const ring = groups([eur('A', -25), eur('B', 50)])!;

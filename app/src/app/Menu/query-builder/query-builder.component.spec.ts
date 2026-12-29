@@ -12,7 +12,7 @@ import { PROPERTY_LANDING_ROUTES } from '../../property/property-landing/propert
 import { QueryBuilderComponent } from './query-builder.component';
 import { Catalog, QueryRequest, SavedQuery } from './query-builder.service';
 import { lookKey } from './looks/looks';
-import { testCatalog, testResult, testSuggestion } from './query-builder.testing';
+import { testCatalog, testCatalogWithMore, testResult, testSuggestion } from './query-builder.testing';
 
 describe('QueryBuilderComponent', () => {
   let fixture: ComponentFixture<QueryBuilderComponent>;
@@ -974,6 +974,30 @@ describe('QueryBuilderComponent', () => {
     expect(get('.cancelled-note')).toBeNull();
     expect(understood()).toContain('status is not Cancelled');
     expect(all('.condition').length).toBe(2);
+  });
+
+  it('names removed room blocks in the note, and groups that share people get theirs only with two hotels', () => {
+    start(testCatalogWithMore());
+    const count = { columns: [], conditions: [], totals: [{ kind: 'count', field: null }] };
+    const show = (query: object, rows: object[], key: string) => {
+      fixture.componentInstance.text.set('how many');
+      fixture.componentInstance.ask();
+      backend.expectOne('/api/DataQueries/suggest').flush(testSuggestion({ ...count, ...query }));
+      answer(sent(), { columns: [{ key, label: key, format: 'text' }, { key: 'count', label: 'Count', format: 'number' }], rows, total: rows.length });
+    };
+    show({ dataSet: 'roomBlocks', groupBy: [{ field: 'room', by: null }] }, [{ room: '1', count: 1 }], 'room');
+    expect(get('.cancelled-note').textContent).toContain('Removed room blocks are included.');
+    click('.cancelled-note button');
+    const request = sent();
+    expect(body(request).conditions).toEqual([{ field: 'state', comparison: 'any', values: ['active'] }]);
+    answer(request);
+    expect(understood()).toContain('status is Active');
+
+    show({ dataSet: 'staff', groupBy: [{ field: 'hotel', by: null }] }, [{ hotel: 'Sea View', count: 1 }], 'hotel');
+    expect(get('.group-note')).toBeNull();
+    show({ dataSet: 'staff', groupBy: [{ field: 'hotel', by: null }] }, [{ hotel: 'Sea View', count: 1 }, { hotel: 'Alpine Lodge', count: 1 }], 'hotel');
+    expect(get('.group-note').textContent).toContain('A person of two hotels is counted in each of them.');
+    expect(get('.cancelled-note')).toBeNull();
   });
 
   it('a list says nothing about cancelled bookings', () => {

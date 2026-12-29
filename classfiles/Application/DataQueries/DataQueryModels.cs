@@ -101,11 +101,14 @@ namespace PropertyMaster.Application.DataQueries
     /// <param name="CurrencyField">Rows hold their currency under this key whenever a money column was asked for, also when it is not a column itself. Null: the data has no currency.</param>
     /// <param name="SplitField">The field that totals of money are always kept apart by. The API adds it by itself.</param>
     /// <param name="SplitNote">What to tell the user about that; null when it needs no explanation.</param>
-    /// <param name="WithoutCancelled">The condition that leaves out cancelled rows; null when there are none.</param>
+    /// <param name="WithoutCancelled">The condition that leaves out cancelled or removed rows; null when there are none.</param>
     /// <param name="Defaults">What the page starts with, only with fields this user may see.</param>
     /// <param name="Examples">Sentences to offer for the plain English box.</param>
+    /// <param name="LeftOutRows">What WithoutCancelled leaves out: "Cancelled bookings", "Removed room blocks".</param>
+    /// <param name="About">A short description, for the AI.</param>
     public sealed record DataSetDto(string Key, string Label, IReadOnlyList<DataFieldDto> Fields, string? CurrencyField, string? SplitField, string? SplitNote,
-        DataDefaultConditionDto? WithoutCancelled, DataSetDefaultsDto Defaults, IReadOnlyList<string> Examples);
+        DataDefaultConditionDto? WithoutCancelled, DataSetDefaultsDto Defaults, IReadOnlyList<string> Examples,
+        string? LeftOutRows = null, string? About = null);
 
     public sealed record DataSetDefaultsDto(
         IReadOnlyList<string> Columns, IReadOnlyList<DataDefaultConditionDto> Conditions, string? SortField, string SortDirection);
@@ -113,8 +116,10 @@ namespace PropertyMaster.Application.DataQueries
     public sealed record DataDefaultConditionDto(string Field, string Comparison, IReadOnlyList<string> Values);
 
     /// <param name="IsProperty">The choices are the user's hotels, with the property id as key.</param>
+    /// <param name="GroupNote">What to tell the user about groups by this field: a row counts in more than one of them. Null when each row is in one group.</param>
     public sealed record DataFieldDto(
-        string Key, string Label, string Type, bool CanFilter, bool CanSort, bool CanGroup, bool CanTotal, bool IsProperty, IReadOnlyList<DataChoiceDto> Choices);
+        string Key, string Label, string Type, bool CanFilter, bool CanSort, bool CanGroup, bool CanTotal, bool IsProperty, IReadOnlyList<DataChoiceDto> Choices,
+        string? GroupNote = null);
 
     public sealed record DataChoiceDto(string Key, string Label);
 

@@ -146,6 +146,44 @@ namespace APIUnitProject.Tests.AssistantTests
             Assert.DoesNotContain("bookingDate", Messages(JsonDocument.Parse(_http.Body).RootElement)[0].Text);
         }
 
+        /// <summary>The system message for a user of these pages, with this many departments and positions in the lists.</summary>
+        private async Task<string> SystemFor(int names, params string[] pages)
+        {
+            Dictionary<int, string> List(string name) => Enumerable.Range(1, names).ToDictionary(n => n, n => $"{name} {n:000}");
+            var catalog = DataQueryCatalog.Describe(pages, new Dictionary<int, string> { [5] = "Sea View" }, new StaffListNames(List("Department"), List("Position")));
+            await Suggester(AssistantProvider.AzureOpenAI).SuggestAsync(Ask with { Catalog = catalog });
+            return Messages(JsonDocument.Parse(_http.Body).RootElement)[0].Text;
+        }
+
+        [Fact]
+        public async Task DepartmentsAndPositions_GoToTheModelOnlyWithTheStaffData_AndAtMost50OfEach()
+        {
+            var system = await SystemFor(60, "query-builder", "staff-master");
+            foreach (var name in new[] { "Department", "Position" })
+            {
+                Assert.Equal(50, System.Text.RegularExpressions.Regex.Matches(system, $"\"{name} \\d{{3}}\"").Count);
+                Assert.Contains($"{name} 050", system);
+                Assert.DoesNotContain($"{name} 051", system);
+            }
+            var without = await SystemFor(60, "query-builder", "bookingsReport", "guest-master", "rooms-master", "property-master");
+            Assert.DoesNotContain("Department 0", without);
+            Assert.DoesNotContain("Position 0", without);
+
+            // The page still offers all of them
+            Assert.Equal(60, DataQueryCatalog.Describe(new[] { "staff-master" }, new Dictionary<int, string>(),
+                new StaffListNames(Enumerable.Range(1, 60).ToDictionary(n => n, n => $"D{n}"), new Dictionary<int, string>()))
+                .DataSets.Single().Fields.Single(f => f.Key == "department").Choices.Count);
+        }
+
+        [Fact]
+        public async Task TheModelIsTold_WhatTheNewDataIs()
+        {
+            var system = await SystemFor(1, "query-builder", "bookingsReport", "staff-master", "property-master");
+            Assert.Contains("\"about\":\"People who work in the hotels", system);
+            Assert.Contains("removed room blocks in any way", system);
+            foreach (var hidden in new[] { "phoneNumber", "propertyIds", "PropertyCode", "departmentId", "leftOutRows" }) Assert.DoesNotContain(hidden, system);
+        }
+
         [Fact]
         public async Task AnAnswerAtTheLimit_IsMarkedAsCutOff()
         {

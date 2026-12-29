@@ -102,16 +102,22 @@ namespace PropertyMaster.Application.DataQueries
 
             var stages = new List<BsonDocument>
             {
-                new("$match", new BsonDocument(plan.DataSet.PropertyIdField, new BsonDocument("$in", new BsonArray(propertyIds)))),
-                new("$match", plan.DataSet.BaseMatch),
-                new("$project", Fields(plan))
+                new("$match", plan.DataSet.Scope(propertyIds)),
+                new("$match", plan.DataSet.BaseMatch)
             };
+            var fields = Used(plan);
+            stages.AddRange(fields.Select(f => f.Lookup).OfType<BsonDocument>().Distinct());
+            stages.Add(new BsonDocument("$project", Project(fields, propertyIds)));
 
             if (plan.Conditions.Count > 0)
                 stages.Add(new BsonDocument("$match", new BsonDocument(plan.MatchAny ? "$or" : "$and",
                     new BsonArray(plan.Conditions.Select(c => Condition(c, plan.Today))))));
 
-            if (plan.Grouping is { } grouping) return (stages, Group(stages, plan, grouping));
+            if (plan.Grouping is { } grouping)
+            {
+                foreach (var many in grouping.Keys.Where(k => k.IsManyProperties)) OneRowForEach(many, stages, plan);
+                return (stages, Group(stages, plan, grouping));
+            }
 
             var sort = new BsonDocument();
             if (plan.Sort is { } by)
@@ -129,6 +135,17 @@ namespace PropertyMaster.Application.DataQueries
             else sort.Add("_id", -1);   // newest first
 
             return (stages, sort);
+        }
+
+        /// <summary>
+        /// One row for each hotel of a person. A condition on the hotels is checked again for each of them, so that "staff
+        /// of Sea View by hotel" has no group for the other hotels of the same people.
+        /// </summary>
+        private static void OneRowForEach(DataField many, List<BsonDocument> stages, DataQueryPlan plan)
+        {
+            stages.Add(new BsonDocument("$unwind", new BsonDocument { { "path", "$" + many.Key }, { "preserveNullAndEmptyArrays", true } }));
+            var again = plan.MatchAny ? new() : plan.Conditions.Where(c => c.Field.Key == many.Key).Select(c => Condition(c, plan.Today)).ToList();
+            if (again.Count > 0) stages.Add(new BsonDocument("$match", new BsonDocument("$and", new BsonArray(again))));
         }
 
         /// <summary>
@@ -192,10 +209,18 @@ namespace PropertyMaster.Application.DataQueries
             sort.Add(BlankKey, 1);
         }
 
-        /// <summary>Only the fields the query uses, under their catalog keys.</summary>
-        private static BsonDocument Fields(DataQueryPlan plan)
+        /// <summary>Only these fields, under their catalog keys. Of a list of hotels only those of the query are left.</summary>
+        private static BsonDocument Project(List<DataField> fields, IReadOnlyCollection<int> propertyIds)
         {
             var project = new BsonDocument("_id", 1);
+            foreach (var field in fields)
+                project.Add(field.Key, field.IsManyProperties ? DataExpressions.Only(field.Expression, propertyIds) : field.Expression);
+            return project;
+        }
+
+        /// <summary>The fields the query uses.</summary>
+        private static List<DataField> Used(DataQueryPlan plan)
+        {
             var used = plan.Conditions.Select(c => c.Field);
             if (plan.Grouping is { } grouping)
                 used = grouping.Keys.Concat(grouping.Totals.Select(t => t.Field).OfType<DataField>()).Concat(used);
@@ -206,8 +231,7 @@ namespace PropertyMaster.Application.DataQueries
                 if (plan.RowCurrency != null) used = used.Append(plan.RowCurrency);
                 if (plan.LimitSplit != null) used = used.Append(plan.LimitSplit);
             }
-            foreach (var field in used.DistinctBy(f => f.Key)) project.Add(field.Key, field.Expression);
-            return project;
+            return used.DistinctBy(f => f.Key).ToList();
         }
 
         /// <summary>Choices sort by what the user reads. $literal: a hotel's name may start with "$".</summary>

@@ -128,14 +128,14 @@ namespace PropertyMaster.Application.DataQueries
 
             // A normal condition that the user sees and can remove. With "any" it would add rows, and a condition on the
             // status, also one that was dropped, means the sentence was about it after all.
-            if (dataSet.WithoutCancelled is { } without && !answer.MentionsCancelledOrStatus && query.Match == "all"
+            if (dataSet.LeftOut is { } leftOut && leftOut.Condition is var without && !answer.MentionsCancelledOrStatus && query.Match == "all"
                 && !query.Conditions.Select(c => c.Field).Concat(parts.DroppedConditions.Select(c => c.Field)).Contains(without.Field))
             {
                 if (query.Conditions.Count < DataQueryValidator.MaxConditions)
                     query = query with { Conditions = query.Conditions.Append(new SuggestedCondition(without.Field, without.Comparison, without.Values)).ToList() };
                 else
-                    dropped.Add(Say("Cancelled bookings are included: there are too many conditions to leave them out.",
-                        "Stornierte Buchungen sind enthalten: Es gibt zu viele Bedingungen, um sie auszuschließen."));
+                    dropped.Add(Say($"{leftOut.Rows} are included: there are too many conditions to leave them out.",
+                        $"{leftOut.RowsInGerman} sind enthalten: Es gibt zu viele Bedingungen, um sie auszuschließen."));
             }
 
             // Ours come first: they must not be lost behind a long list from the model

@@ -155,8 +155,8 @@ export function describeLimit(limit: string, noun: string, per?: CatalogField): 
   return first + (noun ? ` ${noun}` : '') + (per ? ` for each ${per.isProperty ? 'hotel' : inSentence(per.label)}` : '');
 }
 
-/** "booking" for one, "bookings" for any other number. */
-export const countedAs = (plural: string, count: number): string => count === 1 ? plural.replace(/s$/, '') : plural;
+/** "booking" for one, "bookings" for any other number; "property" and "properties". */
+export const countedAs = (plural: string, count: number): string => count === 1 ? plural.replace(/ies$/, 'y').replace(/s$/, '') : plural;
 
 /** Whether both show the same columns of groups, or are both lists: then one can take over the order of the other. */
 export function sameShape(a: QueryChoices, b: QueryChoices): boolean {

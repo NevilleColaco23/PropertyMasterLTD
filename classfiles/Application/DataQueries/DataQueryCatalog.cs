@@ -1,10 +1,19 @@
 using System.Globalization;
 using MongoDB.Bson;
+using MongoDB.Bson.Serialization;
+using PropertyMaster.Application.Property.PropertyQueries;
+using PropertyMaster.Application.StaffMaster;
 using PropertyMaster.Domain.Bookings;
 
 namespace PropertyMaster.Application.DataQueries
 {
     public enum DataFieldType { Text, Number, Currency, Date, Choice, Boolean }
+
+    /// <summary>
+    /// Personal details that need more care than other fields: never for the demo guest, no grouping, and an export says
+    /// that it has them. Contact is an email, phone or address; Notes is free text that can hold anything.
+    /// </summary>
+    public enum PrivateData { None, Contact, Notes }
 
     /// <summary>What a comparison needs in a condition's values.</summary>
     public enum ComparisonInput { None, One, Two, Days, List }
@@ -43,7 +52,38 @@ namespace PropertyMaster.Application.DataQueries
 
         /// <summary>A page the user must also be able to view, besides the data set's own.</summary>
         public string? RequiredPage { get; init; }
+
+        public PrivateData Private { get; init; }
+
+        /// <summary>The demo guest never gets it. Always so for private data.</summary>
+        public bool HiddenFromDemoGuest { get; init; }
+
+        /// <summary>
+        /// The expression gives a list of property ids. The pipeline cuts it to the hotels of the query before anything
+        /// else sees it. Grouping by it counts a row once for each of its hotels.
+        /// </summary>
+        public bool IsManyProperties { get; init; }
+
+        /// <summary>The choices are the names of this shared staff list, filled in for each request.</summary>
+        public StaffListKind? StaffList { get; init; }
+
+        /// <summary>A stage the expression needs, put after the scope and only when the field is used.</summary>
+        public BsonDocument? Lookup { get; init; }
+
+        /// <summary>What to tell the user about groups by this field; null when it needs no explanation.</summary>
+        public string? GroupNote { get; init; }
     }
+
+    /// <summary>The names of the shared staff lists, by id. Empty for a user who may not use the staff data.</summary>
+    public sealed record StaffListNames(IReadOnlyDictionary<int, string> Departments, IReadOnlyDictionary<int, string> Positions)
+    {
+        public static readonly StaffListNames None = new(new Dictionary<int, string>(), new Dictionary<int, string>());
+        public IReadOnlyDictionary<int, string> Of(StaffListKind kind) => kind == StaffListKind.Departments ? Departments : Positions;
+    }
+
+    /// <param name="Rows">What the rows are that a question leaves out unless it mentions them: "Cancelled bookings".</param>
+    /// <param name="Condition">The condition that leaves them out.</param>
+    public sealed record LeftOutRows(string Rows, string RowsInGerman, DataDefaultConditionDto Condition);
 
     /// <param name="Page">Route of the page whose view permission opens this data set.</param>
     /// <param name="PropertyIdField">The database field that holds the property id.</param>
@@ -63,8 +103,17 @@ namespace PropertyMaster.Application.DataQueries
         /// <summary>What to tell the user when the split is not by currency.</summary>
         public string? SplitNote { get; init; }
 
-        /// <summary>The condition that leaves out cancelled rows; null when there are none.</summary>
-        public DataDefaultConditionDto? WithoutCancelled { get; init; }
+        /// <summary>Rows such as cancelled bookings that a question leaves out unless it mentions them; null when there are none.</summary>
+        public LeftOutRows? LeftOut { get; init; }
+
+        /// <summary>The scope stage's filter where the data has a rule of its own. Null: the property id is one of the permitted ones.</summary>
+        public Func<IReadOnlyCollection<int>, BsonDocument>? OwnScope { get; init; }
+
+        public BsonDocument Scope(IReadOnlyCollection<int> propertyIds) =>
+            OwnScope?.Invoke(propertyIds) ?? new BsonDocument(PropertyIdField, new BsonDocument("$in", new BsonArray(propertyIds)));
+
+        /// <summary>A short description for the AI; null when the labels say enough.</summary>
+        public string? About { get; init; }
 
         /// <summary>What the page starts with: the usual columns, one condition at most, and the sort field.</summary>
         public IReadOnlyList<string> DefaultColumns { get; init; } = Array.Empty<string>();
@@ -77,7 +126,8 @@ namespace PropertyMaster.Application.DataQueries
 
     /// <summary>
     /// The fixed list of what the Query Builder can read. Everything a client asks for is looked up here by key;
-    /// what is not in the list cannot be asked for. Guest contact details, birth details and ID numbers are left out on purpose.
+    /// what is not in the list cannot be asked for. Never add birth details, ID numbers, passwords, keys, tokens, logs, files,
+    /// private posts or settings: DataQueryPrivacyTests fails then.
     /// </summary>
     public static class DataQueryCatalog
     {
@@ -85,6 +135,11 @@ namespace PropertyMaster.Application.DataQueries
         public const string BookingsPage = "bookingsReport";
         public const string GuestsPage = "guest-master";
         public const string RoomsPage = "rooms-master";
+        public const string StaffPage = "staff-master";
+        public const string PropertiesPage = "property-master";
+
+        /// <summary>Not a page: a right that everyone but the demo guest has. Without it private fields do not exist.</summary>
+        public const string NotTheDemoGuest = "not-the-demo-guest";
 
         /// <summary>The choice for a payment status or source id that is stored but not in the lists below.</summary>
         public const string UnknownKey = "unknown";
@@ -112,6 +167,9 @@ namespace PropertyMaster.Application.DataQueries
             Same(BookingStatuses.Cancelled, "Cancelled")
         };
 
+        private const string RemovedBlock = RoomBlocks.RoomBlockAvailability.Removed;
+        private const string ActiveBlock = "active";
+
         public static IReadOnlyList<DataSetDefinition> DataSets { get; } = new[]
         {
             new DataSetDefinition("bookings", "Bookings", MongoCollections.BookingsCollection, BookingsPage, "propertyId", NotDeleted(), new[]
@@ -136,12 +194,25 @@ namespace PropertyMaster.Application.DataQueries
                 new DataField("balance", "Unpaid balance", DataFieldType.Currency, DataExpressions.Balance()) { CanTotal = true },
                 new DataField("currency", "Currency", DataFieldType.Text, DataExpressions.Text("currency")) { CanGroup = true },
                 new DataField("cancelledOn", "Cancelled on", DataFieldType.Date, DataExpressions.CancelledOn()) { CanGroup = true },
-                new DataField("cancellationReason", "Cancellation reason", DataFieldType.Text, DataExpressions.Text("cancellationReason")) { CanGroup = true }
+                new DataField("cancellationReason", "Cancellation reason", DataFieldType.Text, DataExpressions.Text("cancellationReason")) { CanGroup = true },
+                new DataField("adults", "Adults", DataFieldType.Number, DataExpressions.Number("adults")) { CanGroup = true, CanTotal = true },
+                new DataField("children", "Children", DataFieldType.Number, DataExpressions.Number("children")) { CanGroup = true, CanTotal = true },
+                new DataField("paymentMethod", "Payment method", DataFieldType.Text, DataExpressions.Text("paymentMethod")) { CanGroup = true },
+                new DataField("checkedInOn", "Checked in on", DataFieldType.Date, DataExpressions.Date("checkedInAt")) { CanGroup = true },
+                new DataField("checkedOutOn", "Checked out on", DataFieldType.Date, DataExpressions.Date("checkedOutAt")) { CanGroup = true },
+                // Only stored when a guest left early
+                new DataField("originalCheckOut", "Original check-out", DataFieldType.Date, DataExpressions.Date("scheduledCheckOutDate")) { CanGroup = true },
+                new DataField("lastChanged", "Last changed", DataFieldType.Date, DataExpressions.Date("lastModified")) { CanGroup = true },
+                Notes("specialRequests", "Special requests", DataExpressions.TextOrList("specialRequests")),
+                Notes("remarks", "Remarks", DataExpressions.Text("remarks")),
+                Notes("roomPreferences", "Room preferences", DataExpressions.Text("roomPreferences")),
+                Notes("checkOutNotes", "Check-out notes", DataExpressions.Text("checkOutNotes"))
             })
             {
                 CurrencyField = "currency",
                 SplitField = "currency",
-                WithoutCancelled = new DataDefaultConditionDto("status", "isNoneOf", new[] { "cancelled" }),
+                LeftOut = new LeftOutRows("Cancelled bookings", "Stornierte Buchungen", new DataDefaultConditionDto("status", "isNoneOf", new[] { "cancelled" })),
+                About = "originalCheckOut is filled only when a guest left early. adults and children can be empty; guests is the number of people.",
                 DefaultColumns = new[] { "bookingId", "guestName", "room", "checkIn", "checkOut", "status", "totalPrice", "balance" },
                 DefaultConditions = new[] { new DataDefaultConditionDto("checkIn", "thisMonth", Array.Empty<string>()) },
                 DefaultSort = "checkIn",
@@ -156,7 +227,10 @@ namespace PropertyMaster.Application.DataQueries
                 new DataField("firstName", "First name", DataFieldType.Text, DataExpressions.Text("firstName", "FirstName")),
                 new DataField("lastName", "Last name", DataFieldType.Text, DataExpressions.Text("lastName", "LastName")),
                 new DataField("nationality", "Nationality", DataFieldType.Text, DataExpressions.Text("nationality")) { CanGroup = true },
-                new DataField("needsDetails", "Needs details", DataFieldType.Boolean, DataExpressions.IsTrue("needsDetails")) { CanGroup = true }
+                new DataField("needsDetails", "Needs details", DataFieldType.Boolean, DataExpressions.IsTrue("needsDetails")) { CanGroup = true },
+                Contact("email", "Email", "email"),
+                Contact("phone", "Phone", "phoneNumber"),
+                Contact("address", "Address", "address")
             })
             {
                 DefaultColumns = new[] { "property", "firstName", "lastName", "nationality", "needsDetails" },
@@ -180,6 +254,67 @@ namespace PropertyMaster.Application.DataQueries
                 DefaultColumns = new[] { "property", "code", "name", "type", "sleeps", "nightlyRate", "active" },
                 DefaultSort = "code",
                 Examples = new[] { "Active rooms that sleep 4 or more" }
+            },
+            // The scope is Staff Master's own. Which other hotels a person works in is never shown, not even how many
+            new DataSetDefinition("staff", "Staff", MongoCollections.StaffCollection, StaffPage, "propertyIds", new BsonDocument(), new[]
+            {
+                new DataField("firstName", "First name", DataFieldType.Text, DataExpressions.Text("firstName")),
+                new DataField("lastName", "Last name", DataFieldType.Text, DataExpressions.Text("lastName")),
+                Contact("email", "Email", "email"),
+                Contact("phone", "Phone", "phoneNumber"),
+                new DataField("department", "Department", DataFieldType.Choice, "$departmentId") { StaffList = StaffListKind.Departments, CanGroup = true },
+                new DataField("position", "Position", DataFieldType.Choice, "$positionId") { StaffList = StaffListKind.Positions, CanGroup = true },
+                new DataField("shift", "Shift", DataFieldType.Text, DataExpressions.Text("shift")) { CanGroup = true },
+                new DataField("hireDate", "Hire date", DataFieldType.Date, DataExpressions.Date("hireDate")) { CanGroup = true },
+                new DataField("active", "Active", DataFieldType.Boolean, DataExpressions.IsNotFalse("isActive")) { CanGroup = true },
+                Property("propertyIds") with
+                {
+                    Label = "Properties", IsManyProperties = true, CanSort = false,
+                    GroupNote = "A person who works in more than one of these hotels is counted in each of them."
+                }
+            })
+            {
+                OwnScope = ids => StaffRules.Scope(ids).Render(BsonSerializer.SerializerRegistry.GetSerializer<BsonDocument>(), BsonSerializer.SerializerRegistry),
+                DefaultColumns = new[] { "firstName", "lastName", "department", "position", "shift", "active", "property" },
+                DefaultSort = "lastName",
+                Examples = new[] { "Active staff by department" },
+                About = "People who work in the hotels (employees, not guests). property lists the hotels a person works in. There is nothing about pay or working hours."
+            },
+            new DataSetDefinition("roomBlocks", "Room blocks", MongoCollections.RoomBlocksCollection, BookingsPage, "propertyId", new BsonDocument(), new[]
+            {
+                Property("propertyId"),
+                new DataField("room", "Room", DataFieldType.Text, DataExpressions.Text("roomNumber")) { CanGroup = true },
+                new DataField("start", "Start", DataFieldType.Date, DataExpressions.Date("startDate")) { CanGroup = true },
+                new DataField("end", "End", DataFieldType.Date, DataExpressions.Date("endDate")) { CanGroup = true },
+                new DataField("nights", "Nights", DataFieldType.Number, DataExpressions.Nights(DataExpressions.Date("startDate"), DataExpressions.Date("endDate"))) { CanGroup = true, CanTotal = true },
+                new DataField("reason", "Reason", DataFieldType.Text, DataExpressions.Text("reason")) { CanGroup = true },
+                // As the API of the blocks: everything that is not removed is active
+                new DataField("status", "Status", DataFieldType.Choice, DataExpressions.IsOrElse("status", RemovedBlock, ActiveBlock))
+                    { Choices = new[] { Same(ActiveBlock, "Active"), Same(RemovedBlock, "Removed") }, CanGroup = true }
+            })
+            {
+                LeftOut = new LeftOutRows("Removed room blocks", "Entfernte Zimmersperren", new DataDefaultConditionDto("status", "isAnyOf", new[] { ActiveBlock })),
+                DefaultColumns = new[] { "property", "room", "start", "end", "nights", "reason", "status" },
+                DefaultConditions = new[] { new DataDefaultConditionDto("status", "isAnyOf", new[] { ActiveBlock }) },
+                DefaultSort = "start",
+                Examples = new[] { "Rooms blocked in the next 30 days" },
+                About = "Periods in which a room cannot be booked, for example for repairs. end is the day the room is free again. A period without saying which date means start."
+            },
+            // Property Master itself lists every hotel; here only the user's own
+            new DataSetDefinition("properties", "Properties", MongoCollections.PropertyCollection, PropertiesPage, "_id", NotDeleted(), new[]
+            {
+                Property("_id") with { Label = "Name" },
+                // People ask for access to a hotel with its code
+                new DataField("code", "Code", DataFieldType.Text, DataExpressions.Text("PropertyCode")) { HiddenFromDemoGuest = true },
+                new DataField("active", "Active", DataFieldType.Boolean, DataExpressions.IsTrue("Active")) { CanGroup = true },
+                new DataField("createdOn", "Created on", DataFieldType.Date, DataExpressions.Date("CreatedAt")) { CanGroup = true },
+                new DataField("rooms", "Rooms", DataFieldType.Number, DataExpressions.SizeOf("Rooms")) { CanGroup = true, CanTotal = true, Lookup = PropertyRoomsLookup.Stage() }
+            })
+            {
+                DefaultColumns = new[] { "property", "code", "active", "createdOn", "rooms" },
+                DefaultSort = "property",
+                Examples = new[] { "Hotels with more than 20 rooms" },
+                About = "The hotels themselves. rooms is the number of active rooms."
             }
         };
 
@@ -224,33 +359,39 @@ namespace PropertyMaster.Application.DataQueries
 
         /// <summary>The pages that decide what the user gets of a data set: its own and those its fields ask for.</summary>
         public static IEnumerable<string> PagesOf(DataSetDefinition dataSet) =>
-            dataSet.Fields.Select(f => f.RequiredPage).OfType<string>().Prepend(dataSet.Page).Distinct();
+            dataSet.Fields.Select(f => f.RequiredPage).OfType<string>().Prepend(dataSet.Page).Append(NotTheDemoGuest).Distinct();
 
         /// <summary>
         /// The data set as this user may use it: without the fields they may not see, and with their own hotels as
         /// the property choices. Columns, conditions and sorting are all looked up in the result.
         /// </summary>
         /// <param name="hotels">Names of the user's permitted properties, by id.</param>
-        public static DataSetDefinition ForUser(DataSetDefinition dataSet, IReadOnlyCollection<string> viewablePages, IReadOnlyDictionary<int, string> hotels)
+        /// <param name="staffLists">Needed for the departments and positions of the staff data.</param>
+        public static DataSetDefinition ForUser(DataSetDefinition dataSet, IReadOnlyCollection<string> viewablePages, IReadOnlyDictionary<int, string> hotels,
+            StaffListNames? staffLists = null)
         {
-            var choices = hotels.OrderBy(h => h.Value, StringComparer.OrdinalIgnoreCase).ThenBy(h => h.Key)
+            static List<DataChoice> Named(IReadOnlyDictionary<int, string> names) => names.OrderBy(h => h.Value, StringComparer.OrdinalIgnoreCase).ThenBy(h => h.Key)
                 .Select(h => new DataChoice(h.Key.ToString(CultureInfo.InvariantCulture), h.Value, h.Key)).ToList();
+            var choices = Named(hotels);
+            DataField FromList(DataField field, IReadOnlyDictionary<int, string> names) =>
+                field with { Choices = Named(names), Expression = DataExpressions.Known(field.Expression, names.Keys) };
             return dataSet with
             {
                 Fields = dataSet.Fields
                     .Where(f => f.RequiredPage == null || viewablePages.Contains(f.RequiredPage))
-                    .Select(f => f.IsProperty ? f with { Choices = choices } : f)
+                    .Where(f => (f.Private == PrivateData.None && !f.HiddenFromDemoGuest) || viewablePages.Contains(NotTheDemoGuest))
+                    .Select(f => f.IsProperty ? f with { Choices = choices } : f.StaffList is { } list ? FromList(f, (staffLists ?? StaffListNames.None).Of(list)) : f)
                     .ToList()
             };
         }
 
         /// <summary>What the client may know: keys, labels and types, without anything about the database.</summary>
-        public static DataCatalogDto Describe(IReadOnlyCollection<string> viewablePages, IReadOnlyDictionary<int, string> hotels) => new(
-            DataSets.Where(s => viewablePages.Contains(s.Page)).Select(s => ForUser(s, viewablePages, hotels))
+        public static DataCatalogDto Describe(IReadOnlyCollection<string> viewablePages, IReadOnlyDictionary<int, string> hotels, StaffListNames? staffLists = null) => new(
+            DataSets.Where(s => viewablePages.Contains(s.Page)).Select(s => ForUser(s, viewablePages, hotels, staffLists))
                 .Select(s => new DataSetDto(s.Key, s.Label, s.Fields.Select(f => new DataFieldDto(
                     f.Key, f.Label, Name(f.Type), f.CanFilter, f.CanSort, f.CanGroup, f.CanTotal, f.IsProperty,
-                    f.Choices.Select(c => new DataChoiceDto(c.Key, c.Label)).ToList())).ToList(), s.CurrencyField, s.SplitField, s.SplitNote,
-                    s.WithoutCancelled, Defaults(s), s.Examples))
+                    f.Choices.Select(c => new DataChoiceDto(c.Key, c.Label)).ToList(), f.GroupNote)).ToList(), s.CurrencyField, s.SplitField, s.SplitNote,
+                    s.LeftOut?.Condition, Defaults(s), s.Examples, s.LeftOut?.Rows, s.About))
                 .ToList(),
             Comparisons.ToDictionary(c => Name(c.Key), c => (IReadOnlyList<DataComparisonDto>)c.Value
                 .Select(x => new DataComparisonDto(x.Key, x.Label, x.Input.ToString().ToLowerInvariant(), x.Sentence, x.Excludes)).ToList()),
@@ -274,6 +415,13 @@ namespace PropertyMaster.Application.DataQueries
 
         private static DataField Property(string databaseField) =>
             new("property", "Property", DataFieldType.Choice, "$" + databaseField) { IsProperty = true, CanGroup = true };
+
+        private static DataField Contact(string key, string label, string databaseField) =>
+            new(key, label, DataFieldType.Text, DataExpressions.Text(databaseField)) { Private = PrivateData.Contact };
+
+        /// <summary>Free text about a guest, so it also needs the page with the guests' details.</summary>
+        private static DataField Notes(string key, string label, BsonValue expression) =>
+            new(key, label, DataFieldType.Text, expression) { Private = PrivateData.Notes, RequiredPage = GuestsPage };
 
         private static DataField MasterId(string key, string label, string databaseField, (long Id, string Key, string Label)[] known) =>
             new(key, label, DataFieldType.Choice, DataExpressions.MasterId(databaseField, known.Select(k => (k.Id, k.Key))))

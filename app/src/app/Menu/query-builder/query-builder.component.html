@@ -125,7 +125,7 @@
             @if (!pending()) {
               @if (cancelledIncluded()) {
                 <p class="note changed cancelled-note" role="status">
-                  <mat-icon>info</mat-icon> Cancelled bookings are included.
+                  <mat-icon>info</mat-icon> {{ leftOutRows() }} are included.
                   @if (canLeaveOutCancelled()) { <button type="button" class="link-btn" (click)="leaveOutCancelled()">Leave them out</button> }
                 </p>
               }

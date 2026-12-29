@@ -177,7 +177,21 @@ export class QueryBuilderComponent implements OnInit {
     // The first ones of a single hotel are kept apart from nothing
     const apart = !shown.request.limit || new Set(shown.result.rows.map(r => split && r[split.key])).size > 1;
     if (dataSet?.splitNote && split && apart) notes.push(dataSet.splitNote);
+    const overlap = this.overlap();
+    if (overlap) notes.push(overlap);
     return notes;
+  });
+  /** The note about groups that share rows, such as staff who work in two hotels. Empty when each row is in one group. */
+  private readonly overlap = computed(() => {
+    const catalog = this.catalog(), shown = this.shown(), groups = this.shownGroups();
+    if (!catalog || !shown || !groups) return '';
+    const field = groups.by.map(g => findField(catalog, shown.request.dataSet, g.field)).find(f => f?.groupNote);
+    return field && new Set(shown.result.rows.map(r => r[field.key])).size > 1 ? field.groupNote! : '';
+  });
+  /** What the results have although nobody asked for it: "Cancelled bookings". */
+  readonly leftOutRows = computed(() => {
+    const catalog = this.catalog(), shown = this.shown();
+    return (catalog && shown && findDataSet(catalog, shown.request.dataSet)?.leftOutRows) || 'Cancelled bookings';
   });
   /** Cancelled rows count in these totals and nobody asked for them. */
   readonly cancelledIncluded = computed(() => {
@@ -246,7 +260,7 @@ export class QueryBuilderComponent implements OnInit {
     const { columns, rows, hasMore } = shown.result, column = (key: string | undefined) => columns.find(c => c.key === key);
     return {
       rows, by: groups.by.flatMap(g => column(g.field) ?? []), totals: groups.totals.flatMap(t => { const c = column(totalKey(t)); return c ? [{ column: c, kind: t.kind }] : []; }),
-      limited: this.limited(),
+      noShares: this.limited() || !!this.overlap(),
       split: column(splitOf(catalog, shown.request.dataSet, groups.totals)?.key) ?? null, hasMore: !!hasMore
     };
   });

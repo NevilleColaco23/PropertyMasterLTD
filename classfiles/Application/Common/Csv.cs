@@ -13,8 +13,23 @@ namespace PropertyMaster.Application.Common
         public static string Cell(string? value)
         {
             value ??= "";
-            if (value.Length > 0 && "=+-@\t\r".Contains(value[0]) && !double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
-                value = "'" + value;
+            return StartsLikeAFormula(value) && !double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _) ? TextCell(value) : Quoted(value);
+        }
+
+        /// <summary>
+        /// As <see cref="Cell"/>, for text that is never a number, such as a phone number: Excel would show "+49301234567"
+        /// as 4.93E+10, so it gets the apostrophe too.
+        /// </summary>
+        public static string TextCell(string? value)
+        {
+            value ??= "";
+            return Quoted(StartsLikeAFormula(value) ? "'" + value : value);
+        }
+
+        private static bool StartsLikeAFormula(string value) => value.Length > 0 && "=+-@\t\r".Contains(value[0]);
+
+        private static string Quoted(string value)
+        {
             return value.IndexOfAny(new[] { ',', '"', '\r', '\n' }) >= 0 ? "\"" + value.Replace("\"", "\"\"") + "\"" : value;
         }
 

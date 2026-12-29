@@ -25,6 +25,10 @@ namespace PropertyMaster.Application.DataQueries
             if (value.IsBsonNull) return null;
             if (field.IsGuestName) return guestNames.GetValueOrDefault(value.ToInt64());
 
+            // A person's hotels, by name. In groups it is one of them
+            if (value.IsBsonArray)
+                return string.Join(", ", field.Choices.Where(c => value.AsBsonArray.Any(v => v == c.Value)).Select(c => c.Label));
+
             return field.Type switch
             {
                 DataFieldType.Number => value.ToDouble(),

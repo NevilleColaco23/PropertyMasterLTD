@@ -21,6 +21,8 @@ export interface CatalogField {
   /** The choices are the user's hotels, with the property id as key. */
   isProperty: boolean;
   choices: CatalogChoice[];
+  /** What to tell the user about groups by this field: one row counts in more than one of them. */
+  groupNote?: string | null;
 }
 export interface CatalogDataSet {
   key: string;
@@ -32,8 +34,10 @@ export interface CatalogDataSet {
   splitField: string | null;
   /** What to tell the user about that; null when it needs no explanation. */
   splitNote: string | null;
-  /** The condition that leaves out cancelled rows; null when there are none. */
+  /** The condition that leaves out cancelled bookings or removed room blocks; null when there are none. */
   withoutCancelled: { field: string; comparison: string; values: string[] } | null;
+  /** What that condition leaves out: "Cancelled bookings". */
+  leftOutRows?: string | null;
   defaults: {
     columns: string[];
     conditions: { field: string; comparison: string; values: string[] }[];

@@ -163,14 +163,14 @@ export const QUERY_BUILDER_HELP: HelpGuideData = {
         'Check the line "Understood as". It says exactly what the list shows. If it is not what you meant, say it differently or press Change by hand.'
       ],
       bullets: [
-        'Cancelled bookings are left out unless you mention them or ask for a status. "Understood as" then says "status is not Cancelled". To see them too, write "including cancelled", or remove that condition by hand.',
+        'Cancelled bookings and removed room blocks are left out unless you mention them or ask for a status. "Understood as" then says "status is not Cancelled" or "status is Active". To see them too, write "including cancelled" or "including removed", or remove that condition by hand.',
         'You can ask for only the first ones: "only show me 2 bookings of this month", "the 5 highest unpaid balances", "the last 10 bookings" or "top 3 sources by revenue". Without an order you get the newest records first.',
         'If a part could not be used, the page names it and waits. Show anyway leaves that part out, so the list can be longer than you expect, or have other rows.',
         'If you name a hotel that is not in your selection, you can add it with one button. This changes the selection for the whole app.',
         'Each sentence counts as one of your assistant messages for today, together with the chat. Sorting, changing the page and choices by hand do not count.',
         'If the assistant is not available or your messages are used up, you can still make all choices by hand.'
       ],
-      note: 'Your sentence is sent to the AI service, with the names of the fields and of your hotels. Bookings, guests and results are not sent. Please do not type personal details.'
+      note: 'Your sentence is sent to the AI service, with the names of the fields and of your hotels, and of up to 50 departments and 50 positions if you can use the staff data. Bookings, guests, staff and results are not sent. Please do not type personal details.'
     },
     {
       id: 'steps', title: 'Make the choices by hand', icon: 'manage_search',
@@ -195,12 +195,25 @@ export const QUERY_BUILDER_HELP: HelpGuideData = {
       bullets: [
         'You can also ask in your own words, for example "Revenue per month". That is the total price by check-in date, as in the Revenue report.',
         'Different currencies are never added up: amounts have one row for each currency, and are sorted within it. Room rates have no currency, so they are shown for each hotel separately.',
-        'When cancelled bookings are in the totals, a note says so. Leave them out adds the condition for you.',
+        'When cancelled bookings or removed room blocks are in the totals, a note says so. Leave them out adds the condition for you.',
+        'Staff grouped by property: a person who works in more than one of your hotels is counted in each of them. A note says so, and no shares of the total are shown.',
         'The chart shows one total and one currency at a time, and at most the 20 highest bars. The table has all groups.',
         'With Show only the first, amounts are never ranked across currencies: "the first 3" are the first 3 for each currency, and for room rates the first 3 for each hotel. Shares of the total are not shown then, because the other groups are missing.',
         'You see at most 1,000 groups. If there are more, a note tells you.',
         '"(blank)" is the group of rows without a value.'
       ]
+    },
+    {
+      id: 'data', title: 'What you can ask for', icon: 'dataset',
+      bullets: [
+        'Bookings, with guests, dates, prices, payment and status.',
+        'Guests, Rooms and Properties. Properties shows your own hotels with the number of active rooms.',
+        'Staff: name, contact details, department, position, shift, hire date and hotels. You see only people who work in your hotels, and only your hotels in their list.',
+        'Room blocks: the periods in which a room cannot be booked, with the reason. End is the day the room is free again. The list starts with active blocks. Remove that condition to see removed ones too.',
+        'Email, phone and address, and free text such as special requests and remarks, are not shown until you choose those columns. They cannot be grouped. The free text also needs access to Guest Master.',
+        'Identity documents, birth details, passwords and private posts are never available here.'
+      ],
+      note: 'The demo login sees the demo property only, without contact details and free text.'
     },
     {
       id: 'conditions', title: 'Conditions', icon: 'filter_alt',
@@ -258,6 +271,7 @@ export const QUERY_BUILDER_HELP: HelpGuideData = {
         'Export CSV downloads all rows of the results, not only the page you see, with the same columns and order.',
         'The file has at most 10,000 rows, or 1,000 groups. If there are more, the page tells you. Add conditions to make smaller files.',
         'Amounts are plain numbers, so the file also has a Currency column when there is one.',
+        'A file with email, phone, address or guest notes is mentioned in the activity log, without the details themselves. Phone numbers that start with + get an apostrophe in front, so a spreadsheet does not change them.',
         'If your choices have changed, press Run first. An export counts as one query for the limit per minute.'
       ]
     },
@@ -265,7 +279,7 @@ export const QUERY_BUILDER_HELP: HelpGuideData = {
       id: 'missing', title: 'Something is missing', icon: 'help_center',
       bullets: [
         'The query covers the properties you have selected. Use Change Properties in the top bar to switch.',
-        'Bookings, guests and rooms each need access to their own page. An administrator sets this in Menu Access Mapping.',
+        'Bookings, guests, rooms, staff and properties each need access to their own page. Room blocks need access to Bookings. An administrator sets this in Menu Access Mapping.',
         'If a query takes too long, add a condition. After many queries in a minute you have to wait a moment.'
       ]
     }

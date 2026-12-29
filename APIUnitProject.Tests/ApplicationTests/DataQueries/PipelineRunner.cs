@@ -11,7 +11,8 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
     /// </summary>
     internal static class PipelineRunner
     {
-        public static List<BsonDocument> Run(IEnumerable<BsonDocument> pipeline, IEnumerable<BsonDocument> documents)
+        /// <param name="collections">Where a $lookup finds its documents.</param>
+        public static List<BsonDocument> Run(IEnumerable<BsonDocument> pipeline, IEnumerable<BsonDocument> documents, Func<string, IEnumerable<BsonDocument>>? collections = null)
         {
             foreach (var stage in pipeline)
             {
@@ -31,7 +32,20 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
                     "$limit" => documents.Take(arg.ToInt32()),
                     "$skip" => documents.Skip(arg.ToInt32()),
                     "$count" => documents.Any() ? new[] { new BsonDocument(arg.AsString, documents.Count()) } : Array.Empty<BsonDocument>(),
-                    "$facet" => new[] { new BsonDocument(arg.AsBsonDocument.Select(f => new BsonElement(f.Name, new BsonArray(Run(f.Value.AsBsonArray.Select(s => s.AsBsonDocument), documents))))) },
+                    "$facet" => new[] { new BsonDocument(arg.AsBsonDocument.Select(f => new BsonElement(f.Name, new BsonArray(Run(f.Value.AsBsonArray.Select(s => s.AsBsonDocument), documents, collections))))) },
+                    // The variables of "let" are found as fields named "$name", which is what "$$name" asks for
+                    "$lookup" => documents.Select(d =>
+                    {
+                        var variables = arg["let"].AsBsonDocument.Select(v => new BsonElement("$" + v.Name, ExpressionEvaluator.Eval(v.Value, d) ?? BsonNull.Value)).ToList();
+                        var from = collections!(arg["from"].AsString).Select(x => new BsonDocument(x).AddRange(variables));
+                        return new BsonDocument(d).Set(arg["as"].AsString, new BsonArray(Run(arg["pipeline"].AsBsonArray.Select(s => s.AsBsonDocument), from, collections)));
+                    }),
+                    "$unwind" when arg["preserveNullAndEmptyArrays"].AsBoolean => documents.SelectMany(d =>
+                    {
+                        var name = arg["path"].AsString[1..];
+                        return d.GetValue(name, BsonNull.Value) is not BsonArray list ? new[] { d }
+                            : list.Count == 0 ? new[] { new BsonDocument(d.Where(e => e.Name != name)) } : list.Select(v => new BsonDocument(d).Set(name, v));
+                    }),
                     _ => throw new NotSupportedException(name)
                 }).ToList();
             }
@@ -60,6 +74,33 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
             var database = new Mock<IMongoDatabase>();
             database.Setup(d => d.GetCollection<BsonDocument>(It.IsAny<string>(), null)).Returns(data.Object);
             database.Setup(d => d.GetCollection<BsonDocument>(MongoCollections.PropertyCollection, null)).Returns(hotels.Object);
+            return database.Object;
+        }
+
+        /// <summary>A database with these collections, by name. Any other name fails the test. Filters and pipelines are really applied.</summary>
+        /// <param name="asked">Gets the collection and the pipeline of every aggregation.</param>
+        public static IMongoDatabase DatabaseOf(Dictionary<string, BsonDocument[]> collections, Action<string, List<BsonDocument>>? asked = null)
+        {
+            var registry = MongoDB.Bson.Serialization.BsonSerializer.SerializerRegistry;
+            var database = new Mock<IMongoDatabase>(MockBehavior.Strict);
+            foreach (var (name, documents) in collections)
+            {
+                var data = new Mock<IMongoCollection<BsonDocument>>();
+                data.Setup(c => c.AggregateAsync(It.IsAny<PipelineDefinition<BsonDocument, BsonDocument>>(), It.IsAny<AggregateOptions>(), It.IsAny<CancellationToken>()))
+                    .ReturnsAsync((PipelineDefinition<BsonDocument, BsonDocument> p, AggregateOptions _, CancellationToken _) =>
+                    {
+                        var stages = p.Render(registry.GetSerializer<BsonDocument>(), registry).Documents.ToList();
+                        asked?.Invoke(name, stages);
+                        return Cursor(Run(stages, documents, from => collections[from]));
+                    });
+                data.Setup(c => c.FindAsync(It.IsAny<FilterDefinition<BsonDocument>>(), It.IsAny<FindOptions<BsonDocument, BsonDocument>>(), It.IsAny<CancellationToken>()))
+                    .ReturnsAsync((FilterDefinition<BsonDocument> f, FindOptions<BsonDocument, BsonDocument> _, CancellationToken _) =>
+                    {
+                        var filter = f.Render(registry.GetSerializer<BsonDocument>(), registry);
+                        return Cursor(documents.Where(d => Matches(filter, d)).ToList());
+                    });
+                database.Setup(d => d.GetCollection<BsonDocument>(name, null)).Returns(data.Object);
+            }
             return database.Object;
         }
 
@@ -93,11 +134,17 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
         {
             if (e.Name == "$and") return e.Value.AsBsonArray.All(x => Matches(x.AsBsonDocument, d));
             if (e.Name == "$or") return e.Value.AsBsonArray.Any(x => Matches(x.AsBsonDocument, d));
+            if (e.Name == "$expr") return ExpressionEvaluator.Eval(e.Value, d) is { IsBoolean: true, AsBoolean: true };
             var value = d.GetValue(e.Name, BsonNull.Value);
-            return e.Value.AsBsonDocument.All(test => test.Name switch
+            // As in MongoDB, a list matches when one of its values does
+            var values = value is BsonArray list ? list.ToList() : new List<BsonValue> { value };
+            if (e.Value is BsonRegularExpression pattern) return values.Any(v => v.IsString && pattern.ToRegex().IsMatch(v.AsString));
+            if (e.Value is not BsonDocument tests) return values.Any(v => v.CompareTo(e.Value) == 0);
+            return tests.All(test => test.Name switch
             {
-                "$in" => test.Value.AsBsonArray.Any(x => x.CompareTo(value) == 0),
-                "$nin" => test.Value.AsBsonArray.All(x => x.CompareTo(value) != 0),
+                "$in" => test.Value.AsBsonArray.Any(x => values.Any(v => x.CompareTo(v) == 0)),
+                "$nin" => test.Value.AsBsonArray.All(x => values.All(v => x.CompareTo(v) != 0)),
+                "$exists" => d.Contains(e.Name) == test.Value.AsBoolean,
                 "$ne" => test.Value.CompareTo(value) != 0,
                 "$gte" => !value.IsBsonNull && value.CompareTo(test.Value) >= 0,
                 "$lt" => !value.IsBsonNull && value.CompareTo(test.Value) < 0,

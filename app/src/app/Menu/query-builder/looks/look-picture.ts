@@ -24,8 +24,8 @@ export interface PictureGrouping {
   split: QueryColumn | null;
   /** There are more groups than these. */
   hasMore: boolean;
-  /** The user asked for only the first ones: these are not the whole, so they have no shares. */
-  limited?: boolean;
+  /** The groups are not parts of a whole: the user asked for only the first ones, or a row counts in more than one group. */
+  noShares?: boolean;
 }
 
 /** Everything a picture gets from the page. */

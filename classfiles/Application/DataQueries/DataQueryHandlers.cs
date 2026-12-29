@@ -1,6 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
 using PropertyMaster.Application.Common.Exceptions;
+using PropertyMaster.Application.StaffMaster;
 
 namespace PropertyMaster.Application.DataQueries
 {
@@ -22,6 +23,9 @@ namespace PropertyMaster.Application.DataQueries
     /// <param name="Limit">The most rows a file of this query can have.</param>
     public sealed record DataQueryExport(string DataSet, string Label, string Csv, int Rows, bool HasMore, int Limit = DataQueryHandlers.MaxExportRows)
     {
+        /// <summary>The kinds of private data among the columns of a file that has rows.</summary>
+        public IReadOnlyList<PrivateData> Private { get; init; } = Array.Empty<PrivateData>();
+
         /// <summary>The response header that tells the page the file is not the whole answer. Its value is the row limit.</summary>
         public const string LimitedHeader = "X-Export-Limited";
     }
@@ -47,7 +51,7 @@ namespace PropertyMaster.Application.DataQueries
         }
 
         public async Task<DataCatalogDto> Handle(GetDataCatalogQuery request, CancellationToken ct) =>
-            DataQueryCatalog.Describe(request.ViewablePages, await HotelNames(_database, request.PermittedPropertyIds, ct));
+            DataQueryCatalog.Describe(request.ViewablePages, await HotelNames(_database, request.PermittedPropertyIds, ct), await StaffLists(_database, request.ViewablePages, ct));
 
         public async Task<DataQueryResult> Handle(RunDataQuery query, CancellationToken ct)
         {
@@ -74,7 +78,8 @@ namespace PropertyMaster.Application.DataQueries
             var hotels = scope.Count == 0
                 ? query.PermittedPropertyIds.Distinct().ToDictionary(id => id, NameOf)
                 : await HotelNames(_database, query.PermittedPropertyIds, ct);
-            return (DataQueryValidator.Validate(query.Request, DataQueryCatalog.ForUser(dataSet, query.ViewablePages, hotels), DateTime.UtcNow), scope);
+            var lists = dataSet.Fields.Any(f => f.StaffList != null) ? await StaffLists(_database, query.ViewablePages, ct) : StaffListNames.None;
+            return (DataQueryValidator.Validate(query.Request, DataQueryCatalog.ForUser(dataSet, query.ViewablePages, hotels, lists), DateTime.UtcNow), scope);
         }
 
         /// <summary>Turns an error of the database into one that can be shown and logged.</summary>
@@ -193,7 +198,10 @@ namespace PropertyMaster.Application.DataQueries
         {
             var limit = ExportLimit(plan);
             var rows = documents.Take(limit).ToList();
-            return new(plan.DataSet.Key, plan.DataSet.Label, DataQueryCsv.Build(plan, rows, guestNames), rows.Count, documents.Count > limit, limit);
+            return new(plan.DataSet.Key, plan.DataSet.Label, DataQueryCsv.Build(plan, rows, guestNames), rows.Count, documents.Count > limit, limit)
+            {
+                Private = rows.Count == 0 ? Array.Empty<PrivateData>() : plan.Columns.Select(c => c.Private).Where(p => p != PrivateData.None).Distinct().Order().ToList()
+            };
         }
 
         private async Task<List<BsonDocument>> Read(DataQueryPlan plan, List<BsonDocument> pipeline, CancellationToken ct, TimeSpan? time = null)
@@ -241,6 +249,21 @@ namespace PropertyMaster.Application.DataQueries
                 if (Text(property, "Name") is { Length: > 0 } name && hotels.ContainsKey(property["_id"].ToInt32()))
                     hotels[property["_id"].ToInt32()] = name;
             return hotels;
+        }
+
+        /// <summary>The departments and positions, also inactive ones that staff can still have. Read only for users who may use the staff data.</summary>
+        internal static async Task<StaffListNames> StaffLists(IMongoDatabase database, IReadOnlyCollection<string> viewablePages, CancellationToken ct)
+        {
+            if (!viewablePages.Contains(DataQueryCatalog.StaffPage)) return StaffListNames.None;
+
+            async Task<Dictionary<int, string>> Names(StaffListKind kind)
+            {
+                using var cursor = await database.GetCollection<BsonDocument>(StaffMaster.StaffLists.Collection(kind))
+                    .FindAsync(Builders<BsonDocument>.Filter.Empty, cancellationToken: ct);
+                return (await cursor.ToListAsync(ct)).Where(d => d["_id"].IsNumeric && Text(d, "name").Length > 0)
+                    .ToDictionary(d => d["_id"].ToInt32(), d => Text(d, "name"));
+            }
+            return new(await Names(StaffListKind.Departments), await Names(StaffListKind.Positions));
         }
 
         private static string NameOf(int propertyId) => $"Property {propertyId}";

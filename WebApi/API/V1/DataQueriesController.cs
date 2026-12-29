@@ -71,9 +71,16 @@ namespace PropertyMaster.WebApi.API.V1
 
             var export = await _mediator.Send(new ExportDataQuery(query), cancellationToken);
             activity.Describe("exported", "export", export.Label, "",
-                string.Create(CultureInfo.InvariantCulture, $"{export.Label} from the Query Builder ({export.Rows:N0} {(export.Rows == 1 ? "row" : "rows")})"));
+                string.Create(CultureInfo.InvariantCulture, $"{export.Label} from the Query Builder ({export.Rows:N0} {(export.Rows == 1 ? "row" : "rows")}{WithPrivateData(export)})"));
             if (export.HasMore) Response.Headers[DataQueryExport.LimitedHeader] = export.Limit.ToString(CultureInfo.InvariantCulture);
             return File(Csv.File(export.Csv), "text/csv; charset=utf-8", $"{export.DataSet}_{DateTime.UtcNow:yyyy-MM-dd}.csv");
+        }
+
+        /// <summary>Which kinds of private data the file has, never the data itself.</summary>
+        private static string WithPrivateData(DataQueryExport export)
+        {
+            var kinds = export.Private.Select(p => p == PrivateData.Contact ? "contact details" : "guest notes").ToList();
+            return kinds.Count == 0 ? "" : $", with {string.Join(" and ", kinds)}";
         }
 
         /// <summary>The checks a run and an export have in common: both pages, and only properties of the user's own.</summary>

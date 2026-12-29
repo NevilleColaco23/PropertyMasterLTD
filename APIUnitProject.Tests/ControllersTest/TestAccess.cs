@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using PropertyMaster.Application.Common.MenuPermissions;
+using PropertyMaster.Application.StaffMaster;
 using PropertyMaster.WebApi.API.V1;
 
 namespace APIUnitProject.Tests.ControllersTest
@@ -27,6 +28,14 @@ namespace APIUnitProject.Tests.ControllersTest
             guard.Setup(g => g.ForAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
                  .ReturnsAsync(access);
             return guard;
+        }
+
+        /// <summary>Staff Master's own access rule, answering the same for every user.</summary>
+        public static IStaffMasterAccess StaffPage(bool canView)
+        {
+            var staff = new Mock<IStaffMasterAccess>();
+            staff.Setup(s => s.ForUser(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(new StaffAccess(canView, false, false, Array.Empty<int>()));
+            return staff.Object;
         }
 
         /// <summary>A property scope that allows the given properties.</summary>

@@ -1,4 +1,4 @@
-import { formatGroup, formatValue, localToday } from '../../query-builder.logic';
+import { countedAs, formatGroup, formatValue, localToday } from '../../query-builder.logic';
 import { QueryColumn, QueryRow } from '../../query-builder.service';
 import { PictureGrouping, PictureInput, PicturePage } from '../look-picture';
 
@@ -144,7 +144,7 @@ function groupChart(input: PictureInput, grouping: PictureGrouping): Chart | nul
   const blocks = total.kind === 'count', { column } = total;
   const about = (row: QueryRow): Headline => {
     const value = row[column.key], number = formatValue(value, column.format, currency(row)) || '–';
-    if (blocks) return { number, text: `${value === 1 ? counted.replace(/s$/, '') : counted} · ${name(row)}` };
+    if (blocks) return { number, text: `${countedAs(counted, value === 1 ? 1 : 2)} · ${name(row)}` };
     return { number, text: name(row) + (lacksCurrency(column, currency(row)) ? ', no currency' : '') };
   };
 

@@ -9,7 +9,7 @@ import { AuthService } from '../../../core/auth/services/auth.service';
 import { setAccessToken } from '../../../core/auth/token-store';
 import { QueryBuilderComponent } from '../query-builder.component';
 import { QueryRow, SavedQuery } from '../query-builder.service';
-import { testCatalog, testResult, testSuggestion } from '../query-builder.testing';
+import { testCatalog, testCatalogWithMore, testResult, testSuggestion } from '../query-builder.testing';
 import { ANIMATED_ROWS, LookPicture, PictureInput, ROW_TIMES } from './look-picture';
 import { ORB_RENDERER } from './ai-orb/orb-renderer';
 import { LOOKS, LookColors, ORB, lookKey, rememberLook, rememberedLook } from './looks';
@@ -104,6 +104,50 @@ describe('Query Builder looks', () => {
       });
       expect(get('.limited-count').textContent).withContext(look.key).toBe('2 of 3 groups');
       expect(page().textContent).withContext(look.key).not.toMatch(/\d%|of the total|More than/);
+      fixture.destroy();
+    }
+  });
+
+  it('every look works with staff, room blocks and properties, and groups that share people have no shares', async () => {
+    const text = (key: string, label: string) => ({ key, label, format: 'text' }), number = (key: string, label: string) => ({ key, label, format: 'number' });
+    const count = { groupBy: [{ field: 'hotel', by: null }], totals: [{ kind: 'count', field: null }], columns: [], conditions: [] };
+    for (const look of LOOKS) {
+      localStorage.setItem(lookKey(), look.key);
+      fixture = TestBed.createComponent(QueryBuilderComponent);
+      detect();
+      backend.expectOne('/api/DataQueries/catalog').flush(testCatalogWithMore());
+      detect();
+      await look.picture?.().catch(() => null);
+      await settle();
+      const rooms = () => backend.match(r => r.url === '/api/RoomsMaster').forEach(r => r.flush({ rooms: [{ roomCode: '101' }, { roomCode: '102' }] }));
+      rooms();
+      const show = async (query: object, result: object) => {
+        fixture.componentInstance.text.set('something new');
+        fixture.componentInstance.ask();
+        backend.expectOne('/api/DataQueries/suggest').flush(testSuggestion({ conditions: [], ...query }));
+        backend.expectOne('/api/DataQueries/run').flush(testResult(result));
+        detect(); await settle(); rooms(); detect(); await settle();
+        expect(get('.results tbody tr')).withContext(look.key).not.toBeNull();
+      };
+      const oneHotel = look.key === 'hotel-windows' || look.key === 'hotel-3d';
+
+      await show({ dataSet: 'staff', columns: ['name', 'team', 'hotel'] }, {
+        columns: [text('name', 'First name'), text('team', 'Department'), text('hotel', 'Properties')], rows: [{ name: 'Ann', team: 'Kitchen', hotel: 'Alpine Lodge, Sea View' }], total: 1
+      });
+      if (oneHotel) expect(fixture.componentInstance.stage().note).withContext(`${look.key}: staff have no room`).toContain('can show only results with rooms');
+
+      await show({ dataSet: 'staff', ...count }, { columns: [text('hotel', 'Properties'), number('count', 'Count')], rows: [{ hotel: 'Alpine Lodge', count: 2 }, { hotel: 'Sea View', count: 3 }], total: 2 });
+      expect(get('.group-note').textContent).withContext(look.key).toContain('counted in each of them');
+      expect(page().textContent).withContext(look.key).not.toMatch(/\d%|of the total/);
+
+      await show({ dataSet: 'roomBlocks', columns: ['room', 'start'] }, {
+        columns: [text('room', 'Room'), { key: 'start', label: 'Start', format: 'date' }], rows: [{ room: '101', start: '2026-03-01' }], total: 1
+      });
+      if (look.key === 'hotel-windows') expect([fixture.componentInstance.stage().replaced, lit()]).toEqual([false, ['101']]);
+
+      await show({ dataSet: 'properties', columns: ['hotel', 'rooms'] }, { columns: [text('hotel', 'Name'), number('rooms', 'Rooms')], rows: [{ hotel: 'Sea View', rooms: 12 }], total: 1 });
+      if (look.key === 'hotel-windows') expect(fixture.componentInstance.stage().note).withContext(`${look.key}: a hotel is not a room`).toContain('can show only results with rooms');
+      expect(fixture.componentInstance.found()).toBe('1 property found');
       fixture.destroy();
     }
   });

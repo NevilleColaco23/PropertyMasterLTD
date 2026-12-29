@@ -35,6 +35,8 @@ namespace PropertyMaster.Application.DataQueries
             (DataFieldType.Number, double number) => (number + 0.0).ToString("0.##########", CultureInfo.InvariantCulture),
             // A month as in the Revenue report: 2026-01
             (DataFieldType.Date, string date) => field.Period == DataPeriod.Month ? date[..7] : date,
+            // "+49 30 1234" and "+49301234": a phone number keeps every digit and its plus, and is never a sum or a rounded number
+            _ when field.Private == PrivateData.Contact => Csv.TextCell(value.ToString()),
             _ => Csv.Cell(value.ToString())
         };
     }

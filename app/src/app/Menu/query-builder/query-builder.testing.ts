@@ -48,6 +48,24 @@ export function testCatalog(): Catalog {
   };
 }
 
+/** The catalog with staff, room blocks and properties too. */
+export function testCatalogWithMore(): Catalog {
+  const catalog = testCatalog(), hotels = catalog.dataSets[0].fields.find(f => f.isProperty)!;
+  const none = { currencyField: null, splitField: null, splitNote: null, withoutCancelled: null, examples: [] };
+  const defaults = { columns: ['name'], conditions: [], sortField: null, sortDirection: 'asc' as const };
+  catalog.dataSets.push(
+    { ...none, key: 'staff', label: 'Staff', defaults, fields: [
+      field('name', 'First name', 'text'), field('team', 'Department', 'choice', { canGroup: true, choices: [{ key: '1', label: 'Kitchen' }] }),
+      { ...hotels, canSort: false, groupNote: 'A person of two hotels is counted in each of them.' }] },
+    { ...none, key: 'roomBlocks', label: 'Room blocks', defaults: { ...defaults, columns: ['room', 'start'] },
+      withoutCancelled: { field: 'state', comparison: 'any', values: ['active'] }, leftOutRows: 'Removed room blocks', fields: [
+      field('room', 'Room', 'text', { canGroup: true }), field('start', 'Start', 'date', { canGroup: true }), field('nights', 'Nights', 'number', { canTotal: true }), hotels,
+      field('state', 'Status', 'choice', { canGroup: true, choices: [{ key: 'active', label: 'Active' }, { key: 'removed', label: 'Removed' }] })] },
+    { ...none, key: 'properties', label: 'Properties', defaults: { ...defaults, columns: ['hotel'] }, fields: [{ ...hotels, label: 'Name' }, field('rooms', 'Rooms', 'number', { canTotal: true })] }
+  );
+  return catalog;
+}
+
 export const testSuggestion = (query: Partial<Suggestion['query']> = {}, notUnderstood: string[] = []): Suggestion => ({
   query: {
     dataSet: 'stays', columns: ['room', 'owed'], match: 'all', conditions: [{ field: 'nights', comparison: 'gt', values: ['3'] }],

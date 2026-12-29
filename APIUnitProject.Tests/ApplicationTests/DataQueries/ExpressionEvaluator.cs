@@ -37,6 +37,16 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
                 case "$month": return One()!.ToUniversalTime().Month;
                 case "$dateFromParts": return new DateTime(Eval(arg["year"], doc)!.ToInt32(), Eval(arg["month"], doc)!.ToInt32(), 1, 0, 0, 0, DateTimeKind.Utc);
                 case "$literal": return arg;
+                case "$isArray": return One() is BsonArray;
+                case "$size": return ((BsonArray)One()!).Count;
+                case "$concat": return arg.AsBsonArray.Any(x => Eval(x, doc) is null or { IsBsonNull: true }) ? BsonNull.Value : string.Concat(arg.AsBsonArray.Select(x => Eval(x, doc)!.AsString));
+                case "$setIntersection": return new BsonArray(((BsonArray)Arg(0)!).Where(x => ((BsonArray)Arg(1)!).Any(y => Same(x, y))).Distinct());
+                case "$reduce":
+                    var result = Eval(arg["initialValue"], doc);
+                    foreach (var item in (BsonArray)Eval(arg["input"], doc)!)
+                        // "$$this" asks for a field named "$this"
+                        result = Eval(arg["in"], new BsonDocument(doc).Set("$this", item).Set("$value", result!));
+                    return result;
                 case "$round" when Arg(0) is null or { IsBsonNull: true }: return BsonNull.Value;
                 case "$round": return Math.Round(Arg(0)!.ToDouble(), arg[1].AsInt32);
                 case "$max": return arg.AsBsonArray.Select(x => Eval(x, doc)).Where(x => x is { IsBsonNull: false }).Max(x => x!.ToDouble());
@@ -51,6 +61,7 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
                 case "$convert":
                     var input = Eval(arg["input"], doc);
                     if (input is null or { IsBsonNull: true }) return BsonNull.Value;
+                    if (input is BsonArray or BsonDocument) return BsonNull.Value;   // onError
                     return arg["to"].AsString == "string" ? input.ToString()! : input.IsNumeric ? input.ToInt64() : BsonNull.Value;
                 default: throw new NotSupportedException(name);
             }

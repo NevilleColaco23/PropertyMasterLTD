@@ -130,7 +130,13 @@ public class SemanticKernelQuerySuggester : IQuerySuggester
         }
         """;
 
-    private static readonly JsonSerializerOptions Compact = new(JsonSerializerDefaults.Web) { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private static readonly JsonSerializerOptions Compact = new(JsonSerializerDefaults.Web)
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    };
+
+    /// <summary>The most departments and the most positions the AI gets. The others can still be chosen by hand.</summary>
+    internal const int MaxListedChoices = 50;
 
     /// <summary>Keys, labels, types, comparisons and choices. The hotels are listed once, not again in every data set.</summary>
     private static string Describe(DataCatalogDto catalog) => JsonSerializer.Serialize(new
@@ -139,7 +145,8 @@ public class SemanticKernelQuerySuggester : IQuerySuggester
         {
             s.Key,
             s.Label,
-            fields = s.Fields.Select(f => new { f.Key, f.Label, f.Type, f.CanFilter, f.CanSort, f.CanGroup, f.CanTotal, choices = f.IsProperty ? "hotels" : (object)f.Choices })
+            s.About,
+            fields = s.Fields.Select(f => new { f.Key, f.Label, f.Type, f.CanFilter, f.CanSort, f.CanGroup, f.CanTotal, choices = f.IsProperty ? "hotels" : (object)f.Choices.Take(MaxListedChoices) })
         }),
         hotels = catalog.DataSets.SelectMany(s => s.Fields).FirstOrDefault(f => f.IsProperty)?.Choices ?? Array.Empty<DataChoiceDto>(),
         comparisons = catalog.Comparisons.ToDictionary(c => c.Key, c => c.Value.Select(x => new { x.Key, x.Label, x.Values })),
@@ -177,7 +184,7 @@ public class SemanticKernelQuerySuggester : IQuerySuggester
           Numbers that belong to a condition are never a limit: "bookings in room 2", "2 nights", "sleeps 4", "next 7 days", "last 30 days". "The last 10 bookings of the next 7 days" has both.
           A number outside that range, a share ("top 10 percent") or an unclear amount ("a few") is not understood: null and a note. With groupBy the limit counts groups; a limit of rows inside each group cannot be expressed: add a note.
         - language: the language of the sentence.
-        - mentionsCancelledOrStatus: true when the sentence mentions cancellations in any way (also "including cancelled") or asks for a booking status (booked, checked in, checked out, cancelled), otherwise false.
+        - mentionsCancelledOrStatus: true when the sentence mentions cancellations or removed room blocks in any way (also "including cancelled", "auch entfernte") or asks for a status of bookings (booked, checked in, checked out, cancelled) or of room blocks (active, removed), otherwise false.
         {(HasBookings(request.Catalog) ? BookingRules : "")}
         Catalog ("choices": "hotels" means the keys in "hotels"):
         {Describe(request.Catalog)}
