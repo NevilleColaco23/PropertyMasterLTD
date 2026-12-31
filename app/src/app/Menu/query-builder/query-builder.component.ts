@@ -15,7 +15,7 @@ import { HelpButtonComponent } from '../../shared/help-button/help-button.compon
 import { QUERY_BUILDER_ADMIN_HELP, QUERY_BUILDER_HELP } from '../../shared/page-help/bookings-help.content';
 import { Catalog, QueryBuilderService, QueryColumn, QueryRequest, QueryResult, QueryRow, SavedQuery, SortDirection, Suggestion } from './query-builder.service';
 import {
-  AskProblem, QueryChoices, QueryProblem, buildRequest, countedAs, describeLimit, describeQuery, findDataSet, findField, formatGroup, formatValue, groupsOf, hotelsNotSelected, includesCancelled,
+  AskProblem, QueryChoices, QueryProblem, buildRequest, countedAs, describeLimit, describeQuery, findDataSet, findField, foundRows, formatGroup, formatValue, groupsOf, hotelsNotSelected, includesCancelled,
   leaveOutCancelled, localToday, readAskProblem, readFileError, readProblem, rowsOf, sameQuery, sameShape, sortOf, splitOf, startingChoices, suggestedChoices, totalKey, withCondition, withSort
 } from './query-builder.logic';
 import { GroupChartComponent } from './group-chart/group-chart.component';
@@ -125,7 +125,7 @@ export class QueryBuilderComponent implements OnInit {
     const catalog = this.catalog();
     const shown = this.shown(), sent = shown ?? this.pending();
     const choices = sent?.choices ?? (this.started() || this.choicesOpen() ? this.choices() : null);
-    return catalog && choices ? describeQuery(catalog, choices, shown ? shown.result.limitedPer ?? null : undefined) : '';
+    return catalog && choices ? describeQuery(catalog, choices, shown ? shown.result.limitedPer ?? null : undefined, sent?.request.localDate) : '';
   });
 
   /** The choices or the selected hotels are no longer those of the results. */
@@ -259,7 +259,12 @@ export class QueryBuilderComponent implements OnInit {
   /** What the rows of the data are: "bookings". */
   private readonly counted = computed(() => {
     const catalog = this.catalog(), shown = this.shown();
-    return rowsOf(catalog && shown ? findDataSet(catalog, shown.request.dataSet) : undefined);
+    return (catalog && shown && foundRows(catalog, shown.choices)) || rowsOf(catalog && shown ? findDataSet(catalog, shown.request.dataSet) : undefined);
+  });
+  /** Why the results are empty. The hotel can have rooms, only none that is free. */
+  readonly nothingFound = computed(() => {
+    const catalog = this.catalog(), shown = this.shown(), rows = catalog && shown ? foundRows(catalog, shown.choices) : '';
+    return rows ? `No ${countedAs(rows, 1)} was found for these nights. Try other nights, or fewer conditions.` : 'No results. Try fewer or wider conditions.';
   });
   private readonly noun = computed(() => {
     const catalog = this.catalog(), shown = this.shown();

@@ -6,7 +6,11 @@ using PropertyMaster.Application.Common.Exceptions;
 namespace PropertyMaster.Application.DataQueries
 {
     /// <summary>A condition whose field and comparison are in the catalog and whose values have been read.</summary>
-    public sealed record PlannedCondition(DataField Field, string Comparison, IReadOnlyList<BsonValue> Values);
+    public sealed record PlannedCondition(DataField Field, string Comparison, IReadOnlyList<BsonValue> Values)
+    {
+        /// <summary>For the availability: the rooms it is true for. Null until <see cref="DataQueryAvailability"/> has read them.</summary>
+        public IReadOnlyList<BsonValue>? RoomIds { get; init; }
+    }
 
     /// <summary>Whole UTC days. From and Before are the same when no day is left.</summary>
     /// <param name="Before">The day after the last one.</param>
@@ -76,6 +80,12 @@ namespace PropertyMaster.Application.DataQueries
             var most = MaxConditions + (dataSet.Period is { } rule && sent.Any(c => c?.Field == rule.Field) ? 1 : 0);
             if (sent.Count > most) throw Refuse("conditions", $"Use at most {MaxConditions} conditions.");
             var conditions = sent.Select((c, i) => Condition(c, i + 1, dataSet)).ToList();
+            var availability = conditions.FindAll(c => c.Field.Type == DataFieldType.Availability);
+            if (availability.Count > 1)
+            {
+                var second = conditions.FindLastIndex(c => c.Field.Type == DataFieldType.Availability) + 1;
+                throw Refuse($"conditions[{second}]", $"Condition {second} ({availability[0].Field.Label}): use this field only once.");
+            }
             var today = Today(request.LocalDate, utcNow);
             PlannedPeriod? period = null;
             if (dataSet.Period != null)
@@ -203,7 +213,7 @@ namespace PropertyMaster.Application.DataQueries
             if (sent == null || sent.Count == 0) throw Refuse("columns", "Choose at least one column.");
             if (sent.Count > MaxColumns) throw Refuse("columns", $"Choose at most {MaxColumns} columns.");
             return sent.Distinct()
-                .Select(key => Field(dataSet, key) ?? throw Refuse("columns", "One of the columns is not available."))
+                .Select(key => Field(dataSet, key) is { CanShow: true } field ? field : throw Refuse("columns", "One of the columns is not available."))
                 .ToList();
         }
 
@@ -230,9 +240,16 @@ namespace PropertyMaster.Application.DataQueries
                     : expected == 1 ? $"{name}: enter one value." : $"{name}: enter two values.");
             }
 
-            var read = values.Select(v => comparison.Input == ComparisonInput.Days ? Days(v, at, name) : Value(v, field, at, name)).ToList();
+            var read = values.Select(v => comparison.Input == ComparisonInput.Days ? WholeNumber(v, field, at, name) : Value(v, field, at, name)).ToList();
             if (comparison.Input == ComparisonInput.Two && read[0].CompareTo(read[1]) > 0)
                 throw Refuse(at, $"{name}: the first value must not be after the second.");
+
+            if (field.Type == DataFieldType.Availability && comparison.Input == ComparisonInput.Two)
+            {
+                var nights = (read[1].ToUniversalTime() - read[0].ToUniversalTime()).TotalDays;
+                if (nights < 1) throw Refuse(at, $"{name}: the last day must be after the first. It is the day of check-out.");
+                if (nights > DataQueryAvailability.MaxNights) throw Refuse(at, $"{name}: choose at most {DataQueryAvailability.MaxNights} nights.");
+            }
 
             return new PlannedCondition(field, comparison.Key, read);
         }
@@ -251,7 +268,7 @@ namespace PropertyMaster.Application.DataQueries
                 case DataFieldType.Number or DataFieldType.Currency:
                     return TryNumber(sent, out var number) ? number : throw Refuse(at, $"{name}: enter a number.");
 
-                case DataFieldType.Date:
+                case DataFieldType.Date or DataFieldType.Availability:
                     return TryDay(String(sent), out var day) ? day : throw Refuse(at, $"{name}: enter a date like 2026-01-31.");
 
                 case DataFieldType.Choice:
@@ -264,9 +281,13 @@ namespace PropertyMaster.Application.DataQueries
             }
         }
 
-        private static BsonValue Days(JsonElement sent, string at, string name) =>
-            TryNumber(sent, out var n) && n is >= 1 and <= MaxDays && n == Math.Floor(n)
-                ? (int)n : throw Refuse(at, $"{name}: enter a whole number of days from 1 to {MaxDays}.");
+        /// <summary>A number of days, or of nights for the availability.</summary>
+        private static BsonValue WholeNumber(JsonElement sent, DataField field, string at, string name)
+        {
+            var (most, unit) = field.Type == DataFieldType.Availability ? (DataQueryAvailability.MaxNights, "nights") : (MaxDays, "days");
+            return TryNumber(sent, out var n) && n >= 1 && n <= most && n == Math.Floor(n)
+                ? (int)n : throw Refuse(at, $"{name}: enter a whole number of {unit} from 1 to {most}.");
+        }
 
         private static string? String(JsonElement value) => value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 

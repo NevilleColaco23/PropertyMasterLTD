@@ -133,6 +133,20 @@ namespace APIUnitProject.Tests.AssistantTests
         }
 
         [Fact]
+        public async Task TheModelIsTold_WhatFreeRoomsAre_OnlyForUsersWhoHaveThem()
+        {
+            await Suggester(AssistantProvider.AzureOpenAI).SuggestAsync(Ask);
+            var system = Messages(JsonDocument.Parse(_http.Body).RootElement)[0].Text;
+            foreach (var told in new[] { "freeTonight", "\"heute Nacht\"", "\"verfügbar\"", "This needs no note", "\"canShow\":false" }) Assert.Contains(told, system);
+
+            foreach (var page in new[] { "rooms-master", "bookingsReport" })
+            {
+                var less = await SystemFor(1, "query-builder", page);
+                foreach (var hidden in new[] { "freeTonight", "vailability", "verfügbar" }) Assert.DoesNotContain(hidden, less);
+            }
+        }
+
+        [Fact]
         public async Task TheModelIsAsked_WhetherCancelledOrAStatusIsMentioned_AndWhichDateAPeriodMeans()
         {
             await Suggester(AssistantProvider.AzureOpenAI).SuggestAsync(Ask);

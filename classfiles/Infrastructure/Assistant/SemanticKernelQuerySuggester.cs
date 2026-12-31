@@ -146,7 +146,7 @@ public class SemanticKernelQuerySuggester : IQuerySuggester
             s.Key,
             s.Label,
             s.About,
-            fields = s.Fields.Select(f => new { f.Key, f.Label, f.Type, f.CanFilter, f.CanSort, f.CanGroup, f.CanTotal, choices = f.IsProperty ? "hotels" : (object)f.Choices.Take(MaxListedChoices) })
+            fields = s.Fields.Select(f => new { f.Key, f.Label, f.Type, f.CanFilter, f.CanShow, f.CanSort, f.CanGroup, f.CanTotal, choices = f.IsProperty ? "hotels" : (object)f.Choices.Take(MaxListedChoices) })
         }),
         hotels = catalog.DataSets.SelectMany(s => s.Fields).FirstOrDefault(f => f.IsProperty)?.Choices ?? Array.Empty<DataChoiceDto>(),
         comparisons = catalog.Comparisons.ToDictionary(c => c.Key, c => c.Value.Select(x => new { x.Key, x.Label, x.Values })),
@@ -175,7 +175,7 @@ public class SemanticKernelQuerySuggester : IQuerySuggester
           groupBy has 1 or {request.Catalog.Limits.MaxGroupFields} different fields with canGroup true. "by" is one of the periods for a date field (weeks start on Monday), otherwise null.
           totals has 1 to {request.Catalog.Limits.MaxTotals} entries. kind is one of the totals. "count" has field null; every other kind needs a field with canTotal true. Use only "count" when the sentence names no other figure.
           A figure the catalog does not have, a percentage, or a total of everything without any group cannot be expressed: add a note. Never use another figure in its place. Amounts are kept apart by currency (rooms: by hotel) automatically: do not add a group for that.
-        - columns: only when the sentence names the columns to show, otherwise [].
+        - columns: only when the sentence names the columns to show, and only fields with canShow true, otherwise [].
         - sortField: only when the sentence asks for an order, and only a field with canSort true, otherwise null with sortDirection "asc". With groupBy: the field of a group, "count", or kind and field of one of the totals as in "sum_totalPrice". "Newest", "latest", "highest", "most", "top" are "desc"; "lowest", "cheapest", "fewest", "oldest" are "asc".
         - limit: a whole number from 1 to {request.Catalog.Limits.MaxLimit}, only when the sentence says how many rows or groups to show ("only show me 2 bookings", "the 5 highest unpaid balances", "top 3 sources by revenue", "die letzten 10 Buchungen", "nur 2 Buchungen"), otherwise null.
           "The highest ..." or "das günstigste ..." about a single record or group is limit 1. "Highest first" without a number is only an order: null.
@@ -185,7 +185,7 @@ public class SemanticKernelQuerySuggester : IQuerySuggester
           A number outside that range, a share ("top 10 percent") or an unclear amount ("a few") is not understood: null and a note. With groupBy the limit counts groups; a limit of rows inside each group cannot be expressed: add a note.
         - language: the language of the sentence.
         - mentionsCancelledOrStatus: true when the sentence mentions cancellations or removed room blocks in any way (also "including cancelled", "auch entfernte") or asks for a status of bookings (booked, checked in, checked out, cancelled) or of room blocks (active, removed), otherwise false.
-        {(HasBookings(request.Catalog) ? BookingRules : "")}
+        {(HasBookings(request.Catalog) ? BookingRules : "")}{(HasAvailability(request.Catalog) ? AvailabilityRules : "")}
         Catalog ("choices": "hotels" means the keys in "hotels"):
         {Describe(request.Catalog)}
         """;
@@ -199,6 +199,17 @@ public class SemanticKernelQuerySuggester : IQuerySuggester
     internal const string BookingRules = """
         - Revenue ("Umsatz") is the sum of totalPrice of bookings. Revenue per day, week or month without another date means groupBy checkIn. This needs no note.
         - Bookings in a period ("this month", "next week") without saying which date means checkIn. This needs no note. When bookings were made means bookingDate.
+
+        """;
+
+    private static bool HasAvailability(DataCatalogDto catalog) => catalog.Comparisons.ContainsKey("availability");
+
+    /// <summary>Only for users who have the condition. Its last day is the day of check-out, as in a booking.</summary>
+    internal const string AvailabilityRules = """
+        - Free rooms ("free", "available", "vacant", "frei", "verfügbar") are the data set rooms with one condition on availability. Rooms that are not free ("booked", "occupied", "taken", "belegt", "besetzt", "nicht frei") use its notFree comparisons. Add no condition on active for that.
+          Without a period, and for "tonight", "today", "now", "heute", "heute Nacht" or "jetzt", it is freeTonight or notFreeTonight. This needs no note. "The next N nights" is freeNextNights or notFreeNextNights.
+          Other periods are freeBetween or notFreeBetween with the day of check-in and the day of check-out: "from 3 to 6 January" is the 3rd and the 6th; one night, as in "on 3 January" or "tomorrow night", ends on the next day; "a weekend" is Friday to Sunday. A day without a year is the next one from today, unless the sentence is about the past.
+          At most 366 nights. Two different periods cannot be expressed: add a note. Rooms blocked for repairs ("blocked", "gesperrt") are the data set roomBlocks, not availability.
 
         """;
 

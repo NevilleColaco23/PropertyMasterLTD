@@ -1,8 +1,6 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
-using PropertyMaster.Application.Bookings;
 using PropertyMaster.Application.RoomBlocks;
-using BookingEntity = PropertyMaster.Domain.Bookings.Bookings;
 
 namespace PropertyMaster.Application.Assistant;
 
@@ -25,30 +23,15 @@ public class GetRoomAvailabilityQueryHandler : IRequestHandler<GetRoomAvailabili
     {
         if (q.CheckOut <= q.CheckIn) throw new InvalidOperationException("Check-out date must be after check-in date");
 
-        var f = Builders<BsonDocument>.Filter;
-        var rooms = await _db.GetCollection<BsonDocument>(MongoCollections.RoomCollection)
-            .Find(f.And(f.Eq("PropertyId", q.PropertyId), f.Ne("IsDeleted", true), f.Ne("Active", false)))
-            .ToListAsync(ct);
-
-        var b = Builders<BookingEntity>.Filter;
-        var booked = (await _db.GetCollection<BookingEntity>(MongoCollections.BookingsCollection)
-                .Find(b.And(b.Eq(x => x.PropertyId, q.PropertyId), b.Ne(x => x.Status, "cancelled"),
-                    b.Lt(x => x.CheckInDate, q.CheckOut), b.Gt(x => x.CheckOutDate, q.CheckIn)))
-                .Project(x => x.RoomNumber).ToListAsync(ct))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        var blocked = (await _db.GetCollection<BsonDocument>(MongoCollections.RoomBlocksCollection)
-                .Find(f.And(f.Eq("propertyId", q.PropertyId), f.Ne("status", RoomBlockAvailability.Removed),
-                    f.Lt("startDate", q.CheckOut), f.Gt("endDate", q.CheckIn)))
-                .ToListAsync(ct))
-            .Select(d => d.GetValue("roomNumber", "").ToString()!)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var hotel = new[] { q.PropertyId };
+        var rooms = await _db.GetCollection<BsonDocument>(MongoCollections.RoomCollection).Find(RoomAvailability.InUse(hotel)).ToListAsync(ct);
+        var taken = await RoomAvailability.ReadTakenAsync(_db, hotel, q.CheckIn, q.CheckOut, ct: ct);
 
         return rooms
             .Select(r => new AvailableRoom(
-                Text(r, "RoomCode") ?? "", Text(r, "RoomName") ?? "", Text(r, "roomType"),
+                RoomAvailability.CodeOf(r), Text(r, "RoomName") ?? "", Text(r, "roomType"),
                 Number(r, "capacity") is double c ? (int)c : null, Number(r, "pricePerNight")))
-            .Where(r => r.RoomCode.Length > 0 && !booked.Contains(r.RoomCode) && !blocked.Contains(r.RoomCode))
+            .Where(r => r.RoomCode.Length > 0 && taken.IsFree(q.PropertyId, r.RoomCode))
             .OrderBy(r => r.RoomCode, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }

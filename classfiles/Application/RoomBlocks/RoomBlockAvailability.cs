@@ -21,9 +21,7 @@ namespace PropertyMaster.Application.RoomBlocks
             var filter = f.And(
                 f.Eq("propertyId", propertyId),
                 f.Eq("roomNumber", roomNumber),
-                f.Ne("status", Removed),
-                f.Lt("startDate", end),
-                f.Gt("endDate", start));
+                RoomAvailability.Blocked(start, end));
 
             return await database.GetCollection<BsonDocument>(MongoCollections.RoomBlocksCollection)
                 .Find(filter).FirstOrDefaultAsync(cancellationToken);

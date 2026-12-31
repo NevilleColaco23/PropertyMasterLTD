@@ -142,7 +142,7 @@
             @if (s.result.total === 0) {
               <div class="empty-state">
                 <mat-icon>inbox</mat-icon>
-                <p>No results. Try fewer or wider conditions.</p>
+                <p>{{ nothingFound() }}</p>
               </div>
             } @else {
               @if (chart(); as c) {

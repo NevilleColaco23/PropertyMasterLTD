@@ -14,7 +14,7 @@ namespace APIUnitProject.Tests.AssistantTests
         public void TheFile_HoldsOnlyQueriesTheApiAccepts_InBothLanguages()
         {
             var sentences = File();
-            Assert.InRange(sentences.Count, 18, 65);
+            Assert.InRange(sentences.Count, 18, 80);
             foreach (var set in DataQueryCatalog.DataSets)
                 foreach (var language in new[] { "en", "de" })
                     Assert.Contains(sentences, s => s.Language == language && s.Accepted.Any(e => e.DataSet == set.Key));

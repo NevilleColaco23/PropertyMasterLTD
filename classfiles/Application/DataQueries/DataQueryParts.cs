@@ -58,7 +58,9 @@ namespace PropertyMaster.Application.DataQueries
             var most = DataQueryValidator.MaxConditions + (period.Count > 0 ? 1 : 0);
             foreach (var c in sent)
             {
-                if (keptConditions.Count < most && ((periodPasses && period.Contains(c)) || Passes(new() { Columns = anyColumn, Conditions = new() { c } })))
+                // Only one condition can be about the availability
+                var again = dataSet.Fields.Any(f => f.Key == c.Field && f.Type == DataFieldType.Availability) && keptConditions.Any(k => k.Field == c.Field);
+                if (!again && keptConditions.Count < most && ((periodPasses && period.Contains(c)) || Passes(new() { Columns = anyColumn, Conditions = new() { c } })))
                     keptConditions.Add(new SuggestedCondition(c.Field!, c.Comparison!, (c.Values ?? new()).Select(Text).ToList()));
                 else
                     droppedConditions.Add(c);

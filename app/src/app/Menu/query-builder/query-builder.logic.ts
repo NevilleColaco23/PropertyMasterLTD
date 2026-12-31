@@ -284,10 +284,42 @@ function describeGroups(catalog: Catalog, dataSet: string, groups: GroupChoices,
     + (saysApart && split && groups.by.every(g => g.field !== split.key) ? `, separately for each ${inSentence(split.label)}` : '');
 }
 
-function describeCondition(catalog: Catalog, dataSet: string, condition: ConditionChoice): string {
+/** A day without its year, unless that could be misread: more than half a year from today. */
+function shortDay(day: string, today: string): string {
+  const date = dateOf(day), far = Math.abs(date.getTime() - dateOf(today).getTime()) > 183 * 86_400_000;
+  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC', ...(far ? { year: 'numeric' } : {}) });
+}
+const dateOf = (day: string): Date => new Date(day + 'T00:00:00Z');
+const isDay = (day: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(day) && !isNaN(dateOf(day).getTime());
+
+/** "the room is free from 3 Jan to 6 Jan (3 nights)". The last day is the day of check-out. */
+function describeNights(comparison: CatalogComparison, values: string[], today: string): string {
+  const typed = Number(values[0]), after = (count: number) => {
+    const day = new Date(dateOf(today).getTime() + count * 86_400_000);
+    return isNaN(day.getTime()) ? '' : day.toISOString().slice(0, 10);
+  };
+  let from = today, to = after(1);
+  if (comparison.values === 'two') [from, to] = values;
+  else if (comparison.values === 'days') to = values[0] !== '' && Number.isInteger(typed) && typed > 0 ? after(typed) : '';
+  const count = comparison.values === 'days' ? (to ? typed : NaN) : isDay(from) && isDay(to) ? Math.round((dateOf(to).getTime() - dateOf(from).getTime()) / 86_400_000) : NaN;
+  const said: Record<string, string> = {
+    from: isDay(from) ? shortDay(from, today) : '…', to: isDay(to) ? shortDay(to, today) : '…',
+    nights: count > 0 ? `${count.toLocaleString()} ${count === 1 ? 'night' : 'nights'}` : '… nights'
+  };
+  return comparison.sentence.replace(/\{(\w+)\}/g, (_, name) => said[name] ?? '…');
+}
+
+/** What the rows are that a condition of this query finds: "free rooms". Empty when no condition has a name for them, or with "any". */
+export function foundRows(catalog: Catalog, choices: QueryChoices): string {
+  if (choices.match === 'any' && choices.conditions.length > 1) return '';
+  return choices.conditions.map(c => comparisonsOf(catalog, findField(catalog, choices.dataSet, c.field)).find(x => x.key === c.comparison)?.finds).find(Boolean) ?? '';
+}
+
+function describeCondition(catalog: Catalog, dataSet: string, condition: ConditionChoice, today: string): string {
   const field = findField(catalog, dataSet, condition.field);
   const comparison = comparisonsOf(catalog, field).find(c => c.key === condition.comparison);
   if (!field || !comparison) return '';
+  if (field.type === 'availability') return describeNights(comparison, condition.values, today);
 
   const shown = condition.values.map(v => {
     if (v === '') return '…';
@@ -309,13 +341,14 @@ function describeCondition(catalog: Catalog, dataSet: string, condition: Conditi
 /**
  * The query in plain words: "Bookings where status is Booked and nights is more than 2, sorted by check-in". With a
  * limit: "The first 2 bookings where ...", or "The first 3 groups for each currency: bookings by source, ...".
+ * @param today The date "tonight" is about: that of the request, once it was sent.
  * @param limitedPer What the result says about that, once there is one: null when it has only one currency or hotel.
  */
-export function describeQuery(catalog: Catalog, choices: QueryChoices, limitedPer?: string | null): string {
+export function describeQuery(catalog: Catalog, choices: QueryChoices, limitedPer?: string | null, today = localToday()): string {
   const dataSet = findDataSet(catalog, choices.dataSet);
   if (!dataSet) return '';
 
-  const described = (of: ConditionChoice[]) => of.map(c => describeCondition(catalog, choices.dataSet, c)).filter(Boolean);
+  const described = (of: ConditionChoice[]) => of.map(c => describeCondition(catalog, choices.dataSet, c, today)).filter(Boolean);
   const conditions = described(choices.conditions);
   // The period always applies, also with "any"
   const isPeriod = (c: ConditionChoice) => c.field === dataSet.periodField;

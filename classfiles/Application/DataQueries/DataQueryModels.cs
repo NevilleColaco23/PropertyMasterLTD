@@ -130,16 +130,18 @@ namespace PropertyMaster.Application.DataQueries
     /// <param name="IsProperty">The choices are the user's hotels, with the property id as key.</param>
     /// <param name="GroupNote">What to tell the user about groups by this field: a row counts in more than one of them. Null when each row is in one group.</param>
     /// <param name="GroupLabel">How the field is called in a group, where that is not its label.</param>
+    /// <param name="CanShow">It can be a column. False: it is only for conditions.</param>
     public sealed record DataFieldDto(
         string Key, string Label, string Type, bool CanFilter, bool CanSort, bool CanGroup, bool CanTotal, bool IsProperty, IReadOnlyList<DataChoiceDto> Choices,
-        string? GroupNote = null, string? GroupLabel = null);
+        string? GroupNote = null, string? GroupLabel = null, bool CanShow = true);
 
     public sealed record DataChoiceDto(string Key, string Label);
 
     /// <param name="Values">none, one, two, days or list: what the comparison needs in a condition's values.</param>
     /// <param name="Sentence">How it reads in a sentence after the field's label; {0} and {1} are the values.</param>
     /// <param name="Excludes">The chosen values are left out, not asked for ("is none of").</param>
-    public sealed record DataComparisonDto(string Key, string Label, string Values, string Sentence, bool Excludes);
+    /// <param name="Finds">What the rows are that it finds: "free rooms". Null where that has no name.</param>
+    public sealed record DataComparisonDto(string Key, string Label, string Values, string Sentence, bool Excludes, string? Finds = null);
 
     public sealed record DataQueryLimitsDto(int MaxColumns, int MaxConditions, int MaxListValues, int MaxTextLength, int MaxPageSize,
         int MaxGroupFields, int MaxTotals, int MaxGroups, int MaxLimit);

@@ -232,6 +232,22 @@ export const QUERY_BUILDER_HELP: HelpGuideData = {
       ]
     },
     {
+      id: 'free-rooms', title: 'Find free rooms', icon: 'hotel',
+      steps: [
+        'Type for example "Which rooms are free tonight?" or "Free double rooms from 3 to 6 January". By hand: show Rooms and add a condition on Availability.',
+        'Choose whether the room is free or not free, and the nights: tonight, the next nights, or from a day to a day.',
+        'Check "Understood as". It says which nights are meant, for example "free from 3 Jan to 6 Jan (3 nights)".'
+      ],
+      bullets: [
+        'The second day is the day of check-out. A room is free again on the day its guest checks out.',
+        'A room is free only when it is free on every one of the nights: no booking that is not cancelled, and no room block. Rooms that are switched off or deleted are never listed.',
+        'Not free lists the rooms that are booked or blocked on at least one of the nights. The column Reason says which. It never shows a guest.',
+        'Without a period, free rooms means tonight. Tonight begins on the date of your own device. In a saved query it is always the night of the day you open it.',
+        'You can choose up to 366 nights, also in the past. A query can have one condition on Availability.'
+      ],
+      note: 'This needs access to Rooms Master and to the Bookings Report.'
+    },
+    {
       id: 'data', title: 'What you can ask for', icon: 'dataset',
       bullets: [
         'Bookings, with guests, dates, prices, payment and status.',

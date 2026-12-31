@@ -64,9 +64,7 @@ namespace PropertyMaster.Application.Bookings.Commands
                 var conflictFilter = Builders<BookingEntity>.Filter.And(
                     Builders<BookingEntity>.Filter.Eq(b => b.PropertyId, request.PropertyId), // same room of the same property
                     Builders<BookingEntity>.Filter.Eq(b => b.RoomNumber, request.RoomNumber),
-                    Builders<BookingEntity>.Filter.Ne(b => b.Status, "cancelled"), // cancelled bookings don't block the room
-                    Builders<BookingEntity>.Filter.Lt(b => b.CheckInDate, request.CheckOutDate),
-                    Builders<BookingEntity>.Filter.Gt(b => b.CheckOutDate, request.CheckInDate)
+                    RoomAvailability.Booked<BookingEntity>(request.CheckInDate, request.CheckOutDate) // cancelled bookings don't block the room
                 );
 
                 var conflictingBooking = await bookingsCollection.Find(conflictFilter).FirstOrDefaultAsync(cancellationToken);

@@ -42,7 +42,7 @@ export class QueryChoicesComponent {
   readonly sortFields = computed(() => this.dataSet()?.fields.filter(f => f.canSort) ?? []);
   /** The chosen columns in their order, then the others. */
   readonly columnList = computed(() => {
-    const fields = this.dataSet()?.fields ?? [];
+    const fields = this.dataSet()?.fields.filter(f => f.canShow !== false) ?? [];
     const chosen = this.choices().columns;
     return [...chosen.map(key => fields.find(f => f.key === key)).filter((f): f is CatalogField => !!f), ...fields.filter(f => !chosen.includes(f.key))];
   });
@@ -73,11 +73,11 @@ export class QueryChoicesComponent {
 
   inputType(c: ConditionChoice): 'text' | 'number' | 'date' {
     const type = this.field(c)?.type;
-    return this.needs(c) === 'days' || type === 'number' || type === 'currency' ? 'number' : type === 'date' ? 'date' : 'text';
+    return this.needs(c) === 'days' || type === 'number' || type === 'currency' ? 'number' : type === 'date' || type === 'availability' ? 'date' : 'text';
   }
 
   valueLabel(c: ConditionChoice, index: number): string {
-    if (this.needs(c) === 'days') return 'Days';
+    if (this.needs(c) === 'days') return this.field(c)?.type === 'availability' ? 'Nights' : 'Days';
     return this.needs(c) === 'two' ? (index === 0 ? 'From' : 'To') : 'Value';
   }
 

@@ -100,7 +100,7 @@ namespace PropertyMaster.Application.DataQueries
                 ? query.PermittedPropertyIds.Distinct().ToDictionary(id => id, NameOf)
                 : await HotelNames(_database, query.PermittedPropertyIds, ct);
             var staff = dataSet.Fields.Any(f => f.StaffList != null) ? await StaffLists(_database, query.ViewablePages, ct) : StaffListNames.None;
-            return (DataQueryValidator.Validate(query.Request, DataQueryCatalog.ForUser(dataSet, query.ViewablePages, hotels, staff), Now()), scope);
+            return (DataQueryValidator.Validate(query.Request, DataQueryCatalog.ForUser(dataSet, query.ViewablePages, hotels, staff), Now()).WithReason(), scope);
         }
 
         private DateTime Now() => _clock.GetUtcNow().UtcDateTime;
@@ -126,10 +126,12 @@ namespace PropertyMaster.Application.DataQueries
 
         private async Task<DataQueryResult> Run(DataQueryPlan plan, List<int> scope, CancellationToken ct)
         {
-            if (plan.Limit != null) return await RunFirst(plan, scope, ct);
-            if (plan.Grouping != null) return await RunGroups(plan, scope, ct);
+            var time = new QueryTime(_clock);
+            plan = await DataQueryAvailability.WithRooms(_database, plan, scope, time.Left, ct);
+            if (plan.Limit != null) return await RunFirst(plan, scope, time, ct);
+            if (plan.Grouping != null) return await RunGroups(plan, scope, time, ct);
 
-            var answer = (await Read(plan, DataQueryPipeline.Build(plan, scope), ct)).Single();   // $facet always gives one document
+            var answer = (await Read(plan, DataQueryPipeline.Build(plan, scope), time, ct)).Single();   // $facet always gives one document
 
             var documents = answer[DataQueryPipeline.RowsKey].AsBsonArray.Select(d => d.AsBsonDocument).ToList();
             var total = answer[DataQueryPipeline.TotalKey].AsBsonArray.FirstOrDefault()?["n"].ToInt64() ?? 0;
@@ -139,24 +141,45 @@ namespace PropertyMaster.Application.DataQueries
         }
 
         /// <summary>All groups in one answer: the page's chart needs them all.</summary>
-        private async Task<DataQueryResult> RunGroups(DataQueryPlan plan, List<int> scope, CancellationToken ct)
+        private async Task<DataQueryResult> RunGroups(DataQueryPlan plan, List<int> scope, QueryTime time, CancellationToken ct)
         {
-            var documents = await Read(plan, DataQueryPipeline.BuildRows(plan, scope, DataGrouping.MaxGroups + 1), ct);
+            var documents = await Read(plan, DataQueryPipeline.BuildRows(plan, scope, DataGrouping.MaxGroups + 1), time, ct);
             var rows = documents.Take(DataGrouping.MaxGroups).Select(d => DataQueryRows.Row(plan, d, new Dictionary<long, string>())).ToList();
             return new(DataQueryRows.Columns(plan), rows, rows.Count, 1, DataGrouping.MaxGroups, documents.Count > DataGrouping.MaxGroups);
         }
 
         /// <summary>One page of the first rows, or all of the first groups.</summary>
-        private async Task<DataQueryResult> RunFirst(DataQueryPlan plan, List<int> scope, CancellationToken ct)
+        private async Task<DataQueryResult> RunFirst(DataQueryPlan plan, List<int> scope, QueryTime time, CancellationToken ct)
         {
             var grouped = plan.Grouping != null;
-            var first = grouped ? await First(plan, scope, 0, DataGrouping.MaxGroups, ct) : await First(plan, scope, (plan.Page - 1L) * plan.PageSize, plan.PageSize, ct);
+            var first = grouped ? await First(plan, scope, 0, DataGrouping.MaxGroups, time, ct) : await First(plan, scope, (plan.Page - 1L) * plan.PageSize, plan.PageSize, time, ct);
             var names = await GuestNames(plan, first.Documents, scope, ct);
             var rows = first.Documents.Select(d => DataQueryRows.Row(plan, d, names)).ToList();
             var result = grouped
                 ? new DataQueryResult(DataQueryRows.Columns(plan), rows, rows.Count, 1, DataGrouping.MaxGroups, first.Total > rows.Count)
                 : Result(plan, rows, first.Total);
             return result with { Matching = first.Matching, LimitedPer = first.Parts > 1 ? plan.LimitSplit!.Key : null };
+        }
+
+        /// <summary>The time that all reads of one query have together. It starts with the first read.</summary>
+        private sealed class QueryTime
+        {
+            private readonly TimeProvider _clock;
+            private long? _started;
+
+            public QueryTime(TimeProvider clock) => _clock = clock;
+
+            /// <summary>What the next read may take. With nothing left the user gets the usual message, never a part of the rows.</summary>
+            public TimeSpan Left()
+            {
+                if (_started is not { } started)
+                {
+                    _started = _clock.GetTimestamp();
+                    return MaxTime;
+                }
+                var left = MaxTime - _clock.GetElapsedTime(started);
+                return left >= TimeSpan.FromMilliseconds(1) ? left : throw new InputValidationException(("query", TimeoutMessage));   // 0 would mean no limit
+            }
         }
 
         /// <param name="Total">How many the limit allows, not only the documents here.</param>
@@ -168,18 +191,17 @@ namespace PropertyMaster.Application.DataQueries
         /// Reads from the rows or groups that the limit allows. All reads together have the time of one query. Where the
         /// limit counts for each currency, those stay together: by name, the blank one last.
         /// </summary>
-        private async Task<FirstRows> First(DataQueryPlan plan, List<int> scope, long skip, int take, CancellationToken ct)
+        private async Task<FirstRows> First(DataQueryPlan plan, List<int> scope, long skip, int take, QueryTime time, CancellationToken ct)
         {
             var limit = plan.Limit!.Value;
             if (plan.LimitSplit is not { } split)
             {
-                var answer = (await Read(plan, DataQueryPipeline.BuildFirst(plan, scope, skip, take), ct)).Single();
+                var answer = (await Read(plan, DataQueryPipeline.BuildFirst(plan, scope, skip, take), time, ct)).Single();
                 var matching = answer[DataQueryPipeline.TotalKey].AsBsonArray.FirstOrDefault()?["n"].ToInt64() ?? 0;
                 return new(answer[DataQueryPipeline.RowsKey].AsBsonArray.Select(d => d.AsBsonDocument).ToList(), Math.Min(limit, matching), matching, 1);
             }
 
-            var started = _clock.GetTimestamp();
-            var parts = (await Read(plan, DataQueryPipeline.BuildPartCounts(plan, scope), ct))
+            var parts = (await Read(plan, DataQueryPipeline.BuildPartCounts(plan, scope), time, ct))
                 .Select(d => (Value: d["_id"], Count: d["n"].ToInt64(), Name: split.Choices.FirstOrDefault(c => c.Value == d["_id"])?.Label ?? d["_id"].ToString()!))
                 .OrderBy(p => p.Value.IsBsonNull).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Value).ToList();
 
@@ -192,10 +214,7 @@ namespace PropertyMaster.Application.DataQueries
                 var count = Math.Min(allowed - from, take - documents.Count);
                 before += allowed;
                 if (count <= 0) continue;
-
-                var left = MaxTime - _clock.GetElapsedTime(started);
-                if (left < TimeSpan.FromMilliseconds(1)) throw new InputValidationException(("query", TimeoutMessage));   // 0 would mean no limit
-                documents.AddRange(await Read(plan, DataQueryPipeline.BuildPart(plan, scope, part.Value, from, (int)count), ct, left));
+                documents.AddRange(await Read(plan, DataQueryPipeline.BuildPart(plan, scope, part.Value, from, (int)count), time, ct));
             }
             return new(documents, before, parts.Sum(p => p.Count), parts.Count);
         }
@@ -206,14 +225,16 @@ namespace PropertyMaster.Application.DataQueries
         /// <summary>Reads every row before anything is sent, so an error on the way can never leave a file that is only a part.</summary>
         private async Task<DataQueryExport> Export(DataQueryPlan plan, List<int> scope, CancellationToken ct)
         {
+            var time = new QueryTime(_clock);
+            plan = await DataQueryAvailability.WithRooms(_database, plan, scope, time.Left, ct);
             if (plan.Limit != null)
             {
-                var first = await First(plan, scope, 0, ExportLimit(plan) + 1, ct);
+                var first = await First(plan, scope, 0, ExportLimit(plan) + 1, time, ct);
                 return Export(plan, first.Documents, await GuestNames(plan, first.Documents, scope, ct));
             }
 
             // One more than fits tells whether there are more
-            var documents = await Read(plan, DataQueryPipeline.BuildRows(plan, scope, ExportLimit(plan) + 1), ct);
+            var documents = await Read(plan, DataQueryPipeline.BuildRows(plan, scope, ExportLimit(plan) + 1), time, ct);
             return Export(plan, documents, await GuestNames(plan, documents, scope, ct));
         }
 
@@ -227,10 +248,10 @@ namespace PropertyMaster.Application.DataQueries
             };
         }
 
-        private async Task<List<BsonDocument>> Read(DataQueryPlan plan, List<BsonDocument> pipeline, CancellationToken ct, TimeSpan? time = null)
+        private async Task<List<BsonDocument>> Read(DataQueryPlan plan, List<BsonDocument> pipeline, QueryTime time, CancellationToken ct)
         {
             using var cursor = await _database.GetCollection<BsonDocument>(plan.DataSet.Collection).AggregateAsync(
-                PipelineDefinition<BsonDocument, BsonDocument>.Create(pipeline), new AggregateOptions { MaxTime = time ?? MaxTime, Collation = Collation }, ct);
+                PipelineDefinition<BsonDocument, BsonDocument>.Create(pipeline), new AggregateOptions { MaxTime = time.Left(), Collation = Collation }, ct);
             return await cursor.ToListAsync(ct);
         }
 

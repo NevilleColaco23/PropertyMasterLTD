@@ -354,7 +354,8 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
         public void EveryComparisonInTheCatalog_CanBeBuilt()
         {
             foreach (var set in DataQueryCatalog.DataSets.Select(s => Set(s.Key)))
-                foreach (var field in set.Fields.Where(f => f.CanFilter && f.Key != set.Period?.Field))   // a period is no condition of its own
+                // Availability needs the rooms first: see DataQueryAvailabilityTests
+                foreach (var field in set.Fields.Where(f => f.CanFilter && f.Type != DataFieldType.Availability && f.Key != set.Period?.Field))   // a period is no condition of its own
                     foreach (var comparison in DataQueryCatalog.Comparisons[field.Type])
                     {
                         object value = field.Type switch

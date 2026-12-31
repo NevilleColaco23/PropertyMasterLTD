@@ -301,6 +301,10 @@ namespace PropertyMaster.Application.DataQueries
                         _ => throw Unsupported(condition)
                     };
 
+                case DataFieldType.Availability:
+                    // The ids of rooms of the permitted hotels only, worked out before. Without them it must never run
+                    return Op("$in", new BsonArray(condition.RoomIds ?? throw new InvalidOperationException("The free rooms were not worked out.")));
+
                 default:
                     return condition.Comparison switch
                     {

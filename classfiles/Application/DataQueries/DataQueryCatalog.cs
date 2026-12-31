@@ -8,7 +8,7 @@ using PropertyMaster.Domain.Bookings;
 
 namespace PropertyMaster.Application.DataQueries
 {
-    public enum DataFieldType { Text, Number, Currency, Date, Choice, Boolean }
+    public enum DataFieldType { Text, Number, Currency, Date, Choice, Boolean, Availability }
 
     /// <summary>
     /// Personal details that need more care than other fields: never for the demo guest, no grouping, and an export says
@@ -20,11 +20,14 @@ namespace PropertyMaster.Application.DataQueries
     /// <summary>What a comparison needs in a condition's values.</summary>
     public enum ComparisonInput { None, One, Two, Days, List }
 
-    /// <param name="Sentence">How it reads after the field's label; {0} and {1} are the values.</param>
+    /// <param name="Sentence">How it reads after the field's label; {0} and {1} are the values. For the availability see <see cref="DataQueryAvailability"/>.</param>
     public sealed record DataComparison(string Key, string Label, ComparisonInput Input, string Sentence)
     {
         /// <summary>Leaves out the chosen values instead of asking for them.</summary>
         public bool Excludes { get; init; }
+
+        /// <summary>What the rows are that it finds, where that has a name: "free rooms".</summary>
+        public string? Finds { get; init; }
     }
 
     /// <param name="Value">What the database expression gives for this choice. Never sent to the client.</param>
@@ -35,6 +38,9 @@ namespace PropertyMaster.Application.DataQueries
     {
         public bool CanFilter { get; init; } = true;
         public bool CanSort { get; init; } = true;
+
+        /// <summary>It can be a column. False for a field that is only a condition.</summary>
+        public bool CanShow { get; init; } = true;
         public IReadOnlyList<DataChoice> Choices { get; init; } = Array.Empty<DataChoice>();
 
         /// <summary>The choices are the user's own hotels, filled in for each request.</summary>
@@ -287,7 +293,9 @@ namespace PropertyMaster.Application.DataQueries
                 new DataField("type", "Room type", DataFieldType.Text, DataExpressions.Text("roomType", "RoomType")) { CanGroup = true },
                 new DataField("sleeps", "Sleeps", DataFieldType.Number, DataExpressions.Number("capacity", "Capacity")) { CanGroup = true, CanTotal = true },
                 new DataField("nightlyRate", "Nightly rate", DataFieldType.Currency, DataExpressions.Number("pricePerNight", "PricePerNight")) { CanTotal = true },
-                new DataField("active", "Active", DataFieldType.Boolean, DataExpressions.IsTrue("Active")) { CanGroup = true }
+                new DataField("active", "Active", DataFieldType.Boolean, DataExpressions.IsTrue("Active")) { CanGroup = true },
+                // Whether a room is free is worked out from the bookings and blocks: the condition then compares the room's id
+                new DataField(DataQueryAvailability.Field, "Availability", DataFieldType.Availability, "$_id") { CanShow = false, CanSort = false, RequiredPage = BookingsPage }
             })
             {
                 // Neither a room nor a hotel has a currency in this app: two hotels can mean different ones
@@ -467,7 +475,8 @@ namespace PropertyMaster.Application.DataQueries
                 [DataFieldType.Boolean] = new DataComparison[]
                 {
                     new("isYes", "is yes", ComparisonInput.None, "is yes"), new("isNo", "is no", ComparisonInput.None, "is no")
-                }
+                },
+                [DataFieldType.Availability] = DataQueryAvailability.Comparisons
             };
 
         public static DataSetDefinition? Find(string? key) => DataSets.FirstOrDefault(s => s.Key == key);
@@ -506,20 +515,24 @@ namespace PropertyMaster.Application.DataQueries
 
         /// <summary>What the client may know: keys, labels and types, without anything about the database.</summary>
         public static DataCatalogDto Describe(IReadOnlyCollection<string> viewablePages, IReadOnlyDictionary<int, string> hotels, StaffListNames? staffLists = null,
-            AdminLists? adminLists = null) => new(
-            DataSets.Where(s => viewablePages.Contains(s.Page)).Select(s => ForUser(s, viewablePages, hotels, staffLists, adminLists))
-                .Select(s => new DataSetDto(s.Key, s.Label, s.Fields.Select(f => new DataFieldDto(
+            AdminLists? adminLists = null)
+        {
+            var own = DataSets.Where(s => viewablePages.Contains(s.Page)).Select(s => ForUser(s, viewablePages, hotels, staffLists, adminLists)).ToList();
+            return new(
+                own.Select(s => new DataSetDto(s.Key, s.Label, s.Fields.Select(f => new DataFieldDto(
                     f.Key, f.Label, Name(f.Type), f.CanFilter, f.CanSort, f.CanGroup, f.CanTotal, f.IsProperty,
-                    f.Choices.Select(c => new DataChoiceDto(c.Key, c.Label)).ToList(), f.GroupNote, f.GroupLabel)).ToList(), s.CurrencyField, s.SplitField, s.SplitNote,
+                    f.Choices.Select(c => new DataChoiceDto(c.Key, c.Label)).ToList(), f.GroupNote, f.GroupLabel, f.CanShow)).ToList(), s.CurrencyField, s.SplitField, s.SplitNote,
                     s.LeftOut?.Condition, Defaults(s), s.Examples, s.LeftOut?.Rows, s.About, s.ScopeNote, s.Period?.Field))
                 .ToList(),
-            Comparisons.ToDictionary(c => Name(c.Key), c => (IReadOnlyList<DataComparisonDto>)c.Value
-                .Select(x => new DataComparisonDto(x.Key, x.Label, x.Input.ToString().ToLowerInvariant(), x.Sentence, x.Excludes)).ToList()),
+            // Who has no availability is not told about it either
+            Comparisons.Where(c => c.Key != DataFieldType.Availability || own.Any(s => s.Fields.Any(f => f.Type == c.Key))).ToDictionary(c => Name(c.Key), c => (IReadOnlyList<DataComparisonDto>)c.Value
+                .Select(x => new DataComparisonDto(x.Key, x.Label, x.Input.ToString().ToLowerInvariant(), x.Sentence, x.Excludes, x.Finds)).ToList()),
             Enum.GetValues<DataTotalKind>().Select(k => new DataChoiceDto(DataGrouping.Key(k), DataGrouping.Label(k))).ToList(),
             Enum.GetValues<DataPeriod>().Select(p => new DataChoiceDto(DataGrouping.Key(p), p.ToString())).ToList(),
             new DataQueryLimitsDto(DataQueryValidator.MaxColumns, DataQueryValidator.MaxConditions, DataQueryValidator.MaxListValues,
                 DataQueryValidator.MaxTextLength, DataQueryValidator.MaxPageSize, DataGrouping.MaxFields, DataGrouping.MaxTotals, DataGrouping.MaxGroups,
                 DataQueryValidator.MaxLimit));
+        }
 
         /// <summary>The defaults that are left of a data set from <see cref="ForUser"/>: a field the user may not see is not in it.</summary>
         private static DataSetDefaultsDto Defaults(DataSetDefinition dataSet) => new(

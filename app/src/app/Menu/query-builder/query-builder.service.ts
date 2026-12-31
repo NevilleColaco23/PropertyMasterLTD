@@ -4,7 +4,7 @@ import { Observable, map } from 'rxjs';
 import { APP_CONFIG, AppConfig } from '../../configuration/app.config.token';
 import { silentLoadingContext } from '../../core/interceptors/loading.interceptor';
 
-export type FieldType = 'text' | 'number' | 'currency' | 'date' | 'choice' | 'boolean';
+export type FieldType = 'text' | 'number' | 'currency' | 'date' | 'choice' | 'boolean' | 'availability';
 export type SortDirection = 'asc' | 'desc';
 
 export interface CatalogChoice { key: string; label: string; }
@@ -14,6 +14,8 @@ export interface CatalogField {
   type: FieldType;
   canFilter: boolean;
   canSort: boolean;
+  /** False: only for conditions, never a column. */
+  canShow?: boolean;
   /** Rows can be put together by this field. */
   canGroup: boolean;
   /** Its sum, average, minimum and maximum can be asked for. */
@@ -59,14 +61,17 @@ export interface CatalogComparison {
   key: string;
   label: string;
   values: ComparisonValues;
-  /** How it reads after the field's label, for example "is between {0} and {1}". */
+  /** How it reads after the field's label, for example "is between {0} and {1}". With type availability: {from}, {to} and {nights}. */
   sentence: string;
   /** The chosen values are left out, not asked for. */
   excludes: boolean;
+  /** What the rows are that it finds: "free rooms". Null where that has no name. */
+  finds?: string | null;
 }
 export interface Catalog {
   dataSets: CatalogDataSet[];
-  comparisons: Record<FieldType, CatalogComparison[]>;
+  /** Without availability for users who do not have it. */
+  comparisons: Record<Exclude<FieldType, 'availability'>, CatalogComparison[]> & { availability?: CatalogComparison[] };
   /** The kinds of totals; "count" needs no field. */
   totals: CatalogChoice[];
   /** What a date can be grouped by: day, week, month. */

@@ -79,7 +79,9 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
 
         /// <summary>A database with these collections, by name. Any other name fails the test. Filters and pipelines are really applied.</summary>
         /// <param name="asked">Gets the collection and the pipeline of every aggregation.</param>
-        public static IMongoDatabase DatabaseOf(Dictionary<string, BsonDocument[]> collections, Action<string, List<BsonDocument>>? asked = null)
+        /// <param name="found">Gets the collection, the filter and the options of every find.</param>
+        public static IMongoDatabase DatabaseOf(Dictionary<string, BsonDocument[]> collections, Action<string, List<BsonDocument>>? asked = null,
+            Action<string, BsonDocument, FindOptions<BsonDocument, BsonDocument>>? found = null)
         {
             var registry = MongoDB.Bson.Serialization.BsonSerializer.SerializerRegistry;
             var database = new Mock<IMongoDatabase>(MockBehavior.Strict);
@@ -94,9 +96,10 @@ namespace APIUnitProject.Tests.ApplicationTests.DataQueries
                         return Cursor(Run(stages, documents, from => collections[from]));
                     });
                 data.Setup(c => c.FindAsync(It.IsAny<FilterDefinition<BsonDocument>>(), It.IsAny<FindOptions<BsonDocument, BsonDocument>>(), It.IsAny<CancellationToken>()))
-                    .ReturnsAsync((FilterDefinition<BsonDocument> f, FindOptions<BsonDocument, BsonDocument> _, CancellationToken _) =>
+                    .ReturnsAsync((FilterDefinition<BsonDocument> f, FindOptions<BsonDocument, BsonDocument> options, CancellationToken _) =>
                     {
                         var filter = f.Render(registry.GetSerializer<BsonDocument>(), registry);
+                        found?.Invoke(name, filter, options);
                         return Cursor(documents.Where(d => Matches(filter, d)).ToList());
                     });
                 database.Setup(d => d.GetCollection<BsonDocument>(name, null)).Returns(data.Object);
